@@ -20,7 +20,7 @@ export default function DashboardNotFound() {
 
       <Link
         href="/dashboard"
-        className="mt-6 inline-flex h-10 items-center justify-center rounded-lg bg-blue-600 px-5 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+        className="mt-6 inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-neutral"
       >
         Ke Dashboard
       </Link>

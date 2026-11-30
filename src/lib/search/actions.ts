@@ -7,12 +7,12 @@ const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 100;
 const MAX_RESULTS = 5;
 
-// TODO: sesuaikan dengan nilai status yang dipakai di database.
+/** Maps meeting_status enum values to the labels shown to users. */
 const STATUS_LABELS: Record<string, string> = {
-  draft: "Draft",
-  review: "Menunggu review",
-  revision: "Revisi",
-  approved: "Disetujui",
+  dijadwalkan: "Dijadwalkan",
+  berlangsung: "Berlangsung",
+  selesai: "Selesai",
+  dibatalkan: "Dibatalkan",
 };
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -28,16 +28,18 @@ function formatDate(value: string) {
 }
 
 /**
- * Pencarian notulen untuk kolom cari di header.
+ * Header search over meetings.
  *
- * - Berjalan dengan sesi pengguna, jadi RLS tetap berlaku: notulen yang tidak
- *   boleh dilihat (mis. klasifikasi Rahasia) tidak akan muncul.
- * - Hak akses ditentukan di sini dari sesi dan database, TIDAK dari argumen
- *   yang dikirim klien. Fungsi ini sengaja hanya menerima `query`; jangan
- *   menambah parameter role atau unit dari klien. Seluruh "pembatasan"
- *   sesungguhnya harus ada di RLS, bukan di filter UI.
- * - Input diperlakukan sebagai data tak tepercaya: dibersihkan, dibatasi,
- *   dan wildcard LIKE di-escape. Tidak ada .or() dari string input.
+ * - Runs with the caller's session, so RLS applies: public.meetings is filtered by
+ *   can_view_meeting(), and a "rahasia" meeting never appears for someone who may not open it.
+ *   That is verified at database level in tests/db/meetings-rls.test.ts.
+ * - Authorization comes from the session and the database, NEVER from arguments sent by the
+ *   client. This function intentionally accepts only `query`; do not add role or unit parameters.
+ * - Input is untrusted: control characters are stripped, the length is capped and LIKE
+ *   wildcards are escaped. No .or() filter is built from user input.
+ *
+ * Scope note: this searches meeting titles. Searching minutes content arrives with the minutes
+ * tables (Phase 3) and database-backed search (Phase 5).
  */
 export async function searchMinutesAction(query: string): Promise<SearchResult[]> {
   if (typeof query !== "string") return [];
@@ -58,29 +60,28 @@ export async function searchMinutesAction(query: string): Promise<SearchResult[]
 
   if (!user) return [];
 
-  // Escape \, % dan _ supaya dibaca sebagai teks biasa, bukan wildcard.
+  // Escape \, % and _ so they are read as plain text, not as wildcards.
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
-  // TODO: sesuaikan nama tabel dan kolom dengan skema Anda.
   const { data, error } = await supabase
-    .from("minutes")
-    .select("id, title, meeting_date, status")
+    .from("meetings")
+    .select("id, title, starts_at, status")
+    .is("deleted_at", null)
     .ilike("title", pattern)
-    .order("meeting_date", { ascending: false })
+    .order("starts_at", { ascending: false })
     .limit(MAX_RESULTS);
 
   if (error) {
-    console.error("[search-minutes] gagal mencari:", error.code ?? error.message);
-    // Dilempar agar header menampilkan "Pencarian gagal", bukan "tidak ada hasil".
+    console.error("[search-meetings] gagal mencari:", error.code ?? error.message);
+    // Thrown so the header shows "Pencarian gagal" rather than a misleading "no results".
     throw new Error("Pencarian gagal");
   }
 
   return (data ?? []).map((row) => ({
     id: String(row.id),
     title: String(row.title),
-    date: formatDate(String(row.meeting_date)),
+    date: formatDate(String(row.starts_at)),
     status: STATUS_LABELS[String(row.status)] ?? String(row.status),
-    // TODO: sesuaikan dengan rute halaman detail notulen.
-    href: `/minutes/${row.id}`,
+    href: `/meetings/${row.id}`,
   }));
 }

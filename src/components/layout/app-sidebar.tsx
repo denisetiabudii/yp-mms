@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState, useEffect, type ComponentType } from "react";
 
 import {
@@ -31,7 +30,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { useAppHref, useAppPathname } from "@/components/app-path";
 import type { AppRole } from "@/lib/auth/roles";
+import { moduleOf } from "@/lib/module-identity";
 
 export type NavItem = {
   title: string;
@@ -40,26 +41,28 @@ export type NavItem = {
   iconColor: string;
   /** Bila diisi, menu hanya tampil untuk role ini (kenyamanan UI; penegakan ada di server). */
   roles?: readonly AppRole[];
+  /** Menu alur kerja bisnis: disembunyikan untuk akun tanpa alur kerja (Super Admin tanpa keterlibatan; Mode Demo). */
+  workflow?: boolean;
 };
 
 const ADMIN_ONLY: readonly AppRole[] = ["super_admin"];
 
 // MENU RUANG KERJA
 export const workspaceItems: NavItem[] = [
-  { title: "Dasbor", url: "/dashboard", icon: LayoutDashboard, iconColor: "text-blue-600" },
-  { title: "Kalender Rapat", url: "/calendar", icon: CalendarDays, iconColor: "text-amber-600" },
-  { title: "Rapat", url: "/meetings", icon: CalendarCheck, iconColor: "text-blue-600" },
-  { title: "Manajemen Peserta Rapat", url: "/participants", icon: Users, iconColor: "text-violet-600" },
-  { title: "Notulen Rapat", url: "/minutes", icon: FileText, iconColor: "text-sky-600" },
-  { title: "Keputusan Rapat", url: "/decisions", icon: Vote, iconColor: "text-purple-600" },
-  { title: "Tindak Lanjut", url: "/action-items", icon: ClipboardList, iconColor: "text-orange-600" },
-  { title: "Persetujuan", url: "/approvals", icon: CheckCircle2, iconColor: "text-emerald-600" },
+  { title: "Dasbor", url: "/dashboard", icon: LayoutDashboard, iconColor: "text-blue-600", workflow: true },
+  { title: "Kalender Rapat", url: "/calendar", icon: CalendarDays, iconColor: "text-amber-600", workflow: true },
+  { title: "Rapat", url: "/meetings", icon: CalendarCheck, iconColor: "text-blue-600", workflow: true },
+  { title: "Manajemen Peserta Rapat", url: "/participants", icon: Users, iconColor: "text-violet-600", workflow: true },
+  { title: "Notulen Rapat", url: "/minutes", icon: FileText, iconColor: "text-sky-600", workflow: true },
+  { title: "Keputusan Rapat", url: "/decisions", icon: Vote, iconColor: "text-purple-600", workflow: true },
+  { title: "Tindak Lanjut", url: "/action-items", icon: ClipboardList, iconColor: "text-orange-600", workflow: true },
+  { title: "Persetujuan", url: "/approvals", icon: CheckCircle2, iconColor: "text-emerald-600", workflow: true },
 ];
 
 // MENU ADMINISTRASI
 export const managementItems: NavItem[] = [
-  { title: "Arsip Rapat", url: "/archive", icon: Archive, iconColor: "text-amber-600" },
-  { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600" },
+  { title: "Arsip Rapat", url: "/archive", icon: Archive, iconColor: "text-amber-600", workflow: true },
+  { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600", workflow: true },
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
   { title: "Audit Log", url: "/audit-log", icon: ScrollText, iconColor: "text-slate-600", roles: ADMIN_ONLY },
@@ -70,7 +73,9 @@ export const managementItems: NavItem[] = [
  * dan pencarian di header, supaya keduanya tidak pernah berbeda. Hanya
  * kenyamanan UI: akses sebenarnya tetap ditegakkan di server.
  */
-export function isNavItemAllowed(item: NavItem, role: AppRole) {
+export function isNavItemAllowed(item: NavItem, role: AppRole, options?: { workflowHidden?: boolean }) {
+  if (options?.workflowHidden && item.workflow) return false;
+
   return !item.roles || item.roles.includes(role);
 }
 
@@ -95,8 +100,10 @@ function useIsMobile() {
   return isMobile;
 }
 
-export function AppSidebar({ role }: { role: AppRole }) {
-  const pathname = usePathname();
+/** `workflowHidden`: Mode Demo, akun tanpa alur kerja (lihat hasWorkflowAccess). Produksi tidak mengisinya: menu tidak berubah. */
+export function AppSidebar({ role, workflowHidden = false }: { role: AppRole; workflowHidden?: boolean }) {
+  const pathname = useAppPathname();
+  const href = useAppHref();
   const isMobile = useIsMobile();
 
   // State accordion untuk navigasi mobile
@@ -104,7 +111,7 @@ export function AppSidebar({ role }: { role: AppRole }) {
   const [managementOpen, setManagementOpen] = useState(false);
 
   const visible = (items: NavItem[]) =>
-    items.filter((item) => isNavItemAllowed(item, role));
+    items.filter((item) => isNavItemAllowed(item, role, { workflowHidden }));
 
   const workspace = visible(workspaceItems);
   const management = visible(managementItems);
@@ -116,26 +123,27 @@ export function AppSidebar({ role }: { role: AppRole }) {
       const isActive = pathname === item.url || pathname.startsWith(`${item.url}/`);
 
       return (
-        <SidebarMenuItem key={item.url}>
+        <SidebarMenuItem key={item.url} data-module={moduleOf(item.url) ?? undefined}>
           <SidebarMenuButton
-            render={<Link href={item.url} />}
+            render={<Link href={href(item.url)} />}
             isActive={isActive}
             tooltip={item.title}
             className="
               rounded-lg
               text-slate-700
-              transition-colors
-              hover:bg-[#EAF0FB]
-              hover:text-slate-900
+              transition-all duration-150
+              hover:bg-(--identity-soft)
+              hover:text-(--identity-strong)
+              hover:translate-x-0.5
               focus-visible:ring-2
-              focus-visible:ring-[#2563EB]/40
-              data-[active=true]:bg-[#DFE9FB]
+              focus-visible:ring-(--identity)
+              data-[active=true]:bg-(--identity-soft)
               data-[active=true]:font-semibold
-              data-[active=true]:text-[#1D4ED8]
-              data-[active=true]:shadow-[inset_3px_0_0_#2563EB]
+              data-[active=true]:text-(--identity-strong)
+              data-[active=true]:shadow-[inset_3px_0_0_var(--identity)]
             "
           >
-            <item.icon className={`${item.iconColor} size-4 shrink-0 transition-colors`} />
+            <item.icon className="size-4 shrink-0 text-(--identity) transition-colors" />
             <span>{item.title}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>

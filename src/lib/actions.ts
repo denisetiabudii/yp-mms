@@ -1,12 +1,13 @@
 /**
- * Tipe, konstanta, dan data dummy modul Keputusan & Tindak Lanjut (action item).
+ * Tipe, konstanta, dan data dummy modul Keputusan & Tindak Lanjut (tindak lanjut).
  *
- * Sumber: PRD v1.0 FR-008..FR-010, bagian 8.2 (field action item), 10
+ * Sumber: PRD v1.0 FR-008..FR-010, bagian 8.2 (field tindak lanjut), 10
  * (aturan bisnis), 14.3 (definisi metrik), 20.2 no. 6 (verifikasi).
  */
 
+import { getSimulatedToday } from "@/lib/demo/clock";
 import { getMeeting, type MinuteStatus } from "@/lib/meetings";
-import { MINUTES } from "@/lib/minutes";
+import { MINUTES, type Minute } from "@/lib/minutes";
 
 /* ------------------------------ Konstanta ------------------------------ */
 
@@ -85,7 +86,7 @@ export const ACTION_ITEMS: ActionItem[] = [
     verifier: "Ahmad Fauzi",
     updates: [
       { id: "u2", at: "2026-11-08T10:00:00+07:00", actor: "Budi Santoso", action: "Progres diperbarui", status: "Berjalan", progress: 60, note: "Data pos operasional selesai, pos program sedang dihitung.", obstacle: "Menunggu data realisasi dari Marketing." },
-      { id: "u1", at: "2026-11-05T16:00:00+07:00", actor: "Ahmad Fauzi", action: "Action item dibuat", status: "Belum dimulai", progress: 0 },
+      { id: "u1", at: "2026-11-05T16:00:00+07:00", actor: "Ahmad Fauzi", action: "Tindak lanjut dibuat", status: "Belum dimulai", progress: 0 },
     ],
   },
   {
@@ -103,7 +104,7 @@ export const ACTION_ITEMS: ActionItem[] = [
     expectedResult: "Surat edaran atau SOP singkat yang ditandatangani Direktur.",
     verifier: "Ahmad Fauzi",
     updates: [
-      { id: "u1", at: "2026-11-05T16:05:00+07:00", actor: "Ahmad Fauzi", action: "Action item dibuat", status: "Belum dimulai", progress: 0 },
+      { id: "u1", at: "2026-11-05T16:05:00+07:00", actor: "Ahmad Fauzi", action: "Tindak lanjut dibuat", status: "Belum dimulai", progress: 0 },
     ],
   },
   {
@@ -122,7 +123,7 @@ export const ACTION_ITEMS: ActionItem[] = [
     verifier: "Ahmad Fauzi",
     updates: [
       { id: "u2", at: "2026-11-07T09:30:00+07:00", actor: "Hasan Basri", action: "Progres diperbarui", status: "Berjalan", progress: 40, note: "Dua dari tiga berkas sudah dilengkapi." },
-      { id: "u1", at: "2026-11-03T15:00:00+07:00", actor: "Hasan Basri", action: "Action item dibuat", status: "Belum dimulai", progress: 0 },
+      { id: "u1", at: "2026-11-03T15:00:00+07:00", actor: "Hasan Basri", action: "Tindak lanjut dibuat", status: "Belum dimulai", progress: 0 },
     ],
   },
   {
@@ -141,7 +142,7 @@ export const ACTION_ITEMS: ActionItem[] = [
     verifier: "Ahmad Fauzi",
     updates: [
       { id: "u2", at: "2026-11-08T14:00:00+07:00", actor: "Hasan Basri", action: "Diajukan untuk verifikasi", status: "Menunggu verifikasi", progress: 100, note: "Rencana telah disusun dan dibahas dengan pengurus.", evidence: "https://drive.example.com/rencana-lahan" },
-      { id: "u1", at: "2026-11-03T15:05:00+07:00", actor: "Hasan Basri", action: "Action item dibuat", status: "Belum dimulai", progress: 0 },
+      { id: "u1", at: "2026-11-03T15:05:00+07:00", actor: "Hasan Basri", action: "Tindak lanjut dibuat", status: "Belum dimulai", progress: 0 },
     ],
   },
   {
@@ -161,7 +162,7 @@ export const ACTION_ITEMS: ActionItem[] = [
     updates: [
       { id: "u3", at: "2026-11-07T16:00:00+07:00", actor: "Budi Santoso", action: "Diverifikasi selesai", status: "Selesai", progress: 100 },
       { id: "u2", at: "2026-11-07T11:00:00+07:00", actor: "Rizky Pratama", action: "Diajukan untuk verifikasi", status: "Menunggu verifikasi", progress: 100, note: "Semua laporan sudah masuk.", evidence: "https://drive.example.com/laporan-oktober" },
-      { id: "u1", at: "2026-11-05T16:10:00+07:00", actor: "Budi Santoso", action: "Action item dibuat (instruksi langsung)", status: "Belum dimulai", progress: 0 },
+      { id: "u1", at: "2026-11-05T16:10:00+07:00", actor: "Budi Santoso", action: "Tindak lanjut dibuat (instruksi langsung)", status: "Belum dimulai", progress: 0 },
     ],
   },
 ];
@@ -172,9 +173,12 @@ export function getAction(id: string) {
   return ACTION_ITEMS.find((item) => item.id === id);
 }
 
-/** Tanggal hari ini (YYYY-MM-DD) di zona waktu Asia/Jakarta. */
+/**
+ * Tanggal hari ini (YYYY-MM-DD) di zona waktu Asia/Jakarta. Pada Mode Demo mengembalikan tanggal SIMULASI
+ * (src/lib/demo/clock.ts) agar semua halaman memakai jam yang sama dan hasilnya deterministik.
+ */
 export function todayJakarta() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  return getSimulatedToday() ?? new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 }
 
 export function isOpen(status: ActionStatus) {
@@ -195,7 +199,7 @@ export function onTimeRate(items: ActionItem[]) {
   return Math.round((onTime.length / done.length) * 100);
 }
 
-/** Completion rate: selesai ÷ seluruh action item (tidak termasuk dibatalkan). */
+/** Completion rate: selesai ÷ seluruh tindak lanjut (tidak termasuk dibatalkan). */
 export function completionRate(items: ActionItem[]) {
   const counted = items.filter((item) => item.status !== "Dibatalkan");
   if (counted.length === 0) return null;
@@ -209,7 +213,7 @@ export function completionRate(items: ActionItem[]) {
 
 export const DECISION_STATUSES = [
   "Tanpa tindak lanjut",
-  "Belum ada action item",
+  "Belum ada tindak lanjut",
   "Dalam tindak lanjut",
   "Selesai",
 ] as const;
@@ -228,12 +232,12 @@ export type DecisionRow = {
 };
 
 /**
- * Susun daftar keputusan dari notulen + action item.
- * Aturan PRD: keputusan yang butuh aksi wajib punya minimal satu action item,
- * sehingga "Belum ada action item" ditandai sebagai pelanggaran aturan.
+ * Susun daftar keputusan dari notulen + tindak lanjut.
+ * Aturan PRD: keputusan yang butuh aksi wajib punya minimal satu tindak lanjut,
+ * sehingga "Belum ada tindak lanjut" ditandai sebagai pelanggaran aturan.
  */
-export function buildDecisionRows(items: ActionItem[] = ACTION_ITEMS): DecisionRow[] {
-  return MINUTES.flatMap((minute) =>
+export function buildDecisionRows(items: ActionItem[] = ACTION_ITEMS, minutes: Minute[] = MINUTES): DecisionRow[] {
+  return minutes.flatMap((minute) =>
     minute.content.decisions.map((decision) => {
       const actions = items.filter(
         (item) => item.meetingId === minute.meetingId && item.decisionId === decision.id,
@@ -242,7 +246,7 @@ export function buildDecisionRows(items: ActionItem[] = ACTION_ITEMS): DecisionR
 
       let status: DecisionStatus;
       if (!decision.needsAction) status = "Tanpa tindak lanjut";
-      else if (active.length === 0) status = "Belum ada action item";
+      else if (active.length === 0) status = "Belum ada tindak lanjut";
       else if (active.some((item) => isOpen(item.status))) status = "Dalam tindak lanjut";
       else status = "Selesai";
 
@@ -284,7 +288,7 @@ export const priorityStyles: Record<Priority, string> = {
 
 export const decisionStatusStyles: Record<DecisionStatus, string> = {
   "Tanpa tindak lanjut": "border-slate-200 bg-slate-100 text-slate-600",
-  "Belum ada action item": "border-red-200 bg-red-100 text-red-700",
+  "Belum ada tindak lanjut": "border-red-200 bg-red-100 text-red-700",
   "Dalam tindak lanjut": "border-blue-200 bg-blue-100 text-blue-700",
   Selesai: "border-emerald-200 bg-emerald-100 text-emerald-700",
 };

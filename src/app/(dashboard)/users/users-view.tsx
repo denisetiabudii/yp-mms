@@ -5,12 +5,16 @@ import Link from "next/link";
 import { MailPlus, Pencil, Plus, Search, ShieldCheck, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { PermissionMatrix } from "@/components/users/permission-matrix";
+import { RoleHeader, useOpenSections } from "@/components/ui/role-section";
+import { ROLE_DISPLAY_ORDER, roleKey } from "@/lib/role-identity";
 import { useToast } from "@/components/feedback/toast-provider";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import { APP_ROLES, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { normalizeName } from "@/lib/org-validation";
-import { formatDateTime } from "@/lib/minutes";
+import { formatDateTime } from "@/lib/dates";
 import {
   MAX_ASSIGNMENTS,
   validateAssignmentItems,
@@ -92,6 +96,7 @@ export function UsersView({
   const unitOptions = nodeOptions.filter((n) => n.kind === "unit");
 
   const keyword = search.trim().toLowerCase();
+  const sections = useOpenSections(() => true);
 
   const filtered = users.filter((user) => {
     const haystack = [user.name, user.email, user.employeeNo].join(" ").toLowerCase();
@@ -113,6 +118,11 @@ export function UsersView({
 
   const count = (s: UserStatus) => users.filter((u) => u.status === s).length;
 
+  const filtersActive = !!keyword || role !== "all" || unit !== "all" || status !== "all";
+  const membersOf = (rk: string) => filtered.filter((u) => roleKey(u.role) === rk);
+  // Tanpa filter: semua role tampil (termasuk yang kosong). Dengan filter: hanya role yang punya hasil.
+  const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && rk !== "unknown"));
+
   /** Jalankan Server Action; hasilnya dimuat ulang dari server lewat revalidatePath. */
   function run(action: () => Promise<ActionResult>, onSuccess: () => void, onError: (message: string) => void) {
     if (pending) return;
@@ -130,8 +140,8 @@ export function UsersView({
 
     run(
       () => updateUserRoleAction(user.id, next),
-      () => toast.success(`Role ${user.name} diubah menjadi ${ROLE_LABELS[next]}.`),
-      (message) => toast.error(`Role ${user.name} tidak diubah. ${message}`),
+      () => toast.success(`Peran ${user.name} diubah menjadi ${ROLE_LABELS[next]}.`),
+      (message) => toast.error(`Peran ${user.name} tidak diubah. ${message}`),
     );
   }
 
@@ -268,13 +278,13 @@ export function UsersView({
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Pengguna</h1>
           <p className="text-sm text-muted-foreground">
-            Kelola akun, role, dan penugasan. Pengguna dibuat melalui undangan email.
+            Kelola akun, peran, dan penugasan. Pengguna dibuat melalui undangan email.
           </p>
         </div>
 
         <Link
           href="/users/invite"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create"
         >
           <MailPlus className="size-4" />
           Undang Pengguna
@@ -283,47 +293,47 @@ export function UsersView({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summary.map((item) => (
-          <Card key={item.label} className="border-[#DBEAFE] border-t-2 border-t-blue-500 shadow-sm transition hover:shadow-md">
-            <CardContent className="flex items-center justify-between p-5">
-              <div>
-                <p className="text-sm text-muted-foreground">{item.label}</p>
-                <p className="mt-2 text-2xl font-bold">{item.value}</p>
-              </div>
-              <div className={`rounded-xl p-3 ${item.bg}`}>
-                <item.icon className={`size-5 ${item.color}`} />
-              </div>
+          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+              <p className="text-sm font-medium">{item.label}</p>
+              <item.icon className="size-4 shrink-0" />
+            </CardHeader>
+            <CardContent className="px-5 pt-4 pb-1">
+              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
 
-      <Card className="overflow-hidden border-[#DBEAFE] shadow-sm">
-        <div className="space-y-3 border-b bg-[#F8FAFC] p-5">
+      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+        <div className="space-y-3 border-b bg-card-toolbar p-5">
           <div className="flex flex-wrap gap-3">
             <div className="relative sm:w-72">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                list="sg-users"
                 aria-label="Cari pengguna"
                 placeholder="Cari nama, email, NOID..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full border-slate-200 pl-9"
               />
+              <SuggestDatalist id="sg-users" values={users.flatMap((u) => [u.name, u.email, u.employeeNo])} />
             </div>
 
-            <select aria-label="Filter role" value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
-              <option value="all">Semua Role</option>
-              {APP_ROLES.map((r) => (<option key={r} value={r}>{ROLE_LABELS[r]}</option>))}
+            <select aria-label="Saring peran" value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
+              <option value="all">Semua Peran</option>
+              {ROLE_DISPLAY_ORDER.map((r) => (<option key={r} value={r} data-role={r}>{ROLE_LABELS[r]}</option>))}
             </select>
 
-            <select aria-label="Filter unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
+            <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
               <option value="all">Semua Unit</option>
               <option value="grup">Tingkat grup</option>
-              {unitOptions.map((u) => (<option key={u.id} value={u.id}>{u.label}</option>))}
+              {unitOptions.map((u) => (<option key={u.id} value={u.id} data-org-level="unit">{u.label}</option>))}
             </select>
 
-            <select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
+            <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
               <option value="all">Semua Status</option>
               {STATUSES.map((s) => (<option key={s} value={s}>{s}</option>))}
             </select>
@@ -336,7 +346,7 @@ export function UsersView({
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>
                   <th className="px-5 py-4 text-left font-semibold">Pengguna</th>
-                  <th className="px-5 py-4 text-left font-semibold">Role</th>
+                  <th className="px-5 py-4 text-left font-semibold">Peran</th>
                   <th className="px-5 py-4 text-left font-semibold">Penugasan</th>
                   <th className="px-5 py-4 text-left font-semibold">Status</th>
                   <th className="px-5 py-4 text-left font-semibold">Terakhir Masuk</th>
@@ -345,13 +355,25 @@ export function UsersView({
               </thead>
 
               <tbody>
-                {filtered.map((user) => {
+                {sectionRoles.map((rk) => (
+                  <React.Fragment key={rk}>
+                    <tr data-role={rk} className="border-t border-slate-100">
+                      <td colSpan={6} className="p-0">
+                        <RoleHeader role={rk} count={membersOf(rk).length} open={sections.isOpen(rk)} onToggle={() => sections.toggle(rk)} id={`users-role-${rk}`} />
+                      </td>
+                    </tr>
+                    {sections.isOpen(rk) && membersOf(rk).length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-4 text-sm text-muted-foreground">Tidak ada pengguna dengan peran ini.</td>
+                      </tr>
+                    )}
+                    {sections.isOpen(rk) && membersOf(rk).map((user) => {
                   const isSelf = user.id === selfId;
                   const editing = editingId === user.id && draft;
 
                   return (
                     <React.Fragment key={user.id}>
-                      <tr className="border-t border-slate-100 align-top transition hover:bg-blue-50/40">
+                      <tr className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                         <td className="px-5 py-4">
                           <p className="font-semibold text-slate-800">
                             {user.name}
@@ -363,14 +385,15 @@ export function UsersView({
 
                         <td className="px-5 py-4">
                           <select
-                            aria-label={`Role ${user.name}`}
+                            aria-label={`Peran ${user.name}`}
                             value={user.role}
                             onChange={(e) => changeRole(user, e.target.value as AppRole)}
                             disabled={pending || isSelf || user.status === "Nonaktif"}
-                            title={isSelf ? "Tidak dapat mengubah role akun sendiri" : undefined}
-                            className={`${selectClass} h-8 text-xs`}
+                            title={isSelf ? "Tidak dapat mengubah peran akun sendiri" : undefined}
+                            data-role={roleKey(user.role)}
+                            className={`${selectClass} h-8 border-(--role-edge) text-xs font-semibold text-(--role-text)`}
                           >
-                            {APP_ROLES.map((r) => (<option key={r} value={r}>{ROLE_LABELS[r]}</option>))}
+                            {APP_ROLES.map((r) => (<option key={r} value={r} data-role={r}>{ROLE_LABELS[r]}</option>))}
                           </select>
                           {user.role === "super_admin" && (
                             <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700">
@@ -407,7 +430,7 @@ export function UsersView({
 
                         <td className="px-5 py-4 text-center">
                           <div className="flex flex-col items-center gap-1.5">
-                            <button type="button" onClick={() => startEdit(user)} disabled={pending} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60">
+                            <button type="button" onClick={() => startEdit(user)} disabled={pending} className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-60 btn-edit">
                               <Pencil className="size-3.5" />
                               Ubah
                             </button>
@@ -418,7 +441,7 @@ export function UsersView({
     onClick={() => resendInvite(user)}
     disabled={pending || cooldownIds.includes(user.id)}
     title="Mengirim email undangan baru"
-    className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+    className="h-8 rounded-lg border px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60 btn-primary"
   >
     {cooldownIds.includes(user.id)
       ? "Terkirim (tunggu 30 dtk)"
@@ -430,19 +453,19 @@ export function UsersView({
                               <div className="flex flex-col items-center gap-1.5">
                                 <p className="text-xs text-slate-600">Nonaktifkan {user.name}?</p>
                                 <div className="flex gap-1.5">
-                                  <button type="button" onClick={() => setActive(user, false)} disabled={pending} className="h-7 rounded-md bg-red-600 px-2.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60">Ya</button>
-                                  <button type="button" onClick={() => setConfirmId(null)} className="h-7 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Batal</button>
+                                  <button type="button" onClick={() => setActive(user, false)} disabled={pending} className="h-7 rounded-md px-2.5 text-xs font-medium disabled:opacity-60 btn-danger">Ya</button>
+                                  <button type="button" onClick={() => setConfirmId(null)} className="h-7 rounded-md border px-2.5 text-xs font-medium btn-neutral">Batal</button>
                                 </div>
                               </div>
                             ) : user.status === "Nonaktif" ? (
-                              <button type="button" onClick={() => setActive(user, true)} disabled={pending} className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60">Aktifkan</button>
+                              <button type="button" onClick={() => setActive(user, true)} disabled={pending} className="h-8 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-60 btn-success">Aktifkan</button>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => setConfirmId(user.id)}
                                 disabled={pending || isSelf}
                                 title={isSelf ? "Tidak dapat menonaktifkan akun sendiri" : undefined}
-                                className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="h-8 rounded-lg border px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 btn-danger"
                               >
                                 Nonaktifkan
                               </button>
@@ -453,7 +476,7 @@ export function UsersView({
                               onClick={() => askDelete(user)}
                               disabled={pending || isSelf}
                               title={isSelf ? "Tidak dapat menghapus akun sendiri" : "Hapus akun permanen"}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 btn-danger"
                             >
                               <Trash2 className="size-3.5" />
                               Hapus
@@ -477,7 +500,7 @@ export function UsersView({
                               <p className="text-sm font-semibold text-red-800">Hapus akun {user.name} secara permanen?</p>
 
                               <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-red-800">
-                                <li>Akun, akses login, dan penugasannya dihapus dan <strong>tidak dapat dikembalikan</strong>.</li>
+                                <li>Akun, akses masuk, dan penugasannya dihapus dan <strong>tidak dapat dikembalikan</strong>.</li>
                                 <li>Penghapusan tercatat di Audit Log (siapa, kapan, dan email yang dihapus).</li>
                                 <li>
                                   Akun yang sudah punya riwayat (rapat, notulen, atau tugas) <strong>tidak dapat dihapus</strong> demi
@@ -504,7 +527,7 @@ export function UsersView({
                                 <button
                                   type="submit"
                                   disabled={pending || !validateDeleteConfirmation(user.email || user.name, deleteTyped)}
-                                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 btn-danger"
                                 >
                                   <Trash2 className="size-4" />
                                   {pending ? "Menghapus…" : "Hapus permanen"}
@@ -517,13 +540,13 @@ export function UsersView({
                                       cancelDelete();
                                       setConfirmId(user.id);
                                     }}
-                                    className={secondaryButton}
+                                    className={`${secondaryButton} btn-danger`}
                                   >
                                     Nonaktifkan saja
                                   </button>
                                 )}
 
-                                <button type="button" onClick={cancelDelete} disabled={pending} className={secondaryButton}>Batal</button>
+                                <button type="button" onClick={cancelDelete} disabled={pending} className={`${secondaryButton} btn-neutral`}>Batal</button>
                               </div>
                             </form>
                           </td>
@@ -568,7 +591,7 @@ export function UsersView({
                                       {nodeOptions
                                         .filter((n) => n.active || n.id === item.orgNodeId)
                                         .map((n) => (
-                                          <option key={n.id} value={n.id}>
+                                          <option key={n.id} value={n.id} data-org-level={n.kind.toLowerCase()}>
                                             {n.label}{n.active ? "" : " (nonaktif)"}
                                           </option>
                                         ))}
@@ -589,8 +612,8 @@ export function UsersView({
                                     <button
                                       type="button"
                                       onClick={() => setDraft({ ...draft, items: draft.items.filter((i) => i.key !== item.key) })}
-                                      aria-label={`Hapus penugasan ${index + 1}`}
-                                      className="inline-flex size-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                                      aria-label={`Hapus penugasan ${index + 1}`} title={`Hapus penugasan ${index + 1}`}
+                                      className="inline-flex size-9 items-center justify-center rounded-lg transition btn-danger"
                                     >
                                       <Trash2 className="size-4" />
                                     </button>
@@ -605,7 +628,7 @@ export function UsersView({
                                   type="button"
                                   onClick={() => setDraft({ ...draft, items: [...draft.items, { key: draftKey.current++, orgNodeId: "", positionId: "" }] })}
                                   disabled={draft.items.length >= MAX_ASSIGNMENTS}
-                                  className={secondaryButton}
+                                  className={`${secondaryButton} btn-create`}
                                 >
                                   <Plus className="size-4" />
                                   Tambah penugasan
@@ -615,10 +638,10 @@ export function UsersView({
                               {draftError && <p role="alert" className="text-sm text-red-600">{draftError}</p>}
 
                               <div className="flex gap-2">
-                                <button type="submit" disabled={pending} className={primaryButton}>
+                                <button type="submit" disabled={pending} className={`${primaryButton} btn-primary`}>
                                   {pending ? "Menyimpan…" : "Simpan"}
                                 </button>
-                                <button type="button" onClick={cancelEdit} disabled={pending} className={secondaryButton}>Batal</button>
+                                <button type="button" onClick={cancelEdit} disabled={pending} className={`${secondaryButton} btn-neutral`}>Batal</button>
                               </div>
                             </form>
                           </td>
@@ -627,11 +650,13 @@ export function UsersView({
                     </React.Fragment>
                   );
                 })}
+                  </React.Fragment>
+                ))}
 
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                      {users.length === 0 ? "Belum ada pengguna." : "Tidak ada pengguna yang sesuai dengan filter."}
+                      {users.length === 0 ? "Belum ada pengguna." : "Tidak ada pengguna yang sesuai dengan saringan."}
                     </td>
                   </tr>
                 )}
@@ -642,6 +667,16 @@ export function UsersView({
           <div className="border-t bg-slate-50/70 px-5 py-3">
             <p className="text-xs text-muted-foreground">Menampilkan {filtered.length} dari {users.length} pengguna</p>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base">Hak Akses per Peran</CardTitle>
+          <p className="text-xs">Referensi hanya-baca; dikelompokkan menurut peran.</p>
+        </CardHeader>
+        <CardContent className="p-5">
+          <PermissionMatrix />
         </CardContent>
       </Card>
     </div>

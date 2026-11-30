@@ -4,7 +4,7 @@
  * (klasifikasi, lib/access.ts). Penegakan sebenarnya tetap di server (RLS).
  */
 
-import { canViewMeeting, type Viewer } from "@/lib/access";
+import { prototypeCanViewAction, prototypeCanViewMeeting, type Viewer } from "@/lib/prototype-access";
 import {
   ACTION_ITEMS,
   buildDecisionRows,
@@ -13,6 +13,7 @@ import {
   onTimeRate,
   type ActionItem,
 } from "@/lib/actions";
+import { MINUTES, type Minute } from "@/lib/minutes";
 import {
   MEETINGS,
   UNITS,
@@ -28,7 +29,7 @@ export const REPORT_TYPES = [
   { id: "kinerja", name: "Kinerja per Unit", description: "Perbandingan efektivitas rapat antarunit: rapat, notulen, keputusan, penyelesaian, dan ketepatan waktu." },
   { id: "rapat", name: "Rekap Rapat", description: "Daftar rapat per periode, unit, departemen, jenis, dan status beserta kehadiran." },
   { id: "keputusan", name: "Rekap Keputusan", description: "Keputusan rapat dan status tindak lanjutnya." },
-  { id: "action", name: "Rekap Action Item", description: "Tugas per PIC dan status, termasuk ketepatan waktu penyelesaian." },
+  { id: "action", name: "Rekap Tindak Lanjut", description: "Tugas per PIC dan status, termasuk ketepatan waktu penyelesaian." },
 ] as const;
 
 export type ReportType = (typeof REPORT_TYPES)[number]["id"];
@@ -58,14 +59,42 @@ export const EMPTY_FILTERS: ReportFilters = {
 
 export type Report = { columns: string[]; rows: string[][]; summary: string };
 
-const BROAD_ROLES = ["super_admin", "ceo", "direktur_unit"];
+/**
+ * Sumber data laporan. Mode Demo mengirim data yang SUDAH disaring sesuai hak akses pengguna (satu sumber yang
+ * sama dengan halaman lain); tanpa ini laporan memakai data prototipe lama dan penyaring prototipe (produksi).
+ */
+export type ReportData = { meetings: Meeting[]; actions: ActionItem[]; minutes: Minute[] };
+
+type Ctx = {
+  meetings: Meeting[];
+  actions: ActionItem[];
+  minutes: Minute[];
+  canViewMeeting: (m: Meeting) => boolean;
+  canViewAction: (a: ActionItem) => boolean;
+  getMeeting: (id: string) => Meeting | undefined;
+};
+
+function legacyCtx(viewer: Viewer): Ctx {
+  return {
+    meetings: MEETINGS,
+    actions: ACTION_ITEMS,
+    minutes: MINUTES,
+    canViewMeeting: (m) => prototypeCanViewMeeting(m, viewer),
+    canViewAction: (a) => prototypeCanViewAction(a, viewer),
+    getMeeting,
+  };
+}
+
+function dataCtx(data: ReportData): Ctx {
+  return { ...data, canViewMeeting: () => true, canViewAction: () => true, getMeeting: (id) => data.meetings.find((m) => m.id === id) };
+}
 
 const pct = (value: number | null) => (value === null ? "—" : `${value}%`);
 const inRange = (date: string, f: ReportFilters) => (!f.from || date >= f.from) && (!f.to || date <= f.to);
 
-function meetingMatches(m: Meeting, f: ReportFilters, viewer: Viewer) {
+function meetingMatches(m: Meeting, f: ReportFilters, ctx: Ctx) {
   return (
-    canViewMeeting(m, viewer) &&
+    ctx.canViewMeeting(m) &&
     inRange(m.date, f) &&
     (f.unit === "all" || m.unitId === f.unit) &&
     (f.department === "all" || m.departmentId === f.department) &&
@@ -73,26 +102,15 @@ function meetingMatches(m: Meeting, f: ReportFilters, viewer: Viewer) {
   );
 }
 
-function visibleAction(item: ActionItem, viewer: Viewer) {
-  if (item.meetingId) {
-    const meeting = getMeeting(item.meetingId);
-
-    return !!meeting && canViewMeeting(meeting, viewer);
-  }
-
-  return (
-    item.pic === viewer.name ||
-    item.verifier === viewer.name ||
-    item.supporters.includes(viewer.name) ||
-    BROAD_ROLES.includes(viewer.role)
-  );
+function visibleAction(item: ActionItem, ctx: Ctx) {
+  return ctx.canViewAction(item);
 }
 
-/** Action item masuk laporan: periode memakai deadline, unit/departemen lewat rapat asal. */
-function actionMatches(item: ActionItem, f: ReportFilters, viewer: Viewer) {
-  if (!visibleAction(item, viewer) || !inRange(item.deadline, f)) return false;
+/** Tindak lanjut masuk laporan: periode memakai deadline, unit/departemen lewat rapat asal. */
+function actionMatches(item: ActionItem, f: ReportFilters, ctx: Ctx) {
+  if (!visibleAction(item, ctx) || !inRange(item.deadline, f)) return false;
 
-  const meeting = item.meetingId ? getMeeting(item.meetingId) : undefined;
+  const meeting = item.meetingId ? ctx.getMeeting(item.meetingId) : undefined;
 
   if (f.unit !== "all" && meeting?.unitId !== f.unit) return false;
   if (f.department !== "all" && meeting?.departmentId !== f.department) return false;
@@ -107,14 +125,18 @@ export function timelinessOf(item: ActionItem, today: string) {
   return isOverdue(item, today) ? "Terlambat (belum selesai)" : "Belum jatuh tempo";
 }
 
-/** Daftar PIC yang boleh dipilih pada filter (hanya dari action item yang terlihat). */
-export function visiblePics(viewer: Viewer) {
-  return Array.from(new Set(ACTION_ITEMS.filter((a) => visibleAction(a, viewer)).map((a) => a.pic))).sort();
+/** Daftar PIC yang boleh dipilih pada filter (hanya dari tindak lanjut yang terlihat). */
+export function visiblePics(viewer: Viewer, data?: ReportData) {
+  const ctx = data ? dataCtx(data) : legacyCtx(viewer);
+
+  return Array.from(new Set(ctx.actions.filter((a) => visibleAction(a, ctx)).map((a) => a.pic))).sort();
 }
 
-export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, today: string): Report {
+export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, today: string, data?: ReportData): Report {
+  const ctx = data ? dataCtx(data) : legacyCtx(viewer);
+
   if (type === "rapat") {
-    const list = MEETINGS.filter((m) => meetingMatches(m, f, viewer) && (f.meetingStatus === "all" || m.status === f.meetingStatus)).sort(
+    const list = ctx.meetings.filter((m) => meetingMatches(m, f, ctx) && (f.meetingStatus === "all" || m.status === f.meetingStatus)).sort(
       (a, b) => b.date.localeCompare(a.date),
     );
 
@@ -138,18 +160,18 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
   }
 
   if (type === "keputusan") {
-    const list = buildDecisionRows(ACTION_ITEMS)
+    const list = buildDecisionRows(ctx.actions, ctx.minutes)
       .flatMap((row) => {
-        const meeting = getMeeting(row.meetingId);
+        const meeting = ctx.getMeeting(row.meetingId);
 
-        return meeting && meetingMatches(meeting, f, viewer) ? [{ row, meeting }] : [];
+        return meeting && meetingMatches(meeting, f, ctx) ? [{ row, meeting }] : [];
       })
       .sort((a, b) => b.meeting.date.localeCompare(a.meeting.date));
 
-    const open = list.filter(({ row }) => row.status === "Dalam tindak lanjut" || row.status === "Belum ada action item").length;
+    const open = list.filter(({ row }) => row.status === "Dalam tindak lanjut" || row.status === "Belum ada tindak lanjut").length;
 
     return {
-      columns: ["Nomor Rapat", "Rapat", "Tanggal", "Keputusan", "Perlu Tindak Lanjut", "Status", "Jumlah Action Item"],
+      columns: ["Nomor Rapat", "Rapat", "Tanggal", "Keputusan", "Perlu Tindak Lanjut", "Status", "Jumlah Tindak Lanjut"],
       rows: list.map(({ row, meeting }) => [
         meeting.number,
         meeting.title,
@@ -164,14 +186,14 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
   }
 
   if (type === "action") {
-    const list = ACTION_ITEMS.filter((a) => actionMatches(a, f, viewer)).sort((a, b) => a.deadline.localeCompare(b.deadline));
+    const list = ctx.actions.filter((a) => actionMatches(a, f, ctx)).sort((a, b) => a.deadline.localeCompare(b.deadline));
 
     return {
-      columns: ["Nomor", "Tugas", "Sumber", "PIC", "Verifikator", "Deadline", "Prioritas", "Status", "Progres", "Selesai Pada", "Ketepatan Waktu"],
+      columns: ["Nomor", "Tugas", "Sumber", "PIC", "Verifikator", "Batas Waktu", "Prioritas", "Status", "Progres", "Selesai Pada", "Ketepatan Waktu"],
       rows: list.map((a) => [
         a.number,
         a.title,
-        getMeeting(a.meetingId ?? "")?.title ?? "Instruksi langsung",
+        ctx.getMeeting(a.meetingId ?? "")?.title ?? "Instruksi langsung",
         a.pic,
         a.verifier,
         formatDate(a.deadline),
@@ -181,7 +203,7 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
         a.completedAt ? formatDate(a.completedAt) : "—",
         timelinessOf(a, today),
       ]),
-      summary: `${list.length} action item · penyelesaian ${pct(completionRate(list))} · tepat waktu ${pct(onTimeRate(list))}`,
+      summary: `${list.length} tindak lanjut · penyelesaian ${pct(completionRate(list))} · tepat waktu ${pct(onTimeRate(list))}`,
     };
   }
 
@@ -192,7 +214,7 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
 
   const stats = new Map<string, Stats>(units.map((u) => [u.id, empty()]));
 
-  MEETINGS.filter((m) => meetingMatches(m, f, viewer) && stats.has(m.unitId)).forEach((m) => {
+  ctx.meetings.filter((m) => meetingMatches(m, f, ctx) && stats.has(m.unitId)).forEach((m) => {
     const s = stats.get(m.unitId) as Stats;
 
     if (m.status === "Selesai") {
@@ -204,8 +226,8 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
     }
   });
 
-  ACTION_ITEMS.filter((a) => a.meetingId && actionMatches(a, { ...f, pic: "all", actionStatus: "all" }, viewer)).forEach((a) => {
-    const unitId = getMeeting(a.meetingId as string)?.unitId;
+  ctx.actions.filter((a) => a.meetingId && actionMatches(a, { ...f, pic: "all", actionStatus: "all" }, ctx)).forEach((a) => {
+    const unitId = ctx.getMeeting(a.meetingId as string)?.unitId;
     const s = unitId ? stats.get(unitId) : undefined;
 
     if (s) s.actions.push(a);
@@ -236,8 +258,8 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
   );
 
   return {
-    columns: ["Unit", "Rapat Selesai", "Dibatalkan", "Notulen Disetujui", "Keputusan", "Action Item", "Penyelesaian", "Tepat Waktu", "Terlambat"],
+    columns: ["Unit", "Rapat Selesai", "Dibatalkan", "Notulen Disetujui", "Keputusan", "Tindak Lanjut", "Penyelesaian", "Tepat Waktu", "Terlambat"],
     rows: units.length > 1 ? [...rows, line("Total", total)] : rows,
-    summary: `${total.held} rapat selesai · ${total.actions.length} action item`,
+    summary: `${total.held} rapat selesai · ${total.actions.length} tindak lanjut`,
   };
 }

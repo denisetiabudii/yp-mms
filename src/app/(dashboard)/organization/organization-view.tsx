@@ -30,13 +30,6 @@ import {
   type ActionResult,
 } from "./actions";
 
-const kindStyles: Record<OrgKind, string> = {
-  Grup: "border-purple-200 bg-purple-50 text-purple-700",
-  Unit: "border-blue-200 bg-blue-50 text-blue-700",
-  Departemen: "border-sky-200 bg-sky-50 text-sky-700",
-  Divisi: "border-slate-200 bg-slate-100 text-slate-600",
-};
-
 const iconButton =
   "inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-blue-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500";
 const primaryButton =
@@ -120,8 +113,9 @@ function TreeNode({
   return (
     <li>
       <div
-        className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${
-          node.active ? "border-slate-200 bg-white" : "border-slate-100 bg-slate-50"
+        data-org-level={node.kind.toLowerCase()}
+        className={`flex flex-wrap items-center gap-2 rounded-lg border border-l-4 px-3 py-2 ${
+          node.active ? "border-card-edge border-l-(--identity) bg-card-body" : "border-slate-100 border-l-slate-300 bg-slate-50"
         }`}
       >
         {hasChildren ? (
@@ -138,7 +132,7 @@ function TreeNode({
           <span className="inline-block size-8" aria-hidden="true" />
         )}
 
-        <Badge variant="outline" className={kindStyles[node.kind]}>{node.kind}</Badge>
+        <span className="rounded-md bg-card-header px-2 py-0.5 text-xs font-semibold text-card-header-fg">{node.kind}</span>
 
         <span className={`font-medium ${node.active ? "text-slate-800" : "text-slate-400 line-through"}`}>
           {node.name}
@@ -166,7 +160,7 @@ function TreeNode({
             disabled={!node.active}
             aria-label={`Tambah ${childKind.toLowerCase()} di bawah ${node.name}`}
             title={node.active ? `Tambah ${childKind.toLowerCase()}` : "Aktifkan dulu untuk menambah"}
-            className={iconButton}
+            className={`${iconButton} btn-create`}
           >
             <Plus className="size-4" />
           </button>
@@ -178,7 +172,7 @@ function TreeNode({
                 onClick={() => ctx.startEdit(node, "rename")}
                 aria-label={`Ubah ${node.name}`}
                 title="Ubah nama"
-                className={iconButton}
+                className={`${iconButton} btn-edit`}
               >
                 <Pencil className="size-4" />
               </button>
@@ -188,10 +182,10 @@ function TreeNode({
                   <span className="text-xs text-slate-600">
                     Nonaktifkan{affected > 0 ? ` beserta ${affected} turunan` : ""}?
                   </span>
-                  <button type="button" onClick={() => ctx.setActive(node, false)} className="h-7 rounded-md bg-red-600 px-2.5 text-xs font-medium text-white hover:bg-red-700">
+                  <button type="button" onClick={() => ctx.setActive(node, false)} className="h-7 rounded-md px-2.5 text-xs font-medium btn-danger">
                     Ya
                   </button>
-                  <button type="button" onClick={ctx.cancelConfirm} className="h-7 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  <button type="button" onClick={ctx.cancelConfirm} className="h-7 rounded-md border px-2.5 text-xs font-medium btn-neutral">
                     Batal
                   </button>
                 </span>
@@ -201,7 +195,7 @@ function TreeNode({
                   onClick={() => ctx.askDeactivate(node)}
                   aria-label={`Nonaktifkan ${node.name}`}
                   title="Nonaktifkan"
-                  className={`${iconButton} hover:bg-red-50 hover:text-red-600`}
+                  className={`${iconButton} hover:bg-red-50 hover:text-red-600 btn-danger`}
                 >
                   <Power className="size-4" />
                 </button>
@@ -212,7 +206,7 @@ function TreeNode({
                   disabled={!parentActive}
                   aria-label={`Aktifkan ${node.name}`}
                   title={parentActive ? "Aktifkan" : "Aktifkan induknya terlebih dahulu"}
-                  className={`${iconButton} hover:bg-emerald-50 hover:text-emerald-700`}
+                  className={`${iconButton} hover:bg-emerald-50 hover:text-emerald-700 btn-success`}
                 >
                   <Power className="size-4" />
                 </button>
@@ -265,10 +259,10 @@ function TreeNode({
             )}
 
             <div className="flex gap-2">
-              <button type="submit" disabled={ctx.pending} className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60`}>
+              <button type="submit" disabled={ctx.pending} className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60 btn-primary`}>
                 {ctx.pending ? "Menyimpan…" : "Simpan"}
               </button>
-              <button type="button" onClick={ctx.cancelEdit} className={secondaryButton}>Batal</button>
+              <button type="button" onClick={ctx.cancelEdit} className={`${secondaryButton} btn-neutral btn-neutral`}>Batal</button>
             </div>
           </div>
 
@@ -477,15 +471,13 @@ export function OrganizationView({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summary.map((item) => (
-          <Card key={item.label} className="border-[#DBEAFE] border-t-2 border-t-blue-500 shadow-sm transition hover:shadow-md">
-            <CardContent className="flex items-center justify-between p-5">
-              <div>
-                <p className="text-sm text-muted-foreground">{item.label}</p>
-                <p className="mt-2 text-2xl font-bold">{item.value}</p>
-              </div>
-              <div className={`rounded-xl p-3 ${item.bg}`}>
-                <item.icon className={`size-5 ${item.color}`} />
-              </div>
+          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+              <p className="text-sm font-medium">{item.label}</p>
+              <item.icon className="size-4 shrink-0" />
+            </CardHeader>
+            <CardContent className="px-5 pt-4 pb-1">
+              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
             </CardContent>
           </Card>
         ))}
@@ -493,8 +485,8 @@ export function OrganizationView({
 
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Hierarki</CardTitle>
             <p className="text-xs text-muted-foreground">
               Angka di samping nama adalah jumlah pengguna aktif. Grup → Unit → Departemen → Divisi.
@@ -507,10 +499,10 @@ export function OrganizationView({
           </CardContent>
         </Card>
 
-        <Card className="h-fit border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="h-fit border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Master Jabatan</CardTitle>
-            <p className="text-xs text-muted-foreground">Jabatan berbeda dari role aplikasi.</p>
+            <p className="text-xs text-muted-foreground">Jabatan berbeda dari peran aplikasi.</p>
           </CardHeader>
           <CardContent className="space-y-4 p-5">
             <ul className="divide-y divide-slate-100">
@@ -525,7 +517,7 @@ export function OrganizationView({
                       disabled={position.used > 0 || pending}
                       aria-label={`Hapus jabatan ${position.name}`}
                       title={position.used > 0 ? "Masih dipakai penugasan pengguna" : "Hapus"}
-                      className={`${iconButton} hover:bg-red-50 hover:text-red-600`}
+                      className={`${iconButton} hover:bg-red-50 hover:text-red-600 btn-danger`}
                     >
                       <Trash2 className="size-4" />
                     </button>
@@ -548,7 +540,7 @@ export function OrganizationView({
                   aria-describedby={positionError ? "position-error" : undefined}
                   maxLength={40}
                 />
-                <button type="submit" disabled={pending} className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60`}>
+                <button type="submit" disabled={pending} className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-60 btn-create`}>
                   Tambah
                 </button>
               </div>

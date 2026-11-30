@@ -52,7 +52,7 @@ export default function DashboardError({
         <button
           type="button"
           onClick={retry}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-primary"
         >
           <RotateCcw className="size-4" />
           Coba lagi
@@ -60,7 +60,7 @@ export default function DashboardError({
 
         <Link
           href="/dashboard"
-          className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          className="inline-flex h-10 items-center justify-center rounded-lg border px-5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-neutral"
         >
           Ke Dashboard
         </Link>

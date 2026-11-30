@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { Ban, CheckCircle2, Pencil } from "lucide-react";
 
 import { meetingLock, type Meeting } from "@/lib/meetings";
@@ -16,10 +16,13 @@ export function MeetingActions({
   meeting,
   canManage,
   openActionItems,
+  onCancel,
 }: {
   meeting: Meeting;
   canManage: boolean;
-  /** Jumlah action item terkait yang belum selesai, untuk peringatan saat membatalkan. */
+  /** Mode Demo: batalkan lewat perintah bisnis (alasan divalidasi ulang, audit dan notifikasi dicatat). */
+  onCancel?: (reason: string) => { ok: true } | { ok: false; message: string };
+  /** Jumlah tindak lanjut terkait yang belum selesai, untuk peringatan saat membatalkan. */
   openActionItems: number;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -50,6 +53,19 @@ export function MeetingActions({
       return;
     }
 
+    if (onCancel) {
+      const outcome = onCancel(reason);
+
+      if (!outcome.ok) {
+        setError(outcome.message);
+        return;
+      }
+
+      // Data demo berubah; tampilan detail dirender ulang dari data yang sama (status Dibatalkan).
+      setOpen(false);
+      return;
+    }
+
     // TODO: Server Action — set status Dibatalkan, simpan alasan, catat ke audit_logs,
     // kirim notifikasi ke seluruh peserta, dan tolak bila rapat sudah tidak Dijadwalkan.
     setCancelled(true);
@@ -61,7 +77,7 @@ export function MeetingActions({
       <div className="flex flex-wrap gap-2">
         <Link
           href={`/meetings/${meeting.id}/edit`}
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-edit"
         >
           <Pencil className="size-4" />
           Ubah rapat
@@ -71,7 +87,7 @@ export function MeetingActions({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-danger"
           >
             <Ban className="size-4" />
             Batalkan rapat
@@ -85,7 +101,7 @@ export function MeetingActions({
           <ul className="list-disc space-y-0.5 pl-5 text-xs text-red-700">
             <li>{meeting.participants.length} peserta akan menerima pemberitahuan pembatalan.</li>
             {openActionItems > 0 && (
-              <li>{openActionItems} action item terkait belum selesai dan tetap ada; tinjau kelanjutannya.</li>
+              <li>{openActionItems} tindak lanjut terkait belum selesai dan tetap ada; tinjau kelanjutannya.</li>
             )}
             <li>Rapat dibatalkan tidak dihapus: tetap tercatat di arsip dan audit log.</li>
           </ul>
@@ -113,7 +129,7 @@ export function MeetingActions({
             <button
               type="button"
               onClick={confirmCancel}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-danger"
             >
               <CheckCircle2 className="size-4" />
               Ya, batalkan rapat
@@ -124,7 +140,7 @@ export function MeetingActions({
                 setOpen(false);
                 setError("");
               }}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex h-9 items-center justify-center rounded-lg border px-4 text-sm font-medium transition btn-neutral"
             >
               Tidak jadi
             </button>

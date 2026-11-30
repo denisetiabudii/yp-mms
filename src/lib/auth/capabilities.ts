@@ -1,0 +1,23 @@
+import type { AppRole } from "@/lib/auth/roles";
+
+/**
+ * Kemampuan UI per role: satu sumber untuk menampilkan/menyembunyikan tombol dan menu.
+ *
+ * Hanya KENYAMANAN TAMPILAN. Penegakan sebenarnya tetap di server (RoleGate, Server Action) dan RLS database.
+ * Nilai mengikuti aturan terdokumentasi: PRD bagian 5 ("mengelola rapat") dan src/domain/policy.ts.
+ * Prinsip "terdokumentasi atau ditolak": role yang tidak tercantum tidak melihat kemampuan ini.
+ */
+
+/** PRD bagian 5: pembuat/pengelola rapat pada cakupannya. CEO dan Super Admin tidak termasuk. */
+export const MEETING_MANAGER_ROLES: readonly AppRole[] = ["direktur_unit", "manager", "kepala_divisi"];
+
+/** Administrasi pengguna dan organisasi. */
+export const ADMIN_ROLES: readonly AppRole[] = ["super_admin"];
+
+export function canCreateMeeting(role: AppRole | null | undefined) {
+  return !!role && MEETING_MANAGER_ROLES.includes(role);
+}
+
+export function canAdminister(role: AppRole | null | undefined) {
+  return !!role && ADMIN_ROLES.includes(role);
+}

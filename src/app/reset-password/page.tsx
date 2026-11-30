@@ -91,7 +91,7 @@ export default function ResetPasswordPage() {
           <Button
             type="submit"
             disabled={pending}
-            className="h-11 w-full gap-2 bg-blue-600 font-semibold text-white hover:bg-blue-700"
+            className="h-11 w-full gap-2 btn-primary"
           >
             {pending ? (
               <>

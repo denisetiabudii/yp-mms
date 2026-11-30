@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Search, UserRound, LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Search, UserRound, LogOut, X } from "lucide-react";
 
+import { useAppHref, useAppPathname } from "@/components/app-path";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
+import { SearchSuggestionList, useDebouncedValue } from "@/components/layout/search-suggestions";
+import type { SearchSuggestion } from "@/domain/global-search";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { signOutAction } from "@/lib/auth/actions";
@@ -24,6 +28,21 @@ type AppHeaderProps = {
   user?: { name: string; role: string };
   /** Jumlah notifikasi belum dibaca (undangan rapat, tindak lanjut, dsb). */
   unreadCount?: number;
+  /**
+   * Mode Demo: keluar dari akun demo (lokal). Bila diisi, tombol Keluar TIDAK memanggil Server Action
+   * Supabase. Produksi tidak mengisinya sehingga perilakunya tidak berubah.
+   */
+  onSignOut?: () => void;
+  /**
+   * Mode Demo: penyedia saran pencarian global. Harus sudah menerapkan otorisasi (peran dan cakupan) sebelum mengembalikan hasil.
+   * Produksi tidak mengisinya: perilaku lama (cari notulen lewat server) tidak berubah.
+   */
+  searchSuggest?: (query: string) => SearchSuggestion[];
+  /**
+   * Mode Demo: akun tanpa alur kerja (Super Admin tanpa keterlibatan). Logo menuju halaman awal administrasi, dan pencarian
+   * berfokus pada pengguna (bukan notulen). Produksi tidak mengisinya: perilaku lama tidak berubah.
+   */
+  workflowHidden?: boolean;
 };
 
 function getInitials(name: string) {
@@ -38,9 +57,15 @@ function getInitials(name: string) {
 export function AppHeader({
   user = { name: "Administrator", role: "Super Admin" },
   unreadCount = 0,
+  onSignOut,
+  searchSuggest,
+  workflowHidden = false,
 }: AppHeaderProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useAppPathname();
+  const href = useAppHref();
+  const searchRoute = workflowHidden ? "/users" : SEARCH_ROUTE;
+  const searchLabel = workflowHidden ? "Cari pengguna" : "Cari notulen rapat";
   const { isMobile } = useSidebar();
 
   // Simpan halaman tempat dropdown dibuka. Dropdown dianggap terbuka hanya
@@ -57,6 +82,34 @@ export function AppHeader({
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const searchBoxRef = useRef<HTMLFormElement>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const debounced = useDebouncedValue(query, 150);
+  // Saran pencarian global (Mode Demo): sudah disaring menurut peran dan cakupan oleh penyedia. Tanpa penyedia (produksi) perilaku lama dipakai.
+  const suggestions = useMemo(() => (searchSuggest ? searchSuggest(debounced) : []), [searchSuggest, debounced]);
+  const listId = "global-search-list";
+
+  function openSuggestion(index: number) {
+    const item = suggestions[index];
+
+    if (!item) return;
+
+    setSuggestOpen(false);
+    setActive(-1);
+    searchRef.current?.blur();
+    router.push(href(item.href));
+  }
+
+  useEffect(() => {
+    function outside(event: MouseEvent) {
+      if (!searchBoxRef.current?.contains(event.target as Node)) setSuggestOpen(false);
+    }
+
+    document.addEventListener("mousedown", outside);
+
+    return () => document.removeEventListener("mousedown", outside);
+  }, []);
 
   const initials = getInitials(user.name);
 
@@ -99,7 +152,7 @@ export function AppHeader({
           searchRef.current?.focus();
           searchRef.current?.select();
         } else {
-          router.push(SEARCH_ROUTE);
+          router.push(href(SEARCH_ROUTE));
         }
       }
     }
@@ -107,26 +160,31 @@ export function AppHeader({
     document.addEventListener("keydown", handleShortcut);
 
     return () => document.removeEventListener("keydown", handleShortcut);
-  }, [router]);
+  }, [router, href]);
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmed = query.trim();
 
+    if (searchSuggest && trimmed && suggestions.length > 0) {
+      openSuggestion(active >= 0 ? active : 0);
+      return;
+    }
+
     if (!trimmed) {
       searchRef.current?.focus();
       return;
     }
 
-    router.push(`${SEARCH_ROUTE}?q=${encodeURIComponent(trimmed)}`);
+    router.push(href(`${searchRoute}?q=${encodeURIComponent(trimmed)}`));
     searchRef.current?.blur();
   }
 
   return (
     <>
       {/* HEADER UTAMA */}
-      <header className="fixed inset-x-0 top-0 z-[60] flex h-16 w-full items-center justify-between bg-white/95 px-3 shadow-sm shadow-blue-900/5 backdrop-blur-md sm:px-4">
+      <header className="fixed inset-x-0 top-0 z-[60] flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-3 shadow-sm shadow-blue-900/5 sm:px-4">
         {/* Garis aksen bawah, senada dengan gradien halaman login */}
         <div
           aria-hidden="true"
@@ -142,8 +200,8 @@ export function AppHeader({
 
           {/* BRAND: logo + identitas aplikasi, mengarah ke dashboard */}
           <Link
-            href="/dashboard"
-            aria-label="Ke halaman dashboard YP-MMS"
+            href={href(workflowHidden ? "/organization" : "/dashboard")}
+            aria-label="Ke halaman dasbor YP-MMS"
             className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3"
           >
             <BrandLogo className="h-9 sm:h-10" />
@@ -169,9 +227,10 @@ export function AppHeader({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {/* SEARCH - DESKTOP */}
           <form
+            ref={searchBoxRef}
             role="search"
             onSubmit={handleSearch}
-            className="hidden h-9 w-72 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[#64748B] transition-all hover:border-[#BFDBFE] focus-within:border-[#0865ed] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#0865ed]/20 lg:flex"
+            className="relative hidden h-9 w-72 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-slate-600 shadow-sm transition-all hover:border-blue-400 focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/25 lg:flex"
           >
             <Search className="h-4 w-4 shrink-0" />
 
@@ -179,27 +238,57 @@ export function AppHeader({
               ref={searchRef}
               type="text"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") event.currentTarget.blur();
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setSuggestOpen(true);
+                setActive(-1);
               }}
-              placeholder="Cari notulen rapat..."
-              aria-label="Cari notulen rapat"
+              onFocus={() => setSuggestOpen(true)}
+              role={searchSuggest ? "combobox" : undefined}
+              aria-expanded={searchSuggest ? suggestOpen && debounced.trim().length >= 2 : undefined}
+              aria-controls={searchSuggest ? listId : undefined}
+              aria-activedescendant={searchSuggest && active >= 0 ? `${listId}-${active}` : undefined}
+              aria-autocomplete={searchSuggest ? "list" : undefined}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  if (suggestOpen && suggestions.length > 0) setSuggestOpen(false);
+                  else event.currentTarget.blur();
+                } else if (event.key === "ArrowDown" && suggestions.length > 0) {
+                  event.preventDefault();
+                  setSuggestOpen(true);
+                  setActive((i) => (i + 1) % suggestions.length);
+                } else if (event.key === "ArrowUp" && suggestions.length > 0) {
+                  event.preventDefault();
+                  setActive((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+                }
+              }}
+              placeholder={`${searchLabel}...`}
+              aria-label={searchLabel}
               enterKeyHint="search"
               maxLength={100}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-sm text-[#101b3a] outline-none placeholder:text-[#94A3B8]"
+              className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
             />
 
-            <kbd className="shrink-0 rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[10px]">
+            {query && (
+              <button type="button" aria-label="Hapus pencarian" title="Hapus pencarian" onClick={() => { setQuery(""); setActive(-1); searchRef.current?.focus(); }} className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600">
+                <X className="size-3.5" />
+              </button>
+            )}
+
+            <kbd className="shrink-0 rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
               Ctrl K
             </kbd>
+
+            {searchSuggest && suggestOpen && debounced.trim().length >= 2 && (
+              <SearchSuggestionList id={listId} query={debounced} items={suggestions} active={active} onHover={setActive} onPick={openSuggestion} />
+            )}
           </form>
 
           {/* SEARCH - MOBILE & TABLET */}
           <Link
-            href={SEARCH_ROUTE}
-            aria-label="Cari notulen rapat"
+            href={href(searchRoute)}
+            aria-label={searchLabel}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:h-10 sm:w-10 lg:hidden"
           >
             <Search className="h-5 w-5" />
@@ -207,7 +296,7 @@ export function AppHeader({
 
           {/* NOTIFICATION */}
           <Link
-            href="/notifications"
+            href={href("/notifications")}
             aria-label={
               unreadCount > 0
                 ? `Notifikasi, ${unreadCount} belum dibaca`
@@ -274,9 +363,9 @@ export function AppHeader({
               aria-expanded={isProfileOpen}
               aria-controls="profile-menu"
               onClick={toggleProfile}
-              className={`flex items-center gap-2 rounded-xl border px-1.5 py-1.5 transition-all hover:border-[#DBEAFE] hover:bg-[#EFF6FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:px-2 ${
+              className={`flex items-center gap-2 rounded-xl border px-1.5 py-1.5 transition-all hover:border-card-edge hover:bg-[#EFF6FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:px-2 ${
                 isProfileOpen
-                  ? "border-[#DBEAFE] bg-[#EFF6FF]"
+                  ? "border-card-edge bg-[#EFF6FF]"
                   : "border-transparent"
               }`}
             >
@@ -309,7 +398,7 @@ export function AppHeader({
             {isProfileOpen && (
               <div
                 id="profile-menu"
-                className="absolute right-0 top-full z-[70] mt-2 w-60 overflow-hidden rounded-2xl border border-[#DBEAFE] bg-white p-1.5 shadow-[0_16px_40px_rgba(37,99,235,0.15)]"
+                className="absolute right-0 top-full z-[70] mt-2 w-60 overflow-hidden rounded-2xl border border-card-edge bg-white p-1.5 shadow-[0_16px_40px_rgba(37,99,235,0.15)]"
               >
                 {/* PROFILE INFO */}
                 <div className="mb-1 flex items-center gap-3 rounded-xl bg-[#F4F8FF] px-3 py-3">
@@ -328,7 +417,7 @@ export function AppHeader({
 
                 {/* ACCOUNT */}
                 <Link
-                  href="/account"
+                  href={href("/account")}
                   aria-current={isAccountActive ? "page" : undefined}
                   onClick={closeProfile}
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed] focus:outline-none focus-visible:bg-[#EFF6FF] ${
@@ -343,8 +432,22 @@ export function AppHeader({
 
                 <Separator className="my-1 bg-[#E2E8F0]" />
 
+                <ThemeSwitcher />
+
+                <Separator className="my-1 bg-[#E2E8F0]" />
+
                 {/* LOGOUT: Server Action menghapus sesi Supabase lalu mengarahkan ke login */}
-                <form action={signOutAction}>
+                <form
+                  action={onSignOut ? undefined : signOutAction}
+                  onSubmit={
+                    onSignOut
+                      ? (event) => {
+                          event.preventDefault();
+                          onSignOut();
+                        }
+                      : undefined
+                  }
+                >
                   <button
                     type="submit"
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus-visible:bg-red-50"
@@ -362,7 +465,7 @@ export function AppHeader({
       {/* MOBILE SIDEBAR TOGGLE AREA */}
       {isMobile && (
         <div className="fixed left-0 top-16 z-[100] flex h-10 items-start">
-          <div className="flex size-10 items-center justify-center rounded-br-lg border-b border-r border-[#DBEAFE] bg-white shadow-sm">
+          <div className="flex size-10 items-center justify-center rounded-br-lg border-b border-r border-card-edge bg-white shadow-sm">
             <SidebarTrigger className="!size-9 rounded-md text-[#1E3A8A] hover:bg-[#EFF6FF] hover:text-[#0865ed]" />
           </div>
         </div>

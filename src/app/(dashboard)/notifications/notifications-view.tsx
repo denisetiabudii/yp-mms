@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Bell,
@@ -15,11 +15,14 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { prefixPath, useBasePath } from "@/components/app-path";
+import { useToast } from "@/components/feedback/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { CURRENT_USER, todayJakarta } from "@/lib/actions";
 import { diffDays } from "@/lib/dates";
 import { PEOPLE } from "@/lib/meetings";
+import { prototypeResolver, type TargetResolver } from "@/lib/notification-target";
 import { formatDateTime } from "@/lib/minutes";
 import {
   KIND_CATEGORY,
@@ -29,6 +32,8 @@ import {
   type NotificationCategory,
   type NotificationKind,
 } from "@/lib/notifications";
+
+import { NotificationDetail } from "./notification-detail";
 
 const selectClass =
   "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
@@ -47,23 +52,49 @@ const icons: Record<NotificationKind, { icon: React.ComponentType<{ className?: 
   "tugas-selesai": { icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
 };
 
+/**
+ * Pemilih "simulasi pengguna" membaca notifikasi orang lain: hanya untuk pengembangan lokal
+ * (NODE_ENV dipasang saat build). Di produksi ia tidak dirender dan tidak berlaku.
+ */
+const SIMULATION_ENABLED = process.env.NODE_ENV !== "production";
+
 const TABS = ["Semua", "Belum dibaca", "Rapat", "Notulen", "Tugas"] as const;
 type Tab = (typeof TABS)[number];
 
-export function NotificationsView({ loginName }: { loginName: string }) {
+/**
+ * Mode Demo: notifikasi milik pengguna demo (peristiwa tersimpan + item turunan) beserta status bacanya, yang
+ * disimpan di data demo. Tanpa ini, layar memakai data prototipe lama (perilaku produksi tidak berubah).
+ */
+export type NotificationsDemoSource = {
+  items: Notification[];
+  readIds: string[];
+  /** `all` = "Tandai semua dibaca" (pesan umpan balik khusus). Membuka rincian TIDAK memanggil ini. */
+  onSetRead: (ids: string[], read: boolean, options?: { all?: boolean }) => void;
+  /** Periksa tujuan terhadap data dan hak akses terkini (dipakai saat rincian dibuka dan sebelum berpindah halaman). */
+  resolveTarget?: TargetResolver;
+};
+
+export function NotificationsView({ loginName, demo }: { loginName: string; demo?: NotificationsDemoSource }) {
   const today = todayJakarta();
+  const router = useRouter();
+  const basePath = useBasePath();
+  const toast = useToast();
+  const resolveTarget = demo?.resolveTarget ?? prototypeResolver;
 
   /*
-    SIMULASI PENGGUNA: akun login Anda (mis. Administrator) tidak ada di data
+    SIMULASI PENGGUNA: akun masuk Anda (mis. Administrator) tidak ada di data
     contoh, jadi pilih salah satu pengguna contoh untuk melihat notifikasinya.
-    Di produksi, notifikasi diambil untuk pengguna yang sedang login saja.
+    Di produksi, notifikasi diambil untuk pengguna yang sedang masuk saja.
   */
   const options = Array.from(new Set([loginName, ...PEOPLE.map((p) => p.name)]));
-  const [user, setUser] = React.useState(
-    () => (buildNotifications(loginName, todayJakarta()).length > 0 ? loginName : CURRENT_USER),
+  const [simulatedUser, setUser] = React.useState(
+    () => (demo ? loginName : buildNotifications(loginName, todayJakarta()).length > 0 ? loginName : CURRENT_USER),
   );
+  // Gagal-tertutup: di build produksi selalu hanya notifikasi milik akun yang login.
+  const user = SIMULATION_ENABLED && !demo ? simulatedUser : loginName;
 
-  const list = React.useMemo(() => buildNotifications(user, today), [user, today]);
+  const computed = React.useMemo(() => (demo ? [] : buildNotifications(user, today)), [demo, user, today]);
+  const list = demo ? demo.items : computed;
 
   // Status baca disimpan di memori per pengguna simulasi. Contoh awal: yang lebih dari 3 hari dianggap sudah dibaca.
   const [read, setRead] = React.useState<Record<string, string[]>>({});
@@ -71,18 +102,45 @@ export function NotificationsView({ loginName }: { loginName: string }) {
     () => list.filter((n) => diffDays(dateOf(n.at), today) > 3).map((n) => n.id),
     [list, today],
   );
-  const readIds = read[user] ?? initialRead;
+  const readIds = demo ? demo.readIds : (read[user] ?? initialRead);
   const isRead = (id: string) => readIds.includes(id);
 
   const [tab, setTab] = React.useState<Tab>("Semua");
+  // Rincian yang sedang dibuka (hanya id; datanya selalu diambil dari daftar terkini). Tab/saringan tidak berubah saat membuka/menutup.
+  const [openId, setOpenId] = React.useState<string | null>(null);
+  const closeDetail = React.useCallback(() => setOpenId(null), []);
 
-  function setReadIds(ids: string[]) {
+  function setReadIds(ids: string[], options?: { all?: boolean }) {
+    if (demo) {
+      const before = new Set(demo.readIds);
+      const after = new Set(ids);
+
+      demo.onSetRead(ids.filter((id) => !before.has(id)), true, options);
+      demo.onSetRead(demo.readIds.filter((id) => !after.has(id)), false, options);
+      return;
+    }
+
     setRead((current) => ({ ...current, [user]: ids }));
   }
 
-  const markRead = (id: string) => !isRead(id) && setReadIds([...readIds, id]);
   const toggle = (id: string) => setReadIds(isRead(id) ? readIds.filter((x) => x !== id) : [...readIds, id]);
-  const markAll = () => setReadIds(list.map((n) => n.id));
+  const markAll = () => setReadIds(list.map((n) => n.id), { all: true });
+
+  const opened = openId ? (list.find((n) => n.id === openId) ?? null) : null;
+
+  // Berpindah halaman HANYA setelah pengguna menekan "Lakukan Tindakan", dan akses diperiksa ulang saat itu.
+  function perform(n: Notification) {
+    const target = resolveTarget(n.href);
+
+    if (!target.ok) {
+      toast.error(target.reason === "missing" ? "Data terkait sudah tidak tersedia, sehingga tindakan tidak dapat dilakukan." : target.message);
+
+      return;
+    }
+
+    setOpenId(null);
+    router.push(prefixPath(basePath, target.href));
+  }
 
   const unread = list.filter((n) => !isRead(n.id));
   const filtered = list.filter(
@@ -112,24 +170,26 @@ export function NotificationsView({ loginName }: { loginName: string }) {
           type="button"
           onClick={markAll}
           disabled={unread.length === 0}
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 btn-neutral"
         >
           <CheckCheck className="size-4" />
           Tandai semua dibaca
         </button>
       </div>
 
+      {SIMULATION_ENABLED && !demo && (
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-2.5 text-sm">
         <label htmlFor="sim-user" className="font-medium text-amber-800">Simulasi pengguna:</label>
         <select id="sim-user" value={user} onChange={(e) => setUser(e.target.value)} className={selectClass}>
           {options.map((name) => (
-            <option key={name} value={name}>{name === loginName ? `${name} (akun login)` : name}</option>
+            <option key={name} value={name}>{name === loginName ? `${name} (akun masuk)` : name}</option>
           ))}
         </select>
-        <span className="text-xs text-amber-700">Hanya untuk uji; di produksi hanya notifikasi milik pengguna yang login.</span>
+        <span className="text-xs text-amber-700">Hanya untuk pengembangan; di produksi hanya notifikasi milik pengguna yang masuk.</span>
       </div>
+      )}
 
-      <div role="tablist" aria-label="Filter notifikasi" className="flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label="Saring notifikasi" className="flex flex-wrap gap-1.5">
         {TABS.map((t) => (
           <button
             key={t}
@@ -147,11 +207,11 @@ export function NotificationsView({ loginName }: { loginName: string }) {
       </div>
 
       {groups.length === 0 ? (
-        <Card className="border-[#DBEAFE] shadow-sm">
+        <Card className="border-card-edge shadow-sm">
           <CardContent className="py-14 text-center">
             <Bell className="mx-auto size-10 text-slate-300" />
             <p className="mt-3 text-sm text-muted-foreground">
-              {list.length === 0 ? "Belum ada notifikasi untuk pengguna ini." : "Tidak ada notifikasi pada filter ini."}
+              {list.length === 0 ? "Belum ada notifikasi untuk pengguna ini." : "Tidak ada notifikasi pada saringan ini."}
             </p>
           </CardContent>
         </Card>
@@ -160,7 +220,7 @@ export function NotificationsView({ loginName }: { loginName: string }) {
           <section key={group.label} aria-label={group.label} className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">{group.label}</h2>
 
-            <Card className="overflow-hidden border-[#DBEAFE] shadow-sm">
+            <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
               <ul className="divide-y divide-slate-100">
                 {group.items.map((n) => {
                   const style = icons[n.kind];
@@ -172,14 +232,14 @@ export function NotificationsView({ loginName }: { loginName: string }) {
                         <style.icon className={`size-4 ${style.color}`} />
                       </div>
 
-                      <Link href={n.href} onClick={() => markRead(n.id)} className="min-w-0 flex-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+                      <button type="button" onClick={() => setOpenId(n.id)} aria-haspopup="dialog" className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className={`text-sm ${unreadItem ? "font-semibold text-slate-900" : "font-medium text-slate-700"}`}>{n.title}</p>
                           {n.urgent && <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">Penting</Badge>}
                         </div>
                         <p className="mt-0.5 text-xs leading-5 text-slate-500">{n.body}</p>
                         <p className="mt-1 text-[11px] text-slate-400">{n.category} · {formatDateTime(n.at)}</p>
-                      </Link>
+                      </button>
 
                       <button
                         type="button"
@@ -204,6 +264,17 @@ export function NotificationsView({ loginName }: { loginName: string }) {
         (PRD: keputusan terbuka nomor 8). Status baca belum tersimpan permanen dan angka di ikon lonceng header
         masih contoh sampai tabel notifikasi tersedia di database.
       </p>
+
+      {opened && (
+        <NotificationDetail
+          notification={opened}
+          read={isRead(opened.id)}
+          target={resolveTarget(opened.href)}
+          onClose={closeDetail}
+          onToggleRead={() => toggle(opened.id)}
+          onAct={() => perform(opened)}
+        />
+      )}
     </div>
   );
 }

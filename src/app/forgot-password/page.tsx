@@ -377,7 +377,7 @@ export default function ForgotPasswordPage() {
               <Button
                 type="submit"
                 disabled={pending || coolingDown}
-                className="h-12 w-full gap-2 rounded-xl bg-gradient-to-r from-[#075bea] to-[#0878f5] text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:shadow-blue-600/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
+                className="h-12 w-full gap-2 rounded-xl btn-primary"
               >
                 {pending ? (
                   <>

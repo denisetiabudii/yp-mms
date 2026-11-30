@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { MinuteEditor } from "@/components/minutes/minute-editor";
-import { getMeeting } from "@/lib/meetings";
+import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { createBlankMinute, getMinute } from "@/lib/minutes";
 
 type Props = {
@@ -11,12 +11,15 @@ type Props = {
 
 export default async function MinuteDetailPage({ params }: Props) {
   const { id } = await params;
-  const meeting = getMeeting(id);
+  const queries = await getMeetingQueries();
+  const detail = await queries.getById(id);
 
-  // TODO (backend): juga notFound() bila pengguna tidak berhak mengakses
-  // rapat/notulen ini (RLS, klasifikasi Rahasia, dan cegah IDOR).
-  if (!meeting) notFound();
+  // Netral: tidak membedakan "tidak ada" dari "tidak boleh dilihat" (cegah IDOR). Penyaringan
+  // dilakukan sumber data (dummy sekarang); setelah notulen dibaca dari database, RLS pada rapat
+  // induknya yang menentukan.
+  if (!detail) notFound();
 
+  const { meeting } = detail;
   const minute = getMinute(id) ?? createBlankMinute(meeting);
 
   return <MinuteEditor meeting={meeting} initialMinute={minute} />;

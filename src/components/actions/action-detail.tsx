@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/app-link";
+import { useToast } from "@/components/feedback/toast-provider";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -27,8 +28,11 @@ import {
   type ActionStatus,
   type ActionUpdate,
 } from "@/lib/actions";
-import { PEOPLE, formatDate, getMeeting } from "@/lib/meetings";
+import { useMeetingLookup, usePeople } from "@/components/auth/data-source";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { formatDate } from "@/lib/meetings";
 import { formatDateTime } from "@/lib/minutes";
+import { unsavedNotice } from "@/lib/prototype";
 
 const textareaClass =
   "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400";
@@ -43,9 +47,30 @@ const btnDanger = `${btn} bg-red-600 text-white hover:bg-red-700`;
 
 type Role = "pic" | "verifikator";
 
-export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
+type DemoOutcome = { ok: true } | { ok: false; message: string };
+
+/**
+ * Mode Demo: hak dan penyimpan berasal dari domain (identitas demo + kebijakan), bukan tombol simulasi peran.
+ * Nama (PIC baru) hanya tampilan; penyimpan memetakannya ke ID.
+ */
+export type ActionDemoBinding = {
+  isPic: boolean;
+  canUpdate: boolean;
+  canVerify: boolean;
+  canManage: boolean;
+  onUpdate: (input: { status: ActionStatus; progress: number; note: string; obstacle: string; evidence: string }) => DemoOutcome;
+  onVerify: (decision: "ok" | "rework", note: string) => DemoOutcome;
+  onReassign: (change: { deadline?: string; picName?: string }, reason: string) => DemoOutcome;
+  onCancel: (reason: string) => DemoOutcome;
+};
+
+export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; demo?: ActionDemoBinding }) {
+  const toast = useToast();
+  const [confirmCancel, setConfirmCancel] = React.useState(false);
+  const PEOPLE = usePeople();
+  const getMeeting = useMeetingLookup();
   /*
-    SIMULASI PERAN: ganti dengan peran dari sesi login dan tegakkan juga
+    SIMULASI PERAN: ganti dengan peran dari sesi masuk dan tegakkan juga
     di server (Server Action + RLS). PIC hanya boleh memperbarui tugasnya;
     verifikator/pimpinan yang memverifikasi, mengubah penugasan, atau membatalkan.
   */
@@ -77,9 +102,10 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
   const overdue = isOverdue(item, today);
   const actor = role === "pic" ? item.pic : item.verifier;
 
-  const canUpdate = role === "pic" && (item.status === "Belum dimulai" || item.status === "Berjalan");
-  const canVerify = role === "verifikator" && item.status === "Menunggu verifikasi";
-  const canManage = role === "verifikator" && isOpen(item.status);
+  const asPic = demo ? demo.isPic : role === "pic";
+  const canUpdate = (demo ? demo.canUpdate : role === "pic") && (item.status === "Belum dimulai" || item.status === "Berjalan");
+  const canVerify = (demo ? demo.canVerify : role === "verifikator") && item.status === "Menunggu verifikasi";
+  const canManage = (demo ? demo.canManage : role === "verifikator") && isOpen(item.status);
 
   function apply(
     patch: Partial<ActionItem>,
@@ -131,6 +157,21 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
 
     const done = nextStatus === "Menunggu verifikasi";
 
+    if (demo) {
+      const outcome = demo.onUpdate({ status: nextStatus, progress: value, note, obstacle, evidence });
+
+      if (!outcome.ok) {
+        toast.error(outcome.message);
+        return;
+      }
+
+      setNote("");
+      setObstacle("");
+      setEvidence("");
+      toast.success(done ? `Diajukan ke ${item.verifier} untuk verifikasi.` : "Progres diperbarui.");
+      return;
+    }
+
     apply(
       { status: nextStatus, progress: done ? 100 : value },
       {
@@ -144,7 +185,7 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
     setNote("");
     setObstacle("");
     setEvidence("");
-    setNotice(done ? `Diajukan ke ${item.verifier} untuk verifikasi.` : "Progres tersimpan.");
+    setNotice(unsavedNotice(done ? `Diajukan ke ${item.verifier} untuk verifikasi.` : "Progres diperbarui."));
     // TODO: server — simpan ke action_item_updates + audit_logs, notifikasi verifikator.
   }
 
@@ -156,18 +197,32 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
 
     setVerifyError("");
 
+    if (demo) {
+      const outcome = demo.onVerify(decision, verifyNote);
+
+      if (!outcome.ok) {
+        setVerifyError(outcome.message);
+        toast.error(outcome.message);
+        return;
+      }
+
+      setVerifyNote("");
+      toast.success(decision === "ok" ? "Tindak lanjut diverifikasi dan ditandai selesai." : "Dikembalikan ke PIC untuk diperbaiki.");
+      return;
+    }
+
     if (decision === "ok") {
       apply(
         { status: "Selesai", progress: 100, completedAt: today },
         { action: "Diverifikasi selesai", note: verifyNote.trim() || undefined },
       );
-      setNotice("Action item diverifikasi dan ditandai selesai.");
+      setNotice(unsavedNotice("Tindak lanjut diverifikasi dan ditandai selesai."));
     } else {
       apply(
         { status: "Berjalan", progress: Math.min(item.progress, 90), completedAt: undefined },
         { action: "Perbaikan diminta", note: verifyNote.trim() },
       );
-      setNotice("Dikembalikan ke PIC untuk diperbaiki.");
+      setNotice(unsavedNotice("Dikembalikan ke PIC untuk diperbaiki."));
     }
 
     setVerifyNote("");
@@ -178,7 +233,7 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
     const picChanged = !!newPic && newPic !== item.pic;
 
     if (!deadlineChanged && !picChanged) {
-      setReasonError("Pilih deadline atau PIC baru yang berbeda dari saat ini.");
+      setReasonError("Pilih batas waktu atau PIC baru yang berbeda dari saat ini.");
       return;
     }
     if (!reason.trim()) {
@@ -187,8 +242,25 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
       return;
     }
 
+    if (demo) {
+      const outcome = demo.onReassign({ deadline: deadlineChanged ? newDeadline : undefined, picName: picChanged ? newPic : undefined }, reason);
+
+      if (!outcome.ok) {
+        setReasonError(outcome.message);
+        toast.error(outcome.message);
+        return;
+      }
+
+      setNewDeadline("");
+      setNewPic("");
+      setReason("");
+      setReasonError("");
+      toast.success("Penugasan diubah dan dicatat di riwayat.");
+      return;
+    }
+
     const parts: string[] = [];
-    if (deadlineChanged) parts.push(`Deadline ${formatDate(item.deadline)} → ${formatDate(newDeadline)}`);
+    if (deadlineChanged) parts.push(`Batas Waktu ${formatDate(item.deadline)} → ${formatDate(newDeadline)}`);
     if (picChanged) parts.push(`PIC ${item.pic} → ${newPic}`);
 
     apply(
@@ -200,7 +272,25 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
     setNewPic("");
     setReason("");
     setReasonError("");
-    setNotice("Penugasan diubah dan dicatat di riwayat.");
+    setNotice(unsavedNotice("Penugasan diubah dan dicatat di riwayat."));
+  }
+
+  function runDemoCancel() {
+    if (!demo) return;
+
+    setConfirmCancel(false); // tutup dulu: konfirmasi ganda tidak menjalankan pembatalan dua kali
+
+    const outcome = demo.onCancel(reason);
+
+    if (!outcome.ok) {
+      setReasonError(outcome.message);
+      toast.error(outcome.message);
+      return;
+    }
+
+    setReason("");
+    setReasonError("");
+    toast.success("Tindak Lanjut berhasil dibatalkan.");
   }
 
   function cancelAction() {
@@ -209,10 +299,16 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
       return;
     }
 
+    if (demo) {
+      // Mode Demo: pembatalan meminta konfirmasi; tidak ada yang berubah sebelum dikonfirmasi.
+      setConfirmCancel(true);
+      return;
+    }
+
     apply({ status: "Dibatalkan" }, { action: "Dibatalkan", note: reason.trim() });
     setReason("");
     setReasonError("");
-    setNotice("Action item dibatalkan.");
+    setNotice(unsavedNotice("Tindak lanjut dibatalkan."));
   }
 
   return (
@@ -254,7 +350,8 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
           </div>
         </div>
 
-        {/* SIMULASI PERAN */}
+        {/* SIMULASI PERAN (hanya prototipe produksi; Mode Demo memakai identitas akun demo) */}
+        {!demo && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-2.5 text-sm">
           <span className="font-medium text-amber-800">Simulasi peran:</span>
           <div className="inline-flex rounded-lg border border-amber-200 bg-white p-0.5">
@@ -277,8 +374,9 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
               </button>
             ))}
           </div>
-          <span className="text-xs text-amber-700">Hanya untuk uji alur; akan diganti hak akses dari sesi login.</span>
+          <span className="text-xs text-amber-700">Hanya untuk uji alur; akan diganti hak akses dari sesi masuk.</span>
         </div>
+        )}
       </div>
 
       {notice && (
@@ -290,8 +388,8 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           {/* RINGKASAN */}
-          <Card className="border-[#DBEAFE] shadow-sm">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Ringkasan</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-5 p-5 sm:grid-cols-2">
@@ -331,7 +429,7 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
               <div className="flex items-start gap-3">
                 <CalendarDays className={`mt-0.5 size-4 ${overdue ? "text-red-500" : "text-blue-500"}`} />
                 <div>
-                  <p className="text-xs text-muted-foreground">Deadline</p>
+                  <p className="text-xs text-muted-foreground">Batas Waktu</p>
                   <p className={`text-sm font-medium ${overdue ? "text-red-600" : "text-slate-800"}`}>
                     {formatDate(item.deadline, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                   </p>
@@ -344,7 +442,7 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
           {/* FORM PROGRES (PIC) */}
           {canUpdate && (
             <Card className="border-blue-200 shadow-sm">
-              <CardHeader className="border-b bg-blue-50">
+              <CardHeader className="border-b bg-blue-800 text-white">
                 <CardTitle className="text-base">Perbarui Progres</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 p-5">
@@ -417,7 +515,7 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
                 </div>
 
                 <div className="flex justify-end">
-                  <button type="button" onClick={submitUpdate} className={btnPrimary}>
+                  <button type="button" onClick={submitUpdate} className={`${btnPrimary} btn-primary`}>
                     <Send className="size-4" />
                     {nextStatus === "Menunggu verifikasi" ? "Ajukan verifikasi" : "Simpan progres"}
                   </button>
@@ -426,15 +524,15 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
             </Card>
           )}
 
-          {role === "pic" && item.status === "Menunggu verifikasi" && (
+          {asPic && item.status === "Menunggu verifikasi" && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Menunggu verifikasi dari {item.verifier}. Ganti ke peran Verifikator untuk mencoba.
             </p>
           )}
 
           {/* RIWAYAT */}
-          <Card className="border-[#DBEAFE] shadow-sm">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Riwayat</CardTitle>
             </CardHeader>
             <CardContent className="p-5">
@@ -476,7 +574,7 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
         <div className="space-y-6">
           {canVerify && (
             <Card className="border-amber-200 shadow-sm">
-              <CardHeader className="border-b bg-amber-50">
+              <CardHeader className="border-b bg-amber-700 text-white">
                 <CardTitle className="text-base">Verifikasi</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">
@@ -494,11 +592,11 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
                 />
                 {verifyError && <p role="alert" className="text-xs text-red-600">{verifyError}</p>}
                 <div className="grid gap-2">
-                  <button type="button" onClick={() => verify("ok")} className={btnSuccess}>
+                  <button type="button" onClick={() => verify("ok")} className={`${btnSuccess} btn-success`}>
                     <CheckCircle2 className="size-4" />
                     Verifikasi selesai
                   </button>
-                  <button type="button" onClick={() => verify("rework")} className={btnWarning}>
+                  <button type="button" onClick={() => verify("rework")} className={`${btnWarning} btn-edit`}>
                     <RotateCcw className="size-4" />
                     Minta perbaikan
                   </button>
@@ -508,13 +606,13 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
           )}
 
           {canManage && (
-            <Card className="border-[#DBEAFE] shadow-sm">
-              <CardHeader className="border-b bg-[#F8FAFC]">
+            <Card className="border-card-edge shadow-sm">
+              <CardHeader className="border-b bg-card-header">
                 <CardTitle className="text-base">Ubah Penugasan</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">
                 <div className="space-y-1.5">
-                  <label htmlFor="new-deadline" className="text-sm font-medium text-slate-700">Deadline baru</label>
+                  <label htmlFor="new-deadline" className="text-sm font-medium text-slate-700">Batas waktu baru</label>
                   <Input id="new-deadline" type="date" value={newDeadline} onChange={(e) => { setNewDeadline(e.target.value); setReasonError(""); }} />
                 </div>
 
@@ -543,14 +641,25 @@ export function ActionDetail({ initialItem }: { initialItem: ActionItem }) {
                 </div>
 
                 <div className="grid gap-2">
-                  <button type="button" onClick={changeAssignment} className={btnPrimary}>Simpan perubahan</button>
-                  <button type="button" onClick={cancelAction} className={btnDanger}>
+                  <button type="button" onClick={changeAssignment} className={`${btnPrimary} btn-primary`}>Simpan perubahan</button>
+                  <button type="button" onClick={cancelAction} className={`${btnDanger} btn-danger`}>
                     <XCircle className="size-4" />
-                    Batalkan action item
+                    Batalkan tindak lanjut
                   </button>
+                  {demo && (
+                    <ConfirmDialog
+                      open={confirmCancel}
+                      title="Batalkan tindak lanjut ini?"
+                      itemLabel={`${item.number} — ${item.title}`}
+                      warning="Tindak lanjut berstatus Dibatalkan dan tidak dihitung pada statistik. Alasan dicatat di riwayat dan Log Aktivitas. Tindakan ini tidak dapat diurungkan dari halaman ini."
+                      confirmLabel="Ya, batalkan tindak lanjut"
+                      onCancel={() => setConfirmCancel(false)}
+                      onConfirm={runDemoCancel}
+                    />
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Perubahan PIC/deadline dan pembatalan wajib beralasan dan tercatat di riwayat.
+                  Perubahan PIC/batas waktu dan pembatalan wajib beralasan dan tercatat di riwayat.
                 </p>
               </CardContent>
             </Card>

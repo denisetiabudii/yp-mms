@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/app-link";
 import {
   AlertTriangle,
   CalendarDays,
@@ -14,17 +14,18 @@ import {
   Search,
 } from "lucide-react";
 
+import { useMeetingLookup } from "@/components/auth/data-source";
+import { useDemoPermissions } from "@/components/auth/data-source";
+import { usePrototypeViewer, useVisibleActions } from "@/components/auth/viewer-provider";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
-  ACTION_ITEMS,
   ACTION_STATUSES,
-  CURRENT_USER,
   PRIORITIES,
   actionStatusStyles,
   completionRate,
-  getMeetingTitle,
   isOverdue,
   onTimeRate,
   priorityStyles,
@@ -70,6 +71,13 @@ function DeadlineCell({ item, today }: { item: ActionItem; today: string }) {
 }
 
 export default function ActionItemsPage() {
+  const ACTION_ITEMS = useVisibleActions();
+  const lookupMeeting = useMeetingLookup();
+  const getMeetingTitle = (id?: string) => (id ? lookupMeeting(id)?.title : undefined);
+  const CURRENT_USER = usePrototypeViewer()?.name ?? "";
+  // Demo: tombol hanya bagi yang berwenang membuat tindak lanjut (turunan policy). Produksi: perilaku lama.
+  const permissions = useDemoPermissions();
+  const canCreate = permissions ? permissions.createAction : true;
   const [search, setSearch] = React.useState("");
   const [tab, setTab] = React.useState<Tab>("Semua");
   const [status, setStatus] = React.useState("all");
@@ -120,30 +128,30 @@ export default function ActionItemsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Tindak Lanjut</h1>
           <p className="text-sm text-muted-foreground">
-            Tugas hasil keputusan rapat: PIC, deadline, progres, dan verifikasi.
+            Tugas hasil keputusan rapat: PIC, batas waktu, progres, dan verifikasi.
           </p>
         </div>
 
+        {canCreate && (
         <Link
           href="/action-items/new"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create"
         >
           <Plus className="size-4" />
-          Buat Action Item
+          Buat Tindak Lanjut
         </Link>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {summary.map((item) => (
-          <Card key={item.label} className="border-[#DBEAFE] border-t-2 border-t-blue-500 shadow-sm transition hover:shadow-md">
-            <CardContent className="flex items-center justify-between p-5">
-              <div>
-                <p className="text-sm text-muted-foreground">{item.label}</p>
-                <p className="mt-2 text-2xl font-bold">{item.value}</p>
-              </div>
-              <div className={`rounded-xl p-3 ${item.bg}`}>
-                <item.icon className={`size-5 ${item.color}`} />
-              </div>
+          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+              <p className="text-sm font-medium">{item.label}</p>
+              <item.icon className="size-4 shrink-0" />
+            </CardHeader>
+            <CardContent className="px-5 pt-4 pb-1">
+              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
             </CardContent>
           </Card>
         ))}
@@ -156,10 +164,10 @@ export default function ActionItemsPage() {
         (definisi PRD 14.3; dibatalkan tidak dihitung).
       </p>
 
-      <Card className="overflow-hidden border-[#DBEAFE] shadow-sm">
-        <div className="space-y-4 border-b bg-[#F8FAFC] p-5">
+      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+        <div className="space-y-4 border-b bg-card-toolbar p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div role="tablist" aria-label="Filter tugas" className="flex flex-wrap gap-1.5">
+            <div role="tablist" aria-label="Saring tugas" className="flex flex-wrap gap-1.5">
               {TABS.map((t) => (
                 <button
                   key={t}
@@ -203,16 +211,18 @@ export default function ActionItemsPage() {
             <div className="relative sm:w-72">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                aria-label="Cari action item"
+                list="sg-actions"
+                aria-label="Cari tindak lanjut"
                 placeholder="Cari tugas, nomor, PIC..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full border-slate-200 pl-9"
               />
+              <SuggestDatalist id="sg-actions" values={ACTION_ITEMS.flatMap((i) => [i.title, i.number, i.pic, i.verifier, getMeetingTitle(i.meetingId)])} />
             </div>
 
             {view === "daftar" && (
-              <select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
+              <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
                 <option value="all">Semua Status</option>
                 {ACTION_STATUSES.map((s) => (
                   <option key={s} value={s}>{s}</option>
@@ -220,7 +230,7 @@ export default function ActionItemsPage() {
               </select>
             )}
 
-            <select aria-label="Filter prioritas" value={priority} onChange={(e) => setPriority(e.target.value)} className={selectClass}>
+            <select aria-label="Saring prioritas" value={priority} onChange={(e) => setPriority(e.target.value)} className={selectClass}>
               <option value="all">Semua Prioritas</option>
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>{p}</option>
@@ -237,7 +247,7 @@ export default function ActionItemsPage() {
                   <tr>
                     <th className="px-5 py-4 text-left font-semibold">Tugas</th>
                     <th className="px-5 py-4 text-left font-semibold">PIC</th>
-                    <th className="px-5 py-4 text-left font-semibold">Deadline</th>
+                    <th className="px-5 py-4 text-left font-semibold">Batas Waktu</th>
                     <th className="px-5 py-4 text-left font-semibold">Prioritas</th>
                     <th className="px-5 py-4 text-left font-semibold">Progres</th>
                     <th className="px-5 py-4 text-left font-semibold">Status</th>
@@ -245,13 +255,13 @@ export default function ActionItemsPage() {
                 </thead>
                 <tbody>
                   {filtered.map((item) => (
-                    <tr key={item.id} className="border-t border-slate-100 align-top transition hover:bg-blue-50/40">
+                    <tr key={item.id} className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                       <td className="max-w-sm px-5 py-4">
                         <Link href={`/action-items/${item.id}`} className="font-semibold text-slate-800 hover:text-blue-700 hover:underline">
                           {item.title}
                         </Link>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.number} · {getMeetingTitle(item.meetingId) ?? "Instruksi langsung"}
+                          {item.number} · {item.meetingId ? (getMeetingTitle(item.meetingId) ?? "Rapat (akses terbatas)") : "Instruksi langsung"}
                         </p>
                       </td>
                       <td className="px-5 py-4 text-slate-600">
@@ -274,7 +284,7 @@ export default function ActionItemsPage() {
                   {filtered.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                        Tidak ada action item yang sesuai dengan filter.
+                        Tidak ada tindak lanjut yang sesuai dengan saringan.
                       </td>
                     </tr>
                   )}
@@ -326,7 +336,7 @@ export default function ActionItemsPage() {
 
           <div className="border-t bg-slate-50/70 px-5 py-3">
             <p className="text-xs text-muted-foreground">
-              Menampilkan {filtered.length} dari {ACTION_ITEMS.length} action item
+              Menampilkan {filtered.length} dari {ACTION_ITEMS.length} tindak lanjut
             </p>
           </div>
         </CardContent>

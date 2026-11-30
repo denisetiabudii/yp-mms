@@ -7,43 +7,40 @@
  * 10 (aturan bisnis), 15.1 (klasifikasi), 20.2 (keputusan terbuka).
  */
 
+/*
+ * Kosakata label dan tipe (Classification, MeetingStatus, Meeting, ...) kini ada di
+ * src/lib/meeting-data/model.ts dan diteruskan dari sini agar semua impor lama tetap berfungsi.
+ * File ini menyimpan DATA DUMMY dan fungsi pencarian/format di atasnya.
+ */
+import {
+  ATTENDANCE_STATUSES,
+  CLASSIFICATIONS,
+  MEETING_MODES,
+  MEETING_STATUSES,
+  MINUTE_STATUSES,
+  type AgendaItem,
+  type AttendanceStatus,
+  type Classification,
+  type Meeting,
+  type MeetingMode,
+  type MeetingParticipant,
+  type MeetingStatus,
+  type MinuteStatus,
+} from "@/lib/meeting-data/model";
+
+export { ATTENDANCE_STATUSES, CLASSIFICATIONS, MEETING_MODES, MEETING_STATUSES, MINUTE_STATUSES };
+export type {
+  AgendaItem,
+  AttendanceStatus,
+  Classification,
+  Meeting,
+  MeetingMode,
+  MeetingParticipant,
+  MeetingStatus,
+  MinuteStatus,
+};
+
 /* ------------------------------ Konstanta ------------------------------ */
-
-export const CLASSIFICATIONS = ["Umum", "Internal", "Rahasia"] as const;
-export type Classification = (typeof CLASSIFICATIONS)[number];
-
-export const MEETING_STATUSES = [
-  "Dijadwalkan",
-  "Berlangsung",
-  "Selesai",
-  "Dibatalkan",
-] as const;
-export type MeetingStatus = (typeof MEETING_STATUSES)[number];
-
-export const MINUTE_STATUSES = [
-  "Belum dibuat",
-  "Draft",
-  "Menunggu Review",
-  "Revisi",
-  "Disetujui",
-  "Ditolak",
-] as const;
-export type MinuteStatus = (typeof MINUTE_STATUSES)[number];
-
-/** Keputusan terbuka no. 5 di PRD: daftar status kehadiran. */
-export const ATTENDANCE_STATUSES = [
-  "Belum konfirmasi",
-  "Hadir",
-  "Online",
-  "Terlambat",
-  "Izin",
-  "Sakit",
-  "Tidak hadir",
-] as const;
-export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
-
-export const MEETING_MODES = ["Luring", "Daring", "Hibrida"] as const;
-export type MeetingMode = (typeof MEETING_MODES)[number];
 
 /** FR-019: jenis rapat / template notulen. */
 export const MEETING_TYPES = [
@@ -86,50 +83,6 @@ export const PEOPLE = [
   { id: "u10", name: "Umar Faruq", position: "Koordinator Kemasjidan", unitId: "masjid" },
 ] as const;
 
-/* -------------------------------- Tipe --------------------------------- */
-
-export type AgendaItem = {
-  order: number;
-  topic: string;
-  owner: string;
-  durationMinutes?: number;
-};
-
-export type MeetingParticipant = {
-  name: string;
-  position: string;
-  attendance: AttendanceStatus;
-  note?: string;
-};
-
-export type Meeting = {
-  id: string;
-  /** Nomor rapat yang dapat dibaca manusia (format masih keputusan terbuka #4). */
-  number: string;
-  title: string;
-  purpose: string;
-  typeId: (typeof MEETING_TYPES)[number]["id"];
-  unitId: (typeof UNITS)[number]["id"];
-  departmentId?: (typeof DEPARTMENTS)[number]["id"];
-  /** Format YYYY-MM-DD, zona waktu Asia/Jakarta. */
-  date: string;
-  /** Format HH:mm. */
-  startTime: string;
-  endTime: string;
-  mode: MeetingMode;
-  location: string;
-  link?: string;
-  leader: string;
-  notetaker: string;
-  classification: Classification;
-  status: MeetingStatus;
-  minuteStatus: MinuteStatus;
-  decisionCount: number;
-  actionItemCount: number;
-  agenda: AgendaItem[];
-  participants: MeetingParticipant[];
-};
-
 /* ------------------------------ Data dummy ------------------------------ */
 
 export const MEETINGS: Meeting[] = [
@@ -145,7 +98,7 @@ export const MEETINGS: Meeting[] = [
     startTime: "09:00",
     endTime: "10:30",
     mode: "Hibrida",
-    location: "Ruang Meeting Utama",
+    location: "Ruang Rapat Utama",
     link: "https://meet.example.com/yp-program",
     leader: "Siti Rahmawati",
     notetaker: "Nurul Hidayah",
@@ -183,7 +136,7 @@ export const MEETINGS: Meeting[] = [
     notetaker: "Nurul Hidayah",
     classification: "Rahasia",
     status: "Selesai",
-    minuteStatus: "Menunggu Review",
+    minuteStatus: "Menunggu Tinjauan",
     decisionCount: 2,
     actionItemCount: 3,
     agenda: [
@@ -241,7 +194,7 @@ export const MEETINGS: Meeting[] = [
     notetaker: "Nurul Hidayah",
     classification: "Umum",
     status: "Selesai",
-    minuteStatus: "Draft",
+    minuteStatus: "Draf",
     decisionCount: 1,
     actionItemCount: 2,
     agenda: [
@@ -313,8 +266,14 @@ export function formatDate(
   });
 }
 
-export function formatTimeRange(start: string, end: string) {
-  return `${start.replace(":", ".")} - ${end.replace(":", ".")} WIB`;
+/**
+ * Rentang waktu rapat. Tanpa jam selesai (mode "Sampai Selesai") ditulis "08.00 WIB – Sampai Selesai":
+ * tidak ada jam selesai yang dikarang. Dipakai oleh detail, daftar, kalender, dasbor, notulen, dan notifikasi.
+ */
+export function formatTimeRange(start: string, end: string | null | undefined) {
+  const from = start.replace(":", ".");
+
+  return end ? `${from} - ${end.replace(":", ".")} WIB` : `${from} WIB – Sampai Selesai`;
 }
 
 const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
@@ -354,8 +313,8 @@ export const meetingStatusStyles: Record<MeetingStatus, string> = {
 
 export const minuteStatusStyles: Record<MinuteStatus, string> = {
   "Belum dibuat": "border-slate-200 bg-slate-50 text-slate-500",
-  Draft: "border-slate-200 bg-slate-100 text-slate-600",
-  "Menunggu Review": "border-amber-200 bg-amber-100 text-amber-700",
+  Draf: "border-slate-200 bg-slate-100 text-slate-600",
+  "Menunggu Tinjauan": "border-amber-200 bg-amber-100 text-amber-700",
   Revisi: "border-orange-200 bg-orange-100 text-orange-700",
   Disetujui: "border-emerald-200 bg-emerald-100 text-emerald-700",
   Ditolak: "border-red-200 bg-red-100 text-red-700",
@@ -399,6 +358,8 @@ export type MeetingDraft = {
   date: string;
   startTime: string;
   endTime: string;
+  /** "open" = Sampai Selesai (endTime diabaikan). */
+  endMode?: "fixed" | "open";
   mode: MeetingMode;
   location: string;
   link: string;
@@ -424,7 +385,7 @@ export function describeMeetingChanges(original: Meeting, draft: MeetingDraft) {
   add("Tujuan", original.purpose, draft.purpose.trim());
   add("Jenis", getMeetingType(original.typeId)?.name ?? "", getMeetingType(draft.typeId)?.name ?? "");
   add("Tanggal", formatDate(original.date), draft.date ? formatDate(draft.date) : "");
-  add("Waktu", formatTimeRange(original.startTime, original.endTime), formatTimeRange(draft.startTime, draft.endTime));
+  add("Waktu", formatTimeRange(original.startTime, original.endTime), formatTimeRange(draft.startTime, draft.endMode === "open" ? "" : draft.endTime));
   add("Pelaksanaan", original.mode, draft.mode);
   add("Lokasi", original.location, draft.location.trim());
   add("Tautan", original.link ?? "", draft.link.trim());
@@ -459,7 +420,7 @@ export function describeMeetingChanges(original: Meeting, draft: MeetingDraft) {
     scheduleChanged:
       original.date !== draft.date ||
       original.startTime !== draft.startTime ||
-      original.endTime !== draft.endTime ||
+      original.endTime !== (draft.endMode === "open" ? "" : draft.endTime) ||
       original.mode !== draft.mode ||
       original.location !== draft.location.trim() ||
       (original.link ?? "") !== draft.link.trim(),

@@ -8,6 +8,16 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
+  /* Kartu: header, tepi, dan latar solid (satu sumber untuk seluruh halaman) */
+  --color-card-header: var(--card-header);
+  --color-card-edge: var(--card-edge);
+  --color-card-tint: var(--card-body);
+  --color-card-body: var(--card-body);
+  --color-card-toolbar: var(--card-toolbar);
+  --color-card-header-fg: var(--card-header-fg);
+  --color-identity: var(--identity);
+  --color-identity-soft: var(--identity-soft);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
@@ -104,6 +114,19 @@
 
   --radius: 0.625rem;
 
+  /* Sistem warna kartu (solid, tanpa gradien). Header lebih tua dari badan; badan putih atau tint lembut. */
+
+  /* Tombol semantik (sistem terpisah dari identitas modul): bg / hover / active / teks / tepi */
+  --btn-primary: #1d4ed8; --btn-primary-hover: #1e40af; --btn-primary-active: #1e3a8a; --btn-primary-fg: #ffffff;
+  --btn-create: #15803d; --btn-create-hover: #166534; --btn-create-active: #14532d; --btn-create-fg: #ffffff;
+  --btn-success: #047857; --btn-success-hover: #065f46; --btn-success-active: #064e3b; --btn-success-fg: #ffffff;
+  --btn-export: #0f766e; --btn-export-hover: #115e59; --btn-export-active: #134e4a; --btn-export-fg: #ffffff;
+  --btn-edit: #f59e0b; --btn-edit-hover: #d97706; --btn-edit-active: #b45309; --btn-edit-fg: #1c1917;
+  --btn-danger: #b91c1c; --btn-danger-hover: #991b1b; --btn-danger-active: #7f1d1d; --btn-danger-fg: #ffffff;
+  --btn-neutral: #f1f5f9; --btn-neutral-hover: #e2e8f0; --btn-neutral-active: #cbd5e1; --btn-neutral-fg: #334155; --btn-neutral-edge: #cbd5e1;
+  --btn-info: #e0edff; --btn-info-hover: #cfe0fd; --btn-info-active: #b9d1fa; --btn-info-fg: #1d4ed8; --btn-info-edge: #93b4ee;
+
+
   /* =========================================
    YP-MMS SIDEBAR THEME
 ========================================= */
@@ -127,6 +150,9 @@
 ========================================================= */
 
 .dark {
+  --btn-neutral: oklch(0.3 0.025 255); --btn-neutral-hover: oklch(0.36 0.03 255); --btn-neutral-active: oklch(0.42 0.03 255); --btn-neutral-fg: oklch(0.92 0.01 255); --btn-neutral-edge: oklch(0.45 0.03 255);
+  --btn-info: oklch(0.3 0.06 255); --btn-info-hover: oklch(0.35 0.07 255); --btn-info-active: oklch(0.4 0.08 255); --btn-info-fg: oklch(0.86 0.08 255); --btn-info-edge: oklch(0.5 0.09 255);
+
   --background: oklch(0.17 0.025 255);
   --foreground: oklch(0.96 0.008 255);
 
@@ -197,3 +223,943 @@ input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;
 }
+
+/* =========================================================
+   TAB / ELEMEN KLIK: status hover, aktif, nonaktif, dan fokus keyboard
+   Tak berlapis (layer) agar menang atas utilitas hover per halaman.
+========================================================= */
+[role="tab"] {
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+[role="tab"][aria-selected="false"]:not(:disabled):hover {
+  background-color: var(--tab-hover-bg);
+  border-color: var(--tab-hover-border);
+  color: var(--tab-hover-fg);
+  box-shadow: 0 2px 6px rgb(37 99 235 / 0.18);
+  transform: translateY(-1px);
+}
+
+[role="tab"][aria-selected="true"] {
+  box-shadow: 0 1px 3px rgb(37 99 235 / 0.35);
+}
+
+[role="tab"]:disabled,
+[role="tab"][aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+  box-shadow: none;
+}
+
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role="tab"] {
+    transition: none;
+  }
+
+  [role="tab"][aria-selected="false"]:not(:disabled):hover {
+    transform: none;
+  }
+}
+
+
+/* =========================================================
+   TOMBOL SEMANTIK (satu sumber): warna menyatakan tujuan dan tingkat risiko.
+   primary=simpan/ajukan/lanjut  create=tambah/buat/undang  success=setujui/verifikasi/aktifkan
+   edit=ubah/revisi  danger=hapus/tolak/nonaktifkan/batalkan rapat  neutral=batal/tutup/kembali  info=lihat/cetak/ekspor
+   Tak berlapis agar menang atas sisa utilitas warna lama. Dipakai lewat <Button variant> atau kelas btn-*.
+========================================================= */
+.btn-primary { background-color: var(--btn-primary); color: var(--btn-primary-fg); border: 1px solid var(--btn-primary); font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-primary:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-primary-hover); border-color: var(--btn-primary-hover); box-shadow: 0 2px 6px rgb(15 23 42 / 0.22); }
+.btn-primary:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-primary-active); border-color: var(--btn-primary-active); transform: translateY(1px); box-shadow: none; }
+.btn-primary:focus-visible { outline: 2px solid var(--btn-primary-hover); outline-offset: 2px; }
+.btn-create { background-color: var(--btn-create); color: var(--btn-create-fg); border: 1px solid var(--btn-create); font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-create:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-create-hover); border-color: var(--btn-create-hover); box-shadow: 0 2px 6px rgb(15 23 42 / 0.22); }
+.btn-create:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-create-active); border-color: var(--btn-create-active); transform: translateY(1px); box-shadow: none; }
+.btn-create:focus-visible { outline: 2px solid var(--btn-create-hover); outline-offset: 2px; }
+.btn-success { background-color: var(--btn-success); color: var(--btn-success-fg); border: 1px solid var(--btn-success); font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-success:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-success-hover); border-color: var(--btn-success-hover); box-shadow: 0 2px 6px rgb(15 23 42 / 0.22); }
+.btn-success:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-success-active); border-color: var(--btn-success-active); transform: translateY(1px); box-shadow: none; }
+.btn-success:focus-visible { outline: 2px solid var(--btn-success-hover); outline-offset: 2px; }
+.btn-edit { background-color: var(--btn-edit); color: var(--btn-edit-fg); border: 1px solid var(--btn-edit); font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-edit:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-edit-hover); border-color: var(--btn-edit-hover); box-shadow: 0 2px 6px rgb(15 23 42 / 0.22); }
+.btn-edit:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-edit-active); border-color: var(--btn-edit-active); transform: translateY(1px); box-shadow: none; }
+.btn-edit:focus-visible { outline: 2px solid var(--btn-edit-hover); outline-offset: 2px; }
+.btn-danger { background-color: var(--btn-danger); color: var(--btn-danger-fg); border: 1px solid var(--btn-danger); font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-danger:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-danger-hover); border-color: var(--btn-danger-hover); box-shadow: 0 2px 6px rgb(15 23 42 / 0.22); }
+.btn-danger:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-danger-active); border-color: var(--btn-danger-active); transform: translateY(1px); box-shadow: none; }
+.btn-danger:focus-visible { outline: 2px solid var(--btn-danger-hover); outline-offset: 2px; }
+.btn-neutral { background-color: var(--btn-neutral); color: var(--btn-neutral-fg); border: 1px solid var(--btn-neutral-edge); font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-neutral:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-neutral-hover); box-shadow: 0 1px 4px rgb(15 23 42 / 0.15); }
+.btn-neutral:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-neutral-active); transform: translateY(1px); box-shadow: none; }
+.btn-neutral:focus-visible { outline: 2px solid var(--btn-info-fg); outline-offset: 2px; }
+.btn-info { background-color: var(--btn-info); color: var(--btn-info-fg); border: 1px solid var(--btn-info-edge); font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-info:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-info-hover); box-shadow: 0 1px 4px rgb(15 23 42 / 0.15); }
+.btn-info:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-info-active); transform: translateY(1px); box-shadow: none; }
+.btn-info:focus-visible { outline: 2px solid var(--btn-info-fg); outline-offset: 2px; }
+.btn-export { background-color: var(--btn-export); color: var(--btn-export-fg); border: 1px solid var(--btn-export); font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn-export:not(:disabled):not([aria-disabled="true"]):hover { background-color: var(--btn-export-hover); border-color: var(--btn-export-hover); box-shadow: 0 2px 6px rgb(15 23 42 / 0.22); }
+.btn-export:not(:disabled):not([aria-disabled="true"]):active { background-color: var(--btn-export-active); border-color: var(--btn-export-active); transform: translateY(1px); box-shadow: none; }
+.btn-export:focus-visible { outline: 2px solid var(--btn-export-hover); outline-offset: 2px; }
+.btn-danger:focus-visible { outline-color: #dc2626; }
+[class*="btn-"]:disabled, [class*="btn-"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; transform: none; filter: saturate(0.6); }
+@media (prefers-reduced-motion: reduce) { [class*="btn-"] { transition: none; } }
+
+/* =========================================================
+   IDENTITAS MODUL (satu sumber). Setiap modul hanya menentukan --h (hue) dan, bila perlu,
+   --k (pengali kroma; 0.15 = abu-abu/slate) serta --hl (kecerahan header).
+   Header kartu = warna gelap solid, badan kartu = warna terang solid dari keluarga yang sama.
+   Untuk menambah modul baru: satu baris [data-module="nama"] { --h: ...; } + satu entri di src/lib/module-identity.ts.
+   Identitas TIDAK mengatur warna tombol aksi atau status semantik (itu sistem terpisah: .btn-* dan badge status).
+========================================================= */
+:root,
+[data-module],
+[data-org-level] {
+  --k: 1;
+  --hl: 0.42;
+  --card-header: oklch(var(--hl) calc(0.11 * var(--k)) var(--h));
+  --card-header-fg: #ffffff;
+  --card-body: oklch(0.94 calc(0.035 * var(--k)) var(--h));
+  --card-edge: oklch(0.82 calc(0.06 * var(--k)) var(--h));
+  --card-toolbar: oklch(0.9 calc(0.045 * var(--k)) var(--h));
+  --identity: oklch(0.5 calc(0.15 * var(--k)) var(--h));
+  --identity-strong: oklch(0.4 calc(0.13 * var(--k)) var(--h));
+  --identity-fill: var(--identity);
+  --identity-soft: oklch(0.92 calc(0.05 * var(--k)) var(--h));
+  --tab-hover-bg: var(--identity-soft);
+  --tab-hover-border: var(--identity);
+  --tab-hover-fg: var(--identity-strong);
+}
+
+:root { --h: 255; }
+
+.dark,
+.dark [data-module],
+.dark [data-org-level] {
+  --card-header: oklch(calc(var(--hl) - 0.06) calc(0.09 * var(--k)) var(--h));
+  --card-body: oklch(0.25 calc(0.035 * var(--k)) var(--h));
+  --card-edge: oklch(0.36 calc(0.05 * var(--k)) var(--h));
+  --card-toolbar: oklch(0.29 calc(0.045 * var(--k)) var(--h));
+  --identity: oklch(0.72 calc(0.13 * var(--k)) var(--h));
+  --identity-fill: oklch(0.48 calc(0.13 * var(--k)) var(--h));
+  --identity-strong: oklch(0.85 calc(0.09 * var(--k)) var(--h));
+  --identity-soft: oklch(0.32 calc(0.06 * var(--k)) var(--h));
+}
+
+[data-module="meetings"] { --h: 255; }                 /* biru: rapat */
+[data-module="calendar"] { --h: 50; --hl: 0.5; }       /* oranye: jadwal */
+[data-module="minutes"] { --h: 305; }                  /* ungu: notulen dan keputusan */
+[data-module="actions"] { --h: 150; --hl: 0.44; }      /* hijau: tindak lanjut */
+[data-module="approvals"] { --h: 190; --hl: 0.43; }    /* teal: persetujuan */
+[data-module="archive"] { --h: 255; --k: 0.2; }        /* slate: arsip */
+[data-module="reports"] { --h: 278; }                  /* indigo: laporan */
+[data-module="notifications"] { --h: 82; --hl: 0.5; }  /* amber: notifikasi */
+[data-module="organization"] { --h: 215; --hl: 0.46; } /* cyan: organisasi */
+[data-module="users"] { --h: 262; --hl: 0.36; }        /* biru tua: pengguna */
+[data-module="audit"] { --h: 250; --k: 0.25; --hl: 0.33; } /* slate gelap: audit */
+[data-module="account"] { --h: 245; --k: 0.55; }       /* biru netral: akun */
+[data-module="danger"] { --h: 27; --hl: 0.46; }        /* semantik: terlambat/bahaya (bukan modul) */
+
+/* Kartu: header gelap, badan terang (token di atas). Header menjangkau tepi atas kartu (lihat card.tsx). */
+/* Teks sekunder, ikon, dan tanda wajib di dalam header gelap harus tetap terbaca (kontras terhadap --card-header). */
+[data-slot="card-header"] {
+  :is([data-slot="card-description"], .text-muted-foreground, .text-slate-500, .text-slate-600) {
+    color: color-mix(in srgb, currentColor 85%, transparent);
+  }
+
+  svg {
+    color: currentColor;
+  }
+
+  .text-red-500 {
+    color: #fecaca;
+  }
+
+  .text-amber-700 {
+    color: #fde68a;
+  }
+}
+
+/* Judul halaman mengikuti identitas modul. */
+.yp-module h1 {
+  color: var(--identity-strong);
+}
+
+/* Tab aktif mengikuti identitas modul; hover/fokus memakai token --tab-hover-*. */
+[role="tab"][aria-selected="true"] {
+  background-color: var(--identity-fill);
+  border-color: var(--identity-fill);
+  color: #ffffff;
+}
+
+/* Tombol alih tampilan (aria-pressed), filter, dan item menu: umpan balik hover/aktif/fokus sama dengan tab. */
+[aria-pressed]:not([class*="btn-"]) {
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+[aria-pressed="false"]:not([class*="btn-"]):not(:disabled):hover {
+  background-color: var(--tab-hover-bg);
+  color: var(--tab-hover-fg);
+  box-shadow: inset 0 0 0 1px var(--tab-hover-border);
+}
+
+[aria-pressed="true"]:not([class*="btn-"]) {
+  background-color: var(--identity-fill);
+  color: #ffffff;
+}
+
+[aria-pressed]:not([class*="btn-"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+[data-slot="dropdown-menu-item"]:not([data-variant="destructive"])[data-highlighted] {
+  background-color: var(--identity-soft);
+  color: var(--identity-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [aria-pressed]:not([class*="btn-"]) {
+    transition: none;
+  }
+}
+
+/* =========================================================
+   KONTROL PILIHAN (select, input, textarea) mengikuti identitas halaman: tepi, fokus, chevron, opsi terpilih.
+   Dipasang pada cakupan .yp-module (ModuleScope), jadi setiap modul memakai warnanya sendiri.
+========================================================= */
+.yp-module {
+  accent-color: var(--identity);
+}
+
+.yp-module :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
+  border-color: color-mix(in oklab, var(--identity) 40%, #cbd5e1);
+}
+
+.yp-module :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):hover:not(:disabled) {
+  border-color: var(--identity);
+}
+
+.yp-module :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus-visible {
+  border-color: var(--identity);
+  outline: 2px solid color-mix(in oklab, var(--identity) 55%, transparent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--identity) 18%, transparent);
+}
+
+/* Nonaktif tetap dikenali: latar abu-abu, tepi putus-putus, kursor tidak boleh. */
+.yp-module :is(select, textarea, input):disabled {
+  background-color: #f1f5f9;
+  border-style: dashed;
+  border-color: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.yp-module select option:checked {
+  background-color: var(--identity-soft);
+  color: var(--identity-strong);
+  font-weight: 600;
+}
+
+/* Chevron dan daftar pilihan berwarna identitas pada peramban yang mendukung select yang dapat diberi gaya. */
+@supports (appearance: base-select) {
+  .yp-module select {
+    appearance: base-select;
+  }
+
+  .yp-module select::picker-icon {
+    color: var(--identity);
+    transition: rotate 150ms ease;
+  }
+
+  .yp-module select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  .yp-module ::picker(select) {
+    appearance: base-select;
+    border: 1px solid var(--identity);
+    border-radius: 0.5rem;
+    background: #ffffff;
+    padding: 0.25rem;
+    box-shadow: 0 8px 24px rgb(15 23 42 / 0.18);
+  }
+
+  .yp-module select option {
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.375rem;
+  }
+
+  .yp-module select option:hover,
+  .yp-module select option:focus-visible {
+    background-color: var(--identity-soft);
+    color: var(--identity-strong);
+  }
+
+  .yp-module select option:checked::checkmark {
+    color: var(--identity);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yp-module select::picker-icon {
+    transition: none;
+  }
+}
+
+/* =========================================================
+   TINGKAT ORGANISASI (halaman Organisasi dan tampilan terkait): Grup = indigo, Unit = biru, Departemen/Divisi = teal.
+   Memakai rumus yang sama dengan identitas modul, jadi kartu/lencana di dalam [data-org-level] otomatis berwarna.
+========================================================= */
+[data-org-level="grup"] { --h: 275; --hl: 0.4; }
+[data-org-level="unit"] { --h: 255; --hl: 0.42; }
+[data-org-level="departemen"],
+[data-org-level="divisi"] { --h: 190; --hl: 0.43; }
+
+/* =========================================================
+   IDENTITAS ROLE (pengenal, BUKAN indikator hak akses). Satu rumus; tiap role hanya menentukan hue/kroma/kecerahan.
+   Dipakai oleh lencana role, header akordeon, dan opsi dropdown. Nama role selalu ditulis; warna bukan satu-satunya penanda.
+========================================================= */
+:root,
+[data-role] {
+  --rl: 0.42;
+  --rk: 1;
+  --role: oklch(var(--rl) calc(0.14 * var(--rk)) var(--rh, 255));
+  --role-soft: oklch(0.93 calc(0.05 * var(--rk)) var(--rh, 255));
+  --role-text: oklch(0.36 calc(0.13 * var(--rk)) var(--rh, 255));
+  --role-edge: oklch(0.78 calc(0.08 * var(--rk)) var(--rh, 255));
+}
+
+.dark,
+.dark [data-role] {
+  --role: oklch(calc(var(--rl) - 0.04) calc(0.12 * var(--rk)) var(--rh, 255));
+  --role-soft: oklch(0.3 calc(0.06 * var(--rk)) var(--rh, 255));
+  --role-text: oklch(0.86 calc(0.09 * var(--rk)) var(--rh, 255));
+  --role-edge: oklch(0.45 calc(0.08 * var(--rk)) var(--rh, 255));
+}
+
+[data-role="super_admin"] { --rh: 22; --rl: 0.38; }               /* merah tua */
+[data-role="ceo"] { --rh: 310; --rl: 0.36; }                      /* ungu tua */
+[data-role="direktur_unit"] { --rh: 275; --rl: 0.42; }            /* indigo */
+[data-role="manager"] { --rh: 255; --rl: 0.45; }                  /* biru */
+[data-role="kepala_divisi"] { --rh: 190; --rl: 0.44; }            /* teal */
+[data-role="notulis"] { --rh: 150; --rl: 0.42; }                  /* hijau */
+[data-role="pimpinan_rapat"] { --rh: 75; --rl: 0.5; }             /* amber */
+[data-role="staff"] { --rh: 255; --rk: 0.15; --rl: 0.45; }        /* slate */
+[data-role="unknown"] { --rh: 255; --rk: 0; --rl: 0.5; }          /* cadangan aman untuk role tak dikenal */
+
+/* Opsi dropdown berwarna role (teks) agar pemilihan role mudah dikenali. */
+option[data-role] {
+  color: var(--role-text);
+  font-weight: 500;
+}
+
+/* Opsi tingkat organisasi (unit/departemen) pada dropdown memakai warna tingkatnya. */
+option[data-org-level] {
+  color: var(--identity-strong);
+  font-weight: 500;
+}
+
+/* =========================================================
+   KARTU PILIHAN LAPORAN (kecil): SATU warna solid identitas Laporan, tanpa pemisahan header/badan.
+   Teks dan ikon selalu putih. Terpilih = cincin putih tebal + ikon centang + cincin identitas di luar (bukan hanya warna).
+   Tidak terpilih = warna yang sama dengan tepi tipis, tetap terbaca.
+========================================================= */
+[role="tab"][data-report-card] {
+  background-color: var(--card-header);
+  color: #ffffff;
+  border-color: color-mix(in oklab, var(--card-header) 70%, #ffffff 30%);
+  box-shadow: none;
+  transform: none;
+}
+
+[role="tab"][data-report-card] p {
+  color: inherit;
+}
+
+[role="tab"][data-report-card] p + p {
+  opacity: 0.88;
+}
+
+[role="tab"][data-report-card][aria-selected="false"]:not(:disabled):hover {
+  background-color: var(--card-header);
+  color: #ffffff;
+  border-color: #ffffff;
+  filter: brightness(1.15);
+  box-shadow: none;
+  transform: none;
+}
+
+[role="tab"][data-report-card][aria-selected="true"] {
+  background-color: var(--card-header);
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px var(--card-header), 0 0 0 6px var(--identity-soft);
+}
+
+/* =========================================================
+   KONTROL ISIAN: latar PUTIH di mana pun (tidak mewarisi warna badan kartu), teks gelap, placeholder sekunder.
+   Fokus mengikuti identitas halaman (lihat aturan .yp-module di atas); keadaan kesalahan dan nonaktif tetap jelas.
+========================================================= */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"]),
+select,
+textarea {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.yp-module :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.yp-module :is(input, select, textarea)[aria-invalid="true"]:focus-visible {
+  outline-color: #dc2626;
+  box-shadow: 0 0 0 4px rgb(220 38 38 / 0.18);
+}
+
+/* Nonaktif: abu-abu terang + tepi putus-putus (tetap lebih terang dari badan kartu, tidak tampak rusak). */
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+
+/* =========================================================
+   MODE GELAP (terpusat). Token permukaan + pemetaan utilitas warna Tailwind yang dipakai halaman ke nilai gelap.
+   Dikelola di satu tempat agar tidak ada gaya gelap per halaman. Warna identitas modul, role, tingkat organisasi,
+   tombol semantik, dan status tetap dikenali (kecerahan/kroma disesuaikan, bukan dibalik).
+   Diterapkan lewat kelas .dark pada <html> (lihat src/lib/theme.ts dan ThemeSwitcher).
+========================================================= */
+.dark {
+  color-scheme: dark;
+  --surface: oklch(0.22 0.025 255);
+  --surface-2: oklch(0.26 0.025 255);
+  --surface-3: oklch(0.31 0.028 255);
+  --line: oklch(0.36 0.03 255);
+  --line-strong: oklch(0.44 0.035 255);
+  --ink: oklch(0.95 0.008 255);
+  --ink-2: oklch(0.86 0.012 255);
+  --ink-3: oklch(0.76 0.018 255);
+  --ink-4: oklch(0.66 0.02 255);
+}
+
+.dark body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .bg-white { background-color: var(--surface); }
+.dark .bg-slate-50 { background-color: var(--surface-2); }
+.dark .bg-slate-100 { background-color: var(--surface-3); }
+.dark .bg-gray-50 { background-color: var(--surface-2); }
+.dark .bg-gray-100 { background-color: var(--surface-3); }
+.dark .bg-slate-200 { background-color: var(--line); }
+.dark .bg-muted { background-color: var(--surface-3); }
+.dark .bg-white\/95 { background-color: var(--surface); }
+.dark .bg-white\/70 { background-color: oklch(0.22 0.025 255 / 0.7); }
+.dark .bg-white\/20 { background-color: oklch(1 0 0 / 0.2); }
+.dark .hover\:bg-slate-50:hover { background-color: var(--surface-2); }
+.dark .hover\:bg-slate-100:hover { background-color: var(--surface-3); }
+.dark .hover\:bg-white:hover { background-color: var(--surface-2); }
+.dark .text-slate-900 { color: var(--ink); }
+.dark .text-slate-800 { color: var(--ink); }
+.dark .text-slate-700 { color: var(--ink-2); }
+.dark .text-slate-600 { color: var(--ink-3); }
+.dark .text-slate-500 { color: var(--ink-3); }
+.dark .text-slate-400 { color: var(--ink-4); }
+.dark .text-gray-900 { color: var(--ink); }
+.dark .text-gray-700 { color: var(--ink-2); }
+.dark .text-gray-600 { color: var(--ink-3); }
+.dark .text-gray-500 { color: var(--ink-3); }
+.dark .text-muted-foreground { color: var(--ink-3); }
+.dark .hover\:text-slate-900:hover { color: var(--ink); }
+.dark .hover\:text-slate-800:hover { color: var(--ink); }
+.dark .hover\:text-slate-700:hover { color: var(--ink-2); }
+.dark .border-slate-100 { border-color: var(--line); }
+.dark .border-slate-200 { border-color: var(--line); }
+.dark .border-slate-300 { border-color: var(--line-strong); }
+.dark .border-gray-200 { border-color: var(--line); }
+.dark .border-gray-300 { border-color: var(--line-strong); }
+.dark .border-t-slate-100 { border-color: var(--line); }
+.dark .divide-slate-100 { border-color: var(--line); }
+.dark .divide-slate-100 > :not(:last-child) { border-color: var(--line); }
+.dark .bg-\[\#F6F8FC\] { background-color: var(--surface); }
+.dark .bg-\[\#F8FAFC\] { background-color: var(--surface-2); }
+.dark .bg-\[\#fafcff\] { background-color: var(--surface-2); }
+.dark .bg-\[\#EFF6FF\] { background-color: var(--surface-3); }
+.dark .bg-\[\#eaf3ff\] { background-color: var(--surface-3); }
+.dark .bg-\[\#F4F8FF\] { background-color: var(--surface-3); }
+.dark .border-\[\#E1E8F3\] { border-color: var(--line); }
+.dark .border-\[\#E2E8F0\] { border-color: var(--line); }
+.dark .border-\[\#d8e5f7\] { border-color: var(--line); }
+.dark .border-\[\#e7edf7\] { border-color: var(--line); }
+.dark .text-\[\#101b3a\] { color: var(--ink); }
+.dark .text-\[\#25314a\] { color: var(--ink); }
+.dark .text-\[\#17264a\] { color: var(--ink); }
+.dark .text-\[\#263653\] { color: var(--ink-2); }
+.dark .text-\[\#556a8d\] { color: var(--ink-3); }
+.dark .text-\[\#64748B\] { color: var(--ink-3); }
+.dark .text-\[\#475569\] { color: var(--ink-2); }
+.dark .text-\[\#1E3A8A\] { color: var(--ink-2); }
+.dark .text-\[\#52658d\] { color: var(--ink-3); }
+.dark .hover\:bg-\[\#EFF6FF\]:hover { background-color: var(--surface-3); }
+.dark .hover\:bg-\[\#EAF0FB\]:hover { background-color: var(--surface-3); }
+.dark .hover\:bg-\[\#FFFBEB\]:hover { background-color: var(--surface-3); }
+.dark .bg-\[\#00235f\] { background-color: oklch(0.3 0.08 262); }
+.dark .bg-red-50 { background-color: oklch(0.27 0.05 25); }
+.dark .hover\:bg-red-50:hover { background-color: oklch(0.30 0.05 25); }
+.dark .bg-red-100 { background-color: oklch(0.31 0.06 25); }
+.dark .hover\:bg-red-100:hover { background-color: oklch(0.34 0.06 25); }
+.dark .bg-red-200 { background-color: oklch(0.36 0.07 25); }
+.dark .hover\:bg-red-200:hover { background-color: oklch(0.39 0.07 25); }
+.dark .text-red-500 { color: oklch(0.78 0.12 25); }
+.dark .hover\:text-red-500:hover { color: oklch(0.82 0.12 25); }
+.dark .text-red-600 { color: oklch(0.8 0.12 25); }
+.dark .hover\:text-red-600:hover { color: oklch(0.84 0.12 25); }
+.dark .text-red-700 { color: oklch(0.83 0.12 25); }
+.dark .hover\:text-red-700:hover { color: oklch(0.87 0.12 25); }
+.dark .text-red-800 { color: oklch(0.86 0.12 25); }
+.dark .hover\:text-red-800:hover { color: oklch(0.90 0.12 25); }
+.dark .text-red-900 { color: oklch(0.88 0.12 25); }
+.dark .hover\:text-red-900:hover { color: oklch(0.92 0.12 25); }
+.dark .border-red-100 { border-color: oklch(0.38 0.08 25); }
+.dark .border-red-200 { border-color: oklch(0.42 0.08 25); }
+.dark .border-red-300 { border-color: oklch(0.48 0.08 25); }
+.dark .bg-rose-50 { background-color: oklch(0.27 0.05 15); }
+.dark .hover\:bg-rose-50:hover { background-color: oklch(0.30 0.05 15); }
+.dark .bg-rose-100 { background-color: oklch(0.31 0.06 15); }
+.dark .hover\:bg-rose-100:hover { background-color: oklch(0.34 0.06 15); }
+.dark .bg-rose-200 { background-color: oklch(0.36 0.07 15); }
+.dark .hover\:bg-rose-200:hover { background-color: oklch(0.39 0.07 15); }
+.dark .text-rose-500 { color: oklch(0.78 0.12 15); }
+.dark .hover\:text-rose-500:hover { color: oklch(0.82 0.12 15); }
+.dark .text-rose-600 { color: oklch(0.8 0.12 15); }
+.dark .hover\:text-rose-600:hover { color: oklch(0.84 0.12 15); }
+.dark .text-rose-700 { color: oklch(0.83 0.12 15); }
+.dark .hover\:text-rose-700:hover { color: oklch(0.87 0.12 15); }
+.dark .text-rose-800 { color: oklch(0.86 0.12 15); }
+.dark .hover\:text-rose-800:hover { color: oklch(0.90 0.12 15); }
+.dark .text-rose-900 { color: oklch(0.88 0.12 15); }
+.dark .hover\:text-rose-900:hover { color: oklch(0.92 0.12 15); }
+.dark .border-rose-100 { border-color: oklch(0.38 0.08 15); }
+.dark .border-rose-200 { border-color: oklch(0.42 0.08 15); }
+.dark .border-rose-300 { border-color: oklch(0.48 0.08 15); }
+.dark .bg-orange-50 { background-color: oklch(0.27 0.05 50); }
+.dark .hover\:bg-orange-50:hover { background-color: oklch(0.30 0.05 50); }
+.dark .bg-orange-100 { background-color: oklch(0.31 0.06 50); }
+.dark .hover\:bg-orange-100:hover { background-color: oklch(0.34 0.06 50); }
+.dark .bg-orange-200 { background-color: oklch(0.36 0.07 50); }
+.dark .hover\:bg-orange-200:hover { background-color: oklch(0.39 0.07 50); }
+.dark .text-orange-500 { color: oklch(0.78 0.12 50); }
+.dark .hover\:text-orange-500:hover { color: oklch(0.82 0.12 50); }
+.dark .text-orange-600 { color: oklch(0.8 0.12 50); }
+.dark .hover\:text-orange-600:hover { color: oklch(0.84 0.12 50); }
+.dark .text-orange-700 { color: oklch(0.83 0.12 50); }
+.dark .hover\:text-orange-700:hover { color: oklch(0.87 0.12 50); }
+.dark .text-orange-800 { color: oklch(0.86 0.12 50); }
+.dark .hover\:text-orange-800:hover { color: oklch(0.90 0.12 50); }
+.dark .text-orange-900 { color: oklch(0.88 0.12 50); }
+.dark .hover\:text-orange-900:hover { color: oklch(0.92 0.12 50); }
+.dark .border-orange-100 { border-color: oklch(0.38 0.08 50); }
+.dark .border-orange-200 { border-color: oklch(0.42 0.08 50); }
+.dark .border-orange-300 { border-color: oklch(0.48 0.08 50); }
+.dark .bg-amber-50 { background-color: oklch(0.27 0.05 80); }
+.dark .hover\:bg-amber-50:hover { background-color: oklch(0.30 0.05 80); }
+.dark .bg-amber-100 { background-color: oklch(0.31 0.06 80); }
+.dark .hover\:bg-amber-100:hover { background-color: oklch(0.34 0.06 80); }
+.dark .bg-amber-200 { background-color: oklch(0.36 0.07 80); }
+.dark .hover\:bg-amber-200:hover { background-color: oklch(0.39 0.07 80); }
+.dark .text-amber-500 { color: oklch(0.78 0.12 80); }
+.dark .hover\:text-amber-500:hover { color: oklch(0.82 0.12 80); }
+.dark .text-amber-600 { color: oklch(0.8 0.12 80); }
+.dark .hover\:text-amber-600:hover { color: oklch(0.84 0.12 80); }
+.dark .text-amber-700 { color: oklch(0.83 0.12 80); }
+.dark .hover\:text-amber-700:hover { color: oklch(0.87 0.12 80); }
+.dark .text-amber-800 { color: oklch(0.86 0.12 80); }
+.dark .hover\:text-amber-800:hover { color: oklch(0.90 0.12 80); }
+.dark .text-amber-900 { color: oklch(0.88 0.12 80); }
+.dark .hover\:text-amber-900:hover { color: oklch(0.92 0.12 80); }
+.dark .border-amber-100 { border-color: oklch(0.38 0.08 80); }
+.dark .border-amber-200 { border-color: oklch(0.42 0.08 80); }
+.dark .border-amber-300 { border-color: oklch(0.48 0.08 80); }
+.dark .bg-yellow-50 { background-color: oklch(0.27 0.05 95); }
+.dark .hover\:bg-yellow-50:hover { background-color: oklch(0.30 0.05 95); }
+.dark .bg-yellow-100 { background-color: oklch(0.31 0.06 95); }
+.dark .hover\:bg-yellow-100:hover { background-color: oklch(0.34 0.06 95); }
+.dark .bg-yellow-200 { background-color: oklch(0.36 0.07 95); }
+.dark .hover\:bg-yellow-200:hover { background-color: oklch(0.39 0.07 95); }
+.dark .text-yellow-500 { color: oklch(0.78 0.12 95); }
+.dark .hover\:text-yellow-500:hover { color: oklch(0.82 0.12 95); }
+.dark .text-yellow-600 { color: oklch(0.8 0.12 95); }
+.dark .hover\:text-yellow-600:hover { color: oklch(0.84 0.12 95); }
+.dark .text-yellow-700 { color: oklch(0.83 0.12 95); }
+.dark .hover\:text-yellow-700:hover { color: oklch(0.87 0.12 95); }
+.dark .text-yellow-800 { color: oklch(0.86 0.12 95); }
+.dark .hover\:text-yellow-800:hover { color: oklch(0.90 0.12 95); }
+.dark .text-yellow-900 { color: oklch(0.88 0.12 95); }
+.dark .hover\:text-yellow-900:hover { color: oklch(0.92 0.12 95); }
+.dark .border-yellow-100 { border-color: oklch(0.38 0.08 95); }
+.dark .border-yellow-200 { border-color: oklch(0.42 0.08 95); }
+.dark .border-yellow-300 { border-color: oklch(0.48 0.08 95); }
+.dark .bg-green-50 { background-color: oklch(0.27 0.05 150); }
+.dark .hover\:bg-green-50:hover { background-color: oklch(0.30 0.05 150); }
+.dark .bg-green-100 { background-color: oklch(0.31 0.06 150); }
+.dark .hover\:bg-green-100:hover { background-color: oklch(0.34 0.06 150); }
+.dark .bg-green-200 { background-color: oklch(0.36 0.07 150); }
+.dark .hover\:bg-green-200:hover { background-color: oklch(0.39 0.07 150); }
+.dark .text-green-500 { color: oklch(0.78 0.12 150); }
+.dark .hover\:text-green-500:hover { color: oklch(0.82 0.12 150); }
+.dark .text-green-600 { color: oklch(0.8 0.12 150); }
+.dark .hover\:text-green-600:hover { color: oklch(0.84 0.12 150); }
+.dark .text-green-700 { color: oklch(0.83 0.12 150); }
+.dark .hover\:text-green-700:hover { color: oklch(0.87 0.12 150); }
+.dark .text-green-800 { color: oklch(0.86 0.12 150); }
+.dark .hover\:text-green-800:hover { color: oklch(0.90 0.12 150); }
+.dark .text-green-900 { color: oklch(0.88 0.12 150); }
+.dark .hover\:text-green-900:hover { color: oklch(0.92 0.12 150); }
+.dark .border-green-100 { border-color: oklch(0.38 0.08 150); }
+.dark .border-green-200 { border-color: oklch(0.42 0.08 150); }
+.dark .border-green-300 { border-color: oklch(0.48 0.08 150); }
+.dark .bg-emerald-50 { background-color: oklch(0.27 0.05 160); }
+.dark .hover\:bg-emerald-50:hover { background-color: oklch(0.30 0.05 160); }
+.dark .bg-emerald-100 { background-color: oklch(0.31 0.06 160); }
+.dark .hover\:bg-emerald-100:hover { background-color: oklch(0.34 0.06 160); }
+.dark .bg-emerald-200 { background-color: oklch(0.36 0.07 160); }
+.dark .hover\:bg-emerald-200:hover { background-color: oklch(0.39 0.07 160); }
+.dark .text-emerald-500 { color: oklch(0.78 0.12 160); }
+.dark .hover\:text-emerald-500:hover { color: oklch(0.82 0.12 160); }
+.dark .text-emerald-600 { color: oklch(0.8 0.12 160); }
+.dark .hover\:text-emerald-600:hover { color: oklch(0.84 0.12 160); }
+.dark .text-emerald-700 { color: oklch(0.83 0.12 160); }
+.dark .hover\:text-emerald-700:hover { color: oklch(0.87 0.12 160); }
+.dark .text-emerald-800 { color: oklch(0.86 0.12 160); }
+.dark .hover\:text-emerald-800:hover { color: oklch(0.90 0.12 160); }
+.dark .text-emerald-900 { color: oklch(0.88 0.12 160); }
+.dark .hover\:text-emerald-900:hover { color: oklch(0.92 0.12 160); }
+.dark .border-emerald-100 { border-color: oklch(0.38 0.08 160); }
+.dark .border-emerald-200 { border-color: oklch(0.42 0.08 160); }
+.dark .border-emerald-300 { border-color: oklch(0.48 0.08 160); }
+.dark .bg-teal-50 { background-color: oklch(0.27 0.05 190); }
+.dark .hover\:bg-teal-50:hover { background-color: oklch(0.30 0.05 190); }
+.dark .bg-teal-100 { background-color: oklch(0.31 0.06 190); }
+.dark .hover\:bg-teal-100:hover { background-color: oklch(0.34 0.06 190); }
+.dark .bg-teal-200 { background-color: oklch(0.36 0.07 190); }
+.dark .hover\:bg-teal-200:hover { background-color: oklch(0.39 0.07 190); }
+.dark .text-teal-500 { color: oklch(0.78 0.12 190); }
+.dark .hover\:text-teal-500:hover { color: oklch(0.82 0.12 190); }
+.dark .text-teal-600 { color: oklch(0.8 0.12 190); }
+.dark .hover\:text-teal-600:hover { color: oklch(0.84 0.12 190); }
+.dark .text-teal-700 { color: oklch(0.83 0.12 190); }
+.dark .hover\:text-teal-700:hover { color: oklch(0.87 0.12 190); }
+.dark .text-teal-800 { color: oklch(0.86 0.12 190); }
+.dark .hover\:text-teal-800:hover { color: oklch(0.90 0.12 190); }
+.dark .text-teal-900 { color: oklch(0.88 0.12 190); }
+.dark .hover\:text-teal-900:hover { color: oklch(0.92 0.12 190); }
+.dark .border-teal-100 { border-color: oklch(0.38 0.08 190); }
+.dark .border-teal-200 { border-color: oklch(0.42 0.08 190); }
+.dark .border-teal-300 { border-color: oklch(0.48 0.08 190); }
+.dark .bg-cyan-50 { background-color: oklch(0.27 0.05 210); }
+.dark .hover\:bg-cyan-50:hover { background-color: oklch(0.30 0.05 210); }
+.dark .bg-cyan-100 { background-color: oklch(0.31 0.06 210); }
+.dark .hover\:bg-cyan-100:hover { background-color: oklch(0.34 0.06 210); }
+.dark .bg-cyan-200 { background-color: oklch(0.36 0.07 210); }
+.dark .hover\:bg-cyan-200:hover { background-color: oklch(0.39 0.07 210); }
+.dark .text-cyan-500 { color: oklch(0.78 0.12 210); }
+.dark .hover\:text-cyan-500:hover { color: oklch(0.82 0.12 210); }
+.dark .text-cyan-600 { color: oklch(0.8 0.12 210); }
+.dark .hover\:text-cyan-600:hover { color: oklch(0.84 0.12 210); }
+.dark .text-cyan-700 { color: oklch(0.83 0.12 210); }
+.dark .hover\:text-cyan-700:hover { color: oklch(0.87 0.12 210); }
+.dark .text-cyan-800 { color: oklch(0.86 0.12 210); }
+.dark .hover\:text-cyan-800:hover { color: oklch(0.90 0.12 210); }
+.dark .text-cyan-900 { color: oklch(0.88 0.12 210); }
+.dark .hover\:text-cyan-900:hover { color: oklch(0.92 0.12 210); }
+.dark .border-cyan-100 { border-color: oklch(0.38 0.08 210); }
+.dark .border-cyan-200 { border-color: oklch(0.42 0.08 210); }
+.dark .border-cyan-300 { border-color: oklch(0.48 0.08 210); }
+.dark .bg-sky-50 { background-color: oklch(0.27 0.05 235); }
+.dark .hover\:bg-sky-50:hover { background-color: oklch(0.30 0.05 235); }
+.dark .bg-sky-100 { background-color: oklch(0.31 0.06 235); }
+.dark .hover\:bg-sky-100:hover { background-color: oklch(0.34 0.06 235); }
+.dark .bg-sky-200 { background-color: oklch(0.36 0.07 235); }
+.dark .hover\:bg-sky-200:hover { background-color: oklch(0.39 0.07 235); }
+.dark .text-sky-500 { color: oklch(0.78 0.12 235); }
+.dark .hover\:text-sky-500:hover { color: oklch(0.82 0.12 235); }
+.dark .text-sky-600 { color: oklch(0.8 0.12 235); }
+.dark .hover\:text-sky-600:hover { color: oklch(0.84 0.12 235); }
+.dark .text-sky-700 { color: oklch(0.83 0.12 235); }
+.dark .hover\:text-sky-700:hover { color: oklch(0.87 0.12 235); }
+.dark .text-sky-800 { color: oklch(0.86 0.12 235); }
+.dark .hover\:text-sky-800:hover { color: oklch(0.90 0.12 235); }
+.dark .text-sky-900 { color: oklch(0.88 0.12 235); }
+.dark .hover\:text-sky-900:hover { color: oklch(0.92 0.12 235); }
+.dark .border-sky-100 { border-color: oklch(0.38 0.08 235); }
+.dark .border-sky-200 { border-color: oklch(0.42 0.08 235); }
+.dark .border-sky-300 { border-color: oklch(0.48 0.08 235); }
+.dark .bg-blue-50 { background-color: oklch(0.27 0.05 255); }
+.dark .hover\:bg-blue-50:hover { background-color: oklch(0.30 0.05 255); }
+.dark .bg-blue-100 { background-color: oklch(0.31 0.06 255); }
+.dark .hover\:bg-blue-100:hover { background-color: oklch(0.34 0.06 255); }
+.dark .bg-blue-200 { background-color: oklch(0.36 0.07 255); }
+.dark .hover\:bg-blue-200:hover { background-color: oklch(0.39 0.07 255); }
+.dark .text-blue-500 { color: oklch(0.78 0.12 255); }
+.dark .hover\:text-blue-500:hover { color: oklch(0.82 0.12 255); }
+.dark .text-blue-600 { color: oklch(0.8 0.12 255); }
+.dark .hover\:text-blue-600:hover { color: oklch(0.84 0.12 255); }
+.dark .text-blue-700 { color: oklch(0.83 0.12 255); }
+.dark .hover\:text-blue-700:hover { color: oklch(0.87 0.12 255); }
+.dark .text-blue-800 { color: oklch(0.86 0.12 255); }
+.dark .hover\:text-blue-800:hover { color: oklch(0.90 0.12 255); }
+.dark .text-blue-900 { color: oklch(0.88 0.12 255); }
+.dark .hover\:text-blue-900:hover { color: oklch(0.92 0.12 255); }
+.dark .border-blue-100 { border-color: oklch(0.38 0.08 255); }
+.dark .border-blue-200 { border-color: oklch(0.42 0.08 255); }
+.dark .border-blue-300 { border-color: oklch(0.48 0.08 255); }
+.dark .bg-indigo-50 { background-color: oklch(0.27 0.05 275); }
+.dark .hover\:bg-indigo-50:hover { background-color: oklch(0.30 0.05 275); }
+.dark .bg-indigo-100 { background-color: oklch(0.31 0.06 275); }
+.dark .hover\:bg-indigo-100:hover { background-color: oklch(0.34 0.06 275); }
+.dark .bg-indigo-200 { background-color: oklch(0.36 0.07 275); }
+.dark .hover\:bg-indigo-200:hover { background-color: oklch(0.39 0.07 275); }
+.dark .text-indigo-500 { color: oklch(0.78 0.12 275); }
+.dark .hover\:text-indigo-500:hover { color: oklch(0.82 0.12 275); }
+.dark .text-indigo-600 { color: oklch(0.8 0.12 275); }
+.dark .hover\:text-indigo-600:hover { color: oklch(0.84 0.12 275); }
+.dark .text-indigo-700 { color: oklch(0.83 0.12 275); }
+.dark .hover\:text-indigo-700:hover { color: oklch(0.87 0.12 275); }
+.dark .text-indigo-800 { color: oklch(0.86 0.12 275); }
+.dark .hover\:text-indigo-800:hover { color: oklch(0.90 0.12 275); }
+.dark .text-indigo-900 { color: oklch(0.88 0.12 275); }
+.dark .hover\:text-indigo-900:hover { color: oklch(0.92 0.12 275); }
+.dark .border-indigo-100 { border-color: oklch(0.38 0.08 275); }
+.dark .border-indigo-200 { border-color: oklch(0.42 0.08 275); }
+.dark .border-indigo-300 { border-color: oklch(0.48 0.08 275); }
+.dark .bg-violet-50 { background-color: oklch(0.27 0.05 295); }
+.dark .hover\:bg-violet-50:hover { background-color: oklch(0.30 0.05 295); }
+.dark .bg-violet-100 { background-color: oklch(0.31 0.06 295); }
+.dark .hover\:bg-violet-100:hover { background-color: oklch(0.34 0.06 295); }
+.dark .bg-violet-200 { background-color: oklch(0.36 0.07 295); }
+.dark .hover\:bg-violet-200:hover { background-color: oklch(0.39 0.07 295); }
+.dark .text-violet-500 { color: oklch(0.78 0.12 295); }
+.dark .hover\:text-violet-500:hover { color: oklch(0.82 0.12 295); }
+.dark .text-violet-600 { color: oklch(0.8 0.12 295); }
+.dark .hover\:text-violet-600:hover { color: oklch(0.84 0.12 295); }
+.dark .text-violet-700 { color: oklch(0.83 0.12 295); }
+.dark .hover\:text-violet-700:hover { color: oklch(0.87 0.12 295); }
+.dark .text-violet-800 { color: oklch(0.86 0.12 295); }
+.dark .hover\:text-violet-800:hover { color: oklch(0.90 0.12 295); }
+.dark .text-violet-900 { color: oklch(0.88 0.12 295); }
+.dark .hover\:text-violet-900:hover { color: oklch(0.92 0.12 295); }
+.dark .border-violet-100 { border-color: oklch(0.38 0.08 295); }
+.dark .border-violet-200 { border-color: oklch(0.42 0.08 295); }
+.dark .border-violet-300 { border-color: oklch(0.48 0.08 295); }
+.dark .bg-purple-50 { background-color: oklch(0.27 0.05 305); }
+.dark .hover\:bg-purple-50:hover { background-color: oklch(0.30 0.05 305); }
+.dark .bg-purple-100 { background-color: oklch(0.31 0.06 305); }
+.dark .hover\:bg-purple-100:hover { background-color: oklch(0.34 0.06 305); }
+.dark .bg-purple-200 { background-color: oklch(0.36 0.07 305); }
+.dark .hover\:bg-purple-200:hover { background-color: oklch(0.39 0.07 305); }
+.dark .text-purple-500 { color: oklch(0.78 0.12 305); }
+.dark .hover\:text-purple-500:hover { color: oklch(0.82 0.12 305); }
+.dark .text-purple-600 { color: oklch(0.8 0.12 305); }
+.dark .hover\:text-purple-600:hover { color: oklch(0.84 0.12 305); }
+.dark .text-purple-700 { color: oklch(0.83 0.12 305); }
+.dark .hover\:text-purple-700:hover { color: oklch(0.87 0.12 305); }
+.dark .text-purple-800 { color: oklch(0.86 0.12 305); }
+.dark .hover\:text-purple-800:hover { color: oklch(0.90 0.12 305); }
+.dark .text-purple-900 { color: oklch(0.88 0.12 305); }
+.dark .hover\:text-purple-900:hover { color: oklch(0.92 0.12 305); }
+.dark .border-purple-100 { border-color: oklch(0.38 0.08 305); }
+.dark .border-purple-200 { border-color: oklch(0.42 0.08 305); }
+.dark .border-purple-300 { border-color: oklch(0.48 0.08 305); }
+.dark .bg-fuchsia-50 { background-color: oklch(0.27 0.05 330); }
+.dark .hover\:bg-fuchsia-50:hover { background-color: oklch(0.30 0.05 330); }
+.dark .bg-fuchsia-100 { background-color: oklch(0.31 0.06 330); }
+.dark .hover\:bg-fuchsia-100:hover { background-color: oklch(0.34 0.06 330); }
+.dark .bg-fuchsia-200 { background-color: oklch(0.36 0.07 330); }
+.dark .hover\:bg-fuchsia-200:hover { background-color: oklch(0.39 0.07 330); }
+.dark .text-fuchsia-500 { color: oklch(0.78 0.12 330); }
+.dark .hover\:text-fuchsia-500:hover { color: oklch(0.82 0.12 330); }
+.dark .text-fuchsia-600 { color: oklch(0.8 0.12 330); }
+.dark .hover\:text-fuchsia-600:hover { color: oklch(0.84 0.12 330); }
+.dark .text-fuchsia-700 { color: oklch(0.83 0.12 330); }
+.dark .hover\:text-fuchsia-700:hover { color: oklch(0.87 0.12 330); }
+.dark .text-fuchsia-800 { color: oklch(0.86 0.12 330); }
+.dark .hover\:text-fuchsia-800:hover { color: oklch(0.90 0.12 330); }
+.dark .text-fuchsia-900 { color: oklch(0.88 0.12 330); }
+.dark .hover\:text-fuchsia-900:hover { color: oklch(0.92 0.12 330); }
+.dark .border-fuchsia-100 { border-color: oklch(0.38 0.08 330); }
+.dark .border-fuchsia-200 { border-color: oklch(0.42 0.08 330); }
+.dark .border-fuchsia-300 { border-color: oklch(0.48 0.08 330); }
+
+/* Kontrol isian pada mode gelap: permukaan gelap, teks terang, placeholder sekunder (mode terang tetap putih). */
+.dark input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"]),
+.dark select,
+.dark textarea {
+  background-color: oklch(0.2 0.025 255);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: var(--ink-4);
+}
+
+.dark input:disabled,
+.dark select:disabled,
+.dark textarea:disabled {
+  background-color: oklch(0.25 0.02 255);
+  color: var(--ink-4);
+}
+
+.dark .yp-module :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) {
+  border-color: color-mix(in oklab, var(--identity) 55%, var(--line));
+}
+
+.dark select option {
+  background-color: oklch(0.22 0.025 255);
+  color: var(--ink);
+}
+
+@supports (appearance: base-select) {
+  .dark .yp-module ::picker(select) {
+    background: var(--surface);
+    border-color: var(--identity);
+  }
+}
+
+/* Header, panel pencarian, dan menu profil. */
+.dark header,
+.dark [role="listbox"] {
+  background-color: var(--surface);
+}
+
+.dark mark {
+  background-color: oklch(0.5 0.12 95);
+  color: #ffffff;
+}
+
+/* Kartu: cincin dan teks bawaan komponen. */
+.dark [data-slot="card"] {
+  --tw-ring-color: var(--line);
+  color: var(--ink);
+}
+
+.dark table thead {
+  background-color: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.dark [data-slot="dropdown-menu-content"],
+.dark [data-slot="sheet-content"] {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+/* Kartu pilihan laporan dan bagian role tetap memakai token identitas masing-masing. */
+.dark .btn-neutral,
+.dark .btn-info {
+  color: var(--btn-neutral-fg);
+}
+
+.dark .btn-info {
+  color: var(--btn-info-fg);
+}
+
+/* Logo di header: TANPA wadah/latar. Pada mode gelap hanya diberi tepi terang tipis (drop-shadow mengikuti bentuk logo;
+   warna, proporsi, dan karya asli tidak diubah) agar huruf biru tua tetap terbaca di atas header gelap. */
+.dark header [role="img"][aria-label="Yuk Peduli"] img {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.95)) drop-shadow(0 0 1.5px rgb(255 255 255 / 0.7));
+}
+
+/* Utilitas berlatar transparan sebagian dan teks pudar yang dipakai halaman (mode gelap). */
+.dark .bg-slate-50\/70 { background-color: oklch(0.26 0.025 255 / 0.7); }
+.dark .bg-slate-50\/50 { background-color: oklch(0.26 0.025 255 / 0.5); }
+.dark .bg-white\/60 { background-color: oklch(0.22 0.025 255 / 0.6); }
+.dark .bg-blue-50\/50,
+.dark .bg-blue-50\/40 { background-color: oklch(0.27 0.05 255 / 0.6); }
+.dark .bg-red-50\/60 { background-color: oklch(0.27 0.06 25 / 0.6); }
+.dark .bg-amber-50\/60 { background-color: oklch(0.28 0.06 80 / 0.6); }
+.dark .bg-blue-200\/50,
+.dark .bg-blue-200\/40,
+.dark .bg-sky-200\/50 { background-color: oklch(0.35 0.07 245 / 0.5); }
+.dark .border-blue-200\/70 { border-color: oklch(0.42 0.08 255 / 0.7); }
+.dark .text-slate-300 { color: var(--ink-4); }
+.dark .text-slate-200 { color: var(--ink-3); }
+.dark [data-slot="card-footer"] { background-color: var(--surface-2); }
+
+/* Modus terang: teks sekunder sangat pudar (slate-300/400, kontras < 3:1) dinaikkan agar terbaca; mode gelap punya pemetaan sendiri di atas. */
+.text-slate-400 { color: #64748b; }
+.text-slate-300 { color: #6b7a90; }
+.dark .text-slate-400 { color: var(--ink-4); }
+.dark .text-slate-300 { color: var(--ink-4); }
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Cetak / simpan PDF: hanya isi dokumen. Seluruh kerangka aplikasi (header + logo, sidebar, pencarian, menu profil, notifikasi,
+ * kontrol Mode Demo, banner, modal/dialog, tombol interaksi layar) dibuang; halaman putih, teks gelap, margin A4 yang wajar.
+ * Elemen kerangka ditandai posisinya (`fixed`) atau slot sidebar sehingga tidak perlu menandai satu per satu.
+ * ---------------------------------------------------------------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 16mm 14mm 18mm;
+    @bottom-center { content: "Halaman " counter(page) " dari " counter(pages); font: 9pt system-ui, sans-serif; color: #475569; }
+  }
+
+  html, body { color-scheme: light !important; background: #fff !important; color: #0f172a !important; font-size: 11pt; height: auto !important; min-height: 0 !important; overflow: visible !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* Kerangka aplikasi: header (logo, pencarian, profil, notifikasi), sidebar, kontrol demo, banner, tombol sidebar ponsel, dialog. */
+  .fixed,
+  [data-slot="sidebar"], [data-slot="sidebar-gap"], [data-slot="sidebar-container"], [data-sidebar="trigger"],
+  [data-feedback-modal], [role="note"].fixed, [role="alertdialog"], [role="dialog"],
+  .print\:hidden, [data-print="hide"] { display: none !important; }
+
+  /* Tata letak: sidebar-wrapper/inset/main menjadi aliran biasa, tanpa ruang untuk header tetap. */
+  [data-slot="sidebar-wrapper"], [data-slot="sidebar-wrapper"] > div:not(.fixed), [data-slot="sidebar-inset"], main { display: block !important; position: static !important; width: auto !important; min-height: 0 !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #fff !important; box-shadow: none !important; }
+  .sticky { position: static !important; }
+
+  /* Kartu menjadi blok dokumen: tanpa bayangan, bingkai tipis. */
+  [data-slot="card"] { box-shadow: none !important; background: #fff !important; border: 1px solid #cbd5e1 !important; border-radius: 4px !important; break-inside: auto; }
+  [data-slot="card-header"] { break-after: avoid; background: #f1f5f9 !important; border-bottom: 1px solid #cbd5e1 !important; color: #0f172a !important; }
+
+  /* Tipografi dan alur halaman. */
+  h1, h2, h3, h4 { color: #0f172a !important; break-after: avoid-page; page-break-after: avoid; }
+  p, li, td, th { orphans: 3; widows: 3; }
+  a { color: inherit !important; text-decoration: none !important; }
+  * { text-shadow: none !important; }
+  .text-slate-400, .text-slate-500, .text-slate-600, .text-muted-foreground { color: #334155 !important; }
+
+  /* Tabel: bingkai jelas, kepala berulang di tiap halaman, baris tidak terbelah. */
+  table { width: 100% !important; border-collapse: collapse !important; table-layout: auto; }
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  tr, img, figure { break-inside: avoid; page-break-inside: avoid; }
+  th, td { border: 1px solid #94a3b8 !important; padding: 4px 6px !important; color: #0f172a !important; background: #fff !important; overflow-wrap: anywhere; word-break: normal; vertical-align: top; }
+  th { background: #e2e8f0 !important; font-weight: 700; text-align: left; }
+  .overflow-x-auto, .overflow-auto, .overflow-hidden, .overflow-y-auto { overflow: visible !important; }
+
+  /* Isian formulir tercetak sebagai teks dokumen: tinggi mengikuti isi (tidak terpotong), tanpa gagang ubah-ukuran/bayangan fokus. */
+  textarea, input:not([type="checkbox"]):not([type="radio"]), select { field-sizing: content; height: auto !important; min-height: 0 !important; resize: none !important; overflow: visible !important; background: #fff !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; border-radius: 3px !important; box-shadow: none !important; outline: none !important; padding: 3px 6px !important; -webkit-appearance: none; appearance: none; }
+  textarea { width: 100% !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+  label, legend { break-after: avoid; }
+  nextjs-portal { display: none !important; } /* indikator pengembangan Next.js (tidak ada di produksi) */
+}
+
+/* Dipasang sesaat saat mencetak (lihat ThemeSync): tanpa transisi/animasi agar hasil cetak langsung terang. */
+html.is-printing, html.is-printing *, html.is-printing *::before, html.is-printing *::after { transition: none !important; animation: none !important; }

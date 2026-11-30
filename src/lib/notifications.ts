@@ -2,7 +2,7 @@
  * Notifikasi dalam aplikasi (FR-014, PRD 16.1).
  *
  * Pada fase frontend, notifikasi DITURUNKAN dari data rapat, notulen, dan
- * action item. Di produksi, tiap kejadian menulis baris ke tabel
+ * tindak lanjut. Di produksi, tiap kejadian menulis baris ke tabel
  * `notifications` (penerima, jenis, tautan, read_at) dari Server Action/trigger,
  * dan fungsi ini digantikan query ke tabel tersebut.
  */
@@ -106,8 +106,8 @@ export function buildNotifications(user: string, today: string): Notification[] 
     const latest = (action: string) => minute.events.find((e) => e.action === action)?.at;
     const href = `/minutes/${meeting.id}`;
 
-    if (minute.status === "Menunggu Review" && meeting.leader === user) {
-      add("notulen-review", meeting.id, `Notulen menunggu tinjauan Anda`, `${meeting.title} — diajukan ${meeting.notetaker || "notulis"}.`, latest("Diajukan untuk review") ?? at(meeting.date), href, true);
+    if (minute.status === "Menunggu Tinjauan" && meeting.leader === user) {
+      add("notulen-review", meeting.id, `Notulen menunggu tinjauan Anda`, `${meeting.title} — diajukan ${meeting.notetaker || "notulis"}.`, latest("Diajukan untuk tinjauan") ?? at(meeting.date), href, true);
     }
 
     if ((minute.status === "Revisi" || minute.status === "Ditolak") && meeting.notetaker === user) {
@@ -121,17 +121,17 @@ export function buildNotifications(user: string, today: string): Notification[] 
     }
   });
 
-  /* ---------------------------- Action item ---------------------------- */
+  /* ---------------------------- Tindak lanjut ---------------------------- */
   ACTION_ITEMS.forEach((item) => {
     const href = `/action-items/${item.id}`;
     const isPic = item.pic === user;
     const update = (action: string) => item.updates.find((u) => u.action === action)?.at;
 
     if (isPic || item.supporters.includes(user)) {
-      const created = item.updates.find((u) => u.action.startsWith("Action item dibuat"))?.at;
+      const created = item.updates.find((u) => u.action.startsWith("Tindak lanjut dibuat"))?.at;
 
       if (created) {
-        add("tugas-baru", item.id, `Tugas baru: ${item.title}`, `${isPic ? "Anda PIC" : "Anda pendukung"} · deadline ${formatDate(item.deadline)}.`, created, href);
+        add("tugas-baru", item.id, `Tugas baru: ${item.title}`, `${isPic ? "Anda PIC" : "Anda pendukung"} · batas waktu ${formatDate(item.deadline)}.`, created, href);
       }
     }
 
@@ -139,9 +139,9 @@ export function buildNotifications(user: string, today: string): Notification[] 
       const days = diffDays(today, item.deadline);
 
       if (isOverdue(item, today)) {
-        add("terlambat", item.id, `Tugas terlambat: ${item.title}`, `Deadline ${formatDate(item.deadline)} sudah lewat.`, at(addDays(item.deadline, 1), "08:00"), href, true);
+        add("terlambat", item.id, `Tugas terlambat: ${item.title}`, `Batas Waktu ${formatDate(item.deadline)} sudah lewat.`, at(addDays(item.deadline, 1), "08:00"), href, true);
       } else if (days <= 3) {
-        add("deadline", item.id, `Deadline mendekat: ${item.title}`, `${days === 0 ? "Jatuh tempo hari ini" : `${days} hari lagi`} (${formatDate(item.deadline)}).`, at(today, "08:00"), href, days <= 1);
+        add("deadline", item.id, `Batas waktu mendekat: ${item.title}`, `${days === 0 ? "Jatuh tempo hari ini" : `${days} hari lagi`} (${formatDate(item.deadline)}).`, at(today, "08:00"), href, days <= 1);
       }
     }
 

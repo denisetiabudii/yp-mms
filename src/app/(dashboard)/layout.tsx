@@ -5,7 +5,9 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AccountBlocked } from "@/components/auth/account-blocked";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
+import { ModuleScope } from "@/components/layout/module-scope";
 import { ToastProvider } from "@/components/feedback/toast-provider";
+import { ViewerProvider } from "@/components/auth/viewer-provider";
 import { getSessionState } from "@/lib/auth/session";
 
 // TODO: ganti dengan jumlah notifikasi belum dibaca dari database.
@@ -26,6 +28,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
 
   return (
     <ToastProvider>
+    <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
     <SidebarProvider className="flex min-h-svh flex-col">
       {/* NAVBAR: berada di bagian paling atas */}
       <AppHeader
@@ -43,11 +46,12 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
             mobile + jarak konten. Halaman TIDAK perlu lagi memberi pt-20.
           */}
           <main className="min-w-0 flex-1 overflow-auto p-6 pt-[6.5rem]">
-            {children}
+            <ModuleScope>{children}</ModuleScope>
           </main>
         </SidebarInset>
       </div>
     </SidebarProvider>
+    </ViewerProvider>
     </ToastProvider>
   );
 }

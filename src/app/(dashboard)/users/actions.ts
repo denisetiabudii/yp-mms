@@ -44,7 +44,7 @@ export async function updateUserRoleAction(userId: string, role: string): Promis
   if (!ctx) return fail(NOT_ALLOWED);
   if (!UUID_PATTERN.test(userId) || !isAppRole(role)) return fail("Data tidak valid.");
   // Mencegah mengunci diri sendiri secara tidak sengaja.
-  if (userId === ctx.selfId) return fail("Anda tidak dapat mengubah role akun sendiri.");
+  if (userId === ctx.selfId) return fail("Anda tidak dapat mengubah peran akun sendiri.");
 
   const { error } = await ctx.supabase.rpc("admin_set_user_role", { p_user: userId, p_role: role });
 

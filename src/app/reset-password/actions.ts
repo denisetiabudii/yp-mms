@@ -22,7 +22,7 @@ export async function updatePasswordAction(
   const { data } = await supabase.auth.getClaims();
 
   if (!data?.claims) {
-    return { error: "Sesi tidak valid atau sudah berakhir. Minta tautan baru melalui Lupa Password." };
+    return { error: "Sesi tidak valid atau sudah berakhir. Minta tautan baru melalui Lupa Kata Sandi." };
   }
 
   const { error } = await supabase.auth.updateUser({ password });

@@ -29,7 +29,7 @@ export function AccountBlocked({ reason }: { reason: keyof typeof MESSAGES }) {
         <p className="mt-2 text-sm leading-6 text-slate-500">{message.text}</p>
 
         <form action={signOutAction} className="mt-6">
-          <Button type="submit" className="h-11 w-full bg-blue-600 font-semibold text-white hover:bg-blue-700">
+          <Button type="submit" className="h-11 w-full btn-neutral">
             Keluar
           </Button>
         </form>

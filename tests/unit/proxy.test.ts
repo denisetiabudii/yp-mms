@@ -1,0 +1,154 @@
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { safeNextPath } from "@/lib/auth/redirect";
+
+type Claims = { sub: string; iat: number } | null;
+
+const state = {
+  claims: null as Claims,
+  profile: { data: null as unknown, error: null as null | { message: string } },
+  signOutScopes: [] as string[],
+  profileLookups: 0,
+};
+
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: () => ({
+    auth: {
+      getClaims: async () => ({ data: state.claims ? { claims: state.claims } : null }),
+      signOut: async ({ scope }: { scope: string }) => {
+        state.signOutScopes.push(scope);
+        return { error: null };
+      },
+    },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => {
+            state.profileLookups += 1;
+            return state.profile;
+          },
+        }),
+      }),
+    }),
+  }),
+}));
+
+process.env.NEXT_PUBLIC_SUPABASE_URL = "http://localhost:54321";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-key";
+
+const { updateSession } = await import("@/lib/supabase/proxy");
+
+const req = (path: string) => new NextRequest(new URL(path, "http://localhost:3000"));
+const NOW = Math.floor(Date.now() / 1000);
+
+function signedIn(profile: unknown, iat = NOW) {
+  state.claims = { sub: "user-1", iat };
+  state.profile = { data: profile, error: null };
+}
+
+beforeEach(() => {
+  state.claims = null;
+  state.profile = { data: null, error: null };
+  state.signOutScopes = [];
+  state.profileLookups = 0;
+});
+
+describe("proxy: protecting every page (default deny)", () => {
+  it("sends anonymous visitors to /login and remembers where they wanted to go", async () => {
+    const res = await updateSession(req("/meetings/abc?tab=notulen"));
+    expect(res.status).toBe(307);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/login");
+    expect(location.searchParams.get("next")).toBe("/meetings/abc?tab=notulen");
+  });
+
+  it("lets anonymous visitors reach the public auth pages", async () => {
+    for (const path of ["/login", "/forgot-password", "/auth/confirm"]) {
+      const res = await updateSession(req(path));
+      expect(res.status, path).toBe(200);
+    }
+  });
+
+  it("does not treat look-alike paths as public", async () => {
+    for (const path of ["/login-admin", "/forgot-password-x", "/authx/confirm"]) {
+      const res = await updateSession(req(path));
+      expect(res.status, path).toBe(307);
+    }
+  });
+
+  it("lets an active user through", async () => {
+    signedIn({ is_active: true, session_revoked_at: null });
+    const res = await updateSession(req("/dashboard"));
+    expect(res.status).toBe(200);
+    expect(state.signOutScopes).toEqual([]);
+  });
+
+  it("sends a signed-in user away from /login to the dashboard", async () => {
+    signedIn({ is_active: true, session_revoked_at: null });
+    const res = await updateSession(req("/login"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard");
+  });
+});
+
+describe("proxy: account and session validity", () => {
+  it("signs out a deactivated user on every device and explains why", async () => {
+    signedIn({ is_active: false, session_revoked_at: null });
+    const res = await updateSession(req("/dashboard"));
+    expect(res.status).toBe(303);
+    expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("inactive");
+    expect(state.signOutScopes).toEqual(["global"]);
+  });
+
+  it("treats a missing profile like a deactivated account", async () => {
+    signedIn(null);
+    const res = await updateSession(req("/dashboard"));
+    expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("inactive");
+    expect(state.signOutScopes).toEqual(["global"]);
+  });
+
+  it("rejects a token issued before an admin changed the profile", async () => {
+    signedIn({ is_active: true, session_revoked_at: new Date((NOW + 60) * 1000).toISOString() }, NOW);
+    const res = await updateSession(req("/dashboard"));
+    expect(res.status).toBe(303);
+    expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("session-revoked");
+    expect(state.signOutScopes).toEqual(["local"]);
+  });
+
+  it("accepts a token issued after the revocation time", async () => {
+    signedIn({ is_active: true, session_revoked_at: new Date((NOW - 600) * 1000).toISOString() }, NOW);
+    const res = await updateSession(req("/dashboard"));
+    expect(res.status).toBe(200);
+  });
+
+  it("fails closed when the account status cannot be checked, after one retry", async () => {
+    state.claims = { sub: "user-1", iat: NOW };
+    state.profile = { data: null, error: { message: "timeout" } };
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await updateSession(req("/dashboard"));
+    spy.mockRestore();
+
+    expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("service-error");
+    expect(state.profileLookups).toBe(2);
+  });
+});
+
+describe("safeNextPath (open-redirect guard)", () => {
+  it.each([
+    ["//evil.com", "/dashboard"],
+    ["/\\evil.com", "/dashboard"],
+    ["https://evil.com", "/dashboard"],
+    ["javascript:alert(1)", "/dashboard"],
+    ["/ok\u0000bad", "/dashboard"],
+    ["/login", "/dashboard"],
+    ["/auth/confirm?token=1", "/dashboard"],
+    [undefined, "/dashboard"],
+    [42, "/dashboard"],
+  ])("rejects %j", (input, expected) => {
+    expect(safeNextPath(input)).toBe(expected);
+  });
+
+  it("keeps a legitimate internal path with its query string", () => {
+    expect(safeNextPath("/meetings/abc?tab=notulen")).toBe("/meetings/abc?tab=notulen");
+  });
+});

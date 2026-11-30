@@ -196,8 +196,8 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>Menu navigasi</SheetTitle>
+            <SheetDescription>Menampilkan menu navigasi pada layar ponsel.</SheetDescription>
           </SheetHeader>
           <div className="flex max-h-[calc(100svh-5rem)] w-full flex-col overflow-y-auto">
   {children}
@@ -242,7 +242,7 @@ function Sidebar({
 "group-data-[collapsible=icon]:max-h-[calc(100svh-5rem)]",
 "group-data-[collapsible=icon]:translate-y-0",
 "group-data-[collapsible=icon]:border-b",
-"group-data-[collapsible=icon]:border-[#DBEAFE]",
+"group-data-[collapsible=icon]:border-card-edge",
 
   variant === "floating" || variant === "inset"
     ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
@@ -285,7 +285,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">Buka atau tutup menu navigasi</span>
     </Button>
   )
 }
@@ -297,10 +297,10 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label="Buka atau tutup menu navigasi"
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title="Buka atau tutup menu navigasi"
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",

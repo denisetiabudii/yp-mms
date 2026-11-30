@@ -1,17 +1,20 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import Link from "@/components/app-link";
+import { ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from "lucide-react";
 
+import { useOrgNodes, usePeople } from "@/components/auth/data-source";
+import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { eligiblePeople, groupPeopleByOrg, reconcileSelection, type OrgGroup } from "@/domain/org-selection";
+import { validateMeetingFields } from "@/domain/validation";
 import {
   CLASSIFICATIONS,
   DEPARTMENTS,
   MEETING_MODES,
   MEETING_TYPES,
-  PEOPLE,
   UNITS,
   previewMeetingNumber,
   describeMeetingChanges,
@@ -33,6 +36,31 @@ const primaryButton =
 
 const secondaryButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
+
+/** Isi formulir yang dikirim ke penyimpan (Mode Demo). Nama hanya untuk tampilan; penyimpan memetakannya ke ID. */
+export type MeetingFormPayload = {
+  title: string;
+  purpose: string;
+  typeId: string;
+  unitId: string;
+  departmentId: string;
+  date: string;
+  startTime: string;
+  /** Kosong bila endMode "open" (Sampai Selesai): tidak ada jam selesai yang dikirim atau dikarang. */
+  endTime: string;
+  endMode: "fixed" | "open";
+  mode: MeetingMode;
+  location: string;
+  link: string;
+  leader: string;
+  notetaker: string;
+  classification: Classification;
+  participantIds: string[];
+  agenda: { topic: string; owner: string; duration: string }[];
+  reason: string;
+};
+
+export type MeetingFormResult = { ok: true; meetingId: string } | { ok: false; message: string; field?: string };
 
 type AgendaDraft = {
   key: number;
@@ -96,10 +124,17 @@ function Field({
 export function NewMeetingForm({
   initialDate,
   meeting,
+  onSave,
 }: {
   initialDate: string;
   meeting?: Meeting;
+  /** Mode Demo: simpan lewat perintah bisnis. Tanpa ini, formulir tetap prototipe (hanya validasi). */
+  onSave?: (payload: MeetingFormPayload) => MeetingFormResult;
 }) {
+  const PEOPLE = usePeople();
+  const orgNodes = useOrgNodes();
+  const [savedId, setSavedId] = React.useState<string | null>(null);
+  const [submitError, setSubmitError] = React.useState("");
   const nextKey = React.useRef(meeting ? meeting.agenda.length + 1 : 2);
 
   const [title, setTitle] = React.useState(meeting?.title ?? "");
@@ -110,6 +145,10 @@ export function NewMeetingForm({
   const [date, setDate] = React.useState(meeting?.date ?? initialDate);
   const [startTime, setStartTime] = React.useState(meeting?.startTime ?? "");
   const [endTime, setEndTime] = React.useState(meeting?.endTime ?? "");
+  // Mode jam selesai disimpan eksplisit. Jam yang pernah diketik dipertahankan di layar saat beralih mode,
+  // tetapi TIDAK dikirim bila mode "Sampai Selesai" (lihat effectiveEndTime).
+  const [endMode, setEndMode] = React.useState<"fixed" | "open">(meeting ? (meeting.endMode ?? (meeting.endTime ? "fixed" : "open")) : "fixed");
+  const [notice, setNotice] = React.useState("");
   const [mode, setMode] = React.useState<MeetingMode>(meeting?.mode ?? "Luring");
   const [location, setLocation] = React.useState(meeting?.location ?? "");
   const [link, setLink] = React.useState(meeting?.link ?? "");
@@ -138,20 +177,75 @@ export function NewMeetingForm({
   const [reason, setReason] = React.useState("");
 
   const departments = DEPARTMENTS.filter((d) => d.unitId === unitId);
+  const effectiveEndTime = endMode === "open" ? "" : endTime;
+
+  // Pilihan orang mengikuti unit: hanya pengguna yang ditugaskan pada unit (atau turunannya). Tidak ada daftar global.
+  // Mode ubah: orang yang sudah terdaftar pada rapat tetap tampil agar tidak hilang diam-diam.
+  const existingNames = React.useMemo(
+    () => new Set(meeting ? [meeting.leader, meeting.notetaker, ...meeting.participants.map((x) => x.name), ...meeting.agenda.map((a) => a.owner)] : []),
+    [meeting],
+  );
+  const pool = React.useMemo(() => {
+    const inUnit = eligiblePeople(orgNodes, PEOPLE, unitId);
+    const extra = PEOPLE.filter((p) => existingNames.has(p.name) && !inUnit.some((q) => q.id === p.id));
+
+    return { inUnit, all: [...inUnit, ...extra], extra };
+  }, [orgNodes, PEOPLE, unitId, existingNames]);
+  const groups = React.useMemo<OrgGroup[]>(() => {
+    const base = groupPeopleByOrg(orgNodes, PEOPLE, unitId);
+
+    return pool.extra.length > 0 ? [...base, { nodeId: "di-luar-unit", label: "Sudah terdaftar (di luar unit)", kind: "", depth: 0, people: [...pool.extra] }] : base;
+  }, [orgNodes, PEOPLE, unitId, pool.extra]);
 
   // Mode ubah: bandingkan dengan data asli untuk tahu apa yang berubah dan apakah alasan wajib.
   const diff = meeting
     ? describeMeetingChanges(meeting, {
-        title, purpose, typeId, date, startTime, endTime, mode, location, link, leader, notetaker, classification,
+        title, purpose, typeId, date, startTime, endTime, endMode, mode, location, link, leader, notetaker, classification,
         participantNames: PEOPLE.filter((p) => participantIds.includes(p.id)).map((p) => p.name),
         agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })),
       })
     : null;
   const needsReason = !!diff && (diff.scheduleChanged || diff.classificationChanged);
 
+  /** Ganti unit: departemen lama gugur, dan semua pilihan orang yang tidak lagi sah dibuang (tidak ada pilihan basi). */
   function handleUnitChange(value: string) {
+    const allowed = eligiblePeople(orgNodes, PEOPLE, value);
+    const ids = new Set(allowed.map((p) => p.id));
+    const names = new Set(allowed.map((p) => p.name));
+    const dropped: string[] = [];
+
     setUnitId(value);
     setDepartmentId(""); // departemen milik unit lama tidak berlaku lagi
+
+    if (leader && !names.has(leader)) {
+      dropped.push(`pimpinan (${leader})`);
+      setLeader("");
+    }
+
+    if (notetaker && !names.has(notetaker)) {
+      dropped.push(`notulis (${notetaker})`);
+      setNotetaker("");
+    }
+
+    const owners = agenda.filter((a) => a.owner && !names.has(a.owner)).length;
+
+    if (owners > 0) {
+      dropped.push(`${owners} pemilik agenda`);
+      setAgenda((current) => current.map((a) => (a.owner && !names.has(a.owner) ? { ...a, owner: "" } : a)));
+    }
+
+    const result = reconcileSelection(participantIds, ids);
+
+    if (result.removed.length > 0) {
+      dropped.push(`${result.removed.length} peserta`);
+      setParticipantIds(result.kept);
+    }
+
+    setNotice(dropped.length > 0 ? `Pilihan dikosongkan karena tidak termasuk unit yang dipilih: ${dropped.join(", ")}.` : "");
+  }
+
+  function setManyParticipants(ids: string[], selected: boolean) {
+    setParticipantIds((current) => (selected ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id))));
   }
 
   function toggleParticipant(id: string) {
@@ -179,35 +273,24 @@ export function NewMeetingForm({
     );
   }
 
-  /** Aturan bisnis PRD bagian 10 + validasi dasar form. */
+  /** Aturan bisnis PRD bagian 10: satu aturan bersama dengan perintah domain (src/domain/validation.ts). */
   function validate(): FormErrors {
-    const next: FormErrors = {};
+    const next: FormErrors = validateMeetingFields({
+      title,
+      orgNodeId: unitId,
+      date,
+      startTime,
+      endTime: effectiveEndTime,
+      endMode,
+      mode: mode.toLowerCase() as "luring" | "daring" | "hibrida",
+      location,
+      link,
+      leaderId: leader,
+      agendaTopics: agenda.map((item) => item.topic),
+    });
 
-    if (!title.trim()) next.title = "Judul rapat wajib diisi.";
-    if (!unitId) next.unitId = "Pilih unit penyelenggara.";
-    if (!date) next.date = "Tanggal rapat wajib diisi.";
-    if (!startTime) next.startTime = "Waktu mulai wajib diisi.";
-    if (!endTime) next.endTime = "Waktu selesai wajib diisi.";
-    if (startTime && endTime && endTime <= startTime) {
-      next.endTime = "Waktu selesai harus setelah waktu mulai.";
-    }
-    if (mode !== "Daring" && !location.trim()) {
-      next.location = "Lokasi wajib diisi untuk rapat luring/hibrida.";
-    }
-    if (mode !== "Luring" && !link.trim()) {
-      next.link = "Tautan rapat wajib diisi untuk rapat daring/hibrida.";
-    } else if (link.trim() && !/^https?:\/\/\S+$/i.test(link.trim())) {
-      next.link = "Tautan harus diawali http:// atau https://.";
-    }
-    if (!leader) next.leader = "Pimpinan rapat wajib dipilih.";
-    if (!agenda.some((item) => item.topic.trim())) {
-      next.agenda = "Minimal satu agenda harus diisi.";
-    }
-
-    if (diff) {
-      if (needsReason && reason.trim().length < 5) {
-        next.reason = "Alasan perubahan wajib diisi (minimal 5 karakter).";
-      }
+    if (diff && needsReason && reason.trim().length < 5) {
+      next.reason = "Alasan perubahan wajib diisi (minimal 5 karakter).";
     }
 
     return next;
@@ -226,7 +309,26 @@ export function NewMeetingForm({
       return;
     }
 
-    // TODO: simpan ke Supabase lewat Server Action (validasi ulang di server,
+    setSubmitError("");
+
+    if (onSave) {
+      // Mode Demo: perintah bisnis memvalidasi ulang, memeriksa kewenangan, dan mencatat audit/notifikasi.
+      const outcome = onSave({ title, purpose, typeId, unitId, departmentId, date, startTime, endTime: effectiveEndTime, endMode, mode, location, link, leader, notetaker, classification, participantIds, agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })), reason });
+
+      if (!outcome.ok) {
+        if (outcome.field && ["title", "unitId", "date", "startTime", "endTime", "location", "leader", "agenda", "link", "reason"].includes(outcome.field)) {
+          setErrors({ [outcome.field]: outcome.message } as FormErrors);
+        }
+
+        setSubmitError(outcome.message);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      setSavedId(outcome.meetingId);
+    }
+
+    // Tanpa onSave (prototipe): TODO simpan lewat Server Action (validasi ulang di server,
     // nomor rapat dibuat database, rekam audit_logs, kirim notifikasi undangan).
     setSaved(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -245,10 +347,12 @@ export function NewMeetingForm({
           <CardContent className="space-y-4 p-8 text-center">
             <CheckCircle2 className="mx-auto size-12 text-emerald-600" />
             <h1 className="text-xl font-bold">
-              {meeting ? "Perubahan rapat lolos validasi" : "Data rapat lolos validasi"}
+              {savedId ? (meeting ? "Perubahan rapat tersimpan" : "Rapat berhasil dibuat") : meeting ? "Perubahan rapat lolos validasi" : "Data rapat lolos validasi"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Form belum tersambung ke backend, jadi {meeting ? "perubahan" : "rapat"} ini belum benar-benar tersimpan.
+              {savedId
+                ? "Tersimpan di data demo dan langsung terlihat di daftar rapat, kalender, dasbor, dan notifikasi peserta."
+                : `Form belum tersambung ke backend, jadi ${meeting ? "perubahan" : "rapat"} ini belum benar-benar tersimpan.`}
             </p>
 
             {diff && diff.changes.length > 0 && (
@@ -258,12 +362,14 @@ export function NewMeetingForm({
             )}
 
             <div className="flex flex-col justify-center gap-3 sm:flex-row">
-              <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={primaryButton}>
-                {meeting ? "Kembali ke detail rapat" : "Kembali ke daftar rapat"}
+              <Link href={savedId ? `/meetings/${savedId}` : meeting ? `/meetings/${meeting.id}` : "/meetings"} className={`${primaryButton} btn-neutral`}>
+                {savedId || meeting ? "Lihat detail rapat" : "Kembali ke daftar rapat"}
               </Link>
-              <button type="button" onClick={() => setSaved(false)} className={secondaryButton}>
-                Ubah lagi
-              </button>
+              {!savedId && (
+                <button type="button" onClick={() => setSaved(false)} className={`${secondaryButton} btn-neutral`}>
+                  Ubah lagi
+                </button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -304,9 +410,15 @@ export function NewMeetingForm({
           </div>
         )}
 
+        {submitError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {submitError}
+          </div>
+        )}
+
         {/* 1. IDENTITAS */}
-        <Card className="border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Identitas Rapat</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5 p-5 sm:grid-cols-2">
@@ -443,8 +555,8 @@ export function NewMeetingForm({
         </Card>
 
         {/* 2. WAKTU & TEMPAT */}
-        <Card className="border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Waktu dan Tempat</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5 p-5 sm:grid-cols-3">
@@ -470,16 +582,50 @@ export function NewMeetingForm({
               />
             </Field>
 
-            <Field id="field-endTime" label="Selesai (WIB)" required error={errors.endTime}>
-              <Input
-                id="field-endTime"
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                aria-invalid={!!errors.endTime}
-                aria-describedby={errors.endTime ? "field-endTime-error" : undefined}
-              />
-            </Field>
+            <div className="space-y-1.5 sm:col-span-3">
+              <span id="end-mode-label" className="text-sm font-medium text-slate-700">
+                Jam selesai
+              </span>
+              <div role="radiogroup" aria-labelledby="end-mode-label" className="grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    ["fixed", "Tentukan Jam Selesai"],
+                    ["open", "Sampai Selesai"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label
+                    key={value}
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--identity) hover:bg-(--identity-soft) ${
+                      endMode === value ? "border-(--identity) bg-(--identity-soft) font-semibold text-(--identity-strong)" : "border-card-edge bg-white text-slate-700"
+                    }`}
+                  >
+                    <input type="radio" name="end-mode" value={value} checked={endMode === value} onChange={() => setEndMode(value)} className="size-4" style={{ accentColor: "var(--identity)" }} />
+                    {label}
+                    {endMode === value && <CheckCircle2 className="ml-auto size-4" aria-hidden="true" />}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {endMode === "fixed" ? (
+              <Field id="field-endTime" label="Selesai (WIB)" required error={errors.endTime}>
+                <Input
+                  id="field-endTime"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                  aria-invalid={!!errors.endTime}
+                  aria-describedby={errors.endTime ? "field-endTime-error" : undefined}
+                />
+              </Field>
+            ) : (
+              <p className="flex items-start gap-2 rounded-lg border border-dashed border-card-edge bg-card-body px-3 py-2 text-xs text-slate-600 sm:col-span-2">
+                <Info className="mt-0.5 size-4 shrink-0 text-(--identity)" aria-hidden="true" />
+                <span>
+                  Rapat tidak memiliki jam selesai terjadwal dan tampil sebagai &ldquo;{startTime ? `${startTime.replace(":", ".")} WIB` : "jam mulai"} &ndash; Sampai Selesai&rdquo;. Sistem tidak memperkirakan jam selesai.
+                </span>
+              </p>
+            )}
 
             <Field id="field-mode" label="Pelaksanaan" required>
               <select
@@ -508,7 +654,7 @@ export function NewMeetingForm({
                 onChange={(e) => setLocation(e.target.value)}
                 aria-invalid={!!errors.location}
                 aria-describedby={errors.location ? "field-location-error" : undefined}
-                placeholder="Contoh: Ruang Meeting Utama"
+                placeholder="Contoh: Ruang Rapat Utama"
                 maxLength={120}
               />
             </Field>
@@ -533,8 +679,8 @@ export function NewMeetingForm({
         </Card>
 
         {/* 3. PENGELOLA & PESERTA */}
-        <Card className="border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Pengelola dan Peserta</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 p-5">
@@ -548,8 +694,8 @@ export function NewMeetingForm({
                   aria-describedby={errors.leader ? "field-leader-error" : undefined}
                   className={controlClass}
                 >
-                  <option value="">Pilih pimpinan…</option>
-                  {PEOPLE.map((p) => (
+                  <option value="">{unitId ? "Pilih pimpinan…" : "Pilih unit dahulu"}</option>
+                  {pool.all.map((p) => (
                     <option key={p.id} value={p.name}>
                       {p.name} — {p.position}
                     </option>
@@ -569,7 +715,7 @@ export function NewMeetingForm({
                   className={controlClass}
                 >
                   <option value="">Belum ditetapkan</option>
-                  {PEOPLE.map((p) => (
+                  {pool.all.map((p) => (
                     <option key={p.id} value={p.name}>
                       {p.name} — {p.position}
                     </option>
@@ -578,50 +724,36 @@ export function NewMeetingForm({
               </Field>
             </div>
 
+            {notice && (
+              <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {notice}
+              </p>
+            )}
+
             <fieldset>
               <legend className="text-sm font-medium text-slate-700">
-                Peserta{" "}
-                <span className="font-normal text-muted-foreground">
-                  ({participantIds.length} dipilih)
-                </span>
+                Peserta <span className="font-normal text-muted-foreground">({participantIds.length} dipilih)</span>
               </legend>
-
-              <div className="mt-2 grid max-h-60 gap-1 overflow-y-auto rounded-lg border border-slate-200 p-2 sm:grid-cols-2">
-                {PEOPLE.map((person) => {
-                  const checked = participantIds.includes(person.id);
-
-                  return (
-                    <label
-                      key={person.id}
-                      className={`flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-sm transition hover:bg-blue-50 ${
-                        checked ? "bg-blue-50" : ""
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleParticipant(person.id)}
-                        className="mt-0.5 size-4 rounded border-slate-300 accent-blue-600"
-                      />
-                      <span>
-                        <span className="block font-medium text-slate-800">
-                          {person.name}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {person.position}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+              <p className="mb-2 text-xs text-muted-foreground">
+                {unitId
+                  ? "Pilih dari pengguna yang ditugaskan pada unit ini, dikelompokkan per departemen/divisi. Pimpinan dan notulis otomatis menjadi peserta."
+                  : "Pilih unit dahulu untuk menampilkan pengguna yang dapat diundang."}
+              </p>
+              <OrgPeoplePicker
+                groups={groups}
+                selectedIds={participantIds}
+                onToggle={toggleParticipant}
+                onSetMany={setManyParticipants}
+                emptyMessage={unitId ? "Belum ada pengguna yang ditugaskan pada unit ini." : "Pilih unit dahulu."}
+              />
             </fieldset>
           </CardContent>
         </Card>
 
         {/* 4. AGENDA */}
-        <Card className="border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">
               Agenda <span className="text-red-500">*</span>
             </CardTitle>
@@ -656,7 +788,7 @@ export function NewMeetingForm({
                   className={controlClass}
                 >
                   <option value="">Pemilik agenda</option>
-                  {PEOPLE.map((p) => (
+                  {pool.all.map((p) => (
                     <option key={p.id} value={p.name}>
                       {p.name}
                     </option>
@@ -677,8 +809,8 @@ export function NewMeetingForm({
                   type="button"
                   onClick={() => removeAgenda(item.key)}
                   disabled={agenda.length === 1}
-                  aria-label={`Hapus agenda ${index + 1}`}
-                  className="inline-flex size-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+                  aria-label={`Hapus agenda ${index + 1}`} title={`Hapus agenda ${index + 1}`}
+                  className="inline-flex size-9 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent btn-danger"
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -691,7 +823,7 @@ export function NewMeetingForm({
               </p>
             )}
 
-            <button type="button" onClick={addAgenda} className={secondaryButton}>
+            <button type="button" onClick={addAgenda} className={`${secondaryButton} btn-create`}>
               <Plus className="size-4" />
               Tambah agenda
             </button>
@@ -700,8 +832,8 @@ export function NewMeetingForm({
 
         {/* ALASAN PERUBAHAN (hanya mode ubah, bila jadwal/klasifikasi berubah) */}
         {diff && (
-          <Card className="border-[#DBEAFE] shadow-sm">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Ringkasan Perubahan</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 p-5">
@@ -744,13 +876,13 @@ export function NewMeetingForm({
 
         {/* AKSI */}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={secondaryButton}>
+          <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={`${secondaryButton} btn-neutral`}>
             Batal
           </Link>
           <button
             type="submit"
             disabled={!!diff && diff.changes.length === 0}
-            className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-50`}
+            className={`${primaryButton} disabled:cursor-not-allowed disabled:opacity-50 btn-primary`}
           >
             {meeting ? "Simpan Perubahan" : "Simpan Rapat"}
           </button>

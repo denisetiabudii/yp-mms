@@ -3,6 +3,9 @@
 import * as React from "react";
 import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 
+import { FeedbackModal } from "@/components/feedback/feedback-modal";
+import { acknowledgeItem, pushItem, type FeedbackItem, type FeedbackTone } from "@/components/feedback/feedback-queue";
+
 /**
  * Notifikasi layar (toast) untuk hasil aksi. Muncul di pojok kanan bawah di mana pun
  * pengguna sedang menggulir, jadi kegagalan tidak terlewat seperti banner di atas halaman.
@@ -13,7 +16,7 @@ import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 
 type Tone = "success" | "error";
 type ToastItem = { id: number; tone: Tone; message: string };
-type ToastApi = { success: (message: string) => void; error: (message: string) => void };
+type ToastApi = { success: (message: string) => void; error: (message: string) => void; warning: (message: string) => void; info: (message: string) => void };
 
 const ToastContext = React.createContext<ToastApi | null>(null);
 
@@ -28,7 +31,39 @@ export function useToast(): ToastApi {
   return context;
 }
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+/**
+ * variant "toast" (bawaan, produksi): toast di pojok kanan bawah seperti sebelumnya.
+ * variant "modal" (HANYA Mode Demo): umpan balik modal di tengah layar yang memblokir latar sampai "Mengerti".
+ */
+export function ToastProvider({ children, variant = "toast" }: { children: React.ReactNode; variant?: "toast" | "modal" }) {
+  if (variant === "modal") return <ModalFeedbackProvider>{children}</ModalFeedbackProvider>;
+
+  return <CornerToastProvider>{children}</CornerToastProvider>;
+}
+
+function ModalFeedbackProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = React.useState<FeedbackItem[]>([]);
+  const nextId = React.useRef(1);
+
+  const push = React.useCallback((tone: FeedbackTone, message: string) => {
+    const id = nextId.current++;
+
+    setItems((current) => pushItem(current, id, tone, message));
+  }, []);
+  const api = React.useMemo<ToastApi>(
+    () => ({ success: (m) => push("success", m), error: (m) => push("error", m), warning: (m) => push("warning", m), info: (m) => push("info", m) }),
+    [push],
+  );
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <FeedbackModal item={items[0] ?? null} pending={Math.max(0, items.length - 1)} onAcknowledge={() => setItems((current) => acknowledgeItem(current))} />
+    </ToastContext.Provider>
+  );
+}
+
+function CornerToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
   const nextId = React.useRef(1);
   const timers = React.useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -53,7 +88,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const api = React.useMemo<ToastApi>(
-    () => ({ success: (message) => push("success", message), error: (message) => push("error", message) }),
+    () => ({ success: (message) => push("success", message), error: (message) => push("error", message), warning: (message) => push("error", message), info: (message) => push("success", message) }),
     [push],
   );
 

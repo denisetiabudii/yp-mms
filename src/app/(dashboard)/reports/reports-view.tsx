@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Download, Printer } from "lucide-react";
+import { CheckCircle2, Download, Printer } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { todayJakarta, ACTION_STATUSES } from "@/lib/actions";
-import type { Viewer } from "@/lib/access";
+import type { Viewer } from "@/lib/prototype-access";
 import { csvCell } from "@/lib/audit";
-import { DEPARTMENTS, MEETING_STATUSES, MEETING_TYPES, UNITS } from "@/lib/meetings";
+import { buildPrintHtml } from "@/lib/print-document";
+import { DEPARTMENTS, MEETING_STATUSES, MEETING_TYPES, UNITS, formatDate } from "@/lib/meetings";
 import {
   EMPTY_FILTERS,
   REPORT_TYPES,
@@ -15,6 +16,7 @@ import {
   visiblePics,
   type ReportFilters,
   type ReportType,
+  type ReportData,
 } from "@/lib/reports";
 
 const selectClass =
@@ -22,12 +24,9 @@ const selectClass =
 const exportButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] as string);
-
 /**
- * Cetak/simpan PDF lewat jendela cetak khusus (bebas dari sidebar/header aplikasi).
- * Seluruh isi di-escape agar teks dari data tidak dieksekusi sebagai HTML.
+ * Cetak/simpan PDF lewat jendela cetak khusus (bebas dari sidebar/header aplikasi); isinya dibentuk oleh `buildPrintHtml`
+ * (A4, kepala tabel berulang, nomor halaman, semua teks di-escape).
  */
 function openPrintWindow(title: string, subtitle: string, columns: string[], rows: string[][]) {
   const popup = window.open("", "_blank");
@@ -35,25 +34,7 @@ function openPrintWindow(title: string, subtitle: string, columns: string[], row
   if (!popup) return false;
 
   popup.opener = null;
-
-  const head = columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("");
-  const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("");
-
-  popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<style>
-  @page { size: A4 landscape; margin: 12mm; }
-  body { font-family: system-ui, sans-serif; color: #0f172a; font-size: 11px; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  p { margin: 2px 0; color: #475569; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; }
-  th { background: #eff6ff; }
-  tr:last-child.total td, tr.total td { font-weight: 600; }
-</style></head><body>
-<h1>${escapeHtml(title)}</h1>
-<p>${escapeHtml(subtitle)}</p>
-<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
-</body></html>`);
+  popup.document.write(buildPrintHtml({ title, subtitle, columns, rows, printedOn: formatDate(todayJakarta()) }));
   popup.document.close();
   popup.focus();
   setTimeout(() => popup.print(), 300);
@@ -61,16 +42,17 @@ function openPrintWindow(title: string, subtitle: string, columns: string[], row
   return true;
 }
 
-export function ReportsView({ viewer }: { viewer: Viewer }) {
+/** Mode Demo: `data` = rapat, tugas, dan notulen yang sudah disaring sesuai hak akses pengguna demo. */
+export function ReportsView({ viewer, data }: { viewer: Viewer; data?: ReportData }) {
   const [type, setType] = React.useState<ReportType>("kinerja");
   const [filters, setFilters] = React.useState<ReportFilters>(EMPTY_FILTERS);
   const [notice, setNotice] = React.useState("");
 
   const today = todayJakarta();
   const definition = REPORT_TYPES.find((r) => r.id === type) as (typeof REPORT_TYPES)[number];
-  const report = buildReport(type, filters, viewer, today);
+  const report = buildReport(type, filters, viewer, today, data);
   const invalidRange = !!filters.from && !!filters.to && filters.from > filters.to;
-  const pics = visiblePics(viewer);
+  const pics = visiblePics(viewer, data);
   const departments = DEPARTMENTS.filter((d) => filters.unit === "all" || d.unitId === filters.unit);
 
   const set = <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => {
@@ -124,21 +106,22 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
             key={r.id}
             type="button"
             role="tab"
+            data-report-card=""
             aria-selected={type === r.id}
             onClick={() => { setType(r.id); setNotice(""); }}
-            className={`rounded-xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-              type === r.id ? "border-blue-500 bg-blue-50 shadow-sm" : "border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40"
-            }`}
+            className="relative rounded-xl border-2 p-4 pr-10 text-left shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--identity)"
           >
-            <p className={`font-semibold ${type === r.id ? "text-blue-800" : "text-slate-800"}`}>{r.name}</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">{r.description}</p>
+            <p className="font-semibold">{r.name}</p>
+            <p className="mt-1 text-xs leading-5">{r.description}</p>
+            {type === r.id && <CheckCircle2 className="absolute right-3 top-3 size-5" aria-hidden="true" />}
+            {type === r.id && <span className="sr-only">(dipilih)</span>}
           </button>
         ))}
       </div>
 
-      <Card className="overflow-hidden border-[#DBEAFE] shadow-sm">
+      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         {/* FILTER */}
-        <div className="space-y-3 border-b bg-[#F8FAFC] p-5">
+        <div className="space-y-3 border-b bg-card-toolbar p-5">
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex items-center gap-2 text-sm text-slate-600">
               Dari
@@ -189,7 +172,7 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
                   {pics.map((p) => (<option key={p} value={p}>{p}</option>))}
                 </select>
 
-                <select aria-label="Status action item" value={filters.actionStatus} onChange={(e) => set("actionStatus", e.target.value)} className={selectClass}>
+                <select aria-label="Status tindak lanjut" value={filters.actionStatus} onChange={(e) => set("actionStatus", e.target.value)} className={selectClass}>
                   <option value="all">Semua Status</option>
                   {ACTION_STATUSES.map((s) => (<option key={s} value={s}>{s}</option>))}
                 </select>
@@ -198,7 +181,7 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
 
             {hasFilter && (
               <button type="button" onClick={() => { setFilters(EMPTY_FILTERS); setNotice(""); }} className="pb-2 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">
-                Reset filter
+                Reset saringan
               </button>
             )}
           </div>
@@ -215,11 +198,11 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
             </p>
 
             <div className="flex gap-2">
-              <button type="button" onClick={exportCsv} disabled={report.rows.length === 0 || invalidRange} className={exportButton}>
+              <button type="button" onClick={exportCsv} disabled={report.rows.length === 0 || invalidRange} className={`${exportButton} btn-export`}>
                 <Download className="size-4" />
                 CSV
               </button>
-              <button type="button" onClick={exportPdf} disabled={report.rows.length === 0 || invalidRange} className={exportButton}>
+              <button type="button" onClick={exportPdf} disabled={report.rows.length === 0 || invalidRange} className={`${exportButton} btn-export`}>
                 <Printer className="size-4" />
                 PDF
               </button>
@@ -244,7 +227,7 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
                 {report.rows.map((row, index) => (
                   <tr
                     key={`${index}-${row[0]}`}
-                    className={`border-t border-slate-100 align-top transition hover:bg-blue-50/40 ${row[0] === "Total" ? "bg-slate-50 font-semibold" : ""}`}
+                    className={`border-t border-slate-100 align-top transition hover:bg-(--identity-soft) ${row[0] === "Total" ? "bg-slate-50 font-semibold" : ""}`}
                   >
                     {row.map((cell, cellIndex) => (
                       <td key={cellIndex} className="px-4 py-3 text-slate-700">{cell}</td>
@@ -255,7 +238,7 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
                 {report.rows.length === 0 && (
                   <tr>
                     <td colSpan={report.columns.length} className="py-12 text-center text-muted-foreground">
-                      Tidak ada data untuk laporan dan filter ini.
+                      Tidak ada data untuk laporan dan saringan ini.
                     </td>
                   </tr>
                 )}
@@ -267,7 +250,7 @@ export function ReportsView({ viewer }: { viewer: Viewer }) {
 
       <p className="text-xs text-muted-foreground">
         Laporan hanya memuat rapat yang boleh Anda lihat (klasifikasi Umum/Internal/Rahasia). Rapat dibatalkan tidak
-        dihitung sebagai rapat selesai. Action item masuk periode berdasarkan deadline. Pembatasan data ditegakkan
+        dihitung sebagai rapat selesai. Tindak lanjut masuk periode berdasarkan batas waktu. Pembatasan data ditegakkan
         di server (RLS) saat modul tersambung ke database.
       </p>
     </div>

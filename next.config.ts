@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+/**
+ * Mode Demo hanya tersedia bila NEXT_PUBLIC_DEMO_MODE_ENABLED persis "true" saat build. Bila tidak, kontrol
+ * demo diganti stub kosong supaya kode demo (kontrol, store, data awal) tidak ikut dikirim ke halaman produksi.
+ */
+const demoEnabled = process.env.NEXT_PUBLIC_DEMO_MODE_ENABLED === "true";
+
 const nextConfig: NextConfig = {
   /* config options here */
   turbopack: {
@@ -9,6 +15,9 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+    resolveAlias: demoEnabled
+      ? {}
+      : { "@/components/demo/demo-controller": "./src/components/demo/demo-controller-off.tsx" },
   },
 };
 

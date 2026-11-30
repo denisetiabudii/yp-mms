@@ -1,6 +1,6 @@
 /**
- * Tipe dan data contoh Audit Log (FR-016, PRD bagian 15):
- * aktor, aktivitas, objek, waktu, dan perubahan penting.
+ * Audit log (FR-016, PRD bagian 15): helper murni untuk halaman dan ekspor.
+ * Data sumbernya tabel public.audit_logs (hanya-tambah, ditulis oleh fungsi database).
  */
 
 export const AUDIT_ACTIONS = [
@@ -15,7 +15,10 @@ export const AUDIT_ACTIONS = [
   "Verifikasi",
   "Undang",
   "Ubah role",
+  "Aktifkan",
   "Nonaktifkan",
+  "Hapus",
+  "Ekspor",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -27,41 +30,201 @@ export const AUDIT_OBJECTS = [
   "Notulen",
   "Keputusan",
   "Action item",
+  "Audit log",
 ] as const;
 export type AuditObject = (typeof AUDIT_OBJECTS)[number];
 
-export type AuditChange = { field: string; before?: string; after?: string };
+export type AuditChange = { field: string; before: string | null; after: string | null };
 
-export type AuditEvent = {
-  id: string;
-  /** ISO 8601. */
+/** Baris tabel public.audit_logs. */
+export type AuditRow = {
+  id: number;
   at: string;
-  actor: string;
-  action: AuditAction;
-  objectType: AuditObject;
-  objectLabel: string;
+  actor_name: string;
+  action: string;
+  object_type: string;
+  object_label: string;
   summary: string;
-  changes?: AuditChange[];
-  /** Alamat contoh dari blok dokumentasi RFC 5737. */
-  ip?: string;
+  changes: unknown;
 };
 
-export const AUDIT_EVENTS: AuditEvent[] = [
-  { id: "a14", at: "2026-11-11T08:30:00+07:00", actor: "Nurul Hidayah", action: "Masuk", objectType: "Akun", objectLabel: "nurul.hidayah@contoh.org", summary: "Berhasil masuk.", ip: "203.0.113.24" },
-  { id: "a13", at: "2026-11-11T08:05:00+07:00", actor: "Administrator Sistem", action: "Masuk", objectType: "Akun", objectLabel: "admin@contoh.org", summary: "Berhasil masuk.", ip: "203.0.113.10" },
-  { id: "a12", at: "2026-11-10T21:12:00+07:00", actor: "(tidak dikenal)", action: "Masuk gagal", objectType: "Akun", objectLabel: "budi.santoso@contoh.org", summary: "Kata sandi salah (3 kali berturut-turut).", ip: "198.51.100.77" },
-  { id: "a11", at: "2026-11-08T14:00:00+07:00", actor: "Hasan Basri", action: "Ajukan", objectType: "Action item", objectLabel: "AI-004 Menyusun rencana pemanfaatan lahan produktif", summary: "Diajukan untuk verifikasi.", changes: [{ field: "Status", before: "Berjalan", after: "Menunggu verifikasi" }, { field: "Progres", before: "70%", after: "100%" }], ip: "203.0.113.31" },
-  { id: "a10", at: "2026-11-08T10:00:00+07:00", actor: "Budi Santoso", action: "Ubah", objectType: "Action item", objectLabel: "AI-001 Menyusun rincian dampak pergeseran anggaran", summary: "Progres diperbarui.", changes: [{ field: "Progres", before: "30%", after: "60%" }], ip: "203.0.113.18" },
-  { id: "a09", at: "2026-11-06T09:15:00+07:00", actor: "Nurul Hidayah", action: "Ajukan", objectType: "Notulen", objectLabel: "Evaluasi Anggaran Kuartal IV (YP/LAZ/KEU/004/XI/2026)", summary: "Notulen versi 1 diajukan untuk review.", changes: [{ field: "Status", before: "Draft", after: "Menunggu Review" }], ip: "203.0.113.24" },
-  { id: "a08", at: "2026-11-05T16:00:00+07:00", actor: "Ahmad Fauzi", action: "Buat", objectType: "Action item", objectLabel: "AI-001 Menyusun rincian dampak pergeseran anggaran", summary: "Action item dibuat dari keputusan rapat.", ip: "203.0.113.12" },
-  { id: "a07", at: "2026-11-03T14:10:00+07:00", actor: "Hasan Basri", action: "Setujui", objectType: "Notulen", objectLabel: "Rapat Pengelolaan Aset Wakaf (YP/WKF/UMUM/002/XI/2026)", summary: "Notulen disetujui dan dikunci.", changes: [{ field: "Status", before: "Menunggu Review", after: "Disetujui" }], ip: "203.0.113.40" },
-  { id: "a06", at: "2026-11-02T09:20:00+07:00", actor: "Administrator Sistem", action: "Ubah role", objectType: "Pengguna", objectLabel: "Nurul Hidayah", summary: "Role pengguna diubah.", changes: [{ field: "Role", before: "Staff/Karyawan", after: "Notulis" }], ip: "203.0.113.10" },
-  { id: "a05", at: "2026-11-01T10:05:00+07:00", actor: "Administrator Sistem", action: "Undang", objectType: "Pengguna", objectLabel: "yusuf.maulana@contoh.org", summary: "Undangan dikirim.", changes: [{ field: "Role", after: "Direktur/Mudir Unit" }, { field: "Penugasan", after: "RTQ Madinatul Quran — Mudir" }], ip: "203.0.113.10" },
-  { id: "a04", at: "2026-10-28T11:00:00+07:00", actor: "Nurul Hidayah", action: "Buat", objectType: "Notulen", objectLabel: "Rapat Evaluasi Semester TKQ (YP/TKQ/UMUM/003/X/2026)", summary: "Draft notulen dibuat.", ip: "203.0.113.24" },
-  { id: "a03", at: "2026-10-20T18:00:00+07:00", actor: "Umar Faruq", action: "Ubah", objectType: "Rapat", objectLabel: "Rapat Kepanitiaan Peringatan Hari Besar", summary: "Rapat dibatalkan.", changes: [{ field: "Status", before: "Dijadwalkan", after: "Dibatalkan" }], ip: "203.0.113.55" },
-  { id: "a02", at: "2026-09-12T10:30:00+07:00", actor: "Administrator Sistem", action: "Nonaktifkan", objectType: "Pengguna", objectLabel: "Umar Faruq", summary: "Akun dinonaktifkan.", changes: [{ field: "Status", before: "Aktif", after: "Nonaktif" }], ip: "203.0.113.10" },
-  { id: "a01", at: "2026-09-01T09:00:00+07:00", actor: "Administrator Sistem", action: "Buat", objectType: "Organisasi", objectLabel: "Fundraising Digital", summary: "Divisi ditambahkan di bawah Fundraising.", ip: "203.0.113.10" },
-];
+export const AUDIT_COLUMNS = "id, at, actor_name, action, object_type, object_label, summary, changes";
+export const AUDIT_PAGE_SIZE = 25;
+/** Batas baris per ekspor CSV; lebih dari ini diminta mempersempit filter. */
+export const AUDIT_EXPORT_CAP = 10_000;
+const MAX_PAGE = 10_000;
+
+export type AuditFilters = {
+  q: string;
+  action: string;
+  object: string;
+  from: string;
+  to: string;
+  /** Rentang relatif dalam jam ("24", "72", "168", "720", "2160"); kosong = semua waktu. */
+  since: string;
+  page: number;
+};
+
+/**
+ * Rentang waktu relatif. Dihitung dari JAM SAAT INI dalam jam (bukan hari kalender): "24 Jam Terakhir" = sekarang
+ * dikurangi 24 jam. "Semua Waktu" (kosong) diperbolehkan karena halaman dan ekspor ini hanya untuk Super Admin dan
+ * tidak ada kebijakan retensi/pembatasan yang terdokumentasi.
+ */
+export const AUDIT_SINCE_OPTIONS = [
+  { value: "24", hours: 24, label: "24 Jam Terakhir" },
+  { value: "72", hours: 72, label: "3 Hari Terakhir" },
+  { value: "168", hours: 168, label: "7 Hari Terakhir" },
+  { value: "720", hours: 720, label: "30 Hari Terakhir" },
+  { value: "2160", hours: 2160, label: "90 Hari Terakhir" },
+] as const;
+
+type Params = Record<string, string | string[] | undefined>;
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+
+/** Tanggal nyata berformat YYYY-MM-DD; selain itu dianggap kosong. */
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+
+  const parsed = new Date(`${value}T00:00:00Z`);
+
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : "";
+}
+
+/** Normalisasi parameter URL. Nilai yang tidak dikenal diabaikan (bukan dipercaya). */
+export function parseAuditFilters(params: Params): AuditFilters {
+  const action = first(params.action);
+  const object = first(params.object);
+  const page = Number(first(params.page));
+
+  return {
+    q: first(params.q).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100),
+    action: (AUDIT_ACTIONS as readonly string[]).includes(action) ? action : "",
+    object: (AUDIT_OBJECTS as readonly string[]).includes(object) ? object : "",
+    from: validDate(first(params.from)),
+    to: validDate(first(params.to)),
+    since: AUDIT_SINCE_OPTIONS.some((o) => o.value === first(params.rentang)) ? first(params.rentang) : "",
+    page: Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1,
+  };
+}
+
+/**
+ * ISO timestamp for "N hours ago". Lives outside the page component because the
+ * react-hooks/purity rule forbids reading the clock while rendering.
+ */
+export function hoursAgoIso(hours: number, now: number = Date.now()) {
+  return new Date(now - hours * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * Batas waktu (zona Asia/Jakarta) untuk filter tanggal dan rentang relatif. Bila keduanya ada, batas bawah yang lebih
+ * baru yang dipakai (irisan). `invalid` = "Dari" setelah "Sampai". `now` dapat disuntikkan untuk pengujian.
+ */
+export function auditRange(f: Pick<AuditFilters, "from" | "to"> & { since?: string }, now: number = Date.now()) {
+  const custom = f.from ? `${f.from}T00:00:00+07:00` : undefined;
+  const hours = AUDIT_SINCE_OPTIONS.find((o) => o.value === f.since)?.hours;
+  const relative = hours ? hoursAgoIso(hours, now) : undefined;
+  const from = custom && relative ? (Date.parse(custom) > Date.parse(relative) ? custom : relative) : (custom ?? relative);
+
+  return {
+    from,
+    to: f.to ? `${f.to}T23:59:59.999+07:00` : undefined,
+    invalid: !!f.from && !!f.to && f.from > f.to,
+  };
+}
+
+/**
+ * Filter pencarian teks bebas untuk PostgREST .or(). Input pengguna disaring dari
+ * karakter yang mengubah tata bahasa filter atau pola ILIKE (% _ * , ( ) " \) sehingga
+ * tidak bisa menyisipkan kondisi lain. Mengembalikan null bila tidak ada kata yang bisa dicari.
+ */
+export function auditOrFilter(q: string) {
+  const clean = q
+    .replace(/[%_*,()"\\\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+
+  if (!clean) return null;
+
+  const pattern = `"%${clean}%"`;
+
+  return `actor_name.ilike.${pattern},object_label.ilike.${pattern},summary.ilike.${pattern}`;
+}
+
+/** Terapkan filter ke query Supabase (dipakai halaman dan ekspor agar hasilnya konsisten). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function applyAuditFilters(query: any, f: AuditFilters, range: ReturnType<typeof auditRange>) {
+  let next = query;
+
+  if (f.action) next = next.eq("action", f.action);
+  if (f.object) next = next.eq("object_type", f.object);
+  if (range.from) next = next.gte("at", range.from);
+  if (range.to) next = next.lte("at", range.to);
+
+  const or = auditOrFilter(f.q);
+
+  if (or) next = next.or(or);
+
+  return next;
+}
+
+/** Query string untuk tautan (filter + halaman); nilai bawaan tidak ikut ditulis. */
+export function auditQueryString(f: AuditFilters, override: Partial<AuditFilters> = {}) {
+  const merged = { ...f, ...override };
+  const params = new URLSearchParams();
+
+  if (merged.q) params.set("q", merged.q);
+  if (merged.action) params.set("action", merged.action);
+  if (merged.object) params.set("object", merged.object);
+  if (merged.from) params.set("from", merged.from);
+  if (merged.to) params.set("to", merged.to);
+  if (merged.since) params.set("rentang", merged.since);
+  if (merged.page > 1) params.set("page", String(merged.page));
+
+  return params.toString();
+}
+
+/** Ringkasan filter (tanpa halaman) untuk dicatat bersama ekspor. */
+export function auditFiltersSummary(f: AuditFilters) {
+  const parts = [
+    f.q && `kata kunci="${f.q}"`,
+    f.action && `aksi=${f.action}`,
+    f.object && `objek=${f.object}`,
+    f.from && `dari=${f.from}`,
+    f.to && `sampai=${f.to}`,
+  ].filter(Boolean);
+
+  return parts.length > 0 ? parts.join("; ") : "(tanpa saringan)";
+}
+
+const asText = (value: unknown) => {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+
+  return JSON.stringify(value).slice(0, 300);
+};
+
+/** Ubah kolom jsonb `changes` menjadi daftar perubahan yang aman; bentuk tak dikenal diabaikan. */
+export function parseAuditChanges(value: unknown): AuditChange[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+
+    const row = item as Record<string, unknown>;
+
+    return typeof row.field === "string" ? [{ field: row.field, before: asText(row.before), after: asText(row.after) }] : [];
+  });
+}
+
+/** Teks ringkas perubahan untuk CSV: "Role: staff → notulis; ..." */
+export function auditChangesText(value: unknown) {
+  return parseAuditChanges(value)
+    .map((c) => `${c.field}: ${c.before ?? "—"} → ${c.after ?? "—"}`)
+    .join("; ");
+}
 
 /**
  * Menetralkan sel CSV agar tidak dieksekusi sebagai rumus di Excel/Sheets
@@ -72,3 +235,11 @@ export function csvCell(value: string) {
 
   return `"${safe.replace(/"/g, '""')}"`;
 }
+
+/**
+ * Nilai aksi/objek audit disimpan apa adanya (baris `audit_logs` yang ada memakai nilai ini), jadi yang diterjemahkan
+ * hanya tampilannya ke pengguna.
+ */
+const AUDIT_TERMS: Record<string, string> = { "Ubah role": "Ubah peran", "Action item": "Tindak Lanjut", "Audit log": "Log audit" };
+
+export const auditTerm = (value: string) => AUDIT_TERMS[value] ?? value;

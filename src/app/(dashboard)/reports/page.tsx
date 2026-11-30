@@ -9,5 +9,5 @@ export default async function ReportsPage() {
 
   if (session.status !== "ok") redirect("/login");
 
-  return <ReportsView viewer={{ name: session.user.fullName, role: session.user.role }} />;
+  return <ReportsView viewer={{ id: session.user.id, name: session.user.fullName, role: session.user.role }} />;
 }

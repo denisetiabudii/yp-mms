@@ -66,8 +66,8 @@ export function AccountView({
       </div>
 
       {/* PROFIL */}
-      <Card className="border-[#DBEAFE] shadow-sm">
-        <CardHeader className="border-b bg-[#F8FAFC]">
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
           <CardTitle className="flex items-center gap-2 text-base">
             <UserRound className="size-4 text-blue-600" />
             Profil
@@ -100,18 +100,18 @@ export function AccountView({
               </div>
 
               <div className="space-y-1.5">
-                <p className="text-sm font-medium text-slate-700">Role</p>
+                <p className="text-sm font-medium text-slate-700">Peran</p>
                 <p className="flex h-9 items-center">
                   <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">{roleLabel}</Badge>
                 </p>
-                <p className="text-xs text-muted-foreground">Role diatur oleh administrator.</p>
+                <p className="text-xs text-muted-foreground">Peran diatur oleh administrator.</p>
               </div>
             </div>
 
             <Feedback state={profileState} id="profile-feedback" />
 
             <div className="flex justify-end">
-              <button type="submit" disabled={profilePending} className={primaryButton}>
+              <button type="submit" disabled={profilePending} className={`${primaryButton} btn-primary`}>
                 {profilePending && <Loader2 className="size-4 animate-spin" />}
                 Simpan profil
               </button>
@@ -121,8 +121,8 @@ export function AccountView({
       </Card>
 
       {/* KATA SANDI */}
-      <Card className="border-[#DBEAFE] shadow-sm">
-        <CardHeader className="border-b bg-[#F8FAFC]">
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="size-4 text-blue-600" />
             Ganti Kata Sandi
@@ -173,7 +173,7 @@ export function AccountView({
             <Feedback state={passwordState} id="password-feedback" />
 
             <div className="flex justify-end">
-              <button type="submit" disabled={passwordPending} className={primaryButton}>
+              <button type="submit" disabled={passwordPending} className={`${primaryButton} btn-primary`}>
                 {passwordPending && <Loader2 className="size-4 animate-spin" />}
                 Ganti kata sandi
               </button>
@@ -183,8 +183,8 @@ export function AccountView({
       </Card>
 
       {/* SESI */}
-      <Card className="border-[#DBEAFE] shadow-sm">
-        <CardHeader className="border-b bg-[#F8FAFC]">
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
           <CardTitle className="flex items-center gap-2 text-base">
             <LogOut className="size-4 text-blue-600" />
             Sesi Login
@@ -199,7 +199,7 @@ export function AccountView({
           <Feedback state={sessionState} id="session-feedback" />
 
           <form action={sessionAction}>
-            <button type="submit" disabled={sessionPending} className={secondaryButton}>
+            <button type="submit" disabled={sessionPending} className={`${secondaryButton} btn-neutral`}>
               {sessionPending && <Loader2 className="size-4 animate-spin" />}
               Keluar dari perangkat lain
             </button>

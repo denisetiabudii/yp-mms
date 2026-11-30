@@ -13,9 +13,11 @@ import { getSessionState } from "@/lib/auth/session";
 export async function RoleGate({
   roles,
   children,
+  message = "Halaman ini hanya untuk administrator. Hubungi administrator bila Anda memerlukan akses.",
 }: {
   roles: readonly AppRole[];
   children: ReactNode;
+  message?: string;
 }) {
   const session = await getSessionState();
 
@@ -29,7 +31,7 @@ export async function RoleGate({
         </div>
         <h1 className="text-xl font-bold text-slate-800">Akses ditolak</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
-          Halaman ini hanya untuk administrator. Hubungi administrator bila Anda memerlukan akses.
+          {message}
         </p>
       </div>
     );

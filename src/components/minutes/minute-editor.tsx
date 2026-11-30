@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/app-link";
+import { useToast } from "@/components/feedback/toast-provider";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { unsavedNotice } from "@/lib/prototype";
 import {
   classificationStyles,
   formatDate,
@@ -52,9 +54,25 @@ const btnWarning = `${btn} bg-amber-500 text-white hover:bg-amber-600`;
 const btnDanger = `${btn} bg-red-600 text-white hover:bg-red-700`;
 
 /** Status yang masih boleh disunting notulis. */
-const EDITABLE: MinuteStatus[] = ["Belum dibuat", "Draft", "Revisi", "Ditolak"];
+const EDITABLE: MinuteStatus[] = ["Belum dibuat", "Draf", "Revisi", "Ditolak"];
 
 type Role = "notulis" | "pimpinan";
+
+type DemoOutcome = { ok: true; version?: number } | { ok: false; message: string };
+
+/**
+ * Mode Demo: hak dan penyimpan berasal dari domain (identitas demo + kebijakan), bukan dari tombol simulasi peran.
+ * Perintah memvalidasi ulang dan mencatat versi, peristiwa, audit, dan notifikasi di data yang sama.
+ */
+export type MinuteDemoBinding = {
+  canEdit: boolean;
+  canReview: boolean;
+  canAmend: boolean;
+  onSaveDraft: (content: MinuteContent) => DemoOutcome;
+  onSubmit: (content: MinuteContent) => DemoOutcome;
+  onReview: (decision: "approve" | "revise" | "reject", note: string) => DemoOutcome;
+  onAmend: (reason: string) => DemoOutcome;
+};
 
 type SubmitErrors = {
   agenda?: string;
@@ -65,10 +83,13 @@ type SubmitErrors = {
 export function MinuteEditor({
   meeting,
   initialMinute,
+  demo,
 }: {
   meeting: Meeting;
   initialMinute: Minute;
+  demo?: MinuteDemoBinding;
 }) {
+  const toast = useToast();
   /*
     SIMULASI PERAN: sampai autentikasi Supabase tersedia, peran dipilih
     manual. Ganti dengan peran/hak akses dari sesi pengguna, dan tegakkan
@@ -100,10 +121,10 @@ export function MinuteEditor({
     : undefined;
   const shown = snapshot ? snapshot.content : content;
 
-  const canEdit = role === "notulis" && EDITABLE.includes(status) && !snapshot;
-  const canSubmit = role === "notulis" && EDITABLE.includes(status) && !snapshot;
-  const canReview = role === "pimpinan" && status === "Menunggu Review" && !snapshot;
-  const canAmend = status === "Disetujui" && !snapshot;
+  const canEdit = (demo ? demo.canEdit : role === "notulis") && EDITABLE.includes(status) && !snapshot;
+  const canSubmit = canEdit;
+  const canReview = (demo ? demo.canReview : role === "pimpinan") && status === "Menunggu Tinjauan" && !snapshot;
+  const canAmend = (demo ? demo.canAmend : true) && status === "Disetujui" && !snapshot;
 
   const latestVersion = versions.length;
   const draftVersion = latestVersion + 1;
@@ -178,13 +199,27 @@ export function MinuteEditor({
   /* ----------------------------- Alur kerja ----------------------------- */
 
   function saveDraft() {
+    if (demo) {
+      const outcome = demo.onSaveDraft(content);
+
+      setErrors({});
+
+      if (!outcome.ok) {
+        toast.error(outcome.message);
+        return;
+      }
+
+      toast.success("Draf notulen tersimpan.");
+      return;
+    }
+
     if (status === "Belum dibuat") {
-      setStatus("Draft");
+      setStatus("Draf");
       logEvent("Notulen dibuat");
     }
 
     // TODO: simpan ke Supabase lewat Server Action.
-    setNotice("Draft tersimpan.");
+    setNotice(unsavedNotice("Draf diperbarui."));
     setErrors({});
   }
 
@@ -206,13 +241,25 @@ export function MinuteEditor({
 
     if (Object.keys(next).length > 0) return;
 
+    if (demo) {
+      const outcome = demo.onSubmit(content);
+
+      if (!outcome.ok) {
+        toast.error(outcome.message);
+        return;
+      }
+
+      toast.success(`Versi ${outcome.version ?? draftVersion} diajukan dan menunggu tinjauan pimpinan rapat.`);
+      return;
+    }
+
     const now = new Date().toISOString();
     const reason =
       status === "Revisi" || status === "Ditolak"
-        ? "Perbaikan setelah review"
+        ? "Perbaikan setelah tinjauan"
         : latestVersion > 0
           ? "Amandemen diajukan ulang"
-          : "Diajukan untuk review";
+          : "Diajukan untuk tinjauan";
 
     setVersions((current) => [
       ...current,
@@ -227,9 +274,9 @@ export function MinuteEditor({
 
     if (status === "Belum dibuat") logEvent("Notulen dibuat");
 
-    setStatus("Menunggu Review");
-    logEvent("Diajukan untuk review", `Versi ${draftVersion}`);
-    setNotice(`Versi ${draftVersion} diajukan dan menunggu review pimpinan rapat.`);
+    setStatus("Menunggu Tinjauan");
+    logEvent("Diajukan untuk tinjauan", `Versi ${draftVersion}`);
+    setNotice(unsavedNotice(`Versi ${draftVersion} diajukan dan menunggu tinjauan pimpinan rapat.`));
     // TODO: server — kunci versi, kirim notifikasi ke pimpinan rapat.
   }
 
@@ -244,6 +291,20 @@ export function MinuteEditor({
     }
 
     setReviewError("");
+
+    if (demo) {
+      const outcome = demo.onReview(decision, reviewNote);
+
+      if (!outcome.ok) {
+        setReviewError(outcome.message);
+        toast.error(outcome.message);
+        return;
+      }
+
+      setReviewNote("");
+      toast.success(decision === "approve" ? "Notulen disetujui." : decision === "revise" ? "Revisi diminta; notulis diberi tahu." : "Notulen ditolak; notulis diberi tahu.");
+      return;
+    }
 
     const labels = {
       approve: { status: "Disetujui", action: "Disetujui" },
@@ -262,7 +323,7 @@ export function MinuteEditor({
     }
 
     setReviewNote("");
-    setNotice(`Notulen ${nextStatus.toLowerCase()}.`);
+    setNotice(unsavedNotice(`Notulen ${nextStatus.toLowerCase()}.`));
     // TODO: server — simpan ke tabel approvals + audit_logs, notifikasi notulis.
   }
 
@@ -273,7 +334,23 @@ export function MinuteEditor({
     }
 
     setAmendError("");
-    setStatus("Draft");
+
+    if (demo) {
+      const outcome = demo.onAmend(amendReason);
+
+      if (!outcome.ok) {
+        setAmendError(outcome.message);
+        toast.error(outcome.message);
+        return;
+      }
+
+      setAmendReason("");
+      setAmendOpen(false);
+      toast.success("Amandemen dimulai. Versi yang disetujui tetap tersimpan di riwayat.");
+      return;
+    }
+
+    setStatus("Draf");
     setApprovedBy(undefined);
     setApprovedAt(undefined);
     logEvent("Amandemen dimulai", amendReason.trim());
@@ -316,7 +393,7 @@ export function MinuteEditor({
             </Badge>
             <Badge variant="outline" className="border-slate-200 bg-white text-slate-600">
               {latestVersion > 0 ? `Versi ${latestVersion}` : "Belum ada versi"}
-              {EDITABLE.includes(status) && latestVersion > 0 ? ` · draft v${draftVersion}` : ""}
+              {EDITABLE.includes(status) && latestVersion > 0 ? ` · draf v${draftVersion}` : ""}
             </Badge>
             <Badge variant="outline" className={classificationStyles[meeting.classification]}>
               {meeting.classification === "Rahasia" && <Lock className="mr-1 size-3" />}
@@ -325,7 +402,8 @@ export function MinuteEditor({
           </div>
         </div>
 
-        {/* SIMULASI PERAN */}
+        {/* SIMULASI PERAN (hanya prototipe produksi; Mode Demo memakai identitas akun demo) */}
+        {!demo && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-2.5 text-sm print:hidden">
           <span className="font-medium text-amber-800">Simulasi peran:</span>
           <div className="inline-flex rounded-lg border border-amber-200 bg-white p-0.5">
@@ -351,9 +429,10 @@ export function MinuteEditor({
             ))}
           </div>
           <span className="text-xs text-amber-700">
-            Hanya untuk uji alur; akan diganti hak akses dari sesi login.
+            Hanya untuk uji alur; akan diganti hak akses dari sesi masuk.
           </span>
         </div>
+        )}
       </div>
 
       {/* BANNER KONDISI */}
@@ -366,7 +445,7 @@ export function MinuteEditor({
             Menampilkan <strong>versi {snapshot.version}</strong> (hanya baca), disimpan{" "}
             {formatDateTime(snapshot.savedAt)} oleh {snapshot.savedBy}.
           </span>
-          <button type="button" onClick={() => setViewVersion(null)} className={btnSecondary}>
+          <button type="button" onClick={() => setViewVersion(null)} className={`${btnSecondary} btn-neutral`}>
             Kembali ke versi aktif
           </button>
         </div>
@@ -400,8 +479,8 @@ export function MinuteEditor({
         {/* ============================ ISI ============================ */}
         <div className="space-y-6">
           {/* PEMBAHASAN PER AGENDA */}
-          <Card className="border-[#DBEAFE] shadow-sm">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Pembahasan per Agenda</CardTitle>
               {errors.agenda && (
                 <p role="alert" className="text-xs text-red-600">{errors.agenda}</p>
@@ -442,8 +521,8 @@ export function MinuteEditor({
           </Card>
 
           {/* KESIMPULAN, KENDALA, REKOMENDASI */}
-          <Card className="border-[#DBEAFE] shadow-sm">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Kesimpulan, Kendala, dan Rekomendasi</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5 p-5">
@@ -494,12 +573,12 @@ export function MinuteEditor({
           </Card>
 
           {/* KEPUTUSAN */}
-          <Card className="border-[#DBEAFE] shadow-sm">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Keputusan Rapat ({shown.decisions.length})</CardTitle>
               <p className="text-xs text-muted-foreground">
-                Keputusan yang membutuhkan tindak lanjut wajib dibuatkan action item
-                (PIC dan deadline) di modul Tindak Lanjut.
+                Keputusan yang membutuhkan tindak lanjut wajib dibuatkan tindak lanjut
+                (PIC dan batas waktu) di modul Tindak Lanjut.
               </p>
               {errors.decisions && (
                 <p role="alert" className="text-xs text-red-600">{errors.decisions}</p>
@@ -544,7 +623,7 @@ export function MinuteEditor({
                           }
                           className="size-4 rounded border-slate-300 accent-blue-600"
                         />
-                        Memerlukan tindak lanjut (action item)
+                        Memerlukan tindak lanjut
                       </label>
                     </div>
 
@@ -552,8 +631,8 @@ export function MinuteEditor({
                       <button
                         type="button"
                         onClick={() => removeDecision(decision.id)}
-                        aria-label={`Hapus keputusan ${index + 1}`}
-                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                        aria-label={`Hapus keputusan ${index + 1}`} title={`Hapus keputusan ${index + 1}`}
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg transition btn-danger"
                       >
                         <Trash2 className="size-4" />
                       </button>
@@ -563,7 +642,7 @@ export function MinuteEditor({
               ))}
 
               {canEdit && (
-                <button type="button" onClick={addDecision} className={btnSecondary}>
+                <button type="button" onClick={addDecision} className={`${btnSecondary} btn-create`}>
                   <Plus className="size-4" />
                   Tambah keputusan
                 </button>
@@ -574,12 +653,12 @@ export function MinuteEditor({
           {/* AKSI NOTULIS */}
           {canSubmit && (
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end print:hidden">
-              <button type="button" onClick={saveDraft} className={btnSecondary}>
-                Simpan draft
+              <button type="button" onClick={saveDraft} className={`${btnSecondary} btn-primary`}>
+                Simpan draf
               </button>
-              <button type="button" onClick={submitForReview} className={btnPrimary}>
+              <button type="button" onClick={submitForReview} className={`${btnPrimary} btn-primary`}>
                 <Send className="size-4" />
-                Kirim untuk review (v{draftVersion})
+                Kirim untuk tinjauan (v{draftVersion})
               </button>
             </div>
           )}
@@ -590,8 +669,8 @@ export function MinuteEditor({
           {/* REVIEW PIMPINAN */}
           {canReview && (
             <Card className="border-amber-200 shadow-sm print:hidden">
-              <CardHeader className="border-b bg-amber-50">
-                <CardTitle className="text-base">Review Pimpinan Rapat</CardTitle>
+              <CardHeader className="border-b bg-amber-700 text-white">
+                <CardTitle className="text-base">Tinjauan Pimpinan Rapat</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">
                 <label htmlFor="review-note" className="text-sm font-medium text-slate-700">
@@ -613,15 +692,15 @@ export function MinuteEditor({
                 )}
 
                 <div className="grid gap-2">
-                  <button type="button" onClick={() => review("approve")} className={btnSuccess}>
+                  <button type="button" onClick={() => review("approve")} className={`${btnSuccess} btn-success`}>
                     <CheckCircle2 className="size-4" />
                     Setujui
                   </button>
-                  <button type="button" onClick={() => review("revise")} className={btnWarning}>
+                  <button type="button" onClick={() => review("revise")} className={`${btnWarning} btn-edit`}>
                     <RotateCcw className="size-4" />
                     Minta revisi
                   </button>
-                  <button type="button" onClick={() => review("reject")} className={btnDanger}>
+                  <button type="button" onClick={() => review("reject")} className={`${btnDanger} btn-danger`}>
                     <XCircle className="size-4" />
                     Tolak
                   </button>
@@ -630,16 +709,16 @@ export function MinuteEditor({
             </Card>
           )}
 
-          {role === "pimpinan" && status === "Menunggu Review" && snapshot && (
+          {role === "pimpinan" && status === "Menunggu Tinjauan" && snapshot && (
             <p className="text-xs text-muted-foreground print:hidden">
-              Kembali ke versi aktif untuk melakukan review.
+              Kembali ke versi aktif untuk melakukan tinjauan.
             </p>
           )}
 
           {/* AMANDEMEN */}
           {canAmend && (
-            <Card className="border-[#DBEAFE] shadow-sm print:hidden">
-              <CardHeader className="border-b bg-[#F8FAFC]">
+            <Card className="border-card-edge shadow-sm print:hidden">
+              <CardHeader className="border-b bg-card-header">
                 <CardTitle className="text-base">Amandemen</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">
@@ -649,7 +728,7 @@ export function MinuteEditor({
                       Notulen yang disetujui tidak dapat diubah langsung. Ajukan
                       amandemen untuk membuat versi baru.
                     </p>
-                    <button type="button" onClick={() => setAmendOpen(true)} className={btnSecondary}>
+                    <button type="button" onClick={() => setAmendOpen(true)} className={`${btnSecondary} btn-edit`}>
                       Ajukan amandemen
                     </button>
                   </>
@@ -672,7 +751,7 @@ export function MinuteEditor({
                       <p role="alert" className="text-xs text-red-600">{amendError}</p>
                     )}
                     <div className="flex gap-2">
-                      <button type="button" onClick={startAmendment} className={btnPrimary}>
+                      <button type="button" onClick={startAmendment} className={`${btnPrimary} btn-edit`}>
                         Mulai amandemen
                       </button>
                       <button
@@ -681,7 +760,7 @@ export function MinuteEditor({
                           setAmendOpen(false);
                           setAmendError("");
                         }}
-                        className={btnSecondary}
+                        className={`${btnSecondary} btn-neutral`}
                       >
                         Batal
                       </button>
@@ -693,8 +772,8 @@ export function MinuteEditor({
           )}
 
           {/* RIWAYAT VERSI */}
-          <Card className="border-[#DBEAFE] shadow-sm print:hidden">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm print:hidden">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="flex items-center gap-2 text-base">
                 <History className="size-4 text-blue-600" />
                 Versi
@@ -703,7 +782,7 @@ export function MinuteEditor({
             <CardContent className="p-0">
               {versions.length === 0 ? (
                 <p className="p-5 text-sm text-muted-foreground">
-                  Versi pertama dibuat saat notulen dikirim untuk review.
+                  Versi pertama dibuat saat notulen dikirim untuk tinjauan.
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
@@ -726,9 +805,9 @@ export function MinuteEditor({
                       <button
                         type="button"
                         onClick={() => setViewVersion(version.version)}
-                        aria-label={`Lihat versi ${version.version}`}
+                        aria-label={`Lihat versi ${version.version}`} title={`Lihat versi ${version.version}`}
                         aria-pressed={viewVersion === version.version}
-                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-blue-100 hover:text-blue-700"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition btn-info"
                       >
                         <Eye className="size-4" />
                       </button>
@@ -740,8 +819,8 @@ export function MinuteEditor({
           </Card>
 
           {/* RIWAYAT AKTIVITAS */}
-          <Card className="border-[#DBEAFE] shadow-sm print:hidden">
-            <CardHeader className="border-b bg-[#F8FAFC]">
+          <Card className="border-card-edge shadow-sm print:hidden">
+            <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Riwayat Aktivitas</CardTitle>
             </CardHeader>
             <CardContent className="p-5">
@@ -769,7 +848,7 @@ export function MinuteEditor({
           </Card>
 
           <div className="print:hidden">
-            <button type="button" onClick={() => window.print()} className={btnSecondary}>
+            <button type="button" onClick={() => window.print()} className={`${btnSecondary} btn-export`}>
               <Printer className="size-4" />
               Cetak / simpan PDF
             </button>

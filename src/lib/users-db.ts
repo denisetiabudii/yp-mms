@@ -192,7 +192,7 @@ export function validateInviteFields(input: unknown): Partial<Record<InviteField
     if (problem) errors.employeeNo = problem;
   }
 
-  if (typeof data.role !== "string" || !isAppRole(data.role)) errors.role = "Pilih role aplikasi.";
+  if (typeof data.role !== "string" || !isAppRole(data.role)) errors.role = "Pilih peran aplikasi.";
 
   if (!Array.isArray(data.items) || data.items.length === 0) errors.items = "Minimal satu penugasan wajib diisi (unit dan jabatan).";
   else {

@@ -33,7 +33,7 @@ const FIELDS: { field: InviteField; id: string; label: string }[] = [
   { field: "fullName", id: "invite-name", label: "Nama lengkap" },
   { field: "email", id: "invite-email", label: "Email" },
   { field: "employeeNo", id: "invite-no", label: "NOID" },
-  { field: "role", id: "invite-role", label: "Role" },
+  { field: "role", id: "invite-role", label: "Peran" },
   { field: "items", id: "invite-unit-0", label: "Penugasan" },
 ];
 
@@ -157,7 +157,7 @@ export function InviteForm({
             )}
             <div className="flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/users" className={primaryButton}>Ke daftar pengguna</Link>
-              <button type="button" onClick={reset} className={secondaryButton}>Undang yang lain</button>
+              <button type="button" onClick={reset} className={`${secondaryButton} btn-neutral`}>Undang yang lain</button>
             </div>
           </CardContent>
         </Card>
@@ -192,8 +192,8 @@ export function InviteForm({
       )}
 
       <form onSubmit={submit} noValidate className="space-y-6">
-        <Card className="border-[#DBEAFE] shadow-sm">
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Data Pengguna</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5 p-5 sm:grid-cols-2">
@@ -252,7 +252,7 @@ export function InviteForm({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="invite-role" className="text-sm font-medium text-slate-700">Role aplikasi <span className="text-red-500">*</span></label>
+              <label htmlFor="invite-role" className="text-sm font-medium text-slate-700">Peran aplikasi <span className="text-red-500">*</span></label>
               <select
                 id="invite-role"
                 value={role}
@@ -274,8 +274,8 @@ export function InviteForm({
           </CardContent>
         </Card>
 
-        <Card className={`shadow-sm ${errors.items ? "border-red-300" : "border-[#DBEAFE]"}`}>
-          <CardHeader className="border-b bg-[#F8FAFC]">
+        <Card className={`shadow-sm ${errors.items ? "border-red-300" : "border-card-edge"}`}>
+          <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Penugasan <span className="text-red-500">*</span></CardTitle>
             <p className="text-xs text-muted-foreground">Satu pengguna dapat bertugas di beberapa unit atau departemen.</p>
           </CardHeader>
@@ -292,7 +292,7 @@ export function InviteForm({
                   aria-describedby={errors.items && index === 0 ? "invite-items-error" : undefined}
                 >
                   <option value="">Pilih unit / departemen…</option>
-                  {nodes.map((n) => (<option key={n.id} value={n.id}>{n.label}</option>))}
+                  {nodes.map((n) => (<option key={n.id} value={n.id} data-org-level={n.kind.toLowerCase()}>{n.label}</option>))}
                 </select>
 
                 <select
@@ -310,8 +310,8 @@ export function InviteForm({
                   type="button"
                   onClick={() => setRows((current) => (current.length === 1 ? current : current.filter((r) => r.key !== row.key)))}
                   disabled={rows.length === 1}
-                  aria-label={`Hapus penugasan ${index + 1}`}
-                  className="inline-flex size-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+                  aria-label={`Hapus penugasan ${index + 1}`} title={`Hapus penugasan ${index + 1}`}
+                  className="inline-flex size-9 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent btn-danger"
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -324,7 +324,7 @@ export function InviteForm({
               type="button"
               onClick={() => setRows((current) => [...current, { key: nextKey.current++, orgNodeId: "", positionId: "" }])}
               disabled={rows.length >= MAX_ASSIGNMENTS}
-              className={secondaryButton}
+              className={`${secondaryButton} btn-create`}
             >
               <Plus className="size-4" />
               Tambah penugasan
@@ -361,8 +361,8 @@ export function InviteForm({
         )}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link href="/users" className={secondaryButton}>Batal</Link>
-          <button type="submit" disabled={pending || !configured} className={primaryButton}>
+          <Link href="/users" className={`${secondaryButton} btn-neutral`}>Batal</Link>
+          <button type="submit" disabled={pending || !configured} className={`${primaryButton} btn-create`}>
             {pending && <Loader2 className="size-4 animate-spin" />}
             {pending ? "Mengirim…" : "Kirim Undangan"}
           </button>

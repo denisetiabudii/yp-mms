@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
 
-import { canManageMeeting, canViewMeeting } from "@/lib/access";
-import { getSessionState } from "@/lib/auth/session";
-import { getMeeting, meetingLock } from "@/lib/meetings";
+import { getMeetingQueries } from "@/lib/meeting-data/server";
+import { meetingLock } from "@/lib/meetings";
 
 import { NewMeetingForm } from "../../new/new-meeting-form";
 
@@ -23,7 +22,7 @@ function Blocked({ id, title, text }: { id: string; title: string; text: string 
       <p className="mt-2 text-sm leading-6 text-slate-500">{text}</p>
       <Link
         href={`/meetings/${id}`}
-        className="mt-6 inline-flex h-10 items-center justify-center rounded-lg bg-blue-600 px-5 text-sm font-medium text-white transition hover:bg-blue-700"
+        className="mt-6 inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium transition btn-neutral"
       >
         Kembali ke detail rapat
       </Link>
@@ -33,22 +32,21 @@ function Blocked({ id, title, text }: { id: string; title: string; text: string 
 
 export default async function EditMeetingPage({ params }: Props) {
   const { id } = await params;
-  const session = await getSessionState();
-
-  if (session.status !== "ok") redirect("/login");
-
-  const viewer = { name: session.user.fullName, role: session.user.role };
-  const meeting = getMeeting(id);
+  const queries = await getMeetingQueries();
+  const detail = await queries.getById(id);
 
   // Netral: tidak membedakan "tidak ada" dari "tidak boleh dilihat".
-  if (!meeting || !canViewMeeting(meeting, viewer)) notFound();
+  if (!detail) notFound();
 
-  if (!canManageMeeting(meeting, viewer)) {
+  const { meeting, canManage } = detail;
+
+  // canManage hanya petunjuk tampilan; perubahan data tetap diotorisasi ulang di server saat disimpan.
+  if (!canManage) {
     return (
       <Blocked
         id={id}
         title="Anda tidak berwenang"
-        text="Hanya pimpinan rapat, notulis, atau administrator yang dapat mengubah rapat ini."
+        text="Hanya pimpinan rapat, notulis, atau Direktur/Mudir unit yang dapat mengubah rapat ini."
       />
     );
   }

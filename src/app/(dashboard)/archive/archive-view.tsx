@@ -1,17 +1,16 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { Archive, CalendarDays, CheckCircle2, ClipboardList, FileText, Lock, Search, Vote } from "lucide-react";
 
+import { useMinutesList } from "@/components/auth/data-source";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { canViewMeeting, type Viewer } from "@/lib/access";
 import {
   CLASSIFICATIONS,
   DEPARTMENTS,
-  MEETINGS,
   MEETING_TYPES,
   UNITS,
   classificationStyles,
@@ -23,7 +22,7 @@ import {
   minuteStatusStyles,
   type Meeting,
 } from "@/lib/meetings";
-import { MINUTES } from "@/lib/minutes";
+import type { Minute } from "@/lib/minutes";
 
 const selectClass =
   "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
@@ -34,8 +33,8 @@ const ARCHIVED_STATUSES: Meeting["status"][] = ["Selesai", "Dibatalkan"];
 type Match = "judul" | "peserta" | "notulen" | null;
 
 /** Teks seluruh isi notulen untuk pencarian teks lengkap. */
-function minuteText(meetingId: string) {
-  const content = MINUTES.find((m) => m.meetingId === meetingId)?.content;
+function minuteText(minutes: Minute[], meetingId: string) {
+  const content = minutes.find((m) => m.meetingId === meetingId)?.content;
 
   if (!content) return "";
 
@@ -51,7 +50,7 @@ function minuteText(meetingId: string) {
 }
 
 /** Di mana kata kunci ditemukan; null bila tidak cocok. */
-function matchOf(meeting: Meeting, keyword: string): Match {
+function matchOf(meeting: Meeting, keyword: string, minutes: Minute[]): Match {
   if (!keyword) return "judul";
 
   const head = [
@@ -69,7 +68,7 @@ function matchOf(meeting: Meeting, keyword: string): Match {
 
   if (head.includes(keyword)) return "judul";
   if (meeting.participants.some((p) => p.name.toLowerCase().includes(keyword))) return "peserta";
-  if (minuteText(meeting.id).includes(keyword)) return "notulen";
+  if (minuteText(minutes, meeting.id).includes(keyword)) return "notulen";
 
   return null;
 }
@@ -80,7 +79,8 @@ const matchLabel: Record<Exclude<Match, null>, string> = {
   notulen: "Ditemukan pada isi notulen",
 };
 
-export function ArchiveView({ viewer }: { viewer: Viewer }) {
+export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
+  const minutes = useMinutesList();
   const [search, setSearch] = React.useState("");
   const [year, setYear] = React.useState("all");
   const [unit, setUnit] = React.useState("all");
@@ -93,8 +93,8 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
   const [newestFirst, setNewestFirst] = React.useState(true);
   const [visible, setVisible] = React.useState(PAGE_SIZE);
 
-  // Rapat Rahasia/Internal yang tidak berhak dilihat tidak ikut sama sekali (tidak dihitung, tidak dicari).
-  const archive = MEETINGS.filter((m) => ARCHIVED_STATUSES.includes(m.status) && canViewMeeting(m, viewer));
+  // Rapat yang tidak berhak dilihat pengguna tidak pernah sampai ke sini: sumber data (server) sudah menyaringnya.
+  const archive = meetings.filter((m) => ARCHIVED_STATUSES.includes(m.status));
 
   const years = Array.from(new Set(archive.map((m) => m.date.slice(0, 4)))).sort().reverse();
   const departments = DEPARTMENTS.filter((d) => unit === "all" || d.unitId === unit);
@@ -103,7 +103,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
 
   const results = archive
     .flatMap((meeting) => {
-      const match = matchOf(meeting, keyword);
+      const match = matchOf(meeting, keyword, minutes);
 
       return match ? [{ meeting, match }] : [];
     })
@@ -150,7 +150,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
     { label: "Rapat Terarsip", value: archive.length, icon: Archive, color: "text-blue-600", bg: "bg-blue-50" },
     { label: "Notulen Disetujui", value: approved, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
     { label: "Keputusan", value: decisions, icon: Vote, color: "text-purple-600", bg: "bg-purple-50" },
-    { label: "Action Item", value: actions, icon: ClipboardList, color: "text-orange-600", bg: "bg-orange-50" },
+    { label: "Tindak Lanjut", value: actions, icon: ClipboardList, color: "text-orange-600", bg: "bg-orange-50" },
   ];
 
   return (
@@ -165,22 +165,20 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summary.map((item) => (
-          <Card key={item.label} className="border-[#DBEAFE] border-t-2 border-t-blue-500 shadow-sm transition hover:shadow-md">
-            <CardContent className="flex items-center justify-between p-5">
-              <div>
-                <p className="text-sm text-muted-foreground">{item.label}</p>
-                <p className="mt-2 text-2xl font-bold">{item.value}</p>
-              </div>
-              <div className={`rounded-xl p-3 ${item.bg}`}>
-                <item.icon className={`size-5 ${item.color}`} />
-              </div>
+          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+              <p className="text-sm font-medium">{item.label}</p>
+              <item.icon className="size-4 shrink-0" />
+            </CardHeader>
+            <CardContent className="px-5 pt-4 pb-1">
+              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <Card className="overflow-hidden border-[#DBEAFE] shadow-sm">
-        <div className="space-y-3 border-b bg-[#F8FAFC] p-5">
+      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+        <div className="space-y-3 border-b bg-card-toolbar p-5">
           <div className="relative max-w-xl">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -225,7 +223,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
 
             <select aria-label="Status notulen" value={minuteStatus} onChange={onFilter(setMinuteStatus)} className={selectClass}>
               <option value="all">Semua Status Notulen</option>
-              {["Belum dibuat", "Draft", "Menunggu Review", "Revisi", "Disetujui", "Ditolak"].map((s) => (<option key={s} value={s}>{s}</option>))}
+              {["Belum dibuat", "Draf", "Menunggu Tinjauan", "Revisi", "Disetujui", "Ditolak"].map((s) => (<option key={s} value={s}>{s}</option>))}
             </select>
 
             <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -240,7 +238,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
 
             {hasFilter && (
               <button type="button" onClick={reset} className="pb-2 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">
-                Reset filter
+                Reset saringan
               </button>
             )}
           </div>
@@ -264,7 +262,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
 
           <ul className="divide-y divide-slate-100">
             {shown.map(({ meeting, match }) => (
-              <li key={meeting.id} className="px-5 py-4 transition hover:bg-blue-50/40">
+              <li key={meeting.id} className="px-5 py-4 transition hover:bg-(--identity-soft)">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +303,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
                     {meeting.minuteStatus !== "Belum dibuat" && (
                       <Link
                         href={`/minutes/${meeting.id}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-blue-50 hover:text-blue-700"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition btn-info"
                       >
                         <FileText className="size-3.5" />
                         Buka notulen
@@ -318,7 +316,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
 
             {results.length === 0 && (
               <li className="py-12 text-center text-sm text-muted-foreground">
-                Tidak ada rapat yang sesuai dengan pencarian atau filter.
+                Tidak ada rapat yang sesuai dengan pencarian atau saringan.
               </li>
             )}
           </ul>
@@ -330,7 +328,7 @@ export function ArchiveView({ viewer }: { viewer: Viewer }) {
               <button
                 type="button"
                 onClick={() => setVisible((current) => current + PAGE_SIZE)}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                className="h-8 rounded-lg border px-3 text-xs font-medium transition btn-neutral"
               >
                 Muat lebih banyak
               </button>

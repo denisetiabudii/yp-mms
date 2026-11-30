@@ -1,0 +1,47 @@
+"use client";
+
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+
+import { NewMeetingForm, type MeetingFormPayload, type MeetingFormResult } from "@/app/(dashboard)/meetings/new/new-meeting-form";
+import { useDataSource } from "@/components/auth/data-source";
+import { meetingPayloadToInput } from "@/components/demo/demo-bridge";
+import { DemoFeatureGuard } from "@/components/demo/feature-guard";
+import { useDemoAction } from "@/components/demo/use-demo-action";
+import { canCreateAnyMeeting } from "@/domain/capabilities";
+import { createMeeting } from "@/domain/commands/meetings";
+
+/** Hanya terima tanggal nyata berformat YYYY-MM-DD (mis. dari kalender). */
+function validDate(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+
+  const parsed = new Date(`${value}T00:00:00Z`);
+
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : "";
+}
+
+function Inner() {
+  const params = useSearchParams();
+  const source = useDataSource();
+  const act = useDemoAction();
+  const initialDate = validDate(params.get("date"));
+
+  function onSave(payload: MeetingFormPayload): MeetingFormResult {
+    const input = meetingPayloadToInput(source?.people ?? [], payload);
+    const result = act((db, actor) => createMeeting(db, actor, input), { success: "Rapat berhasil dibuat.", dedupeKey: `create-meeting:${input.title}|${input.date}|${input.startTime}` });
+
+    return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
+  }
+
+  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} />;
+}
+
+export default function DemoNewMeetingPage() {
+  return (
+    <DemoFeatureGuard allow={canCreateAnyMeeting}>
+      <Suspense fallback={null}>
+        <Inner />
+      </Suspense>
+    </DemoFeatureGuard>
+  );
+}

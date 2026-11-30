@@ -17,7 +17,7 @@ export type MinuteDecision = {
   id: string;
   text: string;
   basis: string;
-  /** Jika true, wajib dibuatkan action item (PRD aturan bisnis). */
+  /** Jika true, wajib dibuatkan tindak lanjut (PRD aturan bisnis). */
   needsAction: boolean;
 };
 
@@ -149,19 +149,19 @@ const mtg004Content: MinuteContent = {
 export const MINUTES: Minute[] = [
   {
     meetingId: "mtg-002",
-    status: "Menunggu Review",
+    status: "Menunggu Tinjauan",
     content: mtg002Content,
     versions: [
       {
         version: 1,
         savedAt: "2026-11-06T09:15:00+07:00",
         savedBy: "Nurul Hidayah",
-        reason: "Diajukan untuk review",
+        reason: "Diajukan untuk tinjauan",
         content: mtg002Content,
       },
     ],
     events: [
-      { id: "e2", at: "2026-11-06T09:15:00+07:00", actor: "Nurul Hidayah", action: "Diajukan untuk review", note: "Versi 1" },
+      { id: "e2", at: "2026-11-06T09:15:00+07:00", actor: "Nurul Hidayah", action: "Diajukan untuk tinjauan", note: "Versi 1" },
       { id: "e1", at: "2026-11-05T15:00:00+07:00", actor: "Nurul Hidayah", action: "Notulen dibuat" },
     ],
   },
@@ -174,13 +174,13 @@ export const MINUTES: Minute[] = [
         version: 1,
         savedAt: "2026-11-03T08:30:00+07:00",
         savedBy: "Nurul Hidayah",
-        reason: "Diajukan untuk review",
+        reason: "Diajukan untuk tinjauan",
         content: mtg003Content,
       },
     ],
     events: [
       { id: "e3", at: "2026-11-03T14:10:00+07:00", actor: "Hasan Basri", action: "Disetujui", note: "Sudah sesuai dengan hasil rapat." },
-      { id: "e2", at: "2026-11-03T08:30:00+07:00", actor: "Nurul Hidayah", action: "Diajukan untuk review", note: "Versi 1" },
+      { id: "e2", at: "2026-11-03T08:30:00+07:00", actor: "Nurul Hidayah", action: "Diajukan untuk tinjauan", note: "Versi 1" },
       { id: "e1", at: "2026-11-02T12:00:00+07:00", actor: "Nurul Hidayah", action: "Notulen dibuat" },
     ],
     approvedBy: "Hasan Basri",
@@ -188,7 +188,7 @@ export const MINUTES: Minute[] = [
   },
   {
     meetingId: "mtg-004",
-    status: "Draft",
+    status: "Draf",
     content: mtg004Content,
     versions: [],
     events: [
@@ -223,13 +223,5 @@ export function createBlankMinute(meeting: Meeting): Minute {
   };
 }
 
-export function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("id-ID", {
-    timeZone: "Asia/Jakarta",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+// Dipindah ke @/lib/dates agar kode produksi tidak perlu mengimpor modul data dummy ini.
+export { formatDateTime } from "@/lib/dates";
