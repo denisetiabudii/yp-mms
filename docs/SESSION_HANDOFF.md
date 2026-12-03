@@ -1473,3 +1473,9 @@ Demo Mode source (`src/domain`, `src/components/demo`, `src/app/demo`) not chang
 - Removed `supabase/migrations/(1)-(6)*` have identical renamed copies; every non-comment line of the removed `supabase/manual` and `supabase/verify` scripts is present under `supabase/modules`.
 - Checks: db:check clean; no code changed since the last full run (618/618, tsc, eslint, both builds).
 - **Push warning:** commit `51835f1` carries a Vercel status "Deployment has completed", so pushing `main` triggers a Vercel deployment.
+
+### 2026-12-03 (about 19:15 WIB) — Committed locally; PUSH HELD for the owner
+
+- Branch `main`; commit `88f54f674582d274f3c36993a0eda11e63d82f18` (195 files) plus this handoff commit.
+- **Not pushed.** The request was to push but not deploy to Vercel, and a push to `main` triggers a Vercel deployment. Owner decision needed.
+- Working tree: only the untracked `.mcp.json` remains (deliberately not committed).
