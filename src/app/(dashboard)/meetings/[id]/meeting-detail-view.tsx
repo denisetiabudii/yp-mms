@@ -24,12 +24,11 @@ import {
   classificationStyles,
   formatDate,
   formatTimeRange,
-  getDepartment,
   getMeetingType,
-  getUnit,
   meetingStatusStyles,
   minuteStatusStyles,
 } from "@/lib/meetings";
+import { departmentNameOf, unitNameOf } from "@/lib/meeting-units";
 
 /**
  * Tampilan detail rapat (tanpa pengambilan data). Dipakai halaman produksi (data dari server) dan halaman
@@ -50,8 +49,8 @@ export function MeetingDetailView({
   /** Mode Demo: kontrol tambahan (mis. mulai/selesaikan rapat, izin akses) di bawah aksi utama. */
   extra?: ReactNode;
 }) {
-  const unit = getUnit(meeting.unitId);
-  const department = getDepartment(meeting.departmentId);
+  const unitName = unitNameOf(meeting);
+  const departmentName = departmentNameOf(meeting);
   const type = getMeetingType(meeting.typeId);
 
   const attendanceSummary = ATTENDANCE_STATUSES.map((status) => ({
@@ -65,6 +64,7 @@ export function MeetingDetailView({
     { icon: MapPin, label: "Tempat", value: `${meeting.location} (${meeting.mode})` },
     { icon: UserRound, label: "Pimpinan rapat", value: meeting.leader },
     { icon: UserRound, label: "Notulis", value: meeting.notetaker || "Belum ditetapkan" },
+    ...(meeting.moderator ? [{ icon: UserRound, label: "Moderator", value: meeting.moderator }] : []),
   ];
 
   return (
@@ -88,8 +88,8 @@ export function MeetingDetailView({
               {meeting.title}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {type?.name} · {unit?.name}
-              {department ? ` · ${department.name}` : ""}
+              {type?.name} · {unitName}
+              {departmentName ? ` · ${departmentName}` : ""}
             </p>
           </div>
 

@@ -12,6 +12,7 @@
  */
 
 import type { AppRole } from "@/lib/auth/roles";
+import type { SecurityEventRec, SecurityIncidentRec } from "@/domain/security/types";
 
 export type { AppRole };
 export type Iso = string;
@@ -95,6 +96,8 @@ export type MeetingRec = {
   endMode: EndMode;
   leaderId: string;
   notetakerId: string | null;
+  /** Moderator opsional per rapat (PRD 8.1 "moderator bila ada"). Tidak ada = tanpa moderator. */
+  moderatorId?: string | null;
   createdBy: string;
   cancelledAt: Iso | null;
   cancelReason: string | null;
@@ -148,6 +151,10 @@ export type DecisionRec = {
   text: string;
   basis: string;
   needsAction: boolean;
+  /** Kategori keputusan (PRD FR-008). Teks bebas: PRD belum menetapkan kosakata (keputusan terbuka PD-5). */
+  category?: string | null;
+  /** Penanggung jawab keputusan (PRD 8.1), pengguna aktif. Berbeda dari PIC tindak lanjut. */
+  ownerId?: string | null;
 };
 
 export type MinuteContentRec = {
@@ -194,13 +201,17 @@ export type ActionRec = {
   decisionId: string | null;
   picId: string;
   supporterIds: string[];
+  /** Tanggal batas (WIB). Bersama `deadlineTime` membentuk "tanggal dan waktu" (PRD 8.2). */
   deadline: DateOnly;
+  /** Jam batas "HH:mm" (WIB). Data lama tanpa jam dianggap berakhir 23:59 (perilaku tanggal-saja sebelumnya). */
+  deadlineTime?: string;
   priority: Priority;
   status: ActionStatus;
   progress: number;
   expectedResult: string;
   verifierId: string;
-  completedAt: DateOnly | null;
+  /** Waktu status Selesai tercapai: ISO (data baru) atau tanggal saja (data lama; dianggap akhir hari). */
+  completedAt: Iso | DateOnly | null;
   createdBy: string;
   createdAt: Iso;
   updatedAt: Iso;
@@ -245,6 +256,37 @@ export type NotificationRec = {
   readAt: Iso | null;
 };
 
+/**
+ * Riwayat penugasan organisasi pengguna (PRD 19: "simpan histori assignment"). Setiap baris adalah satu
+ * penugasan yang pernah berlaku; `endedAt` kosong = masih berlaku. Di demo ini hanya simulasi: produksi
+ * membutuhkan riwayat yang tahan lama dan dapat dikueri (keputusan terbuka PD-2).
+ */
+export type AssignmentHistoryRec = {
+  id: string;
+  userId: string;
+  orgNodeId: string;
+  positionId: string;
+  startedAt: Iso;
+  endedAt: Iso | null;
+  /** Pelaku perubahan; null = data awal sebelum riwayat dicatat. */
+  changedBy: string | null;
+};
+
+/**
+ * Catatan tanpa penugasan (PRD 10: action item wajib punya PIC dan deadline "kecuali tugas dinyatakan sebagai
+ * catatan tanpa penugasan"). Sengaja BUKAN ActionRec: tidak punya PIC, tenggat, status, atau verifikator, sehingga
+ * tidak masuk metrik tindak lanjut. Apakah catatan memenuhi aturan "keputusan wajib punya action item" belum
+ * ditetapkan (keputusan terbuka PD-3), karena itu tidak dihitung sebagai tindak lanjut.
+ */
+export type ActionNoteRec = {
+  id: string;
+  meetingId: string;
+  decisionId: string | null;
+  text: string;
+  createdBy: string;
+  createdAt: Iso;
+};
+
 export type AuditChange = { field: string; before?: string | null; after?: string | null };
 
 /** Bentuk mengikuti tabel public.audit_logs (actor, action, object, summary, changes). */
@@ -285,6 +327,13 @@ export type DemoDb = {
   notificationReads: { userId: string; key: string; at: Iso }[];
   /** Undangan lokal (Mode Demo): pengguna berstatus Diundang. Tidak ada email dan tidak ada pengguna Supabase. */
   pendingInvites?: { userId: string; email: string; at: Iso }[];
+  /** Riwayat penugasan simulasi (opsional agar data demo lama tetap valid). */
+  assignmentHistory?: AssignmentHistoryRec[];
+  /** Catatan tanpa penugasan (opsional agar data demo lama tetap valid). */
+  actionNotes?: ActionNoteRec[];
+  /** Simulasi keamanan (Mode Demo): TERPISAH dari audit bisnis. Opsional agar data demo lama tetap valid. */
+  securityEvents?: SecurityEventRec[];
+  securityIncidents?: SecurityIncidentRec[];
   audit: AuditRec[];
   /** Pencacah deterministik untuk ID baru, nomor rapat, dan jam simulasi. */
   counters: Record<string, number>;

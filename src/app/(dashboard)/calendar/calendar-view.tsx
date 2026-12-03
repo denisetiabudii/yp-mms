@@ -18,18 +18,18 @@ import {
   parseISO,
   startOfWeek,
 } from "@/lib/dates";
+import { countMeetingsInPeriod, periodRange, periodSummaryLabel } from "@/lib/calendar-period";
 import {
   MEETING_STATUSES,
   MEETING_TYPES,
-  UNITS,
   classificationStyles,
   formatDate,
   formatTimeRange,
-  getUnit,
   meetingStatusStyles,
   type Meeting,
   type MeetingStatus,
 } from "@/lib/meetings";
+import { unitNameOf, unitOptions } from "@/lib/meeting-units";
 
 const selectClass =
   "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
@@ -62,7 +62,7 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
       </p>
       <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
         <MapPin className="size-3.5" />
-        {meeting.location} ({meeting.mode}) · {getUnit(meeting.unitId)?.name}
+        {meeting.location} ({meeting.mode}) · {unitNameOf(meeting)}
       </p>
     </Link>
   );
@@ -176,10 +176,14 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
             </div>
           </div>
 
+          <p role="status" data-testid="calendar-period-summary" className="text-xs text-muted-foreground">
+            {periodSummaryLabel(countMeetingsInPeriod(filtered, periodRange(view, cursor)))}
+          </p>
+
           <div className="flex flex-wrap gap-3">
             <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
               <option value="all">Semua Unit</option>
-              {UNITS.map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
+              {unitOptions(MEETINGS).map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
             </select>
             <select aria-label="Saring jenis rapat" value={type} onChange={(e) => setType(e.target.value)} className={selectClass}>
               <option value="all">Semua Jenis</option>

@@ -19,6 +19,10 @@ export type MinuteDecision = {
   basis: string;
   /** Jika true, wajib dibuatkan tindak lanjut (PRD aturan bisnis). */
   needsAction: boolean;
+  /** Kategori keputusan (PRD FR-008). Teks bebas: kosakata belum ditetapkan PRD. */
+  category?: string | null;
+  /** Penanggung jawab keputusan (PRD 8.1): id pengguna. Berbeda dari PIC tindak lanjut. */
+  ownerId?: string | null;
 };
 
 export type MinuteContent = {

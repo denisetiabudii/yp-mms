@@ -193,7 +193,7 @@ unit/departemen terdelegasi (tidak ada; semua administrasi hanya Super Admin).
 ## F. Notulen dan persetujuan
 
 Status notulen yang ada: Draf · Menunggu Tinjauan · Disetujui · Revisi · Ditolak. Persetujuan satu langkah oleh pimpinan rapat
-(alur resmi PRD 20.2 belum diputuskan). Persetujuan **diblokir** bila ada keputusan "perlu tindak lanjut" tanpa action item aktif.
+(alur resmi PRD 20.2 belum diputuskan). Persetujuan **tidak ditahan** oleh keputusan "perlu tindak lanjut" tanpa action item (PRD §7 dan §10); keputusan itu ditandai dan pimpinan diberi pemberitahuan.
 
 | ID | Pri | Modul | Role | Prasyarat | Langkah | Hasil diharapkan | Hasil aktual | Status | Catatan |
 |---|---|---|---|---|---|---|---|---|---|
@@ -202,10 +202,10 @@ Status notulen yang ada: Draf · Menunggu Tinjauan · Disetujui · Revisi · Dit
 | F3 | P1 | Validasi | notulis | F2 | 1. Kosongkan kesimpulan. 2. **Kirim untuk review** | Ditolak dengan pesan kolom wajib | | Belum Diuji | |
 | F4 | P1 | Notulen | notulis | F2 | 1. Isi kesimpulan. 2. Tambah keputusan: teks `UJI keputusan A`, centang perlu tindak lanjut. 3. **Kirim untuk review** | Status Menunggu Tinjauan (v1); riwayat versi dan kejadian bertambah | | Belum Diuji | |
 | F5 | P1 | Notif | pimpinan_rapat | F4 | 1. Login Demo Pimpinan Rapat. 2. Notifikasi | Ada "Notulen menunggu review" untuk rapat itu | | Belum Diuji | |
-| F6 | P1 | Setujui | pimpinan_rapat | F4 | 1. Buka notulen → **Setujui** | Diblokir dengan pesan keputusan "UJI keputusan A" belum punya action item (aturan PRD §10) | | Belum Diuji | |
+| F6 | P1 | Setujui | pimpinan_rapat | F4 | 1. Buka notulen; amati tombol **Setujui** (jangan diklik: notulen ini dipakai pada F7) 2. Buka Keputusan | Tombol Setujui tersedia (persetujuan tidak ditahan). Keputusan "UJI keputusan A" tampil dengan status "Belum ada tindak lanjut" dan banner yang menandainya | | Belum Diuji | |
 | F7 | P1 | Revisi | pimpinan_rapat | F4 | 1. Isi komentar. 2. **Minta revisi** | Status Revisi; komentar tersimpan; notulis menerima notifikasi revisi | | Belum Diuji | |
 | F8 | P1 | Revisi | notulis | F7 | 1. Buka notulen; ubah isi; kirim ulang | Versi baru (v2); status kembali Menunggu Tinjauan | | Belum Diuji | |
-| F9 | P1 | Setujui | pimpinan_rapat | Notulen `[DEMO] Evaluasi Bulanan Unit LAZ` Menunggu Tinjauan | 1. Buka → **Setujui** | Status Disetujui, terkunci hanya-baca; kartu "Notulen Disetujui" di dasbor bertambah | | Belum Diuji | |
+| F9 | P1 | Setujui | pimpinan_rapat | Notulen `[DEMO] Evaluasi Bulanan Unit LAZ` Menunggu Tinjauan | 1. Buka → **Setujui** | Status Disetujui, terkunci hanya-baca; kartu "Notulen Disetujui" di dasbor bertambah. Bila ada keputusan perlu tindak lanjut tanpa action item, muncul pemberitahuan (tidak menahan persetujuan) | | Belum Diuji | |
 | F10 | P1 | Tolak | pimpinan_rapat | Notulen Menunggu Tinjauan lain | 1. **Tolak** tanpa komentar → lalu dengan komentar | Tanpa komentar ditolak; dengan komentar status Ditolak | | Belum Diuji | |
 | F11 | P1 | Amandemen | notulis | Notulen Disetujui | 1. **Ajukan amandemen** / **Mulai amandemen** → isi alasan | Notulen kembali dapat disunting dengan jejak versi (versi disetujui tersimpan) | | Belum Diuji | |
 

@@ -17,6 +17,7 @@ import {
   Building2,
   ShieldCheck,
   ScrollText,
+  ShieldAlert,
   ChevronDown,
 } from "lucide-react";
 
@@ -43,6 +44,8 @@ export type NavItem = {
   roles?: readonly AppRole[];
   /** Menu alur kerja bisnis: disembunyikan untuk akun tanpa alur kerja (Super Admin tanpa keterlibatan; Mode Demo). */
   workflow?: boolean;
+  /** Hanya Mode Demo (simulasi). Tidak pernah tampil di produksi maupun pada pencarian header. */
+  demoOnly?: boolean;
 };
 
 const ADMIN_ONLY: readonly AppRole[] = ["super_admin"];
@@ -66,6 +69,7 @@ export const managementItems: NavItem[] = [
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
   { title: "Audit Log", url: "/audit-log", icon: ScrollText, iconColor: "text-slate-600", roles: ADMIN_ONLY },
+  { title: "Simulasi Keamanan", url: "/security", icon: ShieldAlert, iconColor: "text-rose-600", roles: ADMIN_ONLY, demoOnly: true },
 ];
 
 /**
@@ -73,8 +77,9 @@ export const managementItems: NavItem[] = [
  * dan pencarian di header, supaya keduanya tidak pernah berbeda. Hanya
  * kenyamanan UI: akses sebenarnya tetap ditegakkan di server.
  */
-export function isNavItemAllowed(item: NavItem, role: AppRole, options?: { workflowHidden?: boolean }) {
+export function isNavItemAllowed(item: NavItem, role: AppRole, options?: { workflowHidden?: boolean; demo?: boolean }) {
   if (options?.workflowHidden && item.workflow) return false;
+  if (item.demoOnly && !options?.demo) return false;
 
   return !item.roles || item.roles.includes(role);
 }
@@ -101,7 +106,7 @@ function useIsMobile() {
 }
 
 /** `workflowHidden`: Mode Demo, akun tanpa alur kerja (lihat hasWorkflowAccess). Produksi tidak mengisinya: menu tidak berubah. */
-export function AppSidebar({ role, workflowHidden = false }: { role: AppRole; workflowHidden?: boolean }) {
+export function AppSidebar({ role, workflowHidden = false, demo = false }: { role: AppRole; workflowHidden?: boolean; demo?: boolean }) {
   const pathname = useAppPathname();
   const href = useAppHref();
   const isMobile = useIsMobile();
@@ -111,7 +116,7 @@ export function AppSidebar({ role, workflowHidden = false }: { role: AppRole; wo
   const [managementOpen, setManagementOpen] = useState(false);
 
   const visible = (items: NavItem[]) =>
-    items.filter((item) => isNavItemAllowed(item, role, { workflowHidden }));
+    items.filter((item) => isNavItemAllowed(item, role, { workflowHidden, demo }));
 
   const workspace = visible(workspaceItems);
   const management = visible(managementItems);

@@ -60,12 +60,12 @@ export default function DemoActionDetailPage({ params }: { params: Promise<{ id:
     },
     onVerify: (decision, note) => toOutcome(run((d, a) => verifyAction(d, a, id, decision, note))),
     onReassign: (change, reason) =>
-      toOutcome(run((d, a) => reassignAction(d, a, id, { deadline: change.deadline, picId: change.picName ? (idByName(people, change.picName) ?? "") : undefined }, reason))),
+      toOutcome(run((d, a) => reassignAction(d, a, id, { deadline: change.deadline, deadlineTime: change.deadlineTime, picId: change.picName ? (idByName(people, change.picName) ?? "") : undefined }, reason))),
     onCancel: (reason) => toOutcome(run((d, a) => cancelAction(d, a, id, reason))),
   };
 
   // key: tampilan dibuat ulang dari data tersimpan setiap kali tugas berubah atau pengguna berganti.
-  const key = [id, actor.id, rec.status, rec.updatedAt, rec.deadline, rec.picId].join("|");
+  const key = [id, actor.id, rec.status, rec.updatedAt, rec.deadline, rec.deadlineTime ?? "", rec.picId].join("|");
 
   return <ActionDetail key={key} initialItem={item} demo={binding} />;
 }

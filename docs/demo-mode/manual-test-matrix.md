@@ -61,27 +61,27 @@ Akun (email / kata sandi): `<slug>@demo.invalid` / `Demo-<slug>-2026`, slug: `su
 | D2 | Draft dan keputusan | Notulis | C7 | Isi pembahasan, kesimpulan, 1 keputusan "perlu tindak lanjut" → Simpan draft | Status Draf; "Notulen dibuat" di riwayat | | |
 | D3 | Ajukan tidak lengkap | Notulis | D2 | Kosongkan kesimpulan → Ajukan | Pesan validasi; tidak diajukan | | |
 | D4 | Ajukan | Notulis | D2 | Ajukan untuk review | Versi 1; pimpinan menerima notifikasi | | |
-| D5 | Setujui tertahan | Pimpinan Rapat | D4 | Setujui | Ditolak: keputusan memerlukan action item | | |
+| D5 | Setujui tidak tertahan (hanya ditandai) | Pimpinan Rapat | D4 | Amati tombol Setujui (jangan diklik: dipakai pada D6); buka Keputusan | Setujui tersedia. Keputusan perlu tindak lanjut tampil "Belum ada tindak lanjut" dengan banner penanda (PRD §7, §10; keputusan PD-1) | | |
 | D6 | Minta revisi wajib komentar | Pimpinan Rapat | D4 | Minta revisi tanpa komentar, lalu dengan komentar | Ditolak, lalu status Revisi; notulis diberi tahu | | |
 | D7 | Perbaikan dan versi baru | Notulis | D6 | Ubah → Ajukan lagi | Versi 2 "Perbaikan setelah review" | | |
-| D8 | Persetujuan | Pimpinan Rapat | D7 + E2 | Setujui | Disetujui; read-only; notulis dan peserta diberi tahu | | |
+| D8 | Persetujuan | Pimpinan Rapat | D7 (E2 tidak lagi disyaratkan) | Setujui | Disetujui; read-only; notulis dan peserta diberi tahu. Bila keputusan belum bertindak lanjut: muncul pemberitahuan, persetujuan tetap berhasil | | |
 | D9 | Amandemen | Notulis | D8 | Mulai amandemen tanpa alasan, lalu dengan alasan | Ditolak, lalu Draft; versi disetujui tetap di riwayat | | |
-| D10 | Persetujuan siap | Pimpinan Rapat | Data awal | Setujui notulen mtg-102 | Berhasil (keputusannya sudah punya action item) | | |
+| D10 | Persetujuan | Pimpinan Rapat | Data awal | Setujui notulen mtg-102 | Berhasil; keputusan yang tugasnya dibatalkan ditandai "Belum ada tindak lanjut" | | |
 
 ## E. Action item
 
 | ID | Skenario | Role | Data awal | Aksi | Hasil yang diharapkan | Aktual | L/G |
 |---|---|---|---|---|---|---|---|
 | E1 | PIC tidak dapat membuat | Staff | D4 | Buat action item dari keputusan | Ditolak | | |
-| E2 | Pimpinan membuat dari keputusan | Pimpinan Rapat | D4 | Dari Keputusan → Action item: PIC Staff, verifikator Pimpinan, deadline ≥ 10 Nov | Dibuat `AI-…`; terhubung ke rapat dan keputusan; PIC diberi tahu | | |
+| E2 | Pimpinan membuat dari keputusan | Pimpinan Rapat | D4 | Dari Keputusan → Action item: PIC Staff, verifikator Pimpinan, tanggal ≥ 10 Nov **dan jam batas** | Dibuat `AI-…`; terhubung ke rapat dan keputusan; batas waktu tampil dengan jam; PIC diberi tahu | | |
 | E3 | Verifikator ≠ PIC | Pimpinan Rapat | E2 | Verifikator = PIC | Ditolak | | |
-| E4 | Deadline lampau | Pimpinan Rapat | E2 | Deadline sebelum 10 Nov | Ditolak | | |
+| E4 | Deadline lampau / jam kosong | Pimpinan Rapat | E2 | Tanggal sebelum 10 Nov; lalu tanggal 10 Nov dengan jam sebelum 09:00; lalu tanpa jam | Ditolak semuanya (tenggat lampau ditolak adalah penyederhanaan demo, keputusan N15; jam wajib: PRD §8.2) | | |
 | E5 | Update progres | Staff | E2 | Progres 50% + catatan | Status Berjalan | | |
 | E6 | Selesai butuh catatan/bukti | Staff | E5 | Ajukan verifikasi tanpa catatan/bukti, lalu dengan tautan | Ditolak, lalu Menunggu verifikasi; verifikator diberi tahu | | |
 | E7 | PIC tidak bisa memverifikasi sendiri | Staff | E6 | Buka bagian verifikasi | Tidak tersedia | | |
 | E8 | Verifikasi | Pimpinan Rapat | E6 | Minta perbaikan tanpa komentar, lalu setujui | Ditolak, lalu Selesai; PIC diberi tahu | | |
-| E9 | Ubah penugasan | Pimpinan Rapat | act-101 | Ubah deadline tanpa alasan, lalu dengan alasan | Ditolak, lalu tersimpan di riwayat | | |
-| E10 | Terlambat dihitung dari tanggal simulasi | Staff | Data awal (act-001..) | Buka Tindak Lanjut dan Dasbor | Item dengan deadline sebelum 10 Nov ditandai terlambat | | |
+| E9 | Ubah penugasan | Pimpinan Rapat | act-101 | Ubah deadline tanpa alasan, lalu dengan alasan; ubah **hanya jam** dengan alasan | Ditolak, lalu tersimpan di riwayat; perubahan jam saja juga tercatat | | |
+| E10 | Terlambat dihitung dari tanggal simulasi | Staff | Data awal (act-001..) | Buka Tindak Lanjut dan Dasbor | Item dengan deadline sebelum 10 Nov ditandai terlambat. Data lama tanpa jam berakhir 23:59; tugas baru dengan jam lewat dari jam simulasi ditandai terlambat | | |
 
 ## F. Halaman lain
 
@@ -107,3 +107,19 @@ Akun (email / kata sandi): `<slug>@demo.invalid` / `Demo-<slug>-2026`, slug: `su
 |---|---|---|---|---|---|
 | G1 | Tanpa jaringan ke Supabase | DevTools → Network, lakukan A3–F12 | Tidak ada permintaan ke host Supabase | | |
 | G2 | Tanpa Supabase | Hapus/salah-kan `NEXT_PUBLIC_SUPABASE_*`, jalankan demo | `/demo/*` tetap berfungsi | | |
+
+## Z. Penyelarasan PRD (ditambahkan setelah PRD asli dibaca)
+
+Baris di bawah memeriksa perilaku yang dikoreksi. Tes otomatis padanannya ada di `tests/unit/demo-prd-alignment.test.ts` (tingkat domain). **Antarmuka belum pernah diuji di peramban**; kolom Aktual dan L/G sengaja kosong.
+
+| ID | Skenario | Role | Data awal | Aksi | Hasil yang diharapkan | Aktual | L/G |
+|---|---|---|---|---|---|---|---|
+| Z1 | Notulis melengkapi daftar hadir | Notulis | Rapat dengan notulis = Demo Notulis | Daftar Peserta → ubah kehadiran beberapa peserta → Simpan | Tersimpan; tombol tambah dan hapus peserta tidak tersedia bagi notulis | | |
+| Z2 | Peserta hanya barisnya sendiri | Staff | Rapat yang diikuti Staff | Daftar Peserta | Hanya baris sendiri yang dapat diubah | | |
+| Z3 | Moderator opsional | Manager | — | Buat rapat tanpa moderator; lalu dengan moderator | Keduanya berhasil; moderator tampil di detail dan menjadi peserta | | |
+| Z4 | Notulis ditetapkan kemudian | Manager | Rapat berstatus Berlangsung | Detail rapat → Kontrol Mode Demo → Tetapkan notulis | Berhasil walau rapat sudah dimulai; notulis baru menjadi peserta | | |
+| Z5 | Peserta dari unit lain | Manager | — | Buat rapat di satu unit; pilih pimpinan dan peserta dari unit lain dan pimpinan grup | Diterima; pilihan orang dikelompokkan, unit rapat lebih dulu | | |
+| Z6 | Atribut keputusan | Notulis | Notulen draf | Isi kategori dan penanggung jawab pada keputusan → Simpan, Ajukan | Tersimpan; tampil di daftar Keputusan | | |
+| Z7 | Catatan tanpa penugasan | Notulis / Pimpinan | Rapat dengan keputusan | Kontrol Mode Demo → Catatan tanpa penugasan → Tambah catatan | Tercatat; tidak muncul sebagai tindak lanjut dan tidak mengubah penanda keputusan | | |
+| Z8 | Riwayat penugasan | Super Admin | — | Pengguna → ubah penugasan seorang pengguna → buka kembali | "Riwayat penugasan" menampilkan yang berakhir dan yang baru | | |
+| Z9 | Lima status | Pimpinan Rapat | Tugas Menunggu verifikasi | Minta perbaikan | Status kembali Berjalan; tidak ada status "Perlu perbaikan" | | |

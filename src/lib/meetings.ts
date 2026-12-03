@@ -365,6 +365,7 @@ export type MeetingDraft = {
   link: string;
   leader: string;
   notetaker: string;
+  moderator?: string;
   classification: Classification;
   participantNames: string[];
   agenda: { topic: string; owner: string; duration: string }[];
@@ -391,6 +392,7 @@ export function describeMeetingChanges(original: Meeting, draft: MeetingDraft) {
   add("Tautan", original.link ?? "", draft.link.trim());
   add("Pimpinan", original.leader, draft.leader);
   add("Notulis", original.notetaker, draft.notetaker);
+  add("Moderator", original.moderator ?? "", draft.moderator ?? "");
   add("Klasifikasi", original.classification, draft.classification);
 
   const before = new Set(original.participants.map((p) => p.name));

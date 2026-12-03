@@ -2,10 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
 
+import { DIRECTORY_FAILURE_MESSAGE, loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { meetingLock } from "@/lib/meetings";
+import { createClient } from "@/lib/supabase/server";
 
 import { NewMeetingForm } from "../../new/new-meeting-form";
+import { ProductionMeetingForm } from "../../new/production-meeting-form";
 
 type Props = {
   // Next.js 15+: params berupa Promise.
@@ -46,7 +49,7 @@ export default async function EditMeetingPage({ params }: Props) {
       <Blocked
         id={id}
         title="Anda tidak berwenang"
-        text="Hanya pimpinan rapat, notulis, atau Direktur/Mudir unit yang dapat mengubah rapat ini."
+        text={meeting.source === "database" ? "Hanya pengelola rapat pada cakupannya yang dapat mengubah rapat ini." : "Hanya pimpinan rapat, notulis, atau Direktur/Mudir unit yang dapat mengubah rapat ini."}
       />
     );
   }
@@ -54,6 +57,18 @@ export default async function EditMeetingPage({ params }: Props) {
   const lock = meetingLock(meeting);
 
   if (lock) return <Blocked id={id} title="Rapat tidak dapat diubah" text={lock} />;
+
+  // Rapat dari database: formulir produksi yang benar-benar menyimpan (ID unit dan orang dari database).
+  if (meeting.source === "database") {
+    if (meeting.status !== "Dijadwalkan") return <Blocked id={id} title="Rapat tidak dapat diubah" text="Hanya rapat yang masih dijadwalkan yang dapat diubah." />;
+
+    const result = await loadMeetingDirectory((await createClient()) as unknown as DirectoryClient);
+
+    if (!result.ok) return <Blocked id={id} title="Formulir tidak dapat dimuat" text={DIRECTORY_FAILURE_MESSAGE[result.reason]} />;
+
+    // key tanpa versi: menyimpan menaikkan versi, dan membuat ulang formulir akan menghapus konfirmasi berhasil.
+    return <ProductionMeetingForm key={meeting.id} initialDate="" meeting={meeting} directory={result.directory} />;
+  }
 
   // key: formulir dibuat ulang bila membuka rapat lain.
   return <NewMeetingForm key={meeting.id} initialDate="" meeting={meeting} />;

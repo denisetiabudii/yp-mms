@@ -64,7 +64,7 @@ describe("navigation follows the same decision", () => {
     const flagged = allItems.filter((item) => item.workflow).map((item) => item.url).sort();
 
     expect(flagged).toEqual([...WORKFLOW_ROUTES].sort());
-    expect(allItems.filter((item) => !item.workflow).map((item) => item.url)).toEqual(["/organization", "/users", "/audit-log"]);
+    expect(allItems.filter((item) => !item.workflow && !item.demoOnly).map((item) => item.url)).toEqual(["/organization", "/users", "/audit-log"]);
   });
 
   it("Super Admin without workflow sees only administration; production default is unchanged (13 items)", () => {
@@ -106,7 +106,7 @@ describe("wiring (demo only; production untouched)", () => {
 
   it("demo shell hides menus, search focus, landing and workflow pages for the account", () => {
     expect(layout).toContain("hasWorkflowAccess(db, session.actor)");
-    expect(layout).toContain("<AppSidebar role={profile.role} workflowHidden={workflowHidden} />");
+    expect(layout).toContain("<AppSidebar role={profile.role} workflowHidden={workflowHidden} demo />");
     expect(layout).toContain("workflowHidden={workflowHidden}"); // header
     expect(layout).toContain("<WorkflowUnavailable />");
     expect(layout).toContain("isWorkflowRoute(appPath)");

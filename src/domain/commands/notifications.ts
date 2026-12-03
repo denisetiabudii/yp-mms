@@ -5,7 +5,8 @@
  */
 
 import { begin, ok } from "@/domain/core";
-import { getProfile } from "@/domain/policy";
+import { getProfile, isAdmin } from "@/domain/policy";
+import { SECURITY_KIND_PREFIX } from "@/domain/security/notifications";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
 
 export function setNotificationsRead(db: DemoDb, actor: Actor, keys: string[], read: boolean): CommandResult<{ changed: number }> {
@@ -27,6 +28,9 @@ export function setNotificationsRead(db: DemoDb, actor: Actor, keys: string[], r
       if (before !== stored.readAt) changed += 1;
       continue;
     }
+
+    // Notifikasi keamanan: hanya Super Admin; peran lain diabaikan (tidak menyimpan status baca apa pun).
+    if (key.startsWith(SECURITY_KIND_PREFIX) && !isAdmin(next, actor)) continue;
 
     // Milik orang lain atau tidak ada: diabaikan.
     if (key.startsWith("ntf-")) continue;

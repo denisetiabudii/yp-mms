@@ -11,7 +11,7 @@ import {
   Vote,
 } from "lucide-react";
 
-import { useDemoPermissions, useMeetingLookup, useMinutesList } from "@/components/auth/data-source";
+import { useDemoPermissions, useMeetingLookup, useMinutesList, usePeople } from "@/components/auth/data-source";
 import { useVisibleActions } from "@/components/auth/viewer-provider";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +24,8 @@ import {
   buildDecisionRows,
   decisionStatusStyles,
 } from "@/lib/actions";
-import { formatDate, getUnit, minuteStatusStyles } from "@/lib/meetings";
+import { formatDate, minuteStatusStyles } from "@/lib/meetings";
+import { unitNameOf } from "@/lib/meeting-units";
 
 const selectClass =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:w-auto";
@@ -35,6 +36,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
   const canCreateAction = permissions ? permissions.createAction : true; // demo: turunan policy; produksi: perilaku lama
   const getMeeting = useMeetingLookup();
   const MINUTES_LIST = useMinutesList();
+  const people = usePeople();
   const visibleMeetingIds = new Set(MEETINGS.map((m) => m.id));
   const [search, setSearch] = React.useState(initialQuery);
   const [status, setStatus] = React.useState("all");
@@ -98,7 +100,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
           <span>
             <strong>{missing.length} keputusan</strong> memerlukan tindak lanjut tetapi belum
             memiliki tindak lanjut. Aturan PRD: setiap keputusan yang butuh aksi wajib punya
-            minimal satu tindak lanjut.
+            minimal satu tindak lanjut. Penandaan ini tidak menahan persetujuan notulen.
           </span>
         </div>
       )}
@@ -157,6 +159,13 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
                     <tr key={row.key} className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                       <td className="max-w-sm px-5 py-4">
                         <p className="font-semibold text-slate-800">{row.text}</p>
+                        {(row.category || row.ownerId) && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {row.category ? `Kategori: ${row.category}` : ""}
+                            {row.category && row.ownerId ? " · " : ""}
+                            {row.ownerId ? `Penanggung jawab: ${people.find((p) => p.id === row.ownerId)?.name ?? "—"}` : ""}
+                          </p>
+                        )}
                         {row.basis && (
                           <p className="mt-1 text-xs text-muted-foreground">Dasar: {row.basis}</p>
                         )}
@@ -167,7 +176,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
                           {meeting?.title}
                         </Link>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {getUnit(meeting?.unitId ?? "")?.name} · {meeting ? formatDate(meeting.date) : ""}
+                          {meeting ? unitNameOf(meeting) : undefined} · {meeting ? formatDate(meeting.date) : ""}
                         </p>
                         <Link href={`/minutes/${row.meetingId}`} className="mt-1 inline-block">
                           <Badge variant="outline" className={minuteStatusStyles[row.minuteStatus]}>

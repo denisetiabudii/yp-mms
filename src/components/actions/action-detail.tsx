@@ -60,7 +60,7 @@ export type ActionDemoBinding = {
   canManage: boolean;
   onUpdate: (input: { status: ActionStatus; progress: number; note: string; obstacle: string; evidence: string }) => DemoOutcome;
   onVerify: (decision: "ok" | "rework", note: string) => DemoOutcome;
-  onReassign: (change: { deadline?: string; picName?: string }, reason: string) => DemoOutcome;
+  onReassign: (change: { deadline?: string; deadlineTime?: string; picName?: string }, reason: string) => DemoOutcome;
   onCancel: (reason: string) => DemoOutcome;
 };
 
@@ -93,6 +93,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
 
   // ubah penugasan / batalkan
   const [newDeadline, setNewDeadline] = React.useState("");
+  const [newDeadlineTime, setNewDeadlineTime] = React.useState("");
   const [newPic, setNewPic] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [reasonError, setReasonError] = React.useState("");
@@ -229,7 +230,8 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
   }
 
   function changeAssignment() {
-    const deadlineChanged = !!newDeadline && newDeadline !== item.deadline;
+    // Batas waktu = tanggal DAN jam (PRD 8.2). Salah satunya yang berubah sudah dihitung sebagai perubahan batas waktu.
+    const deadlineChanged = (!!newDeadline && newDeadline !== item.deadline) || (!!newDeadlineTime && newDeadlineTime !== (item.deadlineTime ?? "23:59"));
     const picChanged = !!newPic && newPic !== item.pic;
 
     if (!deadlineChanged && !picChanged) {
@@ -243,7 +245,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     }
 
     if (demo) {
-      const outcome = demo.onReassign({ deadline: deadlineChanged ? newDeadline : undefined, picName: picChanged ? newPic : undefined }, reason);
+      const outcome = demo.onReassign({ deadline: newDeadline || undefined, deadlineTime: newDeadlineTime || undefined, picName: picChanged ? newPic : undefined }, reason);
 
       if (!outcome.ok) {
         setReasonError(outcome.message);
@@ -252,6 +254,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
       }
 
       setNewDeadline("");
+      setNewDeadlineTime("");
       setNewPic("");
       setReason("");
       setReasonError("");
@@ -432,6 +435,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
                   <p className="text-xs text-muted-foreground">Batas Waktu</p>
                   <p className={`text-sm font-medium ${overdue ? "text-red-600" : "text-slate-800"}`}>
                     {formatDate(item.deadline, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                    {item.deadlineTime ? `, pukul ${item.deadlineTime} WIB` : ""}
                   </p>
                   <p className="text-xs text-muted-foreground">Verifikator: {item.verifier}</p>
                 </div>
@@ -613,7 +617,10 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
               <CardContent className="space-y-3 p-5">
                 <div className="space-y-1.5">
                   <label htmlFor="new-deadline" className="text-sm font-medium text-slate-700">Batas waktu baru</label>
-                  <Input id="new-deadline" type="date" value={newDeadline} onChange={(e) => { setNewDeadline(e.target.value); setReasonError(""); }} />
+                  <div className="flex gap-2">
+                    <Input id="new-deadline" type="date" value={newDeadline} onChange={(e) => { setNewDeadline(e.target.value); setReasonError(""); }} />
+                    <Input id="new-deadline-time" type="time" aria-label="Jam batas waktu baru" value={newDeadlineTime} onChange={(e) => { setNewDeadlineTime(e.target.value); setReasonError(""); }} className="w-32" />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">

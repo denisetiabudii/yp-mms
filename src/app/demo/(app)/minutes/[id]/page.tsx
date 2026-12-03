@@ -53,7 +53,13 @@ export default function DemoMinuteDetailPage({ params }: { params: Promise<{ id:
     onReview: (decision, note) => {
       const r = run((d, a) => reviewMinute(d, a, id, decision, note));
 
-      return r.ok ? { ok: true } : { ok: false, message: r.error.message };
+      if (!r.ok) return { ok: false, message: r.error.message };
+
+      // PRD 10: keputusan yang memerlukan aksi perlu minimal satu tindak lanjut. Persetujuan TIDAK ditahan; hanya diberi tahu.
+      return {
+        ok: true,
+        notice: r.data.awaitingFollowUp > 0 ? `${r.data.awaitingFollowUp} keputusan memerlukan tindak lanjut dan belum memilikinya. Buat tindak lanjutnya di modul Tindak Lanjut.` : undefined,
+      };
     },
     onAmend: (reason) => {
       const r = run((d, a) => startMinuteAmendment(d, a, id, reason));

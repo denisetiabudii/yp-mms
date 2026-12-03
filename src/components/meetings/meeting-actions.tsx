@@ -47,6 +47,10 @@ export function MeetingActions({
 
   if (!canManage || lock) return null;
 
+  // Rapat dari database: pembatalan nyata ada pada kontrol database di halaman detail. Tombol prototipe (tidak menyimpan)
+  // tidak ditampilkan. Mode Demo selalu memberikan onCancel sehingga perilakunya tidak berubah.
+  const prototypeCancel = !(meeting.source === "database" && !onCancel);
+
   function confirmCancel() {
     if (reason.trim().length < MIN_REASON) {
       setError(`Alasan pembatalan wajib diisi (minimal ${MIN_REASON} karakter).`);
@@ -83,7 +87,7 @@ export function MeetingActions({
           Ubah rapat
         </Link>
 
-        {!open && (
+        {prototypeCancel && !open && (
           <button
             type="button"
             onClick={() => setOpen(true)}

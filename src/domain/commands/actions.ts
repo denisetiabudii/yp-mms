@@ -1,14 +1,17 @@
 /**
  * Alur tindak lanjut (PRD 7, 8.2, 10; FR-009, FR-010). Aturan disalin dari komponen detail dan formulir
  * yang sudah ada, lalu dipindahkan ke domain:
- *  - Wajib: judul, PIC, deadline, verifikator. Verifikator tidak boleh PIC-nya sendiri (asumsi A8/D6).
+ *  - Wajib: judul, PIC, deadline (tanggal DAN waktu, PRD 8.2), verifikator. Verifikator tidak boleh PIC-nya sendiri (asumsi A8/D6).
+ *  - Lima status PRD saja (belum_dimulai, berjalan, menunggu_verifikasi, selesai, dibatalkan). Permintaan perbaikan
+ *    mengembalikan tugas ke "berjalan"; tidak ada status "perlu perbaikan".
+ *  - Menolak tenggat yang sudah lewat adalah penyederhanaan demo, BUKAN aturan PRD (keputusan terbuka N15).
  *  - PIC (atau pengelola dalam cakupan) memperbarui progres; status Selesai wajib catatan atau bukti.
  *  - Verifikator memverifikasi (Selesai) atau meminta perbaikan (kembali Berjalan, komentar wajib).
  *  - Ubah PIC/deadline dan pembatalan wajib alasan, tercatat di riwayat.
  * "Hari ini" = tanggal simulasi pada data (settings.referenceDate), bukan jam sistem.
  */
 
-import { audit, begin, fail, forbidden, nextId, notFound, notify, ok } from "@/domain/core";
+import { audit, begin, clockIso, deadlineMoment, fail, forbidden, isValidClockTime, nextId, notFound, notify, ok } from "@/domain/core";
 import { ACTION_STATUS_LABEL } from "@/domain/labels";
 import {
   canCreateAction,
@@ -32,10 +35,15 @@ export type ActionInput = {
   picId: string;
   supporterIds: string[];
   deadline: string;
+  /** Jam batas "HH:mm" (WIB). Wajib untuk tugas baru. */
+  deadlineTime: string;
   priority: Priority;
   expectedResult: string;
   verifierId: string;
 };
+
+/** "2026-11-14 17:00": tampilan tanggal dan jam batas untuk audit dan notifikasi. */
+const deadlineText = (date: string, time?: string | null) => `${date} ${time ?? "23:59"}`;
 
 const byId = <T extends { id: string }>(list: readonly T[], id: string | null | undefined) => (id ? list.find((i) => i.id === id) : undefined);
 const nameOf = (db: DemoDb, id: string) => getProfile(db, id)?.fullName ?? id;
@@ -49,8 +57,9 @@ export function createAction(db: DemoDb, actor: Actor, input: ActionInput): Comm
   if (!input.title.trim()) return fail("invalid", "Judul tindak lanjut wajib diisi.", "title");
   if (input.title.trim().length > 200) return fail("invalid", "Judul maksimal 200 karakter.", "title");
   if (!input.picId) return fail("invalid", "PIC wajib dipilih.", "pic");
-  if (!input.deadline) return fail("invalid", "Batas waktu wajib diisi.", "deadline");
-  if (input.deadline < db.settings.referenceDate) return fail("invalid", "Batas waktu tidak boleh sebelum hari ini.", "deadline");
+  if (!input.deadline) return fail("invalid", "Tanggal batas waktu wajib diisi.", "deadline");
+  if (!input.deadlineTime || !isValidClockTime(input.deadlineTime)) return fail("invalid", "Jam batas waktu wajib diisi (format JJ:MM).", "deadline");
+  if (deadlineMoment(input.deadline, input.deadlineTime) < clockIso(db)) return fail("invalid", "Batas waktu tidak boleh sebelum waktu sekarang.", "deadline");
   if (!input.verifierId) return fail("invalid", "Verifikator wajib dipilih.", "verifier");
   if (input.verifierId === input.picId) return fail("invalid", "Verifikator tidak boleh sama dengan PIC.", "verifier");
   if (![input.picId, input.verifierId, ...input.supporterIds].every((id) => isActiveUser(db, id))) return fail("invalid", "PIC, pendukung, dan verifikator harus pengguna aktif.", "pic");
@@ -78,6 +87,7 @@ export function createAction(db: DemoDb, actor: Actor, input: ActionInput): Comm
     picId: input.picId,
     supporterIds: [...new Set(input.supporterIds)],
     deadline: input.deadline,
+    deadlineTime: input.deadlineTime,
     priority: input.priority,
     status: "belum_dimulai",
     progress: 0,
@@ -97,10 +107,10 @@ export function createAction(db: DemoDb, actor: Actor, input: ActionInput): Comm
     objectType: "Action item",
     objectId: id,
     objectLabel: action.title,
-    summary: `${number} dibuat untuk ${nameOf(work.db, action.picId)}, batas waktu ${action.deadline}.`,
+    summary: `${number} dibuat untuk ${nameOf(work.db, action.picId)}, batas waktu ${deadlineText(action.deadline, action.deadlineTime)}.`,
     changes: [{ field: "PIC", before: null, after: nameOf(work.db, action.picId) }, { field: "Verifikator", before: null, after: nameOf(work.db, action.verifierId) }],
   });
-  notify(work, [action.picId, ...action.supporterIds], { kind: "tugas-baru", entityType: "action", entityId: id, message: `Tugas baru ${number}: ${action.title} (batas waktu ${action.deadline}).` }, actor.id);
+  notify(work, [action.picId, ...action.supporterIds], { kind: "tugas-baru", entityType: "action", entityId: id, message: `Tugas baru ${number}: ${action.title} (batas waktu ${deadlineText(action.deadline, action.deadlineTime)}).` }, actor.id);
 
   return ok(work.db, { actionId: id });
 }
@@ -180,7 +190,8 @@ export function verifyAction(db: DemoDb, actor: Actor, actionId: string, decisio
   if (decision === "ok") {
     target.status = "selesai";
     target.progress = 100;
-    target.completedAt = work.db.settings.referenceDate;
+    // Waktu status Selesai tercapai (ISO): dasar metrik tepat waktu (PRD 14.3) pada tingkat jam, bukan hanya tanggal.
+    target.completedAt = work.now;
   } else {
     target.status = "berjalan";
     target.progress = Math.min(target.progress, 90);
@@ -205,31 +216,39 @@ export function verifyAction(db: DemoDb, actor: Actor, actionId: string, decisio
   return ok(work.db, { actionId });
 }
 
-export function reassignAction(db: DemoDb, actor: Actor, actionId: string, change: { deadline?: string; picId?: string }, reason: string): CommandResult<{ actionId: string }> {
+export function reassignAction(db: DemoDb, actor: Actor, actionId: string, change: { deadline?: string; deadlineTime?: string; picId?: string }, reason: string): CommandResult<{ actionId: string }> {
   const action = byId(db.actions, actionId);
 
   if (!action || !canViewAction(db, actor, action)) return notFound("Tindak lanjut");
   if (!canManageAction(db, actor, action)) return forbidden();
   if (!isOpenStatus(action.status)) return fail("locked", "Tindak lanjut ini sudah ditutup.");
 
-  const deadlineChanged = !!change.deadline && change.deadline !== action.deadline;
+  // Batas waktu = tanggal DAN jam. Bila hanya salah satunya diberikan, bagian lain memakai nilai tugas saat ini.
+  const nextDate = change.deadline || action.deadline;
+  const nextTime = change.deadlineTime || action.deadlineTime || undefined;
+  const currentTime = action.deadlineTime ?? "23:59";
+  const deadlineChanged = (!!change.deadline && change.deadline !== action.deadline) || (!!change.deadlineTime && change.deadlineTime !== currentTime);
   const picChanged = !!change.picId && change.picId !== action.picId;
 
   if (!deadlineChanged && !picChanged) return fail("invalid", "Pilih batas waktu atau PIC baru yang berbeda dari saat ini.", "reason");
   if (!reason.trim()) return fail("invalid", "Alasan perubahan wajib diisi.", "reason");
-  if (deadlineChanged && change.deadline! < db.settings.referenceDate) return fail("invalid", "Batas waktu tidak boleh sebelum hari ini.", "deadline");
+  if (change.deadlineTime && !isValidClockTime(change.deadlineTime)) return fail("invalid", "Jam batas waktu tidak valid (format JJ:MM).", "deadline");
+  if (deadlineChanged && deadlineMoment(nextDate, nextTime) < clockIso(db)) return fail("invalid", "Batas waktu tidak boleh sebelum waktu sekarang.", "deadline");
   if (picChanged && (!isActiveUser(db, change.picId!) || change.picId === action.verifierId)) return fail("invalid", "PIC baru harus pengguna aktif dan bukan verifikator.", "pic");
 
   const work = begin(db);
   const target = byId(work.db.actions, actionId)!;
   const parts: string[] = [];
 
-  if (deadlineChanged) parts.push(`Batas Waktu ${target.deadline} → ${change.deadline}`);
+  if (deadlineChanged) parts.push(`Batas Waktu ${deadlineText(target.deadline, target.deadlineTime)} → ${deadlineText(nextDate, nextTime)}`);
   if (picChanged) parts.push(`PIC ${nameOf(work.db, target.picId)} → ${nameOf(work.db, change.picId!)}`);
 
   const previousPic = target.picId;
 
-  if (deadlineChanged) target.deadline = change.deadline!;
+  if (deadlineChanged) {
+    target.deadline = nextDate;
+    target.deadlineTime = nextTime ?? currentTime;
+  }
   if (picChanged) {
     target.picId = change.picId!;
     target.supporterIds = target.supporterIds.filter((id) => id !== change.picId);
@@ -264,4 +283,46 @@ export function cancelAction(db: DemoDb, actor: Actor, actionId: string, reason:
   notify(work, [target.picId, ...target.supporterIds], { kind: "tugas-baru", entityType: "action", entityId: actionId, message: `${target.number} dibatalkan: ${reason.trim()}` }, actor.id);
 
   return ok(work.db, { actionId });
+}
+
+export type ActionNoteInput = { meetingId: string; decisionId: string | null; text: string };
+
+/**
+ * Catatan tanpa penugasan (PRD 10: action item wajib punya PIC dan deadline "kecuali tugas dinyatakan sebagai catatan
+ * tanpa penugasan"). Catatan BUKAN tindak lanjut: tidak punya PIC, tenggat, status, atau verifikator, tidak masuk metrik,
+ * dan tidak dianggap memenuhi aturan "keputusan wajib punya action item" (keputusan terbuka PD-3). Pembuat: pihak yang
+ * boleh membuat tindak lanjut dari rapat itu (pimpinan, notulis, pengelola).
+ */
+export function addActionNote(db: DemoDb, actor: Actor, input: ActionNoteInput): CommandResult<{ noteId: string }> {
+  const meeting = byId(db.meetings, input.meetingId);
+
+  if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
+  if (!canCreateAction(db, actor, meeting)) return forbidden();
+
+  const text = input.text.trim();
+
+  if (text.length < 3) return fail("invalid", "Catatan minimal 3 karakter.", "text");
+  if (text.length > 500) return fail("invalid", "Catatan maksimal 500 karakter.", "text");
+
+  if (input.decisionId) {
+    const decision = db.minutes.find((m) => m.meetingId === input.meetingId)?.content.decisions.find((d) => d.id === input.decisionId);
+
+    if (!decision) return fail("invalid", "Keputusan asal tidak ditemukan pada notulen rapat ini.", "decision");
+  }
+
+  const work = begin(db);
+  const id = nextId(work.db, "ant");
+
+  (work.db.actionNotes ??= []).push({ id, meetingId: input.meetingId, decisionId: input.decisionId, text, createdBy: actor.id, createdAt: work.now });
+
+  audit(work, actor, {
+    action: "Buat",
+    objectType: "Catatan tindak lanjut",
+    objectId: id,
+    objectLabel: meeting.title,
+    summary: "Catatan tanpa penugasan dicatat.",
+    changes: [{ field: "Catatan", before: null, after: text }],
+  });
+
+  return ok(work.db, { noteId: id });
 }

@@ -71,6 +71,10 @@ export type Meeting = {
   unitId: string;
   /** Id departemen (opsional), dengan catatan yang sama seperti `unitId`. */
   departmentId?: string;
+  /** Hanya sumber data database: nama unit/departemen (id database tidak ada di daftar unit prototipe). */
+  unitName?: string;
+  unitCode?: string;
+  departmentName?: string;
   /** Format YYYY-MM-DD, zona waktu Asia/Jakarta. */
   date: string;
   /** Format HH:mm. */
@@ -84,6 +88,8 @@ export type Meeting = {
   link?: string;
   leader: string;
   notetaker: string;
+  /** Moderator opsional (PRD 8.1). Kosong = tanpa moderator. */
+  moderator?: string;
   classification: Classification;
   status: MeetingStatus;
   minuteStatus: MinuteStatus;
@@ -97,9 +103,14 @@ export type Meeting = {
    */
   leaderId?: string;
   notetakerId?: string;
+  moderatorId?: string;
   participantIds?: string[];
   /** Pemilik tiap agenda berurutan sesuai `agenda` ("" bila tanpa pemilik). */
   agendaOwnerIds?: string[];
   /** Node organisasi pemilik rapat (unit, departemen, atau divisi). */
   orgNodeId?: string;
+  /** Hanya sumber data database: versi baris untuk mencegah ubah berdasarkan data lama (row_version). */
+  version?: number;
+  /** Penanda sumber: "database" = dibaca dari database (RLS); kosong = dummy atau demo. */
+  source?: "database";
 };

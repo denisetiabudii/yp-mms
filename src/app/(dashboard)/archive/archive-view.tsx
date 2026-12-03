@@ -10,18 +10,15 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   CLASSIFICATIONS,
-  DEPARTMENTS,
   MEETING_TYPES,
-  UNITS,
   classificationStyles,
   formatDate,
-  getDepartment,
   getMeetingType,
-  getUnit,
   meetingStatusStyles,
   minuteStatusStyles,
   type Meeting,
 } from "@/lib/meetings";
+import { departmentNameOf, departmentOptions, unitNameOf, unitOptions } from "@/lib/meeting-units";
 import type { Minute } from "@/lib/minutes";
 
 const selectClass =
@@ -60,8 +57,8 @@ function matchOf(meeting: Meeting, keyword: string, minutes: Minute[]): Match {
     meeting.leader,
     meeting.notetaker,
     meeting.location,
-    getUnit(meeting.unitId)?.name ?? "",
-    getDepartment(meeting.departmentId)?.name ?? "",
+    unitNameOf(meeting) ?? "",
+    departmentNameOf(meeting) ?? "",
   ]
     .join(" ")
     .toLowerCase();
@@ -97,7 +94,7 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
   const archive = meetings.filter((m) => ARCHIVED_STATUSES.includes(m.status));
 
   const years = Array.from(new Set(archive.map((m) => m.date.slice(0, 4)))).sort().reverse();
-  const departments = DEPARTMENTS.filter((d) => unit === "all" || d.unitId === unit);
+  const departments = departmentOptions(meetings, unit);
   const keyword = search.trim().toLowerCase();
   const invalidRange = !!from && !!to && from > to;
 
@@ -203,7 +200,7 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
               className={selectClass}
             >
               <option value="all">Semua Unit</option>
-              {UNITS.map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
+              {unitOptions(meetings).map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
             </select>
 
             <select aria-label="Departemen" value={department} onChange={onFilter(setDepartment)} disabled={departments.length === 0 || unit === "all"} className={selectClass}>
@@ -280,7 +277,7 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
 
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                       <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />{formatDate(meeting.date)}</span>
-                      <span>{getUnit(meeting.unitId)?.name}{meeting.departmentId ? ` · ${getDepartment(meeting.departmentId)?.name}` : ""}</span>
+                      <span>{unitNameOf(meeting)}{departmentNameOf(meeting) ? ` · ${departmentNameOf(meeting)}` : ""}</span>
                       <span>{getMeetingType(meeting.typeId)?.name}</span>
                       <span>Pimpinan: {meeting.leader}</span>
                     </p>

@@ -8,7 +8,7 @@ import { useOrgNodes, usePeople } from "@/components/auth/data-source";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { eligiblePeople, groupPeopleByOrg, reconcileSelection, type OrgGroup } from "@/domain/org-selection";
+import { groupAllPeopleByOrg, type OrgGroup } from "@/domain/org-selection";
 import { validateMeetingFields } from "@/domain/validation";
 import {
   CLASSIFICATIONS,
@@ -54,6 +54,8 @@ export type MeetingFormPayload = {
   link: string;
   leader: string;
   notetaker: string;
+  /** Moderator opsional (PRD 8.1 "moderator bila ada"); kosong = tanpa moderator. */
+  moderator: string;
   classification: Classification;
   participantIds: string[];
   agenda: { topic: string; owner: string; duration: string }[];
@@ -154,6 +156,7 @@ export function NewMeetingForm({
   const [link, setLink] = React.useState(meeting?.link ?? "");
   const [leader, setLeader] = React.useState(meeting?.leader ?? "");
   const [notetaker, setNotetaker] = React.useState(meeting?.notetaker ?? "");
+  const [moderator, setModerator] = React.useState(meeting?.moderator ?? "");
   const [classification, setClassification] =
     React.useState<Classification>(meeting?.classification ?? "Internal");
   const [participantIds, setParticipantIds] = React.useState<string[]>(() =>
@@ -179,69 +182,27 @@ export function NewMeetingForm({
   const departments = DEPARTMENTS.filter((d) => d.unitId === unitId);
   const effectiveEndTime = endMode === "open" ? "" : endTime;
 
-  // Pilihan orang mengikuti unit: hanya pengguna yang ditugaskan pada unit (atau turunannya). Tidak ada daftar global.
-  // Mode ubah: orang yang sudah terdaftar pada rapat tetap tampil agar tidak hilang diam-diam.
-  const existingNames = React.useMemo(
-    () => new Set(meeting ? [meeting.leader, meeting.notetaker, ...meeting.participants.map((x) => x.name), ...meeting.agenda.map((a) => a.owner)] : []),
-    [meeting],
-  );
-  const pool = React.useMemo(() => {
-    const inUnit = eligiblePeople(orgNodes, PEOPLE, unitId);
-    const extra = PEOPLE.filter((p) => existingNames.has(p.name) && !inUnit.some((q) => q.id === p.id));
-
-    return { inUnit, all: [...inUnit, ...extra], extra };
-  }, [orgNodes, PEOPLE, unitId, existingNames]);
-  const groups = React.useMemo<OrgGroup[]>(() => {
-    const base = groupPeopleByOrg(orgNodes, PEOPLE, unitId);
-
-    return pool.extra.length > 0 ? [...base, { nodeId: "di-luar-unit", label: "Sudah terdaftar (di luar unit)", kind: "", depth: 0, people: [...pool.extra] }] : base;
-  }, [orgNodes, PEOPLE, unitId, pool.extra]);
+  // Pilihan orang: semua pengguna aktif. PRD bagian 7 tidak membatasi pimpinan, notulis, atau peserta pada unit rapat
+  // (aturan "harus dari unit yang sama" di demo lama dicabut; keputusan terbuka PD-10). Unit rapat hanya menentukan urutan
+  // kelompok: orang dari unit yang dipilih tampil lebih dulu, unit lain sesudahnya. Peserta tetap dipilih manual (tidak otomatis).
+  const pool = React.useMemo(() => ({ all: PEOPLE }), [PEOPLE]);
+  const groups = React.useMemo<OrgGroup[]>(() => groupAllPeopleByOrg(orgNodes, PEOPLE, unitId), [orgNodes, PEOPLE, unitId]);
 
   // Mode ubah: bandingkan dengan data asli untuk tahu apa yang berubah dan apakah alasan wajib.
   const diff = meeting
     ? describeMeetingChanges(meeting, {
-        title, purpose, typeId, date, startTime, endTime, endMode, mode, location, link, leader, notetaker, classification,
+        title, purpose, typeId, date, startTime, endTime, endMode, mode, location, link, leader, notetaker, moderator, classification,
         participantNames: PEOPLE.filter((p) => participantIds.includes(p.id)).map((p) => p.name),
         agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })),
       })
     : null;
   const needsReason = !!diff && (diff.scheduleChanged || diff.classificationChanged);
 
-  /** Ganti unit: departemen lama gugur, dan semua pilihan orang yang tidak lagi sah dibuang (tidak ada pilihan basi). */
+  /** Ganti unit: departemen lama gugur. Pilihan orang TIDAK dibuang karena tidak ada batasan unit (PRD 7). */
   function handleUnitChange(value: string) {
-    const allowed = eligiblePeople(orgNodes, PEOPLE, value);
-    const ids = new Set(allowed.map((p) => p.id));
-    const names = new Set(allowed.map((p) => p.name));
-    const dropped: string[] = [];
-
     setUnitId(value);
     setDepartmentId(""); // departemen milik unit lama tidak berlaku lagi
-
-    if (leader && !names.has(leader)) {
-      dropped.push(`pimpinan (${leader})`);
-      setLeader("");
-    }
-
-    if (notetaker && !names.has(notetaker)) {
-      dropped.push(`notulis (${notetaker})`);
-      setNotetaker("");
-    }
-
-    const owners = agenda.filter((a) => a.owner && !names.has(a.owner)).length;
-
-    if (owners > 0) {
-      dropped.push(`${owners} pemilik agenda`);
-      setAgenda((current) => current.map((a) => (a.owner && !names.has(a.owner) ? { ...a, owner: "" } : a)));
-    }
-
-    const result = reconcileSelection(participantIds, ids);
-
-    if (result.removed.length > 0) {
-      dropped.push(`${result.removed.length} peserta`);
-      setParticipantIds(result.kept);
-    }
-
-    setNotice(dropped.length > 0 ? `Pilihan dikosongkan karena tidak termasuk unit yang dipilih: ${dropped.join(", ")}.` : "");
+    setNotice("");
   }
 
   function setManyParticipants(ids: string[], selected: boolean) {
@@ -313,7 +274,7 @@ export function NewMeetingForm({
 
     if (onSave) {
       // Mode Demo: perintah bisnis memvalidasi ulang, memeriksa kewenangan, dan mencatat audit/notifikasi.
-      const outcome = onSave({ title, purpose, typeId, unitId, departmentId, date, startTime, endTime: effectiveEndTime, endMode, mode, location, link, leader, notetaker, classification, participantIds, agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })), reason });
+      const outcome = onSave({ title, purpose, typeId, unitId, departmentId, date, startTime, endTime: effectiveEndTime, endMode, mode, location, link, leader, notetaker, moderator, classification, participantIds, agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })), reason });
 
       if (!outcome.ok) {
         if (outcome.field && ["title", "unitId", "date", "startTime", "endTime", "location", "leader", "agenda", "link", "reason"].includes(outcome.field)) {
@@ -715,6 +676,17 @@ export function NewMeetingForm({
                   className={controlClass}
                 >
                   <option value="">Belum ditetapkan</option>
+                  {pool.all.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name} — {p.position}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field id="field-moderator" label="Moderator" hint="Opsional. Hanya bila rapat memerlukan moderator.">
+                <select id="field-moderator" value={moderator} onChange={(e) => setModerator(e.target.value)} className={controlClass}>
+                  <option value="">Tanpa moderator</option>
                   {pool.all.map((p) => (
                     <option key={p.id} value={p.name}>
                       {p.name} — {p.position}

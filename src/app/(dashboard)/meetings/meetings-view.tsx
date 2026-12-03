@@ -23,17 +23,15 @@ import {
   CLASSIFICATIONS,
   MEETING_STATUSES,
   MEETING_TYPES,
-  UNITS,
   classificationStyles,
   formatDate,
   formatTimeRange,
-  getDepartment,
   getMeetingType,
-  getUnit,
   meetingStatusStyles,
   minuteStatusStyles,
   type Meeting,
 } from "@/lib/meetings";
+import { departmentNameOf, unitNameOf, unitOptions } from "@/lib/meeting-units";
 
 const selectClass =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:w-auto";
@@ -65,8 +63,8 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
       meeting.number,
       meeting.leader,
       meeting.location,
-      getUnit(meeting.unitId)?.name ?? "",
-      getDepartment(meeting.departmentId)?.name ?? "",
+      unitNameOf(meeting) ?? "",
+      departmentNameOf(meeting) ?? "",
     ]
       .join(" ")
       .toLowerCase();
@@ -193,7 +191,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
             <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
               <option value="all">Semua Unit</option>
-              {UNITS.map((u) => (
+              {unitOptions(MEETINGS).map((u) => (
                 <option key={u.id} value={u.id}>{u.name}</option>
               ))}
             </select>
@@ -248,7 +246,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
               <tbody>
                 {filtered.map((meeting) => {
-                  const department = getDepartment(meeting.departmentId);
+                  const department = departmentNameOf(meeting);
 
                   return (
                     <tr
@@ -287,11 +285,11 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
                       <td className="px-5 py-4">
                         <p className="font-medium text-slate-700">
-                          {getUnit(meeting.unitId)?.name}
+                          {unitNameOf(meeting)}
                         </p>
                         {department && (
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {department.name}
+                            {department}
                           </p>
                         )}
                       </td>

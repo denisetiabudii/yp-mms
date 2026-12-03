@@ -72,3 +72,23 @@ The **Status** column is updated at the end of each milestone; see the final rep
 | FR-020 asisten AI | Di luar lingkup |
 | §13 jenis rapat dan pengaturan sistem (admin) | BELUM ada halaman |
 | Lampiran berkas, moderator, struktur atasan | BELUM |
+
+## 4. Penyelarasan dengan PRD asli (2 Desember 2026)
+
+Setelah PRD asli dibaca, beberapa asumsi dan aturan di atas dikoreksi. Rincian dan alasannya ada di
+[PRD_ALIGNMENT_REPORT.md](PRD_ALIGNMENT_REPORT.md); batas kemampuan demo di
+[DEMO_CAPABILITY_LIMITATION_MATRIX.md](DEMO_CAPABILITY_LIMITATION_MATRIX.md).
+
+| Bagian di atas | Koreksi |
+|---|---|
+| FR-005/006, FR-007/011, "Persetujuan" | Persetujuan notulen **tidak ditahan** oleh keputusan tanpa tindak lanjut; keputusan ditandai saja (PRD §10 r6, §7, §17; keputusan PD-1) |
+| FR-009/010, A8, A11 | Tenggat tugas = tanggal **dan jam**; terlambat dan tepat waktu dihitung sampai jam (PRD §8.2, §14.3). Data lama tanpa jam berakhir 23:59 |
+| FR-005/006, A5 | Pimpinan, notulis, peserta **tidak dibatasi unit rapat** (PRD §7); hanya pengguna aktif |
+| FR-005 | Moderator opsional (PRD §8.1); notulis dapat ditetapkan kapan pun sebelum rapat batal (PRD §10 r3) |
+| FR-006 | Notulis melengkapi daftar hadir tanpa menambah atau menghapus peserta (PRD §7) |
+| FR-008 | Keputusan memuat kategori (teks bebas) dan penanggung jawab (PRD FR-008, §8.1) |
+| FR-009 | Catatan tanpa penugasan tersedia dan tidak dihitung sebagai tindak lanjut (PRD §10 r7) |
+| FR-003 | Riwayat penugasan disimulasikan (PRD §19) |
+| FR-014 | Perubahan jadwal terkirim sebagai jenis "pengingat" dengan pesan perubahan jadwal |
+
+Lima status tindak lanjut tidak berubah; perbaikan tetap mengembalikan tugas ke Berjalan.

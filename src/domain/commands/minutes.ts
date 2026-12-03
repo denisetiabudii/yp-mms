@@ -4,7 +4,8 @@
  *  - Notulis rapat menyusun draft dan mengajukan; pimpinan rapat menyetujui, meminta revisi, atau menolak.
  *  - Setiap pengajuan membuat versi baru (snapshot); notulen disetujui menjadi read-only.
  *  - Perubahan setelah disetujui hanya lewat amandemen (alasan wajib), yang menjaga riwayat versi.
- *  - Setiap keputusan yang memerlukan aksi wajib punya minimal satu tindak lanjut (PRD 10), diperiksa saat persetujuan.
+ *  - Setiap keputusan yang memerlukan aksi wajib punya minimal satu tindak lanjut (PRD 10). Aturan ini DITANDAI
+ *    (decisionsAwaitingFollowUp), tidak menahan persetujuan: PRD tidak menyebut aturan itu sebagai syarat persetujuan.
  */
 
 import { audit, begin, fail, forbidden, nextId, notFound, notify, ok } from "@/domain/core";
@@ -42,7 +43,13 @@ export function validateMinuteForSubmit(content: MinuteContentRec): SubmitFieldE
   return errors;
 }
 
-function checkContentShape(content: MinuteContentRec) {
+function checkContentShape(db: DemoDb, content: MinuteContentRec) {
+  // Atribut keputusan (PRD FR-008, 8.1): kategori teks bebas, penanggung jawab = pengguna aktif.
+  for (const d of content.decisions) {
+    if ((d.category ?? "").length > 60) return fail("invalid", "Kategori keputusan maksimal 60 karakter.", "decisions");
+    if (d.ownerId && !getProfile(db, d.ownerId)?.isActive) return fail("invalid", "Penanggung jawab keputusan harus pengguna aktif.", "decisions");
+  }
+
   const ids = content.decisions.map((d) => d.id);
 
   if (new Set(ids).size !== ids.length) return fail("invalid", "ID keputusan harus unik di dalam notulen.", "decisions");
@@ -75,7 +82,7 @@ export function saveMinuteDraft(db: DemoDb, actor: Actor, meetingId: string, con
 
   if ("error" in loaded) return loaded.error;
 
-  const shape = checkContentShape(content);
+  const shape = checkContentShape(db, content);
 
   if (shape) return shape;
 
@@ -110,7 +117,7 @@ export function submitMinute(db: DemoDb, actor: Actor, meetingId: string, conten
 
   if ("error" in loaded) return loaded.error;
 
-  const shape = checkContentShape(content);
+  const shape = checkContentShape(db, content);
 
   if (shape) return shape;
 
@@ -151,8 +158,27 @@ export function submitMinute(db: DemoDb, actor: Actor, meetingId: string, conten
 
 export type ReviewDecision = "approve" | "revise" | "reject";
 
+/**
+ * Keputusan "memerlukan tindak lanjut" yang belum punya satu pun tindak lanjut aktif (bukan dibatalkan).
+ *
+ * PRD 10: "Setiap keputusan yang memerlukan aksi wajib memiliki minimal satu action item." PRD TIDAK mengatakan
+ * aturan itu harus terpenuhi SEBELUM notulen disetujui; alur PRD (bagian 7) justru menempatkan persetujuan lebih
+ * dulu daripada penetapan tindak lanjut. Karena itu fungsi ini hanya MENANDAI (peringatan, indikator di daftar
+ * keputusan), tidak pernah menahan persetujuan. Kapan aturan ditegakkan adalah keputusan terbuka PD-1.
+ * Catatan tanpa penugasan tidak dihitung (PD-3).
+ */
+export function decisionsAwaitingFollowUp(db: DemoDb, meetingId: string): { id: string; text: string }[] {
+  const minute = minuteOf(db, meetingId);
+
+  if (!minute) return [];
+
+  return minute.content.decisions
+    .filter((d) => d.needsAction && !db.actions.some((a) => a.meetingId === meetingId && a.decisionId === d.id && a.status !== "dibatalkan"))
+    .map((d) => ({ id: d.id, text: d.text }));
+}
+
 /** Pimpinan rapat: setujui, minta revisi, atau tolak (revisi dan tolak wajib berkomentar). */
-export function reviewMinute(db: DemoDb, actor: Actor, meetingId: string, decision: ReviewDecision, note: string): CommandResult<{ meetingId: string; status: string }> {
+export function reviewMinute(db: DemoDb, actor: Actor, meetingId: string, decision: ReviewDecision, note: string): CommandResult<{ meetingId: string; status: string; awaitingFollowUp: number }> {
   const meeting = byMeeting(db, meetingId);
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
@@ -167,15 +193,8 @@ export function reviewMinute(db: DemoDb, actor: Actor, meetingId: string, decisi
 
   if (note.length > 2000) return fail("invalid", "Komentar maksimal 2000 karakter.", "reviewNote");
 
-  if (decision === "approve") {
-    const missing = minute!.content.decisions.find(
-      (d) => d.needsAction && !db.actions.some((a) => a.meetingId === meetingId && a.decisionId === d.id && a.status !== "dibatalkan"),
-    );
-
-    if (missing) {
-      return fail("missing_action", `Keputusan "${missing.text.trim() || missing.id}" memerlukan tindak lanjut. Buat minimal satu tindak lanjut sebelum menyetujui.`, "decisions");
-    }
-  }
+  // Tidak ada gerbang tindak lanjut di sini (lihat decisionsAwaitingFollowUp): persetujuan tidak ditahan.
+  const awaiting = decision === "approve" ? decisionsAwaitingFollowUp(db, meetingId).length : 0;
 
   const work = begin(db);
   const target = minuteOf(work.db, meetingId)!;
@@ -198,7 +217,12 @@ export function reviewMinute(db: DemoDb, actor: Actor, meetingId: string, decisi
     objectType: "Notulen",
     objectId: meetingId,
     objectLabel: meeting.title,
-    summary: decision === "approve" ? "Notulen disetujui." : decision === "revise" ? `Revisi diminta. ${note.trim()}` : `Notulen ditolak. ${note.trim()}`,
+    summary:
+      decision === "approve"
+        ? `Notulen disetujui.${awaiting > 0 ? ` ${awaiting} keputusan memerlukan tindak lanjut dan belum memilikinya.` : ""}`
+        : decision === "revise"
+          ? `Revisi diminta. ${note.trim()}`
+          : `Notulen ditolak. ${note.trim()}`,
     changes: [{ field: "Status", before: MINUTE_STATUS_LABEL[before], after: MINUTE_STATUS_LABEL[chosen.status] }],
   });
 
@@ -210,7 +234,7 @@ export function reviewMinute(db: DemoDb, actor: Actor, meetingId: string, decisi
     notify(work, [meeting.notetakerId], { kind: "notulen-revisi", entityType: "minute", entityId: meetingId, message: `Notulen "${meeting.title}" ${decision === "revise" ? "perlu direvisi" : "ditolak"}: ${note.trim()}` }, actor.id);
   }
 
-  return ok(work.db, { meetingId, status: chosen.status });
+  return ok(work.db, { meetingId, status: chosen.status, awaitingFollowUp: awaiting });
 }
 
 /** Amandemen setelah persetujuan: notulen kembali ke Draft, versi yang disetujui tetap tersimpan. */

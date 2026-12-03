@@ -1,0 +1,14 @@
+-- =====================================================================
+-- 10-reporting-dashboards — manual.sql
+-- Operasi SQL MANUAL untuk fungsi ini. BUKAN sumber kebenaran skema (skema hanya dari migrations/) dan bukan pengganti migrasi.
+-- JANGAN dijalankan sekaligus. Jalankan satu blok per kali dan baca kelasnya:
+--   [SETUP]       persiapan awal (sebagian besar sudah dilakukan migrasi; di sini hanya pemeriksaan/penyiapan data awal)
+--   [ADMIN]       operasi administratif rutin
+--   [MAINTENANCE] perbaikan/pemeliharaan data (MENGUBAH DATA; baca WHERE dengan teliti)
+--   [DIAGNOSTIC]  kueri baca saja
+--   [RECOVERY]    prosedur pemulihan
+-- Pernyataan yang MENGUBAH atau MENGHAPUS data diberi label [DESTRUCTIVE] dan dikomentari. Buka komentar hanya bila memang diperlukan.
+-- Editor SQL berjalan sebagai pemilik (melewati RLS) dan auth.uid() kosong.
+-- =====================================================================
+
+-- Modul ini BELUM diimplementasikan di basis data; belum ada operasi manual. Lihat README.md.

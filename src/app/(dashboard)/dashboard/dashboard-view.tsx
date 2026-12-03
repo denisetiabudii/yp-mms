@@ -30,12 +30,11 @@ import {
 } from "@/lib/actions";
 import { MONTH_NAMES, addMonths, diffDays, parseISO } from "@/lib/dates";
 import {
-  UNITS,
   formatDate,
   formatTimeRange,
-  getUnit,
   minuteStatusStyles,
 } from "@/lib/meetings";
+import { unitNameOf, unitOptions } from "@/lib/meeting-units";
 
 const selectClass =
   "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
@@ -192,7 +191,8 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     .slice(0, 4);
 
   /* Rapat per unit (mengikuti filter periode) */
-  const perUnit = UNITS.map((u) => ({
+  const units = unitOptions(MEETINGS);
+  const perUnit = units.map((u) => ({
     label: u.code,
     value: MEETINGS.filter((m) => m.status !== "Dibatalkan" && m.unitId === u.id && inPeriod(m.date)).length,
   }));
@@ -233,7 +233,7 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
           <select aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
             <option value="all">Semua Unit</option>
-            {UNITS.map((u) => (
+            {units.map((u) => (
               <option key={u.id} value={u.id}>{u.name}</option>
             ))}
           </select>
@@ -309,7 +309,7 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
                     <Link href={`/meetings/${m.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
                       <p className="font-medium text-slate-800">{m.title}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDate(m.date)} · {formatTimeRange(m.startTime, m.endTime)} · {getUnit(m.unitId)?.name}
+                        {formatDate(m.date)} · {formatTimeRange(m.startTime, m.endTime)} · {unitNameOf(m)}
                       </p>
                     </Link>
                   </li>
@@ -389,7 +389,7 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
                           <Badge variant="outline" className={`shrink-0 ${priorityStyles[item.priority]}`}>{item.priority}</Badge>
                         </div>
                         <p className={`mt-1 text-xs ${late ? "font-medium text-red-600" : "text-muted-foreground"}`}>
-                          {item.pic} · {formatDate(item.deadline)} {late ? "(terlambat)" : `(${diffDays(today, item.deadline)} hari lagi)`}
+                          {item.pic} · {formatDate(item.deadline)}{item.deadlineTime ? ` ${item.deadlineTime}` : ""} {late ? "(terlambat)" : `(${diffDays(today, item.deadline)} hari lagi)`}
                         </p>
                         {obstacle && <p className="mt-1 text-xs text-orange-700">Hambatan: {obstacle}</p>}
                       </Link>

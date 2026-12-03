@@ -7,7 +7,7 @@ Catatan: dokumen PRD asli (`.docx`) tidak ada di repositori saat audit; rujukan 
 ## 1. Sudah dinyatakan eksplisit (menurut catatan proyek)
 
 * Tiga klasifikasi rapat: Umum, Internal, Rahasia (PRD §15.1; keputusan #3 masih menunggu konfirmasi apakah cukup).
-* Keputusan yang butuh tindak lanjut wajib punya minimal satu tindak lanjut sebelum notulen disetujui (PRD §10).
+* Keputusan yang memerlukan aksi wajib memiliki minimal satu action item (PRD §10). **Koreksi (setelah PRD asli dibaca):** PRD tidak menyebut aturan ini sebagai syarat persetujuan notulen; PRD §7 menempatkan persetujuan sebelum penetapan tindak lanjut. Demo kini hanya menandai keputusan yang belum bertindak lanjut. Kapan aturan ditegakkan: keputusan terbuka PD-1 (`docs/production/UNRESOLVED_DECISIONS_REGISTER.md`).
 * Tindak lanjut memiliki PIC, batas waktu, verifikasi, dan alasan wajib saat mengubah PIC/batas waktu atau membatalkan.
 * Staf mengisi kehadiran; notulis menyusun notulen; semua aksi penting tercatat di log aktivitas.
 
@@ -21,7 +21,7 @@ Catatan: dokumen PRD asli (`.docx`) tidak ada di repositori saat audit; rujukan 
 | A4 | **CEO dan Super Admin tidak otomatis** melihat isi rapat Rahasia; hanya yang terlibat atau diberi izin khusus. | Rapat Rahasia Direksi |
 | A5 | Tindak lanjut dapat dibuat oleh pimpinan, notulis, atau pengelola rapat tersebut; **instruksi langsung** tanpa rapat hanya oleh CEO dan Direktur Unit. | Menu Tindak Lanjut |
 | A6 | Verifikator dipilih saat membuat tindak lanjut, wajib bukan PIC. | Form tindak lanjut |
-| A7 | Peserta, pimpinan, notulis hanya dari **unit yang sama** dengan rapat (tidak ada rapat lintas unit). | Form Buat Rapat |
+| A7 | ~~Peserta, pimpinan, notulis hanya dari unit yang sama dengan rapat.~~ **Demo saat ini tidak membatasi:** PRD §7 tidak mendefinisikan batasan unit bagi peserta, pimpinan, atau notulis; syarat yang diterapkan demo hanya pengguna aktif. Apakah batasan unit harus ada TETAP TERBUKA (PD-10); demo belum memutuskannya. | Form Buat Rapat |
 | A8 | Rapat tidak boleh dimiliki "Grup" langsung (harus unit/departemen/divisi). | Form Buat Rapat |
 | A9 | Rapat dapat **"Sampai Selesai"** (tanpa jam selesai). Ini hanya ada di demo. | Jadwal rapat |
 | A10 | Pembuat rapat tidak otomatis menjadi peserta/terlibat. | — |

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "@/components/app-link";
+import { usePeople } from "@/components/auth/data-source";
 import { useToast } from "@/components/feedback/toast-provider";
 import {
   ArrowLeft,
@@ -26,11 +27,11 @@ import {
   formatDate,
   formatTimeRange,
   getMeetingType,
-  getUnit,
   minuteStatusStyles,
   type Meeting,
   type MinuteStatus,
 } from "@/lib/meetings";
+import { unitNameOf } from "@/lib/meeting-units";
 import {
   formatDateTime,
   type Minute,
@@ -58,7 +59,7 @@ const EDITABLE: MinuteStatus[] = ["Belum dibuat", "Draf", "Revisi", "Ditolak"];
 
 type Role = "notulis" | "pimpinan";
 
-type DemoOutcome = { ok: true; version?: number } | { ok: false; message: string };
+type DemoOutcome = { ok: true; version?: number; notice?: string } | { ok: false; message: string };
 
 /**
  * Mode Demo: hak dan penyimpan berasal dari domain (identitas demo + kebijakan), bukan dari tombol simulasi peran.
@@ -90,6 +91,7 @@ export function MinuteEditor({
   demo?: MinuteDemoBinding;
 }) {
   const toast = useToast();
+  const people = usePeople();
   /*
     SIMULASI PERAN: sampai autentikasi Supabase tersedia, peran dipilih
     manual. Ganti dengan peran/hak akses dari sesi pengguna, dan tegakkan
@@ -172,7 +174,7 @@ export function MinuteEditor({
       ...current,
       decisions: [
         ...current.decisions,
-        { id, text: "", basis: "", needsAction: true },
+        { id, text: "", basis: "", needsAction: true, category: "", ownerId: "" },
       ],
     }));
     clearFeedback();
@@ -302,6 +304,7 @@ export function MinuteEditor({
       }
 
       setReviewNote("");
+      if (outcome.notice) toast.info(outcome.notice);
       toast.success(decision === "approve" ? "Notulen disetujui." : decision === "revise" ? "Revisi diminta; notulis diberi tahu." : "Notulen ditolak; notulis diberi tahu.");
       return;
     }
@@ -382,7 +385,7 @@ export function MinuteEditor({
               Notulen: {meeting.title}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {getMeetingType(meeting.typeId)?.name} · {getUnit(meeting.unitId)?.name} ·{" "}
+              {getMeetingType(meeting.typeId)?.name} · {unitNameOf(meeting)} ·{" "}
               {formatDate(meeting.date)}, {formatTimeRange(meeting.startTime, meeting.endTime)}
             </p>
           </div>
@@ -577,8 +580,8 @@ export function MinuteEditor({
             <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Keputusan Rapat ({shown.decisions.length})</CardTitle>
               <p className="text-xs text-muted-foreground">
-                Keputusan yang membutuhkan tindak lanjut wajib dibuatkan tindak lanjut
-                (PIC dan batas waktu) di modul Tindak Lanjut.
+                Keputusan yang membutuhkan tindak lanjut perlu dibuatkan tindak lanjut (PIC dan batas waktu) di modul
+                Tindak Lanjut. Keputusan yang belum memilikinya ditandai di daftar Keputusan; persetujuan notulen tidak ditahan.
               </p>
               {errors.decisions && (
                 <p role="alert" className="text-xs text-red-600">{errors.decisions}</p>
@@ -613,6 +616,30 @@ export function MinuteEditor({
                         onChange={(e) => updateDecision(decision.id, { basis: e.target.value })}
                         maxLength={300}
                       />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          aria-label={`Kategori keputusan ${index + 1}`}
+                          placeholder="Kategori (opsional)"
+                          value={decision.category ?? ""}
+                          readOnly={!canEdit}
+                          onChange={(e) => updateDecision(decision.id, { category: e.target.value })}
+                          maxLength={60}
+                        />
+                        <select
+                          aria-label={`Penanggung jawab keputusan ${index + 1}`}
+                          value={decision.ownerId ?? ""}
+                          disabled={!canEdit}
+                          onChange={(e) => updateDecision(decision.id, { ownerId: e.target.value })}
+                          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 disabled:bg-slate-50"
+                        >
+                          <option value="">Penanggung jawab keputusan (opsional)</option>
+                          {people.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                       <label className="flex items-center gap-2 text-sm text-slate-700">
                         <input
                           type="checkbox"

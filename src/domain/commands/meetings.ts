@@ -37,7 +37,6 @@ import type {
   MeetingMode,
   MeetingRec,
 } from "@/domain/types";
-import { eligiblePeople, type PersonLite } from "@/domain/org-selection";
 import { firstMeetingError, validateMeetingFields, validateReason } from "@/domain/validation";
 
 export type AgendaInput = { topic: string; ownerId: string | null; durationMinutes: number | null };
@@ -59,6 +58,8 @@ export type MeetingInput = {
   endMode?: EndMode;
   leaderId: string;
   notetakerId: string | null;
+  /** Moderator opsional (PRD 8.1 "moderator bila ada"). */
+  moderatorId?: string | null;
   participantIds: string[];
   agenda: AgendaInput[];
   /** Wajib untuk perubahan jadwal/klasifikasi saat mengubah rapat. */
@@ -95,51 +96,12 @@ export function positionLabelFor(db: DemoDb, userId: string): string {
   return [position, node && node.kind !== "grup" ? node.name : ""].filter(Boolean).join(" ");
 }
 
-/** Direktori ringkas untuk penyaringan per unit (penugasan -> node organisasi). */
-function directoryOf(db: DemoDb): PersonLite[] {
-  return db.profiles.map((p) => ({
-    id: p.id,
-    name: p.fullName,
-    position: "",
-    orgNodeIds: db.assignments.filter((a) => a.userId === p.id).map((a) => a.orgNodeId),
-  }));
-}
-
-/**
- * Pimpinan, notulis, pemilik agenda, dan peserta harus ditugaskan pada unit rapat atau turunannya. Orang yang SUDAH
- * terlibat pada rapat yang sedang diubah tetap diizinkan (data awal tidak dipaksa berubah); yang baru ditambahkan harus sah.
+/*
+ * Tidak ada pembatasan unit bagi pimpinan, moderator, notulis, dan peserta: PRD bagian 7 hanya menyebut "pengguna berwenang"
+ * memilih peserta, pimpinan, dan notulis, dan tidak membatasinya pada unit rapat. Aturan "harus dari unit yang sama" (asumsi
+ * demo A7) dicabut karena bukan persyaratan PRD (keputusan terbuka PD-10). Syaratnya hanya: pengguna aktif.
  */
-function checkUnitScope(db: DemoDb, input: MeetingInput, existing?: MeetingRec) {
-  const unit = unitOf(db, input.orgNodeId);
-
-  if (!unit) return null;
-
-  const allowed = new Set(eligiblePeople(db.orgNodes, directoryOf(db), unit).map((p) => p.id));
-
-  if (existing) {
-    allowed.add(existing.leaderId);
-    if (existing.notetakerId) allowed.add(existing.notetakerId);
-    db.participants.filter((p) => p.meetingId === existing.id).forEach((p) => allowed.add(p.userId));
-    db.agendas.filter((a) => a.meetingId === existing.id && a.ownerId).forEach((a) => allowed.add(a.ownerId as string));
-  }
-
-  const nameOf = (id: string) => getProfile(db, id)?.fullName ?? id;
-
-  if (!allowed.has(input.leaderId)) return fail("outside_unit", `${nameOf(input.leaderId)} tidak ditugaskan pada unit rapat ini dan tidak dapat menjadi pimpinan.`, "leader");
-  if (input.notetakerId && !allowed.has(input.notetakerId)) return fail("outside_unit", `${nameOf(input.notetakerId)} tidak ditugaskan pada unit rapat ini dan tidak dapat menjadi notulis.`, "notetaker");
-
-  const stray = input.participantIds.find((id) => !allowed.has(id));
-
-  if (stray) return fail("outside_unit", `${nameOf(stray)} tidak ditugaskan pada unit rapat ini dan tidak dapat menjadi peserta.`, "participants");
-
-  const owner = input.agenda.find((a) => a.ownerId && !allowed.has(a.ownerId));
-
-  if (owner?.ownerId) return fail("outside_unit", `${nameOf(owner.ownerId)} tidak ditugaskan pada unit rapat ini dan tidak dapat menjadi pemilik agenda.`, "agenda");
-
-  return null;
-}
-
-function checkPeople(db: DemoDb, input: MeetingInput, existing?: MeetingRec) {
+function checkPeople(db: DemoDb, input: MeetingInput) {
   const leader = getProfile(db, input.leaderId);
 
   if (!leader || !leader.isActive) return fail("invalid_leader", "Pimpinan rapat harus pengguna aktif.", "leader");
@@ -158,10 +120,16 @@ function checkPeople(db: DemoDb, input: MeetingInput, existing?: MeetingRec) {
     if (item.ownerId && !getProfile(db, item.ownerId)) return fail("invalid_agenda_owner", "Pemilik agenda tidak ditemukan.", "agenda");
   }
 
-  return checkUnitScope(db, input, existing);
+  if (input.moderatorId) {
+    const moderator = getProfile(db, input.moderatorId);
+
+    if (!moderator || !moderator.isActive) return fail("invalid_moderator", "Moderator harus pengguna aktif.", "moderator");
+  }
+
+  return null;
 }
 
-function checkFields(db: DemoDb, input: MeetingInput, isEdit: boolean, needsReason: boolean, existing?: MeetingRec) {
+function checkFields(db: DemoDb, input: MeetingInput, isEdit: boolean, needsReason: boolean) {
   const errors = validateMeetingFields({
     title: input.title,
     orgNodeId: input.orgNodeId,
@@ -190,12 +158,12 @@ function checkFields(db: DemoDb, input: MeetingInput, isEdit: boolean, needsReas
 
   if (!byId(db.meetingTypes, input.meetingTypeId)) return fail("invalid", "Jenis rapat tidak dikenal.", "typeId");
 
-  return checkPeople(db, input, existing);
+  return checkPeople(db, input);
 }
 
 /** Susun daftar peserta akhir: pilihan pengguna + pimpinan + notulis (selalu terlibat), tanpa duplikat. */
 function finalParticipantIds(input: MeetingInput): string[] {
-  return [...new Set([...input.participantIds, input.leaderId, ...(input.notetakerId ? [input.notetakerId] : [])])];
+  return [...new Set([...input.participantIds, input.leaderId, ...(input.notetakerId ? [input.notetakerId] : []), ...(input.moderatorId ? [input.moderatorId] : [])])];
 }
 
 export function createMeeting(db: DemoDb, actor: Actor, input: MeetingInput): CommandResult<{ meetingId: string }> {
@@ -229,6 +197,7 @@ export function createMeeting(db: DemoDb, actor: Actor, input: MeetingInput): Co
     endMode: input.endMode ?? "fixed",
     leaderId: input.leaderId,
     notetakerId: input.notetakerId,
+    moderatorId: input.moderatorId ?? null,
     createdBy: actor.id,
     cancelledAt: null,
     cancelReason: null,
@@ -314,6 +283,7 @@ function meetingChanges(db: DemoDb, before: MeetingRec, input: MeetingInput): { 
   add("Tautan", before.meetingUrl, input.meetingUrl.trim() || null);
   add("Pimpinan", name(before.leaderId), name(input.leaderId));
   add("Notulis", name(before.notetakerId), name(input.notetakerId));
+  add("Moderator", name(before.moderatorId ?? null), name(input.moderatorId ?? null));
   add("Klasifikasi", CLASSIFICATION_LABEL[before.classification], CLASSIFICATION_LABEL[input.classification]);
 
   const schedule =
@@ -349,7 +319,7 @@ export function updateMeeting(db: DemoDb, actor: Actor, meetingId: string, input
   if (input.orgNodeId !== meeting.orgNodeId && !canCreateMeetingAt(db, actor, input.orgNodeId)) return forbidden();
 
   const diff = meetingChanges(db, meeting, input);
-  const invalid = checkFields(db, input, true, diff.schedule || diff.classification, meeting);
+  const invalid = checkFields(db, input, true, diff.schedule || diff.classification);
 
   if (invalid) return invalid;
 
@@ -372,6 +342,7 @@ export function updateMeeting(db: DemoDb, actor: Actor, meetingId: string, input
     endMode: input.endMode ?? "fixed",
     leaderId: input.leaderId,
     notetakerId: input.notetakerId,
+    moderatorId: input.moderatorId ?? null,
     updatedAt: work.now,
   });
 
@@ -512,8 +483,10 @@ export type RosterRow = { userId: string; attendanceStatus: string; absenceNote:
 
 /**
  * Simpan daftar peserta dan kehadiran. Pengelola: boleh mengubah semuanya (tambah/hapus/kehadiran).
- * Peserta biasa: hanya kehadiran barisnya sendiri (PRD: staf mengisi kehadiran). Pimpinan dan notulis
- * tidak dapat dikeluarkan.
+ * Peserta biasa: hanya kehadiran barisnya sendiri (PRD 5: staf "mengisi kehadiran").
+ * Notulis rapat itu: boleh mengisi kehadiran SEMUA peserta yang sudah terdaftar, tetapi tidak menambah atau
+ * menghapus peserta (PRD 7: notulis "melengkapi daftar hadir"; PRD FR-006: tambah/hapus peserta tetap wewenang
+ * pengelola). Pimpinan dan notulis tidak dapat dikeluarkan.
  */
 export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: RosterRow[]): CommandResult<{ meetingId: string }> {
   const meeting = byId(db.meetings, meetingId);
@@ -521,9 +494,10 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
 
   const manager = canManageMeeting(db, actor, meeting);
+  const notetaker = meeting.notetakerId === actor.id;
   const current = db.participants.filter((p) => p.meetingId === meetingId);
 
-  if (!manager && !current.some((p) => p.userId === actor.id)) return forbidden();
+  if (!manager && !notetaker && !current.some((p) => p.userId === actor.id)) return forbidden();
 
   const statuses = db.settings.attendanceStatuses;
 
@@ -547,7 +521,8 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
       return row.userId !== actor.id && (!existing || existing.attendanceStatus !== row.attendanceStatus || (existing.absenceNote ?? "") !== row.absenceNote);
     });
 
-    if (!sameSet || othersChanged) return forbidden();
+    // Notulis melengkapi daftar hadir (tanpa mengubah keanggotaan); peserta biasa hanya barisnya sendiri.
+    if (!sameSet || (!notetaker && othersChanged)) return forbidden();
   }
 
   const work = begin(db);
@@ -598,6 +573,53 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
   notify(work, added.map((r) => r.userId), { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda diundang ke rapat "${meeting.title}".` }, actor.id);
 
   return ok(next, { meetingId });
+}
+
+/**
+ * Tetapkan atau ganti notulis kapan pun selama rapat belum dibatalkan (PRD 10: notulis dapat ditetapkan saat membuat
+ * rapat "atau kemudian oleh pengelola"). Berbeda dari updateMeeting, yang terkunci setelah rapat dimulai. Notulis
+ * baru otomatis menjadi peserta. Hanya pengelola rapat.
+ */
+export function assignNotetaker(db: DemoDb, actor: Actor, meetingId: string, notetakerId: string | null): CommandResult<{ meetingId: string }> {
+  const meeting = byId(db.meetings, meetingId);
+
+  if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
+  if (!canManageMeeting(db, actor, meeting)) return forbidden();
+  if (meeting.status === "dibatalkan") return fail("locked", "Rapat ini sudah dibatalkan.");
+  if (notetakerId && !isActiveUser(db, notetakerId)) return fail("invalid_notetaker", "Notulis harus pengguna aktif.", "notetaker");
+  if ((notetakerId ?? null) === (meeting.notetakerId ?? null)) return fail("invalid", "Notulis tidak berubah.", "notetaker");
+
+  const work = begin(db);
+  const target = byId(work.db.meetings, meetingId)!;
+  const before = target.notetakerId;
+  const nameOf = (id: string | null) => (id ? (getProfile(work.db, id)?.fullName ?? id) : null);
+
+  target.notetakerId = notetakerId;
+  target.updatedAt = work.now;
+
+  if (notetakerId && !work.db.participants.some((p) => p.meetingId === meetingId && p.userId === notetakerId)) {
+    work.db.participants.push({
+      id: nextId(work.db, "mtp"),
+      meetingId,
+      userId: notetakerId,
+      attendanceStatus: "Belum konfirmasi",
+      absenceNote: null,
+      respondedAt: null,
+      positionLabel: positionLabelFor(work.db, notetakerId),
+    });
+  }
+
+  audit(work, actor, {
+    action: "Ubah",
+    objectType: "Rapat",
+    objectId: meetingId,
+    objectLabel: target.title,
+    summary: notetakerId ? "Notulis ditetapkan." : "Notulis dihapus dari rapat.",
+    changes: [{ field: "Notulis", before: nameOf(before), after: nameOf(notetakerId) }],
+  });
+  notify(work, [notetakerId], { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda ditetapkan sebagai notulis rapat "${target.title}".` }, actor.id);
+
+  return ok(work.db, { meetingId });
 }
 
 /** Beri atau cabut izin akses eksplisit (satu-satunya jalur selain keterlibatan untuk rapat Rahasia). */

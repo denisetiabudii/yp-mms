@@ -74,3 +74,7 @@ yang diganti.
 * Lampiran: hanya tautan/catatan (tidak ada unggah berkas). Template notulen: satu template per agenda (belum per jenis rapat).
 * Sebagian layar masih memakai data prototipe lama pada rute produksi (lihat laporan akhir); data lama dihapus pada tahap pembersihan.
 * Pengujian tampilan di browser belum dijalankan otomatis (belum ada Playwright); gunakan `manual-test-matrix.md`.
+
+## Simulasi Keamanan (Super Admin)
+
+Menu **Simulasi Keamanan** (`/demo/security`) menyediakan 30 skenario ancaman tersimulasi, kampanye 7 tahap, dan konsol pemantauan. Ini simulasi lokal, bukan uji penetrasi dan bukan pemantauan nyata. Lihat [SECURITY_ATTACK_SIMULATION_REPORT.md](SECURITY_ATTACK_SIMULATION_REPORT.md).

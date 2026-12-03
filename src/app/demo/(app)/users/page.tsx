@@ -104,6 +104,23 @@ function UserRow({ db, userId, self, run, ask }: { db: DemoDb; userId: string; s
                 </select>
                 <button type="button" className={`${btn} btn-create`} disabled={!node || !position} onClick={() => { run((d, ac) => setUserAssignments(d, ac, userId, [...keep, { orgNodeId: node, positionId: position }]), "Penugasan berhasil ditambahkan.", `assign:${userId}:${node}:${position}`); setNode(""); setPosition(""); }}>Tambah penugasan</button>
               </div>
+
+              {/* Riwayat penugasan (PRD 19). Simulasi demo: di produksi riwayat harus tahan lama dan dapat dikueri. */}
+              {(db.assignmentHistory ?? []).some((h) => h.userId === userId) && (
+                <div className="mt-3">
+                  <p className="mb-1 text-xs font-medium text-slate-600">Riwayat penugasan</p>
+                  <ul className="space-y-0.5 text-xs text-slate-600">
+                    {[...(db.assignmentHistory ?? [])]
+                      .filter((h) => h.userId === userId)
+                      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+                      .map((h) => (
+                        <li key={h.id}>
+                          {label(h)} · sejak {h.startedAt.slice(0, 10)} · {h.endedAt ? `berakhir ${h.endedAt.slice(0, 10)}` : "masih berlaku"}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </td>
         </tr>

@@ -3,11 +3,25 @@
  * (`canViewMeeting`, `canViewAction`); tidak ada aturan baru. Rincian hanya dikembalikan bila pengguna berwenang.
  */
 
-import { canViewAction, canViewMeeting } from "@/domain/policy";
+import { canViewAction, canViewMeeting, isAdmin } from "@/domain/policy";
+import { parseSecurityHref } from "@/domain/security/notifications";
 import type { Actor, DemoDb } from "@/domain/types";
 import { TARGET_TYPE_LABEL, parseNotificationHref, targetFailure, type NotificationTarget } from "@/lib/notification-target";
 
 export function resolveDemoTarget(db: DemoDb, actor: Actor, href: string): NotificationTarget {
+  // Insiden keamanan: hanya Super Admin; tautan memakai ID insiden yang stabil.
+  const incidentId = parseSecurityHref(href);
+
+  if (incidentId) {
+    if (!isAdmin(db, actor)) return targetFailure("forbidden");
+
+    const incident = db.securityIncidents?.find((i) => i.incidentId === incidentId);
+
+    if (!incident) return targetFailure("missing");
+
+    return { ok: true, href, typeLabel: "Insiden keamanan (simulasi)", label: `${incident.incidentId} — ${incident.title}`, context: `Status: ${incident.status}` };
+  }
+
   const parsed = parseNotificationHref(href);
 
   if (!parsed) return targetFailure("invalid");

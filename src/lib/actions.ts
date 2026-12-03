@@ -5,7 +5,8 @@
  * (aturan bisnis), 14.3 (definisi metrik), 20.2 no. 6 (verifikasi).
  */
 
-import { getSimulatedToday } from "@/lib/demo/clock";
+import { completionMoment, deadlineMoment } from "@/lib/deadline";
+import { getSimulatedNow, getSimulatedToday } from "@/lib/demo/clock";
 import { getMeeting, type MinuteStatus } from "@/lib/meetings";
 import { MINUTES, type Minute } from "@/lib/minutes";
 
@@ -56,13 +57,15 @@ export type ActionItem = {
   supporters: string[];
   /** YYYY-MM-DD (Asia/Jakarta). */
   deadline: string;
+  /** Jam batas "HH:mm" (WIB), PRD 8.2 "tanggal dan waktu". Kosong pada data lama: dianggap berakhir 23:59. */
+  deadlineTime?: string;
   priority: Priority;
   status: ActionStatus;
   /** 0–100, informasi tambahan (bukan pengganti status). */
   progress: number;
   expectedResult: string;
   verifier: string;
-  /** Tanggal selesai (YYYY-MM-DD) untuk metrik on-time. */
+  /** Waktu selesai untuk metrik on-time: ISO (data baru) atau YYYY-MM-DD (data lama; dianggap akhir hari). */
   completedAt?: string;
   updates: ActionUpdate[];
 };
@@ -185,9 +188,40 @@ export function isOpen(status: ActionStatus) {
   return status !== "Selesai" && status !== "Dibatalkan";
 }
 
-/** PRD 14.3: belum selesai dan deadline lebih kecil dari waktu sekarang. */
-export function isOverdue(item: ActionItem, today = todayJakarta()) {
-  return isOpen(item.status) && item.deadline < today;
+/**
+ * Momen "sekarang" (ISO, WIB). Mode Demo memakai jam simulasi (src/lib/demo/clock.ts); di luar demo memakai waktu
+ * nyata. Tenggat dibandingkan sampai tingkat jam (PRD 14.3: deadline lebih kecil dari WAKTU saat ini).
+ */
+export function nowJakartaIso() {
+  const simulated = getSimulatedNow();
+
+  if (simulated) return simulated;
+
+  const today = getSimulatedToday();
+
+  if (today) return `${today}T09:00:00+07:00`;
+
+  return new Date(Date.now() + 7 * 3_600_000).toISOString().replace("Z", "+07:00").replace(/\.\d{3}/, "");
+}
+
+/** Jam batas untuk tampilan ("HH:mm"); kosong pada data lama yang tidak punya jam. */
+export function deadlineTimeLabel(item: Pick<ActionItem, "deadlineTime">) {
+  return item.deadlineTime ?? null;
+}
+
+/**
+ * PRD 14.3: belum selesai dan deadline lebih kecil dari waktu sekarang. Tanpa `now`, tanggal `today` yang sama
+ * dengan hari ini memakai jam sekarang; tanggal lain dianggap awal hari (perilaku tanggal-saja sebelumnya).
+ */
+export function isOverdue(item: ActionItem, today = todayJakarta(), now?: string) {
+  const reference = now ?? (today === todayJakarta() ? nowJakartaIso() : `${today}T00:00:00+07:00`);
+
+  return isOpen(item.status) && deadlineMoment(item.deadline, item.deadlineTime) < reference;
+}
+
+/** PRD 14.3: selesai pada atau sebelum deadline (tanggal dan waktu). */
+export function completedOnTime(item: Pick<ActionItem, "completedAt" | "deadline" | "deadlineTime">) {
+  return !!item.completedAt && completionMoment(item.completedAt) <= deadlineMoment(item.deadline, item.deadlineTime);
 }
 
 /** PRD 14.3: selesai pada/sebelum deadline ÷ seluruh yang selesai. */
@@ -195,7 +229,7 @@ export function onTimeRate(items: ActionItem[]) {
   const done = items.filter((item) => item.status === "Selesai" && item.completedAt);
   if (done.length === 0) return null;
 
-  const onTime = done.filter((item) => (item.completedAt as string) <= item.deadline);
+  const onTime = done.filter((item) => completedOnTime(item));
   return Math.round((onTime.length / done.length) * 100);
 }
 
@@ -226,6 +260,9 @@ export type DecisionRow = {
   text: string;
   basis: string;
   needsAction: boolean;
+  /** Kategori dan penanggung jawab keputusan (PRD FR-008, 8.1). */
+  category?: string;
+  ownerId?: string;
   minuteStatus: MinuteStatus;
   actions: ActionItem[];
   status: DecisionStatus;
@@ -257,6 +294,8 @@ export function buildDecisionRows(items: ActionItem[] = ACTION_ITEMS, minutes: M
         text: decision.text,
         basis: decision.basis,
         needsAction: decision.needsAction,
+        category: decision.category || undefined,
+        ownerId: decision.ownerId || undefined,
         minuteStatus: minute.status,
         actions,
         status,

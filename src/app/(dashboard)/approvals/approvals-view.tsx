@@ -22,11 +22,11 @@ import { diffDays } from "@/lib/dates";
 import {
   classificationStyles,
   formatDate,
-  getUnit,
   minuteStatusStyles,
   type Meeting,
   type MinuteStatus,
 } from "@/lib/meetings";
+import { unitNameOf } from "@/lib/meeting-units";
 import { formatDateTime, type Minute } from "@/lib/minutes";
 
 /** Status yang ikut alur persetujuan (draft belum diajukan, jadi tidak tampil). */
@@ -208,7 +208,7 @@ export function ApprovalsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
                             <CalendarDays className="size-3" />
                             {formatDate(row.meeting.date)}
                           </span>
-                          <span className="text-xs text-slate-400">· {getUnit(row.meeting.unitId)?.name}</span>
+                          <span className="text-xs text-slate-400">· {unitNameOf(row.meeting)}</span>
                           <Badge variant="outline" className={classificationStyles[row.meeting.classification]}>
                             {row.meeting.classification}
                           </Badge>

@@ -117,8 +117,8 @@ describe("scroll lock: every blocking modal freezes the page and everything scro
     expect((listeners.get("wheel") ?? []).length).toBe(0);
   });
 
-  it("is used by every blocking modal (feedback, confirmation, notification detail) and the feedback queue keeps one continuous lock", () => {
-    for (const f of ["src/components/feedback/feedback-modal.tsx", "src/components/feedback/confirm-dialog.tsx", "src/app/(dashboard)/notifications/notification-detail.tsx"]) {
+  it("is used by every blocking modal (feedback, confirmation) and the feedback queue keeps one continuous lock", () => {
+    for (const f of ["src/components/feedback/feedback-modal.tsx", "src/components/feedback/confirm-dialog.tsx"]) {
       expect(read(f), f).toContain("acquireScrollLock()");
       expect(read(f), f).toContain("unlockScroll()");
     }
@@ -133,18 +133,19 @@ describe("scroll lock: every blocking modal freezes the page and everything scro
 
 /* ------------------------------------------------------------------ 3. notifications */
 
-describe("notification detail-first workflow", () => {
+describe("notification expandable-card workflow", () => {
   const view = read("src/app/(dashboard)/notifications/notifications-view.tsx");
   const detail = read("src/app/(dashboard)/notifications/notification-detail.tsx");
 
-  it("clicking a notification opens its detail and does not navigate or mark it read", () => {
-    expect(view).toContain("setOpenId(n.id)");
+  it("clicking a notification card expands its detail inline and does not navigate or mark it read", () => {
+    expect(view).toContain("toggleOpen(n.id)");
+    expect(view).toContain("aria-expanded={open}");
     expect(view).not.toMatch(/<Link/); // the row is no longer a link
     expect(view).not.toContain("markRead");
     // the only navigation in the whole view is inside perform(), after the explicit button
     expect(view.match(/router\.push/g)?.length).toBe(1);
     expect(view.indexOf("router.push")).toBeGreaterThan(view.indexOf("function perform"));
-    expect(view).toContain("onAct={() => perform(opened)}");
+    expect(view).toContain("onAct={() => perform(n)}");
   });
 
   it("offers the specified Indonesian actions; no redundant mark-as-read for read items; related action only for valid targets", () => {
@@ -153,8 +154,9 @@ describe("notification detail-first workflow", () => {
     expect(detail).toContain("Lakukan Tindakan");
     expect(detail).toMatch(/read \? "Tandai Belum Dibaca" : "Tandai Sudah Dibaca"/);
     expect(detail).toMatch(/\{target\.ok && \(\s*<button[\s\S]*?Lakukan Tindakan/);
-    expect(detail).toContain("Escape");
-    expect(detail).toContain('aria-modal="true"');
+    expect(detail).toContain("Ciutkan");
+    expect(detail).not.toContain('aria-modal'); // inline, not a modal
+    expect(view).toContain("Escape");
   });
 
   it("revalidates access at click time and explains an unavailable target instead of navigating", () => {

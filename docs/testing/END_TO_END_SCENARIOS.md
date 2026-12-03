@@ -41,7 +41,7 @@ Urutan disarankan: **S4 → S5** (P0) → **S1 → S2 → S3** (P1) → **S6** (
 | 6 | Demo Manager | Detail rapat → panel Kontrol Mode Demo → **Mulai rapat** → **Selesaikan rapat** | Status Berlangsung lalu Selesai | |
 | 7 | Demo Manager | Manajemen Peserta Rapat → rapat uji → Demo Staff = **Hadir** → simpan | Kehadiran tersimpan | |
 | 8 | Demo Notulis | Notulen → `UJI-S1` → isi pembahasan agenda, kesimpulan; tambah keputusan `UJI-S1 Perbarui jadwal layanan` (centang perlu tindak lanjut); **Simpan draft** lalu **Kirim untuk review** | Status Menunggu Tinjauan (v1) | |
-| 9 | Demo Pimpinan Rapat | Notifikasi → "Notulen menunggu review" → buka → **Setujui** | **Diblokir**: keputusan perlu tindak lanjut belum punya action item | |
+| 9 | Demo Pimpinan Rapat | Notifikasi → "Notulen menunggu review" → buka. **Jangan klik Setujui**: notulen ini dipakai pada skenario revisi di bawah | Notulen terbuka; tombol Setujui, Minta revisi, dan Tolak tersedia | |
 | 10 | Demo Pimpinan Rapat | Tindak Lanjut → **Buat Tindak Lanjut** → rapat uji, keputusan `UJI-S1 Perbarui jadwal layanan`; judul `UJI-S1 Perbarui jadwal`; PIC Demo Staff; verifikator Demo Pimpinan Rapat; deadline 20 Nov 2026; **Simpan Tindak Lanjut** | Tugas `AI-…` dibuat | |
 | 11 | Demo Pimpinan Rapat | Kembali ke notulen → **Setujui** | Status Disetujui, terkunci hanya-baca | |
 | 12 | Demo CEO | Dasbor | "Notulen Disetujui" bertambah 1; Keputusan Rapat memuat `UJI-S1 Perbarui jadwal layanan` berstatus Dalam tindak lanjut (CEO tidak menerima notifikasi baru: notifikasi persetujuan hanya untuk notulis dan peserta) | |
@@ -74,7 +74,7 @@ Urutan disarankan: **S4 → S5** (P0) → **S1 → S2 → S3** (P1) → **S6** (
 | 6 | Demo Pimpinan Rapat | **Tolak** tanpa komentar; lalu dengan komentar | Tanpa komentar ditolak; dengan komentar status Ditolak; notulis dapat menyunting lagi | |
 | 7 | Demo Super Admin | Audit Log | Entri "Minta revisi", "Ajukan", "Tolak" dengan pelaku dan role benar | |
 
-*(Catatan: **Setujui** pada notulen ini diblokir selama ada keputusan "perlu tindak lanjut" tanpa action item aktif; pada seed, tugas untuk keputusan kedua berstatus Dibatalkan. Itu perilaku yang diharapkan, bukan cacat.)*
+*(Catatan: **Setujui** TIDAK ditahan oleh keputusan "perlu tindak lanjut" yang belum punya action item (PRD §7 menempatkan persetujuan sebelum penetapan tindak lanjut; PRD §10 hanya mewajibkan keputusan itu punya action item). Bila notulen disetujui dengan keputusan seperti itu, muncul pemberitahuan dan keputusan ditandai "Belum ada tindak lanjut" di daftar Keputusan. Pada seed, tugas untuk keputusan kedua berstatus Dibatalkan, jadi keputusan itu ditandai. Skenario ini sengaja tidak menyetujui notulen agar langkah revisi dapat dilanjutkan.)*
 
 **Status:** ☐ Belum Diuji ☐ Lulus ☐ Gagal ☐ Terblokir  **Catatan:** 
 

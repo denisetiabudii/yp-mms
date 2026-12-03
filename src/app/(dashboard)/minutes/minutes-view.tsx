@@ -25,10 +25,10 @@ import {
   MINUTE_STATUSES,
   classificationStyles,
   formatDate,
-  getUnit,
   minuteStatusStyles,
   type MinuteStatus,
 } from "@/lib/meetings";
+import { unitNameOf } from "@/lib/meeting-units";
 
 /** Tab status sesuai PRD bagian 13: Draft, Menunggu review, Disetujui, Revisi. */
 const TABS = ["Semua", ...MINUTE_STATUSES.filter((s) => s !== "Belum dibuat")] as const;
@@ -91,7 +91,7 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
       meeting.number,
       meeting.leader,
       meeting.notetaker,
-      getUnit(meeting.unitId)?.name ?? "",
+      unitNameOf(meeting) ?? "",
       formatDate(meeting.date),
     ]
       .join(" ")
@@ -242,7 +242,7 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
                     </td>
 
                     <td className="px-5 py-4">
-                      <p className="font-medium text-slate-700">{getUnit(meeting.unitId)?.name}</p>
+                      <p className="font-medium text-slate-700">{unitNameOf(meeting)}</p>
                       <Badge variant="outline" className={`mt-1 ${classificationStyles[meeting.classification]}`}>
                         {meeting.classification === "Rahasia" && <Lock className="mr-1 size-3" />}
                         {meeting.classification}

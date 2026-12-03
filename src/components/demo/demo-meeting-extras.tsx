@@ -7,8 +7,9 @@ import { useDataSource } from "@/components/auth/data-source";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { advanceMeeting, grantMeetingAccess, revokeMeetingAccess } from "@/domain/commands/meetings";
-import { canManageMeeting } from "@/domain/policy";
+import { advanceMeeting, assignNotetaker, grantMeetingAccess, revokeMeetingAccess } from "@/domain/commands/meetings";
+import { addActionNote } from "@/domain/commands/actions";
+import { canCreateAction, canManageMeeting } from "@/domain/policy";
 
 const small =
   "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
@@ -25,6 +26,9 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
   const source = useDataSource();
   const [grantee, setGrantee] = React.useState("");
   const [note, setNote] = React.useState("");
+  const [notetakerChoice, setNotetakerChoice] = React.useState("");
+  const [noteText, setNoteText] = React.useState("");
+  const [noteDecision, setNoteDecision] = React.useState("");
 
   const meeting = db?.meetings.find((m) => m.id === meetingId);
 
@@ -37,7 +41,12 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
   const nameOf = (id: string) => db.profiles.find((p) => p.id === id)?.fullName ?? id;
   const candidates = (source?.people ?? []).filter((p) => !grants.some((g) => g.userId === p.id));
 
-  if (!canAdvance && !manager) return null;
+  // Catatan tanpa penugasan: pihak yang boleh membuat tindak lanjut dari rapat ini (pimpinan, notulis, pengelola).
+  const canNote = canCreateAction(db, session.actor, meeting);
+  const notes = (db.actionNotes ?? []).filter((n) => n.meetingId === meetingId);
+  const decisions = db.minutes.find((m) => m.meetingId === meetingId)?.content.decisions ?? [];
+
+  if (!canAdvance && !manager && !canNote) return null;
 
   return (
     <div className="space-y-3 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 p-4 print:hidden">
@@ -57,6 +66,80 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
               Selesaikan rapat
             </button>
           )}
+        </div>
+      )}
+
+      {canNote && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-700">Catatan tanpa penugasan ({notes.length})</p>
+          <p className="text-xs text-slate-500">PRD 10: tugas dapat dinyatakan sebagai catatan tanpa PIC dan batas waktu. Catatan bukan tindak lanjut dan tidak masuk metrik.</p>
+          {notes.length > 0 && (
+            <ul className="space-y-1">
+              {notes.map((n) => (
+                <li key={n.id} className="rounded-md bg-white px-2.5 py-1.5 text-xs">
+                  {n.text}
+                  {n.decisionId ? ` · keputusan ${decisions.find((d) => d.id === n.decisionId)?.text ?? n.decisionId}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <input aria-label="Isi catatan" value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Catatan…" maxLength={500} className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs" />
+            <select aria-label="Keputusan terkait" value={noteDecision} onChange={(e) => setNoteDecision(e.target.value)} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+              <option value="">Tidak terkait keputusan</option>
+              {decisions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.text.slice(0, 50) || d.id}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={noteText.trim().length < 3}
+              className={`${small} btn-create`}
+              onClick={() => {
+                const result = act((d, a) => addActionNote(d, a, { meetingId, decisionId: noteDecision || null, text: noteText }), { success: "Catatan berhasil dicatat.", dedupeKey: `note:${meetingId}:${noteText}` });
+
+                if (result.ok) {
+                  setNoteText("");
+                  setNoteDecision("");
+                }
+              }}
+            >
+              Tambah catatan
+            </button>
+          </div>
+        </div>
+      )}
+
+      {manager && meeting.status !== "dibatalkan" && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-700">
+            Notulis: {meeting.notetakerId ? nameOf(meeting.notetakerId) : "belum ditetapkan"}
+          </p>
+          <p className="text-xs text-slate-500">PRD: notulis dapat ditetapkan saat membuat rapat atau kemudian oleh pengelola, termasuk setelah rapat dimulai.</p>
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="Notulis rapat" value={notetakerChoice} onChange={(e) => setNotetakerChoice(e.target.value)} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+              <option value="">Pilih notulis…</option>
+              {(source?.people ?? []).filter((p) => p.id !== meeting.notetakerId).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!notetakerChoice}
+              className={`${small} btn-create`}
+              onClick={() => {
+                const result = act((d, a) => assignNotetaker(d, a, meetingId, notetakerChoice), { success: "Notulis berhasil ditetapkan.", dedupeKey: `notetaker:${meetingId}:${notetakerChoice}` });
+
+                if (result.ok) setNotetakerChoice("");
+              }}
+            >
+              Tetapkan notulis
+            </button>
+          </div>
         </div>
       )}
 

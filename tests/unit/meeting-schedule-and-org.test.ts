@@ -149,7 +149,7 @@ describe("organization-based selection", () => {
 });
 
 describe("organization-based selection: domain validation (server-side rule)", () => {
-  it("rejects a leader, notetaker, participant or agenda owner outside the meeting's unit", () => {
+  it("does NOT restrict leader, notetaker, moderator, participants or agenda owners to the meeting's unit (PRD 7 has no such rule)", () => {
     const seed = buildSeed();
     const actor = actorOf(seed, "demo-direktur"); // may create at the LAZ unit
     const wakaf = seed.profiles.find((p) => seed.assignments.some((a) => a.userId === p.id && a.orgNodeId === "wakaf"))!;
@@ -158,11 +158,23 @@ describe("organization-based selection: domain validation (server-side rule)", (
     expect(wakaf).toBeTruthy();
     expect(createMeeting(seed, actor, base).ok).toBe(true);
 
-    for (const patch of [{ leaderId: wakaf.id }, { notetakerId: wakaf.id }, { participantIds: [wakaf.id] }, { agenda: [{ topic: "Topik", ownerId: wakaf.id, durationMinutes: null }] }]) {
+    // A person from another unit, and the group-level CEO, are all valid: the only requirement is an active user.
+    for (const patch of [{ leaderId: wakaf.id }, { notetakerId: wakaf.id }, { moderatorId: wakaf.id }, { participantIds: [wakaf.id] }, { participantIds: ["demo-ceo"] }, { agenda: [{ topic: "Topik", ownerId: wakaf.id, durationMinutes: null }] }]) {
       const result = createMeeting(seed, actor, { ...base, ...patch });
 
-      expect(result.ok, JSON.stringify(Object.keys(patch))).toBe(false);
-      if (!result.ok) expect(result.error.code).toBe("outside_unit");
+      expect(result.ok, JSON.stringify(Object.keys(patch))).toBe(true);
+    }
+  });
+
+  it("still requires active users for every meeting role", () => {
+    const seed = buildSeed();
+    const actor = actorOf(seed, "demo-direktur");
+    const inactive = structuredClone(seed);
+
+    inactive.profiles.find((p) => p.id === "demo-staff")!.isActive = false;
+
+    for (const patch of [{ leaderId: "demo-staff" }, { notetakerId: "demo-staff" }, { moderatorId: "demo-staff" }, { participantIds: ["demo-staff"] }]) {
+      expect(createMeeting(inactive, actor, { ...input, orgNodeId: "laz", ...patch }).ok, JSON.stringify(Object.keys(patch))).toBe(false);
     }
   });
 

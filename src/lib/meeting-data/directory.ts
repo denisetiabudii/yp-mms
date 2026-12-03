@@ -1,0 +1,109 @@
+/**
+ * Direktori produksi untuk formulir rapat: struktur organisasi (ID node), jenis rapat (kode), dan orang (ID pengguna),
+ * semuanya dari database. TANPA Mode Demo, tanpa data dummy, tanpa nama sebagai identitas.
+ *
+ *  - Struktur organisasi dan jenis rapat dibaca langsung lewat RLS (org_nodes dan meeting_types dapat dibaca pengguna masuk).
+ *  - Orang dibaca lewat `assignable_people()` (migrasi 20261118000000, BELUM diterapkan): hanya pengelola rapat, hanya
+ *    id/nama/jabatan, tanpa batas unit (PD-10 belum diputuskan).
+ *
+ * Logika murni dan pemuat dipisahkan agar dapat diuji tanpa jaringan. Klien dimasukkan dari pemanggil (server).
+ */
+
+export type DirectoryOrgRow = { id: string; parent_id: string | null; kind: "grup" | "unit" | "departemen" | "divisi"; name: string; code: string | null; is_active: boolean; sort_order: number | null };
+export type DirectoryTypeRow = { code: string; name: string; is_active: boolean; sort_order: number | null };
+export type DirectoryPersonRow = { id: string; full_name: string; position_label: string | null };
+
+export type DirectoryUnit = { id: string; name: string; sub: { id: string; name: string; kind: "departemen" | "divisi" }[] };
+export type DirectoryPerson = { id: string; name: string; position: string };
+export type MeetingDirectory = { units: DirectoryUnit[]; types: { code: string; name: string }[]; people: DirectoryPerson[] };
+
+/** Susun direktori. Node nonaktif dan node grup tidak dapat dipilih; sub-node dikelompokkan ke unit terdekat di atasnya. */
+export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: readonly DirectoryTypeRow[], peopleRows: readonly DirectoryPersonRow[]): MeetingDirectory {
+  const byId = new Map(orgRows.map((n) => [n.id, n]));
+  const order = (a: { sort_order: number | null; name: string }, b: { sort_order: number | null; name: string }) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name, "id");
+
+  const unitOf = (node: DirectoryOrgRow): string | null => {
+    const seen = new Set<string>();
+
+    for (let cur: DirectoryOrgRow | undefined = node; cur && !seen.has(cur.id); cur = cur.parent_id ? byId.get(cur.parent_id) : undefined) {
+      if (cur.kind === "unit") return cur.id;
+      seen.add(cur.id);
+    }
+
+    return null;
+  };
+
+  const units = orgRows.filter((n) => n.kind === "unit" && n.is_active).sort(order);
+
+  return {
+    units: units.map((u) => ({
+      id: u.id,
+      name: u.name,
+      sub: orgRows
+        .filter((n) => (n.kind === "departemen" || n.kind === "divisi") && n.is_active && unitOf(n) === u.id)
+        .sort(order)
+        .map((n) => ({ id: n.id, name: n.name, kind: n.kind as "departemen" | "divisi" })),
+    })),
+    types: typeRows.filter((t) => t.is_active).sort(order as never).map((t) => ({ code: t.code, name: t.name })),
+    people: peopleRows.map((p) => ({ id: p.id, name: p.full_name, position: p.position_label ?? "" })),
+  };
+}
+
+/** Nama yang sama untuk beberapa orang dibedakan lewat jabatan (identitas tetap ID, bukan nama). */
+export function labelPeople(people: readonly DirectoryPerson[]): { id: string; label: string }[] {
+  const count = new Map<string, number>();
+
+  for (const p of people) count.set(p.name, (count.get(p.name) ?? 0) + 1);
+
+  return people.map((p) => ({ id: p.id, label: (count.get(p.name) ?? 0) > 1 && p.position ? `${p.name} — ${p.position}` : p.name }));
+}
+
+export type DirectoryFailure = "not_enabled" | "forbidden" | "error";
+
+type DbError = { code?: string; message?: string } | null | undefined;
+
+/** "Belum diaktifkan" = objek database modul rapat belum ada (migrasi belum diterapkan); BUKAN kegagalan sementara. */
+export function classifyDirectoryError(error: DbError): DirectoryFailure {
+  switch (error?.code) {
+    case "42P01": // undefined_table
+    case "42883": // undefined_function
+    case "PGRST202": // PostgREST: fungsi tidak ditemukan
+    case "PGRST205": // PostgREST: tabel tidak ditemukan
+      return "not_enabled";
+    case "42501":
+      return "forbidden";
+    default:
+      return "error";
+  }
+}
+
+export const DIRECTORY_FAILURE_MESSAGE: Record<DirectoryFailure, string> = {
+  not_enabled: "Modul rapat database belum diaktifkan di lingkungan ini.",
+  forbidden: "Anda tidak berwenang membuat rapat.",
+  error: "Direktori tidak dapat dimuat. Coba lagi.",
+};
+
+export type DirectoryResult = { ok: true; directory: MeetingDirectory } | { ok: false; reason: DirectoryFailure };
+
+type Res<T> = { data: T | null; error: DbError };
+
+/** Bentuk minimal klien Supabase yang dipakai; klien sungguhan dan tiruan uji sama-sama memenuhinya. */
+export interface DirectoryClient {
+  from(table: string): { select(columns: string): PromiseLike<Res<unknown[]>> };
+  rpc(fn: string, args?: Record<string, unknown>): PromiseLike<Res<unknown>>;
+}
+
+export async function loadMeetingDirectory(client: DirectoryClient): Promise<DirectoryResult> {
+  const [org, types, people] = await Promise.all([
+    client.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
+    client.from("meeting_types").select("code, name, is_active, sort_order"),
+    client.rpc("assignable_people"),
+  ]);
+
+  // Prioritas galat: "belum diaktifkan" mengalahkan yang lain; lalu "tidak berwenang"; lalu galat umum.
+  const failures = [org.error, types.error, people.error].filter(Boolean).map(classifyDirectoryError);
+
+  for (const reason of ["not_enabled", "forbidden", "error"] as const) if (failures.includes(reason)) return { ok: false, reason };
+
+  return { ok: true, directory: buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[]) };
+}

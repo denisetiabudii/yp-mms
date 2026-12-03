@@ -24,16 +24,15 @@ import { Input } from "@/components/ui/input";
 import { unsavedNotice } from "@/lib/prototype";
 import {
   ATTENDANCE_STATUSES,
-  UNITS,
   attendanceStyles,
   formatDate,
   formatTimeRange,
-  getUnit,
   meetingStatusStyles,
   type AttendanceStatus,
   type Meeting,
   type MeetingParticipant,
 } from "@/lib/meetings";
+import { unitNameOf, unitOptions } from "@/lib/meeting-units";
 
 const controlClass =
   "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
@@ -90,7 +89,11 @@ export type SaveRoster = (meetingId: string, rows: MeetingParticipant[]) => { ok
  * Mode Demo: siapa yang boleh mengelola daftar peserta (turunan policy: pengelola rapat dalam cakupan). Tanpa ini (produksi/prototipe)
  * perilaku lama. Peserta biasa hanya boleh mengubah kehadirannya SENDIRI; tombol hapus/tambah dan penyuntingan orang lain disembunyikan.
  */
-export type RosterAccess = { canManage: (meetingId: string) => boolean; selfName: string };
+/**
+ * canManage: tambah/hapus peserta dan sunting siapa pun. canFillAttendance: mengisi kehadiran semua peserta TANPA menambah
+ * atau menghapus (PRD 7: notulis "melengkapi daftar hadir"). Peserta biasa hanya mengisi barisnya sendiri (PRD 5).
+ */
+export type RosterAccess = { canManage: (meetingId: string) => boolean; canFillAttendance?: (meetingId: string) => boolean; selfName: string };
 
 export function ParticipantsPageView({ meetings, onSave, access }: { meetings: Meeting[]; onSave?: SaveRoster; access?: RosterAccess }) {
   // Gagal-tertutup: tanpa rapat yang boleh dilihat, tidak ada yang ditampilkan.
@@ -117,7 +120,8 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
   const meeting = meetings.find((m) => m.id === meetingId) as Meeting;
   const rows = draft[meetingId] ?? [];
   const locked = lockReason(meeting);
-  const manage = access ? access.canManage(meetingId) : true; // demo: hanya pengelola yang menambah/menghapus/menyunting orang lain
+  const manage = access ? access.canManage(meetingId) : true; // demo: hanya pengelola yang menambah/menghapus peserta
+  const fillAll = manage || !!access?.canFillAttendance?.(meetingId); // notulis juga boleh mengisi kehadiran semua peserta
   const statuses = allowedStatuses(meeting);
 
   const isDirty = (id: string) => JSON.stringify(draft[id]) !== JSON.stringify(saved[id]);
@@ -326,7 +330,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
                 <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />{formatDate(meeting.date)}, {formatTimeRange(meeting.startTime, meeting.endTime)}</span>
                 <span className="flex items-center gap-1.5"><MapPin className="size-3.5" />{meeting.location} ({meeting.mode})</span>
-                <span>{getUnit(meeting.unitId)?.name}</span>
+                <span>{unitNameOf(meeting)}</span>
                 <Badge variant="outline" className={meetingStatusStyles[meeting.status]}>{meeting.status}</Badge>
                 <Link href={`/meetings/${meeting.id}`} className="font-medium text-blue-600 hover:underline">Detail rapat</Link>
               </div>
@@ -404,7 +408,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
                           </td>
 
                           <td className="px-5 py-4">
-                            {(manage || row.name === access?.selfName) && (
+                            {(fillAll || row.name === access?.selfName) && (
                             <select
                               aria-label={`Kehadiran ${row.name}`}
                               value={row.attendance}
@@ -424,7 +428,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
                             {SHOWS_NOTE.includes(row.attendance) ? (
                               <>
                                 <label htmlFor={noteId} className="sr-only">Alasan {row.name}</label>
-                                {manage || row.name === access?.selfName ? (
+                                {fillAll || row.name === access?.selfName ? (
                                 <Input
                                   id={noteId}
                                   value={row.note ?? ""}
@@ -529,7 +533,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
 
               <select aria-label="Saring unit" value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)} className={controlClass}>
                 <option value="all">Semua Unit</option>
-                {UNITS.map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
+                {unitOptions(meetings).map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
               </select>
             </div>
           </CardHeader>
@@ -594,7 +598,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
       )}
 
       <p className="text-xs text-muted-foreground">
-        Pencatatan kehadiran dilakukan oleh notulis atau pimpinan rapat; pembatasan hak ini akan ditegakkan di server.
+        Daftar peserta dikelola oleh pengelola rapat dalam cakupannya. Notulis rapat dapat mengisi kehadiran semua peserta tetapi tidak dapat menambah atau menghapus peserta. Peserta lain hanya mengisi kehadirannya sendiri. Pembatasan hak ini ditegakkan oleh aturan Mode Demo; di produksi akan ditegakkan di server.
       </p>
     </div>
   );

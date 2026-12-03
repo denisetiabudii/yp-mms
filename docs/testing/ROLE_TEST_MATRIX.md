@@ -96,7 +96,7 @@ keterlibatan/kewenangan atas rapat itu (pimpinan, notulis, atau pengelola rapat)
 ### pimpinan_rapat (`pimpinan-rapat@demo.invalid`)
 - **Modul:** menyetujui / meminta revisi / menolak notulen rapat yang ia pimpin (status Menunggu Tinjauan); memulai/menyelesaikan rapat yang ia pimpin.
 - **Tidak boleh:** menyetujui notulen rapat yang tidak ia pimpin; membuat rapat.
-- **Uji penting:** `[DEMO] Evaluasi Bulanan Unit LAZ` (Setujui); persetujuan diblokir bila keputusan "perlu tindak lanjut" belum punya action item; Dasbor "rapat hari ini" 0 (ia tidak terlibat di rapat hari ini).
+- **Uji penting:** `[DEMO] Evaluasi Bulanan Unit LAZ` (Setujui); persetujuan tidak ditahan bila keputusan "perlu tindak lanjut" belum punya action item (hanya ditandai dan diberi pemberitahuan); Dasbor "rapat hari ini" 0 (ia tidak terlibat di rapat hari ini).
 
 ### staff (`staff@demo.invalid`)
 - **Modul:** melihat rapat yang diikuti dan rapat Umum LAZ; mengisi kehadiran sendiri; memperbarui progres tugas yang ia PIC-i.

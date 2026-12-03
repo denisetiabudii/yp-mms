@@ -67,6 +67,8 @@ export type ActionFormPayload = {
   pic: string;
   supporters: string[];
   deadline: string;
+  /** Jam batas "HH:mm" (WIB). PRD 8.2: deadline = tanggal dan waktu. */
+  deadlineTime: string;
   priority: Priority;
   expectedResult: string;
   verifier: string;
@@ -125,6 +127,7 @@ function NewActionItemForm({
   const [pic, setPic] = React.useState("");
   const [supporters, setSupporters] = React.useState<string[]>([]);
   const [deadline, setDeadline] = React.useState("");
+  const [deadlineTime, setDeadlineTime] = React.useState("");
   const [priority, setPriority] = React.useState<Priority>("Normal");
   const [expectedResult, setExpectedResult] = React.useState("");
   const [verifier, setVerifier] = React.useState(initialMeeting?.leader ?? "");
@@ -164,7 +167,8 @@ function NewActionItemForm({
 
     if (!title.trim()) next.title = "Judul tindak lanjut wajib diisi.";
     if (!pic) next.pic = "PIC wajib dipilih.";
-    if (!deadline) next.deadline = "Batas waktu wajib diisi.";
+    if (!deadline) next.deadline = "Tanggal batas waktu wajib diisi.";
+    else if (!deadlineTime) next.deadline = "Jam batas waktu wajib diisi.";
     else if (deadline < today) next.deadline = "Batas waktu tidak boleh sebelum hari ini.";
     if (!verifier) next.verifier = "Verifikator wajib dipilih.";
 
@@ -186,7 +190,7 @@ function NewActionItemForm({
 
     if (onSave) {
       // Mode Demo: perintah bisnis memvalidasi ulang, memeriksa kewenangan, membuat nomor, audit, dan notifikasi.
-      const outcome = onSave({ title, meetingId, decisionId, pic, supporters, deadline, priority, expectedResult, verifier });
+      const outcome = onSave({ title, meetingId, decisionId, pic, supporters, deadline, deadlineTime, priority, expectedResult, verifier });
 
       if (!outcome.ok) {
         if (outcome.field && ["title", "pic", "deadline", "verifier"].includes(outcome.field)) {
@@ -351,16 +355,27 @@ function NewActionItemForm({
               </select>
             </Field>
 
-            <Field id="field-deadline" label="Batas Waktu" required error={errors.deadline}>
-              <Input
-                id="field-deadline"
-                type="date"
-                min={today}
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                aria-invalid={!!errors.deadline}
-                aria-describedby={errors.deadline ? "field-deadline-error" : undefined}
-              />
+            <Field id="field-deadline" label="Batas Waktu (tanggal dan jam, WIB)" required error={errors.deadline}>
+              <div className="flex gap-2">
+                <Input
+                  id="field-deadline"
+                  type="date"
+                  min={today}
+                  value={deadline}
+                  onChange={(e) => setDeadline(e.target.value)}
+                  aria-invalid={!!errors.deadline}
+                  aria-describedby={errors.deadline ? "field-deadline-error" : undefined}
+                />
+                <Input
+                  id="field-deadline-time"
+                  type="time"
+                  aria-label="Jam batas waktu"
+                  value={deadlineTime}
+                  onChange={(e) => setDeadlineTime(e.target.value)}
+                  aria-invalid={!!errors.deadline}
+                  className="w-32"
+                />
+              </div>
             </Field>
 
             <Field id="field-priority" label="Prioritas">

@@ -24,6 +24,7 @@ export default function DemoNewActionItemPage() {
         picId: idByName(people, payload.pic) ?? "",
         supporterIds: payload.supporters.map((name) => idByName(people, name)).filter((id): id is string => !!id),
         deadline: payload.deadline,
+        deadlineTime: payload.deadlineTime,
         priority: payload.priority.toLowerCase() as Priority,
         expectedResult: payload.expectedResult,
         verifierId: idByName(people, payload.verifier) ?? "",

@@ -8,6 +8,7 @@ import { prototypeCanViewAction, prototypeCanViewMeeting, type Viewer } from "@/
 import {
   ACTION_ITEMS,
   buildDecisionRows,
+  completedOnTime,
   completionRate,
   isOverdue,
   onTimeRate,
@@ -120,7 +121,7 @@ function actionMatches(item: ActionItem, f: ReportFilters, ctx: Ctx) {
 
 export function timelinessOf(item: ActionItem, today: string) {
   if (item.status === "Dibatalkan") return "—";
-  if (item.status === "Selesai") return item.completedAt && item.completedAt <= item.deadline ? "Tepat waktu" : "Terlambat";
+  if (item.status === "Selesai") return completedOnTime(item) ? "Tepat waktu" : "Terlambat";
 
   return isOverdue(item, today) ? "Terlambat (belum selesai)" : "Belum jatuh tempo";
 }
@@ -200,7 +201,7 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
         a.priority,
         a.status,
         `${a.progress}%`,
-        a.completedAt ? formatDate(a.completedAt) : "—",
+        a.completedAt ? formatDate(a.completedAt.slice(0, 10)) : "—",
         timelinessOf(a, today),
       ]),
       summary: `${list.length} tindak lanjut · penyelesaian ${pct(completionRate(list))} · tepat waktu ${pct(onTimeRate(list))}`,

@@ -33,7 +33,7 @@ Legend — **Explicit** = stated in a repo document as a PRD requirement. **Assu
 | FR-006 | Participants, attendance | Implemented | `saveRoster` (managers manage list; others own attendance only) | Status list incl. "Online" = Open #5 | P2 (BIZ-02) |
 | FR-006b | Meeting execution (start/finish) | Partial | `advanceMeeting` exists, but its only UI is the dashed **"Kontrol Mode Demo"** panel (`demo-meeting-extras.tsx`) | Business step shows as a demo control, not a first-class action | P2 (BIZ-03) |
 | FR-007 | Minutes preparation | Implemented | `saveMinuteDraft/submitMinute`; only the meeting's notetaker edits | One template per agenda (FR-019 gap) | P2 (BIZ-06) |
-| FR-011 | Approval | Implemented as **single step by meeting leader** | `reviewMinute` → `canReviewMinute`; approval blocked while a "needs action" decision has no action item | PRD §5 says Direktur "approves per flow"; chain is Open #2 | P2 (BIZ-04) |
+| FR-011 | Approval | Implemented as **single step by meeting leader** | `reviewMinute` → `canReviewMinute`; ~~approval blocked while a "needs action" decision has no action item~~ **(gerbang dicabut setelah PRD asli dibaca: PRD §10 tidak menjadikannya syarat persetujuan; lihat docs/demo-mode/PRD_ALIGNMENT_REPORT.md)** | PRD §5 says Direktur "approves per flow"; chain is Open #2 | P2 (BIZ-04) |
 | FR-008 | Decisions | Partial | decisions live inside minutes; `decisions-view` is read-only | No category / owner / deadline / own status | P2 (BIZ-05) |
 | FR-009/010 | Action items | Implemented | `createAction/updateActionProgress/verifyAction/reassignAction/cancelAction`; verifier ≠ PIC; reason required for change/cancel | Creation rights = A7; verifier choice = Open #6 | P2 (BIZ-07) |
 | FR-012 | Archive/search | Implemented | archive + global search scoped by selectors | — | — |
@@ -69,7 +69,7 @@ Dark mode, global search UI, simulated clock (fixed 2026-11-10), "Sampai Selesai
 | Schedule / types | 5+ types; Luring/Daring/Hibrida; fixed end time or "Sampai Selesai" | Open-ended not in DB schema (`ends_at` mandatory) |
 | Execution | Dijadwalkan → Berlangsung → Selesai by leader or manager | Transition valid; UI is the demo panel |
 | Minutes | notetaker drafts → submit (versioned) → leader: approve / revise / reject (comment required) → approved is read-only; amendment creates a new version | Single step = assumption |
-| Decisions → actions | approval blocked if a needs-action decision lacks an active action item | Explicit (PRD §10 per repo docs) |
+| Decisions → actions | ~~approval blocked if a needs-action decision lacks an active action item~~ **Dikoreksi:** PRD §10 hanya mewajibkan keputusan yang memerlukan aksi punya ≥1 action item; tidak menyebut syarat persetujuan. Demo kini hanya menandai | ~~Explicit (PRD §10 per repo docs)~~ Tidak eksplisit; keputusan PD-1 |
 | Action items | PIC progress → "Menunggu verifikasi" → verifier OK/rework; deadline/PIC change or cancel needs a reason; overdue computed from the demo clock | Verifier Open #6 |
 | History / archive | Archive + audit log (role at time of action) | Retention Open #7 |
 

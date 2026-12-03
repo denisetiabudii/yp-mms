@@ -8,22 +8,22 @@ import {
   CalendarCheck,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Clock3,
   FileText,
   RotateCcw,
+  ShieldAlert,
   XCircle,
 } from "lucide-react";
 
 import { prefixPath, useBasePath } from "@/components/app-path";
 import { useToast } from "@/components/feedback/toast-provider";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { CURRENT_USER, todayJakarta } from "@/lib/actions";
 import { diffDays } from "@/lib/dates";
 import { PEOPLE } from "@/lib/meetings";
 import { prototypeResolver, type TargetResolver } from "@/lib/notification-target";
-import { formatDateTime } from "@/lib/minutes";
 import {
   KIND_CATEGORY,
   buildNotifications,
@@ -50,6 +50,7 @@ const icons: Record<NotificationKind, { icon: React.ComponentType<{ className?: 
   terlambat: { icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
   verifikasi: { icon: CheckCircle2, color: "text-amber-600", bg: "bg-amber-50" },
   "tugas-selesai": { icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+  keamanan: { icon: ShieldAlert, color: "text-rose-600", bg: "bg-rose-50" },
 };
 
 /**
@@ -58,7 +59,7 @@ const icons: Record<NotificationKind, { icon: React.ComponentType<{ className?: 
  */
 const SIMULATION_ENABLED = process.env.NODE_ENV !== "production";
 
-const TABS = ["Semua", "Belum dibaca", "Rapat", "Notulen", "Tugas"] as const;
+const TABS = ["Semua", "Belum dibaca", "Rapat", "Notulen", "Tugas", "Keamanan"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -106,9 +107,12 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
   const isRead = (id: string) => readIds.includes(id);
 
   const [tab, setTab] = React.useState<Tab>("Semua");
-  // Rincian yang sedang dibuka (hanya id; datanya selalu diambil dari daftar terkini). Tab/saringan tidak berubah saat membuka/menutup.
-  const [openId, setOpenId] = React.useState<string | null>(null);
-  const closeDetail = React.useCallback(() => setOpenId(null), []);
+  // Kartu yang sedang dibuka (hanya id; datanya selalu diambil dari daftar terkini). Tiap kartu dibuka/ditutup sendiri-sendiri;
+  // tab/saringan tidak berubah dan status baca maupun status insiden tidak berubah karena membuka/menutup.
+  const [expanded, setExpanded] = React.useState<string[]>([]);
+  const isOpen = (id: string) => expanded.includes(id);
+  const toggleOpen = (id: string) => setExpanded((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const collapse = (id: string) => setExpanded((cur) => cur.filter((x) => x !== id));
 
   function setReadIds(ids: string[], options?: { all?: boolean }) {
     if (demo) {
@@ -126,8 +130,6 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
   const toggle = (id: string) => setReadIds(isRead(id) ? readIds.filter((x) => x !== id) : [...readIds, id]);
   const markAll = () => setReadIds(list.map((n) => n.id), { all: true });
 
-  const opened = openId ? (list.find((n) => n.id === openId) ?? null) : null;
-
   // Berpindah halaman HANYA setelah pengguna menekan "Lakukan Tindakan", dan akses diperiksa ulang saat itu.
   function perform(n: Notification) {
     const target = resolveTarget(n.href);
@@ -138,7 +140,6 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
       return;
     }
 
-    setOpenId(null);
     router.push(prefixPath(basePath, target.href));
   }
 
@@ -190,7 +191,7 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
       )}
 
       <div role="tablist" aria-label="Saring notifikasi" className="flex flex-wrap gap-1.5">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== "Keamanan" || list.some((n) => n.kind === "keamanan")).map((t) => (
           <button
             key={t}
             type="button"
@@ -220,25 +221,42 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
           <section key={group.label} aria-label={group.label} className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">{group.label}</h2>
 
-            <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
-              <ul className="divide-y divide-slate-100">
-                {group.items.map((n) => {
-                  const style = icons[n.kind];
-                  const unreadItem = !isRead(n.id);
+            <ul className="space-y-3">
+              {group.items.map((n) => {
+                const style = icons[n.kind];
+                const unreadItem = !isRead(n.id);
+                const open = isOpen(n.id);
+                const titleId = `ntf-title-${n.id}`;
+                const panelId = `ntf-panel-${n.id}`;
 
-                  return (
-                    <li key={n.id} className={`flex items-start gap-3 px-4 py-3.5 transition ${unreadItem ? "bg-blue-50/50" : "bg-white"}`}>
-                      <div className={`mt-0.5 rounded-lg p-2 ${style.bg}`}>
+                return (
+                  <li
+                    key={n.id}
+                    data-notification-card=""
+                    data-expanded={open ? "true" : "false"}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && open) {
+                        collapse(n.id);
+                        (event.currentTarget.querySelector("[data-notification-toggle]") as HTMLElement | null)?.focus();
+                      }
+                    }}
+                    className={`min-w-0 overflow-hidden rounded-xl border shadow-sm transition ${unreadItem ? "border-blue-200 bg-blue-50/50" : "border-card-edge bg-white"}`}
+                  >
+                    <div className="flex items-center gap-3 px-4 py-3">
+                      <div className={`shrink-0 rounded-lg p-2 ${style.bg}`}>
                         <style.icon className={`size-4 ${style.color}`} />
                       </div>
 
-                      <button type="button" onClick={() => setOpenId(n.id)} aria-haspopup="dialog" className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className={`text-sm ${unreadItem ? "font-semibold text-slate-900" : "font-medium text-slate-700"}`}>{n.title}</p>
-                          {n.urgent && <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">Penting</Badge>}
-                        </div>
-                        <p className="mt-0.5 text-xs leading-5 text-slate-500">{n.body}</p>
-                        <p className="mt-1 text-[11px] text-slate-400">{n.category} · {formatDateTime(n.at)}</p>
+                      <button
+                        type="button"
+                        data-notification-toggle=""
+                        onClick={() => toggleOpen(n.id)}
+                        aria-expanded={open}
+                        aria-controls={panelId}
+                        className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                      >
+                        <span id={titleId} className={`min-w-0 flex-1 break-words text-sm ${unreadItem ? "font-semibold text-slate-900" : "font-medium text-slate-700"}`}>{n.title}</span>
+                        <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
                       </button>
 
                       <button
@@ -246,15 +264,28 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
                         onClick={() => toggle(n.id)}
                         aria-label={unreadItem ? "Tandai sudah dibaca" : "Tandai belum dibaca"}
                         title={unreadItem ? "Tandai sudah dibaca" : "Tandai belum dibaca"}
-                        className="mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                       >
                         <span className={`size-2.5 rounded-full ${unreadItem ? "bg-blue-600" : "border border-slate-300"}`} />
                       </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
+                    </div>
+
+                    {open && (
+                      <NotificationDetail
+                        id={panelId}
+                        labelledBy={titleId}
+                        notification={n}
+                        read={!unreadItem}
+                        target={resolveTarget(n.href)}
+                        onCollapse={() => collapse(n.id)}
+                        onToggleRead={() => toggle(n.id)}
+                        onAct={() => perform(n)}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         ))
       )}
@@ -264,17 +295,6 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
         (PRD: keputusan terbuka nomor 8). Status baca belum tersimpan permanen dan angka di ikon lonceng header
         masih contoh sampai tabel notifikasi tersedia di database.
       </p>
-
-      {opened && (
-        <NotificationDetail
-          notification={opened}
-          read={isRead(opened.id)}
-          target={resolveTarget(opened.href)}
-          onClose={closeDetail}
-          onToggleRead={() => toggle(opened.id)}
-          onAct={() => perform(opened)}
-        />
-      )}
     </div>
   );
 }

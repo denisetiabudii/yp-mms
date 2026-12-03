@@ -45,7 +45,7 @@ describe("feature-level permissions are derived from the existing policy (no new
 
     for (const id of ["demo-ceo", "demo-direktur", "demo-manager", "demo-kepala-divisi", "demo-notulis", "demo-pimpinan"]) expect(canCreateAnyAction(db, actorOf(id)), id).toBe(true);
 
-    const attempt = createAction(db, actorOf("demo-staff"), { title: "Tugas uji", meetingId: "mtg-102", decisionId: "d1", picId: "demo-staff", supporterIds: [], deadline: "2026-11-30", priority: "normal", expectedResult: "Selesai", verifierId: "demo-pimpinan" });
+    const attempt = createAction(db, actorOf("demo-staff"), { title: "Tugas uji", meetingId: "mtg-102", decisionId: "d1", picId: "demo-staff", supporterIds: [], deadline: "2026-11-30", deadlineTime: "17:00", priority: "normal", expectedResult: "Selesai", verifierId: "demo-pimpinan" });
 
     expect(attempt.ok).toBe(false);
   });

@@ -85,6 +85,35 @@ export function groupPeopleByOrg(nodes: readonly OrgNodeLite[], people: readonly
   return groups;
 }
 
+/**
+ * Semua pengguna dikelompokkan menurut organisasi: unit yang dipilih lebih dulu, lalu unit lain, lalu orang tanpa
+ * penugasan di bawah unit mana pun (mis. pimpinan grup). Dipakai karena PRD tidak membatasi peserta pada unit rapat.
+ * Seorang pengguna muncul tepat satu kali.
+ */
+export function groupAllPeopleByOrg(nodes: readonly OrgNodeLite[], people: readonly PersonLite[], preferredUnitId: string): OrgGroup[] {
+  const units = nodes.filter((n) => n.kind === "unit");
+  const ordered = [...units.filter((u) => u.id === preferredUnitId), ...units.filter((u) => u.id !== preferredUnitId)];
+  const groups: OrgGroup[] = [];
+  const placed = new Set<string>();
+
+  for (const unit of ordered) {
+    const remaining = people.filter((p) => !placed.has(p.id));
+
+    for (const group of groupPeopleByOrg(nodes, remaining, unit.id)) {
+      group.people.forEach((p) => placed.add(p.id));
+      groups.push(unit.id === preferredUnitId ? group : { ...group, label: `${unit.name} · ${group.label}` });
+    }
+  }
+
+  const rest = people.filter((p) => !placed.has(p.id));
+
+  if (rest.length > 0) {
+    groups.push({ nodeId: "tanpa-unit", label: "Di luar unit (mis. pimpinan grup)", kind: "", depth: 0, people: [...rest].sort((a, b) => a.name.localeCompare(b.name, "id")) });
+  }
+
+  return groups;
+}
+
 /** Pilihan yang masih sah dan yang gugur setelah unit berubah. Menjaga urutan dan membuang duplikat. */
 export function reconcileSelection(ids: readonly string[], eligibleIds: ReadonlySet<string>): { kept: string[]; removed: string[] } {
   const kept: string[] = [];

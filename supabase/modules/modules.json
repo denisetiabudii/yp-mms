@@ -1,0 +1,99 @@
+{
+  "modules": [
+    {
+      "id": "00-platform",
+      "title": "Kontrak platform (peran, skema auth, auth.uid/jwt)",
+      "dependsOn": [],
+      "implemented": true
+    },
+    {
+      "id": "01-auth-session",
+      "title": "Autentikasi dan sesi",
+      "dependsOn": [
+        "00-platform"
+      ],
+      "implemented": true
+    },
+    {
+      "id": "02-organization",
+      "title": "Struktur organisasi dan penugasan",
+      "dependsOn": [
+        "01-auth-session"
+      ],
+      "implemented": true
+    },
+    {
+      "id": "03-user-management",
+      "title": "Pengguna dan peran",
+      "dependsOn": [
+        "01-auth-session",
+        "02-organization"
+      ],
+      "implemented": true
+    },
+    {
+      "id": "04-audit-security",
+      "title": "Audit log dan pemantauan keamanan",
+      "dependsOn": [
+        "01-auth-session",
+        "02-organization",
+        "03-user-management"
+      ],
+      "implemented": true
+    },
+    {
+      "id": "05-meetings",
+      "title": "Rapat, peserta, kehadiran, agenda, akses, direktori",
+      "dependsOn": [
+        "01-auth-session",
+        "02-organization",
+        "04-audit-security"
+      ],
+      "implemented": true
+    },
+    {
+      "id": "06-minutes-approval",
+      "title": "Notulen dan persetujuan",
+      "dependsOn": [
+        "05-meetings"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "07-decisions-actions",
+      "title": "Keputusan dan tindak lanjut",
+      "dependsOn": [
+        "05-meetings",
+        "06-minutes-approval"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "08-notifications",
+      "title": "Notifikasi",
+      "dependsOn": [
+        "05-meetings",
+        "07-decisions-actions"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "09-archive-retention",
+      "title": "Arsip dan retensi",
+      "dependsOn": [
+        "05-meetings",
+        "06-minutes-approval"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "10-reporting-dashboards",
+      "title": "Pelaporan dan dasbor",
+      "dependsOn": [
+        "05-meetings",
+        "07-decisions-actions"
+      ],
+      "implemented": false
+    }
+  ]
+}

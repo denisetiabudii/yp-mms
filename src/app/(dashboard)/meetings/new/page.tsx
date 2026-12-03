@@ -1,4 +1,9 @@
+import { loadMeetingDirectory, DIRECTORY_FAILURE_MESSAGE, type DirectoryClient } from "@/lib/meeting-data/directory";
+import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availability";
+import { createClient } from "@/lib/supabase/server";
+
 import { NewMeetingForm } from "./new-meeting-form";
+import { ProductionMeetingForm } from "./production-meeting-form";
 
 type Props = {
   // Next.js 15+: searchParams berupa Promise.
@@ -17,7 +22,23 @@ function validDate(value: unknown) {
 export default async function NewMeetingPage({ searchParams }: Props) {
   const { date } = await searchParams;
   const initialDate = validDate(date);
+  const supabase = await createClient();
 
-  // key: bila pengguna kembali ke kalender lalu memilih tanggal lain, formulir dibuat ulang.
-  return <NewMeetingForm key={initialDate} initialDate={initialDate} />;
+  // Modul rapat database belum diterapkan: perilaku lama (formulir prototipe) tidak berubah.
+  if ((await detectMeetingModule(supabase as unknown as ProbeClient)) === "not_enabled") {
+    // key: bila pengguna kembali ke kalender lalu memilih tanggal lain, formulir dibuat ulang.
+    return <NewMeetingForm key={initialDate} initialDate={initialDate} />;
+  }
+
+  const result = await loadMeetingDirectory(supabase as unknown as DirectoryClient);
+
+  if (!result.ok) {
+    return (
+      <p role="alert" className="mx-auto max-w-3xl rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        {DIRECTORY_FAILURE_MESSAGE[result.reason]}
+      </p>
+    );
+  }
+
+  return <ProductionMeetingForm key={initialDate} directory={result.directory} initialDate={initialDate} />;
 }

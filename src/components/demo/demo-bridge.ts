@@ -32,6 +32,7 @@ export function meetingPayloadToInput(people: readonly Person[], payload: Meetin
     endMode: payload.endMode,
     leaderId: idByName(people, payload.leader) ?? "",
     notetakerId: idByName(people, payload.notetaker),
+    moderatorId: idByName(people, payload.moderator),
     participantIds: payload.participantIds,
     agenda: payload.agenda
       .filter((a) => a.topic.trim())

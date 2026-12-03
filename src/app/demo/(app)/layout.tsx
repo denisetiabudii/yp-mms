@@ -22,7 +22,8 @@ import { selectNotifications } from "@/domain/notification-selectors";
 import { selectDirectory, selectVisibleActions, selectVisibleMeetings, selectVisibleMinutes } from "@/domain/selectors";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { DEMO_BASE_PATH } from "@/lib/demo/config";
-import { getSimulatedToday, setSimulatedToday, subscribeSimulatedToday } from "@/lib/demo/clock";
+import { clockIso } from "@/domain/core";
+import { getSimulatedToday, setSimulatedNow, setSimulatedToday, subscribeSimulatedToday } from "@/lib/demo/clock";
 import { useDemoStore } from "@/data/demo/store";
 
 /**
@@ -40,6 +41,9 @@ function DemoShell({ children }: { children: React.ReactNode }) {
   const simulatedToday = React.useSyncExternalStore(subscribeSimulatedToday, getSimulatedToday, () => null);
   // Halaman baru dirender setelah jam simulasi terpasang, agar semua "hari ini" memakai tanggal simulasi.
   const clockReady = !!referenceDate && simulatedToday === referenceDate;
+  // Momen simulasi lengkap (tanggal + jam, maju 1 menit per peristiwa) untuk tenggat berwaktu. Nilai global idempoten ini
+  // harus terpasang sebelum anak dirender, sama seperti tanggal simulasi di atas.
+  setSimulatedNow(db && clockReady ? clockIso(db) : null);
   // Akun tanpa alur kerja (Super Admin tanpa keterlibatan): menu, pencarian, dan halaman alur kerja disembunyikan.
   const workflowHidden = React.useMemo(() => !!db && !!session && !hasWorkflowAccess(db, session.actor), [db, session]);
   const rawPath = usePathname();
@@ -116,7 +120,7 @@ function DemoShell({ children }: { children: React.ReactNode }) {
               />
 
               <div className="flex min-h-0 flex-1">
-                <AppSidebar role={profile.role} workflowHidden={workflowHidden} />
+                <AppSidebar role={profile.role} workflowHidden={workflowHidden} demo />
 
                 <SidebarInset className="min-h-0 min-w-0">
                   <main className="min-w-0 flex-1 overflow-auto p-6 pt-[6.5rem] max-sm:pt-[9rem]"><ModuleScope>{onLanding ? null : workflowHidden && isWorkflowRoute(appPath) ? <WorkflowUnavailable /> : children}</ModuleScope></main>

@@ -24,7 +24,7 @@ export type Query = <R = Record<string, unknown>>(sql: string, params?: unknown[
 export async function createTestDb() {
   const db = new PGlite();
 
-  await db.exec(readFileSync(join(ROOT, "tests", "db", "supabase-shim.sql"), "utf8"));
+  await db.exec(readFileSync(join(ROOT, "supabase", "modules", "00-platform", "shim.sql"), "utf8"));
 
   for (const file of migrationFiles()) {
     try {

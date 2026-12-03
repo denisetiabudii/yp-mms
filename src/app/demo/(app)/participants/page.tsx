@@ -16,7 +16,7 @@ export default function DemoParticipantsPage() {
   // Hanya pengelola rapat (policy yang ada) yang melihat tombol hapus/tambah peserta; peserta lain hanya mengubah kehadirannya sendiri.
   const access: RosterAccess | undefined =
     db && session
-      ? { selfName: session.profile.fullName, canManage: (id) => { const rec = db.meetings.find((m) => m.id === id); return !!rec && canManageMeeting(db, session.actor, rec); } }
+      ? { selfName: session.profile.fullName, canFillAttendance: (id) => db.meetings.find((m) => m.id === id)?.notetakerId === session.actor.id, canManage: (id) => { const rec = db.meetings.find((m) => m.id === id); return !!rec && canManageMeeting(db, session.actor, rec); } }
       : undefined;
 
   const onSave: SaveRoster = (meetingId, rows) => {

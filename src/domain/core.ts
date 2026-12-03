@@ -130,6 +130,9 @@ export function toIso(date: string, time: string): Iso {
   return `${date}T${time}:00+07:00`;
 }
 
+// Tenggat berwaktu (PRD 8.2): fungsi murni bersama berada di lib/deadline.ts, dipakai juga oleh layar bersama.
+export { LEGACY_DEADLINE_TIME, completionMoment, deadlineMoment, isValidClockTime } from "@/lib/deadline";
+
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 /**

@@ -6,6 +6,8 @@
  * Hanya memuat objek yang masih boleh dilihat pengguna.
  */
 
+import { clockIso, deadlineMoment } from "@/domain/core";
+import { selectSecurityNotifications } from "@/domain/security/notifications";
 import { canViewAction, canViewMeeting, getProfile } from "@/domain/policy";
 import type { Actor, DemoDb } from "@/domain/types";
 import { KIND_CATEGORY, type Notification, type NotificationKind as UiKind } from "@/lib/notifications";
@@ -35,6 +37,7 @@ const KIND_TITLE: Record<UiKind, string> = {
   terlambat: "Tugas terlambat",
   verifikasi: "Menunggu verifikasi Anda",
   "tugas-selesai": "Tugas selesai",
+  keamanan: "Insiden keamanan",
 };
 
 type EntityType = "meeting" | "minute" | "action";
@@ -42,6 +45,10 @@ type EntityType = "meeting" | "minute" | "action";
 const hrefOf = (type: EntityType, id: string) => (type === "meeting" ? `/meetings/${id}` : type === "minute" ? `/minutes/${id}` : `/action-items/${id}`);
 
 export function selectNotifications(db: DemoDb, actor: Actor, today: string): DemoNotification[] {
+  // Momen "sekarang" untuk tenggat berwaktu (PRD 14.3). Pada tanggal simulasi yang sama dengan jam data, jam data dipakai
+  // (tenggat hari ini bisa sudah lewat jamnya); pada tanggal lain yang diminta pemanggil, awal hari itu.
+  const dataClock = clockIso(db);
+  const nowIso = today === dataClock.slice(0, 10) ? dataClock : `${today}T00:00:00+07:00`;
   const readKeys = new Set((db.notificationReads ?? []).filter((r) => r.userId === actor.id).map((r) => r.key));
   const list: DemoNotification[] = [];
   const seen = new Set<string>();
@@ -100,10 +107,10 @@ export function selectNotifications(db: DemoDb, actor: Actor, today: string): De
     if (a.picId === actor.id && (a.status === "belum_dimulai" || a.status === "berjalan")) {
       const days = diffDays(today, a.deadline);
 
-      if (a.deadline < today) {
-        add("terlambat", "action", a.id, `Tugas terlambat: ${a.title}`, `${a.number} — batas waktu ${a.deadline} sudah lewat.`, `${addDays(a.deadline, 1)}T08:00:00+07:00`, true);
+      if (deadlineMoment(a.deadline, a.deadlineTime) < nowIso) {
+        add("terlambat", "action", a.id, `Tugas terlambat: ${a.title}`, `${a.number} — batas waktu ${a.deadline}${a.deadlineTime ? ` ${a.deadlineTime}` : ""} sudah lewat.`, `${addDays(a.deadline, 1)}T08:00:00+07:00`, true);
       } else if (days <= 3) {
-        add("deadline", "action", a.id, `Batas waktu mendekat: ${a.title}`, `${a.number} — ${days === 0 ? "jatuh tempo hari ini" : `${days} hari lagi`} (${a.deadline}).`, `${today}T07:00:00+07:00`);
+        add("deadline", "action", a.id, `Batas waktu mendekat: ${a.title}`, `${a.number} — ${days === 0 ? "jatuh tempo hari ini" : `${days} hari lagi`} (${a.deadline}${a.deadlineTime ? ` ${a.deadlineTime}` : ""}).`, `${today}T07:00:00+07:00`);
       }
     }
 
@@ -122,6 +129,9 @@ export function selectNotifications(db: DemoDb, actor: Actor, today: string): De
       add("pengingat", "meeting", m.id, days === 0 ? `Rapat hari ini: ${m.title}` : `Rapat besok: ${m.title}`, `${m.startsAt.slice(0, 10)} ${m.startsAt.slice(11, 16)}${m.location ? ` · ${m.location}` : ""}`, `${today}T07:00:00+07:00`);
     }
   }
+
+  // Insiden keamanan (simulasi): hanya Super Admin; status baca memakai mekanisme yang sama, terpisah dari status insiden.
+  list.push(...selectSecurityNotifications(db, actor));
 
   return list.sort((a, b) => b.at.localeCompare(a.at));
 }

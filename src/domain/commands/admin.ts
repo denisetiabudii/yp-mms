@@ -217,6 +217,30 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
 
   if (before === after) return ok(db, { userId });
 
+  // Riwayat penugasan (PRD 19: "simpan histori assignment"): penugasan yang dilepas diberi waktu berakhir, yang baru dicatat.
+  // Di demo ini simulasi; produksi membutuhkan riwayat yang tahan lama dan dapat dikueri (keputusan terbuka PD-2).
+  const history = (work.db.assignmentHistory ??= []);
+  const same = (a: { orgNodeId: string; positionId: string }, b: { orgNodeId: string; positionId: string }) => a.orgNodeId === b.orgNodeId && a.positionId === b.positionId;
+
+  if (!history.some((h) => h.userId === userId)) {
+    // Data awal sebelum ada riwayat: penugasan saat ini dicatat sebagai titik awal (waktu mulai = pembuatan profil).
+    for (const a of current) history.push({ id: nextId(work.db, "ahs"), userId, orgNodeId: a.orgNodeId, positionId: a.positionId, startedAt: target.createdAt, endedAt: null, changedBy: null });
+  }
+
+  for (const a of current) {
+    if (items.some((i) => same(i, a))) continue;
+
+    const open = history.find((h) => h.userId === userId && same(h, a) && h.endedAt === null);
+
+    if (open) open.endedAt = work.now;
+  }
+
+  for (const i of items) {
+    if (current.some((a) => same(a, i))) continue;
+
+    history.push({ id: nextId(work.db, "ahs"), userId, orgNodeId: i.orgNodeId, positionId: i.positionId, startedAt: work.now, endedAt: null, changedBy: actor.id });
+  }
+
   audit(work, actor, { action: "Ubah", objectType: "Pengguna", objectId: userId, objectLabel: target.fullName, summary: "Penugasan pengguna diubah.", changes: [{ field: "Penugasan", before, after }] });
 
   return ok(work.db, { userId });

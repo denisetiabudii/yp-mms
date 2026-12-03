@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { advanceMeeting, cancelMeeting, createMeeting, grantMeetingAccess, saveRoster, updateMeeting, type MeetingInput } from "@/domain/commands/meetings";
-import { reviewMinute, saveMinuteDraft, startMinuteAmendment, submitMinute } from "@/domain/commands/minutes";
+import { decisionsAwaitingFollowUp, reviewMinute, saveMinuteDraft, startMinuteAmendment, submitMinute } from "@/domain/commands/minutes";
 import { cancelAction, createAction, reassignAction, updateActionProgress, verifyAction } from "@/domain/commands/actions";
 import { canManageMeeting, canViewMeeting } from "@/domain/policy";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
@@ -350,20 +350,23 @@ describe("full lifecycle: meeting -> minutes -> decisions -> actions -> approval
     expect(submitted.data.version).toBe(1);
     expect(db.notifications.some((n) => n.kind === "notulen-review" && n.recipientId === "demo-pimpinan")).toBe(true);
 
-    // 5. Only the leader reviews, and approval is blocked while a decision lacks an action item (PRD 10).
+    // 5. Only the leader reviews. PRD 10 requires a decision that needs action to have an action item, but does NOT make
+    // that a condition for approval (PRD 7 puts approval before follow-up assignment): approval is flagged, never blocked.
     expect(reviewMinute(db, actorOf(db, "demo-manager"), meetingId, "approve", "").ok).toBe(false);
+    expect(decisionsAwaitingFollowUp(db, meetingId).map((d) => d.id)).toEqual(["d1"]);
 
-    const blocked = reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", "");
+    const dryRun = must(reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", ""));
 
-    expect(blocked.ok).toBe(false);
-    if (!blocked.ok) expect(blocked.error.code).toBe("missing_action");
+    expect(dryRun.data.awaitingFollowUp).toBe(1); // flagged in the result and the audit summary, not blocked
+    expect(dryRun.db.audit.at(-1)!.summary).toContain("belum memilikinya");
+    // (the dry-run result is discarded: the flow below continues from the unapproved state)
 
     // 6-7. The leader creates the follow-up from the decision, assigned to Staff, verified by the leader.
-    const actionInput = { title: "Perbaiki jadwal layanan", meetingId, decisionId: "d1", picId: "demo-staff", supporterIds: [], deadline: "2026-11-20", priority: "normal" as const, expectedResult: "Jadwal baru berlaku", verifierId: "demo-pimpinan" };
+    const actionInput = { title: "Perbaiki jadwal layanan", meetingId, decisionId: "d1", picId: "demo-staff", supporterIds: [], deadline: "2026-11-20", deadlineTime: "17:00", priority: "normal" as const, expectedResult: "Jadwal baru berlaku", verifierId: "demo-pimpinan" };
 
     expect(createAction(db, actorOf(db, "demo-staff"), actionInput).ok).toBe(false); // PIC cannot create
     expect(createAction(db, actorOf(db, "demo-pimpinan"), { ...actionInput, verifierId: "demo-staff" }).ok).toBe(false); // verifier = PIC
-    expect(createAction(db, actorOf(db, "demo-pimpinan"), { ...actionInput, deadline: "2026-11-01" }).ok).toBe(false); // before simulated today
+    expect(createAction(db, actorOf(db, "demo-pimpinan"), { ...actionInput, deadline: "2026-11-01" }).ok).toBe(false); // before simulated now
 
     const action = must(createAction(db, actorOf(db, "demo-pimpinan"), actionInput));
 
@@ -381,7 +384,7 @@ describe("full lifecycle: meeting -> minutes -> decisions -> actions -> approval
     expect(verifyAction(db, actorOf(db, "demo-pimpinan"), actionId, "rework", "").ok).toBe(false); // comment required
 
     db = must(verifyAction(db, actorOf(db, "demo-pimpinan"), actionId, "ok", "Sesuai")).db;
-    expect(db.actions.find((a) => a.id === actionId)).toMatchObject({ status: "selesai", progress: 100, completedAt: "2026-11-10" });
+    expect(db.actions.find((a) => a.id === actionId)).toMatchObject({ status: "selesai", progress: 100, completedAt: expect.stringMatching(/^2026-11-10T[0-9]{2}:[0-9]{2}/) });
     expect(db.notifications.some((n) => n.kind === "tugas-selesai" && n.recipientId === "demo-staff")).toBe(true);
 
     // 7. The leader approves; the approved minute is read-only until an amendment (with reason).

@@ -1,0 +1,222 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { PGlite } from "@electric-sql/pglite";
+import { describe, expect, it } from "vitest";
+
+import { assemble, listMigrations, loadModules, migrate, planMigrations, syncPreamble, syncVerifyAll } from "../../scripts/db/lib.mjs";
+
+/**
+ * Function-based database packages (supabase/modules/<module>): canonical migrations, per-module verify.sql, global verify-all.
+ * All of this runs on in-memory PostgreSQL (PGlite) - NOT on Supabase.
+ */
+const ROOT = process.cwd();
+const MODULES = join(ROOT, "supabase", "modules");
+
+type Row = { module: string; kind: string; name: string; status: string; detail: string };
+
+const executorOf = (db: PGlite) => ({
+  exec: async (sql: string) => void (await db.exec(sql)),
+  query: async (sql: string) => (await db.query(sql)).rows as { version: string; checksum: string }[],
+});
+
+async function freshDb() {
+  const db = new PGlite();
+  const result = await migrate(executorOf(db), { platformShim: true });
+
+  return { db, result };
+}
+
+/** Runs a SQL file and returns the rows of the LAST result set that carries (module, status). */
+async function runVerify(db: PGlite, file: string, field = "status") {
+  const results = await db.exec(readFileSync(file, "utf8"));
+  const withStatus = results.filter((r) => (r.fields ?? []).some((f: { name: string }) => f.name === field));
+
+  return (withStatus.at(-1)?.rows ?? []) as Record<string, unknown>[];
+}
+
+const status = (rows: Row[]) => (rows.some((r) => r.status === "FAIL") ? "FAIL" : rows.every((r) => r.status === "NOT VERIFIED") ? "NOT VERIFIED" : rows.some((r) => r.status === "NOT VERIFIED") ? "PARTIAL" : "PASS");
+
+describe("canonical migration sources and assembly", () => {
+  it("the flat supabase/migrations directory is an exact, deterministic copy of the module sources (no divergent copies)", () => {
+    expect(assemble({ check: true })).toEqual([]);
+    expect(syncPreamble({ check: true })).toEqual([]);
+    expect(syncVerifyAll({ check: true })).toEqual([]);
+  });
+
+  it("every migration belongs to exactly one function and the global order is strictly increasing", () => {
+    const all = listMigrations();
+
+    expect(all.map((m: { version: string }) => m.version)).toEqual([...all.map((m: { version: string }) => m.version)].sort());
+    expect(new Set(all.map((m: { version: string }) => m.version)).size).toBe(all.length);
+    expect(all).toHaveLength(15);
+
+    const byModule: Record<string, string[]> = {};
+
+    for (const m of all) (byModule[m.module] ??= []).push(m.name);
+    expect(byModule).toEqual({
+      "01-auth-session": ["auth_profiles", "login_attempts", "account_security"],
+      "02-organization": ["org_structure"],
+      "03-user-management": ["user_admin_functions"],
+      "04-audit-security": ["audit_password_delete", "audit_org_export"],
+      "05-meetings": ["meeting_core_schema", "meeting_mutations", "meeting_directory", "meeting_access_audit_neutral_label", "meeting_edit_roster", "meeting_conflict_code", "meeting_lifecycle", "meeting_notetaker"],
+    });
+  });
+
+  it("every module has the full package: manual.sql, migrations/, verify.sql, README.md", () => {
+    for (const m of loadModules() as { id: string }[]) {
+      for (const f of ["manual.sql", "verify.sql", "README.md"]) expect(() => readFileSync(join(MODULES, m.id, f), "utf8"), `${m.id}/${f}`).not.toThrow();
+    }
+  });
+
+  it("module dependencies are acyclic and a module only depends on modules ordered before it", () => {
+    const order = (loadModules() as { id: string; dependsOn: string[] }[]).map((m) => m.id);
+
+    for (const m of loadModules() as { id: string; dependsOn: string[] }[]) for (const d of m.dependsOn) expect(order.indexOf(d), `${m.id} -> ${d}`).toBeLessThan(order.indexOf(m.id));
+  });
+});
+
+describe("migration runner: planning and safety", () => {
+  const all = listMigrations() as { version: string; checksum: string; file: string }[];
+
+  it("plans everything on an empty database, nothing when everything is applied", () => {
+    expect(planMigrations([]).pending).toHaveLength(15);
+    expect(planMigrations(all.map((m) => ({ version: m.version, checksum: m.checksum }))).pending).toHaveLength(0);
+  });
+
+  it("refuses a changed applied migration, an unknown applied version, and an out-of-order pending migration", () => {
+    expect(planMigrations([{ version: all[0].version, checksum: "deadbeef" }]).problems.join()).toMatch(/isi berubah/);
+    expect(planMigrations([{ version: "20990101000000", checksum: "" }]).problems.join()).toMatch(/tidak ada di repositori/);
+    expect(planMigrations([{ version: all[5].version, checksum: all[5].checksum }]).problems.join()).toMatch(/lebih lama/);
+  });
+});
+
+describe("fresh PostgreSQL installation from the repository", () => {
+  it("applies the platform contract and all 15 migrations with one runner and nothing else", async () => {
+    const { db, result } = await freshDb();
+
+    expect(result.applied).toHaveLength(15);
+    expect(result.baselined).toEqual([]);
+    expect(result.pending).toEqual([]);
+
+    const tracked = (await db.query("select version from yp_meta.migrations order by version")).rows as { version: string }[];
+
+    expect(tracked).toHaveLength(15);
+
+    // idempotent: a second run applies nothing
+    const again = await migrate(executorOf(db));
+
+    expect(again.applied).toEqual([]);
+    expect(again.pending).toEqual([]);
+    await db.close();
+  }, 120_000);
+
+  it("each function's verify.sql runs independently: implemented modules have no FAIL; unimplemented modules are NOT VERIFIED", async () => {
+    const { db } = await freshDb();
+    const expected: Record<string, string> = {
+      "00-platform": "PASS",
+      "01-auth-session": "PASS",
+      "02-organization": "PASS",
+      "03-user-management": "PASS",
+      "04-audit-security": "PARTIAL",
+      "05-meetings": "PASS",
+      "06-minutes-approval": "NOT VERIFIED",
+      "07-decisions-actions": "NOT VERIFIED",
+      "08-notifications": "NOT VERIFIED",
+      "09-archive-retention": "NOT VERIFIED",
+      "10-reporting-dashboards": "NOT VERIFIED",
+    };
+
+    for (const m of loadModules() as { id: string }[]) {
+      const rows = (await runVerify(db, join(MODULES, m.id, "verify.sql"))) as Row[];
+
+      expect(rows.filter((r) => r.status === "FAIL").map((r) => `${m.id}: ${r.name} -> ${r.detail}`), m.id).toEqual([]);
+      expect(status(rows), m.id).toBe(expected[m.id]);
+      if (expected[m.id] === "PASS") {
+        expect(rows.some((r) => r.kind === "structure"), `${m.id} structural`).toBe(true);
+      }
+      if (["01-auth-session", "02-organization", "03-user-management", "04-audit-security", "05-meetings"].includes(m.id)) expect(rows.filter((r) => r.kind === "behavior" && r.status === "PASS").length, `${m.id} behavioral`).toBeGreaterThanOrEqual(8);
+    }
+
+    await db.close();
+  }, 240_000);
+
+  it("the global entry point verify-all.sql coordinates every module in dependency order and reports PASS/FAIL/PARTIAL/NOT VERIFIED", async () => {
+    const { db } = await freshDb();
+    const summary = (await runVerify(db, join(MODULES, "verify-all.sql"), "module_status")) as unknown as { module: string; fail: string; module_status: string; structural_checks: string; behavioral_checks: string }[];
+
+    expect(summary.map((s) => s.module)).toEqual((loadModules() as { id: string }[]).map((m) => m.id));
+    expect(summary.filter((s) => s.module_status === "FAIL")).toEqual([]);
+    expect(Object.fromEntries(summary.map((s) => [s.module, s.module_status]))).toMatchObject({ "00-platform": "PASS", "01-auth-session": "PASS", "05-meetings": "PASS", "04-audit-security": "PARTIAL", "08-notifications": "NOT VERIFIED" });
+    expect(Number(summary.find((s) => s.module === "05-meetings")!.behavioral_checks)).toBeGreaterThanOrEqual(25);
+
+    // verification leaves no residue
+    const residue = (await db.query("select (select count(*) from auth.users) u, (select count(*) from public.meetings) m")).rows[0] as { u: string; m: string };
+
+    expect(Number(residue.u)).toBe(0);
+    expect(Number(residue.m)).toBe(0);
+    await db.close();
+  }, 240_000);
+
+  it("verification detects a broken rule (negative control): a client-writable audit table makes the audit module FAIL", async () => {
+    const { db } = await freshDb();
+
+    await db.exec("grant insert on public.audit_logs to authenticated");
+
+    const rows = (await runVerify(db, join(MODULES, "04-audit-security", "verify.sql"))) as Row[];
+
+    expect(rows.some((r) => r.status === "FAIL")).toBe(true);
+    await db.close();
+  }, 120_000);
+});
+
+describe("controlled upgrade of an existing database", () => {
+  it("baselines the already-applied migrations (1-7) without executing them, applies 8-15, keeps all data, and leaves old objects byte-identical", async () => {
+    const db = new PGlite();
+
+    await db.exec(readFileSync(join(MODULES, "00-platform", "shim.sql"), "utf8"));
+
+    // The "existing" database: migrations 1-7 applied by hand (untracked), with data created by real use.
+    const all = listMigrations() as { version: string; sql: string; file: string }[];
+
+    for (const m of all.filter((x) => x.version <= "20261115000000")) await db.exec(m.sql);
+
+    const admin = "00000000-0000-4000-8000-0000000000a1";
+
+    await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${admin}', 'admin@contoh.test', '{"full_name":"Admin Nyata"}')`);
+    await db.exec(`update public.profiles set role = 'super_admin', employee_no = '99999999' where id = '${admin}'`);
+    await db.exec("update public.org_nodes set name = 'LAZ Yuk Peduli (diubah)' where code = 'LAZ'");
+    await db.exec("select public.write_audit('Uji', 'Uji', 'Data Lama', 'Baris audit sebelum upgrade')");
+
+    const fingerprint = async () =>
+      (
+        await db.query(`
+          select
+            (select md5(string_agg(p.proname || pg_get_functiondef(p.oid), '|' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'meeting%' and p.proname not in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids','meetings_guard','meetings_bump_version','meetings_moderator_guard','assignable_people','visible_people','person_position_label')) funcs,
+            (select md5(string_agg(tablename || policyname || cmd || coalesce(qual, '') || coalesce(with_check, ''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'public' and tablename in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs')) policies,
+            (select md5(string_agg(table_name || column_name || data_type || is_nullable, '|' order by table_name, ordinal_position)) from information_schema.columns where table_schema = 'public' and table_name in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs')) columns,
+            (select md5(string_agg(c.relname || c.relrowsecurity::text, '|' order by c.relname)) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs') and c.relkind = 'r') rls,
+            (select md5(string_agg(id::text || full_name || role::text || coalesce(employee_no, ''), '|' order by id)) from public.profiles) profiles,
+            (select md5(string_agg(id::text || name || coalesce(code, '') || is_active::text, '|' order by id)) from public.org_nodes) org,
+            (select md5(string_agg(id::text || summary, '|' order by id)) from public.audit_logs) audit
+        `)
+      ).rows[0];
+
+    const before = await fingerprint();
+    const result = await migrate(executorOf(db), { baselineThrough: "20261115000000" });
+
+    expect(result.baselined).toHaveLength(7);
+    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql"]);
+    expect(result.pending).toEqual([]);
+    expect(await fingerprint()).toEqual(before); // old functions, policies, columns, RLS flags, data: untouched
+
+    // new capability present, behaviour verified, old data intact (the name edit made by "real use" survives)
+    const rows = (await runVerify(db, join(MODULES, "verify-all.sql"), "module_status")) as unknown as { module: string; module_status: string }[];
+
+    expect(rows.filter((r) => r.module_status === "FAIL")).toEqual([]);
+    expect(rows.find((r) => r.module === "05-meetings")!.module_status).toBe("PASS");
+    expect(((await db.query("select name from public.org_nodes where code = 'LAZ'")).rows[0] as { name: string }).name).toBe("LAZ Yuk Peduli (diubah)");
+    expect(((await db.query("select count(*)::int n from public.audit_logs where summary = 'Baris audit sebelum upgrade'")).rows[0] as { n: number }).n).toBe(1);
+    await db.close();
+  }, 240_000);
+});

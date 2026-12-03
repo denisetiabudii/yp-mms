@@ -23,9 +23,11 @@ export type NotificationKind =
   | "deadline"
   | "terlambat"
   | "verifikasi"
-  | "tugas-selesai";
+  | "tugas-selesai"
+  /** Insiden keamanan simulasi (hanya Super Admin pada Mode Demo). */
+  | "keamanan";
 
-export type NotificationCategory = "Rapat" | "Notulen" | "Tugas";
+export type NotificationCategory = "Rapat" | "Notulen" | "Tugas" | "Keamanan";
 
 export const KIND_CATEGORY: Record<NotificationKind, NotificationCategory> = {
   undangan: "Rapat",
@@ -39,6 +41,7 @@ export const KIND_CATEGORY: Record<NotificationKind, NotificationCategory> = {
   terlambat: "Tugas",
   verifikasi: "Tugas",
   "tugas-selesai": "Tugas",
+  keamanan: "Keamanan",
 };
 
 export type Notification = {

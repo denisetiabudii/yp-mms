@@ -1,0 +1,1475 @@
+# YP-MMS: Handoff Claude Code CLI ke Claude Code Chat
+
+**Terakhir diperbarui:** 2026-12-02 17:20 WIB oleh Claude Code CLI.
+**Cara pakai:** Chat membaca berkas ini (lihat `docs/CLAUDE_CHAT_HANDOFF.md`). Ini adalah saluran serah-terima, bukan sinkronisasi langsung.
+Status: **SELESAI** (ada bukti), **GAGAL**, **BELUM DIVERIFIKASI**, **MENUNGGU PERSETUJUAN**. Tidak ada kata sandi, token, atau kunci di sini.
+Peringatan: Lampiran A (handoff lama) memuat ref proyek Supabase (pengenal, bukan rahasia). Tinjau sebelum berkas ini di-commit ke repositori publik.
+
+---
+
+## 1. Ringkasan keadaan saat ini (ditimpa setiap tugas)
+
+| Bidang | Status | Bukti / catatan |
+|---|---|---|
+| Migrasi 8, 9, 10 di Supabase pratinjau | **SELESAI** (2026-12-02) | diterapkan dan diverifikasi pada sesi sebelumnya (lihat riwayat); tidak diubah oleh tugas ini |
+| **Temuan keamanan** (`meeting_access_audit()` menulis judul rapat Rahasia ke audit log) | **TERBUKA di DB nyata** | fungsi hidup masih versi migrasi 8; perbaikan belum diterapkan |
+| Migrasi 11 (`20261119000000_meeting_access_audit_neutral_label.sql`), lokal | **SELESAI secara lokal, siap ditinjau** | dirakit ke `supabase/migrations/` (byte-identik), `db:check` bersih |
+| Migrasi 11 pada DB nyata | **MENUNGGU PERSETUJUAN** | tidak dijalankan; perilaku "sesudah" di DB nyata **BELUM DIVERIFIKASI** |
+| Tes regresi + verify.sql migrasi 11 | **SELESAI**: 14/14 tes baru lulus; verify.sql 47 pemeriksaan | verify.sql GAGAL 5 pada keadaan DB nyata saat ini (migrasi 1-10), LULUS 47/47 dengan migrasi 11 |
+| Suite tes penuh (PGlite dalam memori, bukan Supabase) | **SELESAI**: 38 berkas, 531 tes lulus, 0 gagal | `npx vitest run` |
+| `tsc`, ESLint, build demo aktif, build demo nonaktif | **SELESAI**: semuanya bersih/berhasil | lihat 2.1 |
+| Riwayat migrasi Supabase | Sengaja tidak disentuh | tidak ada operasi basis data pada tugas ini |
+| UI produksi terhubung ke DB rapat | **BELUM DIVERIFIKASI** | tidak diuji dengan JWT pengguna nyata; tidak dibahas oleh tugas ini |
+| Kesiapan produksi | **Tidak diklaim** | tes lulus bukan bukti kesiapan produksi |
+| Pipeline review independen otomatis | **Fase 0 + 0b (probe) SELESAI**: hook/peluncuran terlepas terbukti pada `-p`, TUI interaktif, dan mesin stream-json ekstensi; UI Chat nyata **BELUM DIVERIFIKASI**; implementasi **MENUNGGU PERSETUJUAN** | entri riwayat 2026-12-02 17:20; belum ada berkas pipeline di proyek |
+
+**Langkah berikutnya yang disarankan (tepat):** Chat memverifikasi 2.1 secara independen (perintah di 2.3), lalu pengguna memutuskan:
+(a) menyetujui penerapan migrasi 11 ke Supabase pratinjau (satu `execute_sql` berisi isi berkas, lalu `05-meetings/verify.sql` penuh dan perbandingan sidik jari baseline), atau
+(b) meminta dry-run yang dibatalkan (rollback) pada DB nyata lebih dulu, atau
+(c) menunda. Strategi commit untuk pohon kerja yang besar adalah keputusan terpisah.
+
+**Terpisah:** tinjau hasil Fase 0 dan 0b pipeline review otomatis (dua entri riwayat terbaru; koreksi desain F1-F7 dan batas pengujian Chat) dan putuskan Fase 1; keputusan migrasi 11 di atas tetap menunggu.
+
+### Status Git (snapshot saat berkas ini ditulis)
+- Cabang: `main`; HEAD: `51835f1 2026-11-30 16:19 feat: add isolated demo mode for business flow preview`; terhadap `origin/main`: 0 commit di depan, 0 di belakang.
+- Pohon kerja: M=58 diubah, D=11 dihapus, R=1 dipindah, ?=60 belum dilacak (jumlah entri `git status --short`; satu entri dapat berupa direktori).
+- Ringkasan per lokasi:
+  - `.mcp.json`: 1
+  - `AGENTS.md`: 1
+  - `docs/CLAUDE_CHAT_HANDOFF.md`: 1
+  - `docs/SESSION_HANDOFF.md`: 1
+  - `docs/audit`: 2
+  - `docs/demo-mode`: 6
+  - `docs/production`: 1
+  - `docs/testing`: 3
+  - `package.json`: 1
+  - `scripts`: 1
+  - `src/app`: 21
+  - `src/components`: 6
+  - `src/domain`: 12
+  - `src/lib`: 14
+  - `supabase/manual`: 2
+  - `supabase/migrations`: 17
+  - `supabase/modules`: 18
+  - `supabase/verify`: 3
+  - `tests/db`: 7
+  - `tests/unit`: 12
+- Tidak ada commit, push, atau deploy sejak commit di atas (bukti: HEAD = origin/main pada pemeriksaan ini). Semua pekerjaan lokal BELUM di-commit.
+
+---
+
+## 2. Laporan tugas terbaru
+
+### 2.1 Menyelesaikan implementasi lokal migrasi 11 (2026-12-02 16:01 WIB)
+**Lingkup (permintaan pengguna):** rakit migrasi rata; tes regresi untuk `meeting_access_audit()`; perbarui `verify.sql`; perbaiki kegagalan `tests/db/modules.test.ts` tanpa melemahkan; validasi penuh; hanya perubahan lokal; berhenti sebelum operasi basis data nyata.
+
+**Implementasi**
+- Migrasi 11 dipertahankan apa adanya (dibuat pada langkah sebelumnya): hanya `CREATE OR REPLACE FUNCTION public.meeting_access_audit()` + `REVOKE`. Label audit = `meeting_label(klasifikasi, judul)` ("Rapat Rahasia" untuk Rahasia; judul untuk Umum/Internal); label "Rapat" bila rapat tidak ada; metadata `klasifikasi` ditambahkan pada `changes`. Migrasi 8, 9, 10 tidak diubah (checksum `e51b3125…`, `6ce756d8…`, `dc18dd7c…` sama dengan yang dicatat saat diterapkan; dijaga oleh tes).
+- `npm run db:assemble` lalu `npm run db:check`: bersih; 11 berkas kanonik dan salinan rata **byte-identik** (diperiksa dengan `cmp` satu per satu).
+- `supabase/modules/05-meetings/verify.sql`: +1 pemeriksaan struktur, +5 pemeriksaan perilaku (Rahasia: pemberian dan pencabutan memakai label netral; tanpa judul pada label/ringkasan/perubahan; klasifikasi sebagai metadata dan penerima tetap tercatat; Internal tetap memakai judul). Total modul 05: 15 struktur + 32 perilaku = 47. `npm run db:sync` menghasilkan ulang `verify-all.sql`.
+- `tests/db/meeting-access-audit.test.ts` (baru, 14 tes, PGlite): Rahasia (beri, cabut, metadata, sapuan seluruh audit yang dibaca Super Admin lewat RLS tanpa judul/topik agenda rahasia, reklasifikasi dengan riwayat tidak ditulis ulang, rapat terhapus = label netral); Umum dan Internal tetap judul; hak eksekusi/`SECURITY DEFINER`/`search_path` kosong/RLS `meeting_access`/Super Admin tetap tanpa akses rapat; **bukti bahwa migrasi 11 hanya mengubah isi fungsi** (sidik jari fungsi lain, semua ACL, kebijakan, RLS, trigger, kolom sebelum = sesudah; idempoten); forward-only (tanpa DROP/TRUNCATE/ALTER TABLE/DELETE/UPDATE/INSERT di luar komentar); checksum migrasi 8-10.
+- `tests/db/modules.test.ts`: ekspektasi disesuaikan dengan arsitektur nyata (10 menjadi 11 migrasi di 4 tempat; modul 05 kini 4 migrasi dengan nama `meeting_access_audit_neutral_label`; jalur upgrade 8-11). **Tidak ada pernyataan dihapus atau dilonggarkan**; semua pemeriksaan lain tetap.
+- Dokumentasi: `supabase/modules/README.md` (baris modul 05), `supabase/modules/05-meetings/README.md` (status, objek, urutan, jumlah pemeriksaan), `docs/production/SUPABASE_PREVIEW_MIGRATION_PLAN.md` (bagian 12).
+
+**Lima kegagalan yang dilaporkan dan penyelesaiannya**
+1. Salinan rata `supabase/migrations/` tertinggal (`db:check`: "hilang: 20261119000000_…"). **Diselesaikan dengan `npm run db:assemble`.** (Saya menjalankan tes modul setelah merakit, sehingga kegagalan ini tidak saya lihat lagi; asal-usulnya disimpulkan dari `db:check` sebelum merakit.)
+2-5. Empat kegagalan `modules.test.ts` yang tersisa setelah merakit semuanya ekspektasi keras "10 migrasi" yang benar-benar kedaluwarsa (daftar migrasi 10 menjadi 11; pending pada DB kosong; instalasi segar menerapkan 11 dan mencatat 11; jalur upgrade 8-10 menjadi 8-11). Diperbaiki dengan memperbarui angka/daftar, bukan dengan menghapus tes.
+Satu kegagalan tes sementara pada tes baru saya (`expected 1 to be '1'`) adalah kesalahan tipe pada tes itu sendiri (PGlite mengembalikan angka); diperbaiki dengan `Number(...)`.
+
+**Hasil tes dan pemeriksaan (angka sebenarnya)**
+- PASS `npx vitest run`: **38 berkas, 531 tes lulus, 0 gagal** (termasuk `tests/db/modules.test.ts` 11/11 dan `tests/db/meeting-access-audit.test.ts` 14/14). Ini semua pada PostgreSQL dalam memori (PGlite) dan unit; **bukan** hasil Supabase nyata.
+- PASS `npx tsc --noEmit`: keluar 0, tanpa galat.
+- PASS `npx eslint .`: keluar 0, tanpa temuan.
+- PASS `npm run db:assemble`, `npm run db:check` (rata sinkron; verify.sql dan verify-all.sql sinkron).
+- PASS `next build` dengan `NEXT_PUBLIC_DEMO_MODE_ENABLED=true`; PASS dengan `=false` (keduanya "Compiled successfully").
+- PASS bukti deteksi (kontrol negatif): `05-meetings/verify.sql` pada PGlite dengan migrasi 1-10 saja (keadaan DB nyata saat ini): 47 pemeriksaan, 42 lulus, **5 GAGAL**, contoh label bocor yang ditulis ke audit = "Rapat Uji Perilaku"; dengan migrasi 1-11: **47/47 lulus**, label = "Rapat Rahasia".
+- NOT VERIFIED: perilaku migrasi 11 pada Supabase nyata (belum diterapkan); konkurensi pada DB nyata; PostgREST dengan JWT pengguna nyata; kegagalan penulisan audit yang dipaksa.
+
+**Contoh sebelum/sesudah (rapat Rahasia berjudul "Akuisisi Rahasia Direksi…")**
+- Sebelum (migrasi 8-10): `audit_logs.object_label = "Akuisisi Rahasia Direksi…"`, terbaca Super Admin.
+- Sesudah (migrasi 11): `object_label = "Rapat Rahasia"`; ringkasan "Akses ke rapat diberikan kepada <nama>."; `changes = [pengguna, klasifikasi=rahasia]`; judul dan topik agenda tidak muncul di baris audit mana pun.
+
+**Berkas (yang saya ubah pada tugas ini)**
+- Dibuat: `tests/db/meeting-access-audit.test.ts`; salinan rata `supabase/migrations/20261119000000_meeting_access_audit_neutral_label.sql` (dihasilkan); berkas kanonik migrasi 11 dibuat pada langkah sebelumnya di tugas yang sama.
+- Diubah: `supabase/modules/05-meetings/verify.sql`; `supabase/modules/verify-all.sql` (dihasilkan); `tests/db/modules.test.ts`; `supabase/modules/README.md`; `supabase/modules/05-meetings/README.md`; `docs/production/SUPABASE_PREVIEW_MIGRATION_PLAN.md`; `docs/SESSION_HANDOFF.md`. `npm run db:sync` juga menulis ulang bagian preamble di setiap `verify.sql` (isi tidak saya bandingkan; `sync --check` bersih).
+- Dihapus: tidak ada.
+- Perlu diketahui: berkas berikut juga berubah pada jendela waktu yang sama tetapi **bukan dari tugas ini** (sesi/pekerjaan lain): `docs/production/STATUS_REPORT_2026-12-02.md`, `tests/db/harness.ts`, `tests/unit/meeting-write.test.ts`. Tidak saya sentuh dan tidak saya periksa isinya.
+
+**Temuan keamanan dan risiko sisa**
+- Temuan asli masih ada di DB nyata sampai migrasi 11 diterapkan. Saat ini tidak terpicu (0 rapat, 0 baris akses, tidak ada jalur tulis klien ke `meeting_access`).
+- Teks bebas alasan ubah/batal rapat (migrasi 9) masuk ke ringkasan audit dan belum disaring (keputusan terpisah).
+- Baris audit yang dibuat saat sebuah rapat masih Internal tetap memuat judulnya jika rapat kemudian dijadikan Rahasia (riwayat sengaja tidak ditulis ulang; `audit_logs` immutable).
+- Nama penerima izin tetap tercatat di audit untuk rapat Rahasia (disengaja, agar dapat ditelusuri).
+- Penjelasan peran ganda: kepala divisi nyata di proyek pratinjau secara teknis dapat memanggil fungsi rapat dengan token sendiri (kebijakan interim yang belum diputuskan); tidak berubah oleh tugas ini.
+
+**Tidak dilakukan:** menjalankan migrasi 11 atau SQL apa pun ke Supabase (tidak ada panggilan `execute_sql` pada tahap ini); rollback; `apply_migration`; `db push`; reset; rekonsiliasi riwayat migrasi; commit; push; deploy; perubahan `.mcp.json`, berkas lingkungan, atau kredensial (`.mcp.json` dan `.env.local` mtime lebih lama daripada tugas ini).
+
+**Perlu persetujuan pengguna:** (1) menerapkan migrasi 11 ke Supabase pratinjau; (2) opsional dry-run yang dibatalkan pada DB nyata sebelum itu; (3) strategi commit pohon kerja.
+
+**Kesiapan:** migrasi 11 **siap untuk ditinjau dan dimintakan persetujuan eksplisit**. Ini bukan klaim kesiapan produksi.
+
+### 2.2 Verifikasi independen yang disarankan untuk Claude Code Chat (jalankan dari `C:\PROJECT\PAK NURWAN\YP-MMS-CLAUDE`)
+Gunakan hanya perintah baca-saja/tes lokal; jangan menerapkan apa pun ke Supabase.
+1. `git status --short -- supabase tests docs` dan `git log -1`: pastikan HEAD masih `51835f1` (tidak ada commit baru) dan berkas di 2.1 ada.
+2. `npm run db:check`: harapan "migrasi rata sinkron" dan "verify.sql dan verify-all.sql sinkron".
+3. `cmp supabase/modules/05-meetings/migrations/20261119000000_meeting_access_audit_neutral_label.sql supabase/migrations/20261119000000_meeting_access_audit_neutral_label.sql`: tanpa keluaran (identik).
+4. `md5sum supabase/modules/05-meetings/migrations/2026111[678]*.sql`: harapan `e51b3125b3f159e5e68086947b4eeca3`, `6ce756d823ba8b6fdf2f78f35c40275c`, `dc18dd7c4ad14bf8c8f455f1cdca02a6`.
+5. Baca migrasi 11: harus hanya berisi `begin; create or replace function public.meeting_access_audit() ... revoke ... commit;` plus komentar; tidak ada DROP/ALTER TABLE/INSERT/UPDATE/DELETE di luar komentar.
+6. `npx vitest run tests/db/meeting-access-audit.test.ts tests/db/modules.test.ts`: harapan 25 tes lulus (14 + 11). Penuh: `npx vitest run`: harapan 38 berkas, 531 tes (jumlah dapat berubah bila berkas tes berubah).
+7. `npx tsc --noEmit` dan `npx eslint .`: harapan keluar 0.
+8. (Opsional, baca-saja pada Supabase bila tersedia) `select md5(prosrc) from pg_proc where proname = 'meeting_access_audit'` pada DB nyata: harapan masih hash versi migrasi 8 (`03cc3c2491fa34f77b6794096cc6d222`), membuktikan migrasi 11 BELUM diterapkan.
+9. Laporkan ke pengguna dalam Bahasa Indonesia: apa yang terbukti, apa yang gagal/tidak cocok, dan keputusan yang menunggu.
+
+### 2.3 (sebelumnya) Penyiapan mekanisme serah-terima CLI dan Chat (2026-12-02 15:44 WIB)
+- **Tujuan:** Chat dapat membaca hasil kerja CLI tanpa menyalin percakapan.
+- **Selesai:** `docs/CLAUDE_CHAT_HANDOFF.md` dibuat; `docs/SESSION_HANDOFF.md` disusun ulang (ringkasan di atas, riwayat di bawah, handoff lama dipertahankan di Lampiran A); bagian pendek ditambahkan ke `AGENTS.md` di luar blok terkelola Next.js (pembangkit Next.js hanya menimpa teks di antara penanda `nextjs-agent-rules`, sehingga bagian ini tidak ikut terhapus). Tidak ada `CLAUDE.md` di proyek ini, jadi tidak ada berkas lain yang diubah.
+- **Berkas:** dibuat `docs/CLAUDE_CHAT_HANDOFF.md`; diubah `docs/SESSION_HANDOFF.md`, `AGENTS.md`. Tidak ada yang dihapus.
+- **Basis data / migrasi / tes / build:** tidak ada operasi pada tugas ini.
+- **Tidak dilakukan:** commit, push, deploy, perubahan `.mcp.json`/berkas lingkungan/kredensial, layanan eksternal.
+- **Keterbatasan:** tidak ada sinkronisasi langsung. Chat hanya mengetahui apa yang tertulis di sini pada saat ia membacanya.
+
+### 2.4 (sebelumnya) Perbaikan kebocoran judul rapat Rahasia: analisis dan berkas migrasi, yang terpotong
+Digantikan oleh 2.1. Analisis akar masalah dan desain di entri riwayat 2026-12-02 tetap berlaku.
+
+---
+
+## 3. Riwayat kronologis (hanya ditambah di akhir; urut dari lama ke baru; zona waktu Asia/Jakarta)
+
+### 2026-11-29: Handoff awal ditulis
+Lihat Lampiran A.
+
+### 2026-11-30: Audit kompatibilitas PRD dan kesiapan deploy
+`docs/audit/PRD_DEMO_COMPATIBILITY_AUDIT.md`, `PRE_DEPLOYMENT_READINESS_AUDIT.md`, `BUSINESS_DECISIONS_FOR_MR_NURWAN.md`. Dokumen PRD asli tidak ada di repositori; rujukan PRD bersumber dari catatan proyek.
+
+### 2026-11-30: Super Admin hanya melihat administrasi
+`hasWorkflowAccess` (`src/domain/capabilities.ts`), sidebar/header/layout demo; 343/343 tes saat itu. Cabang `backup/pre-business-flow-preview` dibuat lokal di `b45a09b`.
+
+### 2026-11-30: Commit dan push `51835f1` ke `main`
+`feat: add isolated demo mode for business flow preview`, 204 berkas, dipush ke `origin/main` (aturan "harus lewat pull request" dilewati oleh akun pengguna). Dikecualikan dengan sengaja: `.mcp.json`, migrasi Meeting Core dan migrasi audit-ekspor 20261115, dua tes DB yang bergantung padanya, `docs/SESSION_HANDOFF.md`. Validasi pada isi staged: tsc bersih, ESLint bersih, 298/298 tes, build demo aktif dan nonaktif berhasil.
+
+### 2026-12-02 (sebelum 14:11 WIB): Pra-persiapan migrasi (dilakukan di sesi lain; bukti berkas)
+Cadangan dibuat 14:10 WIB (`exported_at` 07:10 UTC); struktur `supabase/modules/` (modul 00-10, `verify.sql`, `verify-all.sql`, `modules.json`) dan `docs/production/*` ada di pohon kerja. Berkas migrasi 1-10 identik dengan checksum yang dicatat.
+
+### 2026-12-02: Uji tulis `execute_sql` yang dibatalkan
+Satu pernyataan (tabel sementara + insert dalam transaksi yang di-rollback) berhasil dan mengembalikan 1 baris; tidak ada objek persisten. Catatan: tidak dapat dipastikan dari sesi apakah dialog persetujuan interaktif muncul di terminal pengguna.
+
+### 2026-12-02 (jam tidak dicatat per langkah; snapshot advisors 15:35 WIB): Migrasi 8, 9, 10 diterapkan dan diverifikasi di Supabase pratinjau
+- Pra-pemeriksaan: proyek terkonfirmasi lewat `get_project_url`; cadangan `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\` (data JSON + sidik jari + salinan migrasi); ID semua tabel lama cocok dengan cadangan; 6 sidik jari skema (30 fungsi, 18 kebijakan, 12 trigger, 17 indeks, 44 kolom, 7 bendera RLS) cocok dengan baseline; 0 tabrakan nama.
+- Migrasi 8 (`20261116000000_meeting_core_schema.sql`): 3 enum, 5 tabel (+5 baris seed `meeting_types`), 7 fungsi, 4 trigger, 7 kebijakan SELECT; hak sesuai desain; 7 hash isi fungsi sama dengan referensi lokal. **SELESAI.**
+- Migrasi 9 (`20261117000000_meeting_mutations.sql`): 3 kolom pada `meetings`, 2 indeks, 2 trigger, 12 fungsi; 12 hash cocok. **SELESAI.**
+- Migrasi 10 (`20261118000000_meeting_directory.sql`): `person_position_label`, `assignable_people`, `visible_people`; 3 hash cocok; total 52 fungsi. **SELESAI.**
+- Verifikasi: `verify.sql` penuh 41 PASS / 0 FAIL; uji peran tambahan 50 PASS / 1 FAIL (temuan); uji PostgREST sebagai `anon` (kunci publik): semua tabel/fungsi meeting ditolak 401/42501, skema API mengenal tabel dan relasi baru; advisors keamanan: tidak ada temuan `anon`; fungsi baru muncul pada peringatan "SECURITY DEFINER dapat dijalankan pengguna masuk" (sesuai desain, otorisasi di dalam fungsi).
+- Efek samping: `audit_logs_id_seq` naik dari 38 ke 63 (uji yang dibatalkan memakai nomor urut; tidak ada baris audit tersisa; hanya celah nomor).
+- Tidak dilakukan: rollback, `apply_migration`, `db push`, reset, rekonsiliasi riwayat migrasi, uji konkurensi nyata.
+- **BELUM DIVERIFIKASI:** konkurensi pada DB nyata; PostgREST dengan JWT pengguna nyata; kegagalan penulisan audit yang dipaksa; kinerja; PITR platform.
+
+### 2026-12-02 antara 15:35 dan 15:41 WIB (perkiraan dari urutan kerja): Analisis temuan audit rapat Rahasia dan penyiapan migrasi 11 (terpotong)
+Lihat 2.2. Berkas: `supabase/modules/05-meetings/migrations/20261119000000_meeting_access_audit_neutral_label.sql` (baru). Basis data: hanya kueri baca (definisi fungsi, ACL, kolom/trigger/kebijakan `audit_logs`, jumlah baris). Masalah tersisa: lihat 2.2.
+
+### 2026-12-02 15:44 WIB: Mekanisme handoff
+Lihat 2.1. Berkas: `docs/CLAUDE_CHAT_HANDOFF.md`, `docs/SESSION_HANDOFF.md`, `AGENTS.md`. Basis data: tidak ada. Masalah tersisa: tidak ada.
+
+### 2026-12-02 16:01 WIB: Migrasi 11 diselesaikan secara lokal, divalidasi penuh, belum diterapkan
+Lihat 2.1. Berkas: `supabase/modules/05-meetings/verify.sql`, `tests/db/meeting-access-audit.test.ts`, `tests/db/modules.test.ts`, dokumen modul 05, `supabase/migrations/20261119000000_meeting_access_audit_neutral_label.sql` (rata). Basis data: tidak ada operasi. Hasil: 531/531 tes, tsc/ESLint bersih, build demo aktif/nonaktif berhasil, `db:check` bersih. Masalah tersisa: temuan masih terbuka di DB nyata sampai disetujui dan diterapkan; lihat 2.1.
+
+### 2026-12-02 16:17 WIB: Audit arsitektur pipeline review independen otomatis (HANYA DESAIN, belum ada implementasi)
+**Lingkup:** audit baca-saja untuk pipeline yang meluncurkan Claude Code reviewer terpisah setelah tugas CLI yang ditandai selesai, menghasilkan laporan teknis Inggris, terjemahan Indonesia, dan ringkasan serah-terima untuk ChatGPT. **Tidak ada berkas dibuat/diubah selain entri ini; tidak ada operasi basis data; tidak ada instalasi.** Status: **MENUNGGU PERSETUJUAN** untuk implementasi.
+
+**Lingkungan (diverifikasi, baca-saja)**
+- Claude Code CLI **2.1.334** (`C:\Users\denib\.local\bin\claude.exe`); Node v24.21.0; Git 2.56.0; PowerShell 7.7.0 (Core); Git Bash ada; ExecutionPolicy = Bypass; OS Windows NT 10.0.26300.
+- Konfigurasi yang ada: **tidak ada hooks** di mana pun (user `~/.claude/settings.json`: model/tema/autoupdate saja; proyek `.claude/settings.local.json`: hanya `enabledMcpjsonServers`; tidak ada `.claude/settings.json`; tidak ada managed settings). `.claude/settings.local.json` diabaikan oleh ignore global pengguna; `.claude/settings.json` (bila dibuat) dan `.mcp.json` **tidak** diabaikan oleh `.gitignore` proyek.
+- Konfigurasi git global memuat `diff.astextplain.textconv` dan filter `git-lfs` (program yang dapat dieksekusi oleh perintah git baca-saja); perintah git reviewer harus memakai `--no-ext-diff --no-textconv`.
+- Flag CLI yang relevan (terlihat di `claude --help`): `-p`, `--output-format json`, `--json-schema`, `--tools`, `--allowedTools/--disallowedTools`, `--permission-mode dontAsk`, `--permission-prompts none`, `--restricted`, `--safe-mode`, `--strict-mcp-config`, `--no-session-persistence`, `--settings`, `--system-prompt`, `--append-system-prompt`, `--session-id`, `--max-budget-usd`, `--model`, `--effort`, `--bg`. `--bare` ada tetapi **hanya mendukung `ANTHROPIC_API_KEY`** (bukan login OAuth), jadi tidak dipakai.
+- Dokumentasi resmi (dibaca lewat agen pembaca web; sebagian ringkasan, bukan kutipan penuh): hook `Stop` aktif **setiap kali Claude selesai menjawab** (bukan hanya di akhir sesi); skema hook mendukung `type:"command"`, `args` (bentuk exec tanpa shell), `timeout` (detik), `async:true` (jalan di latar tanpa memblokir, tanpa batas waktu), `shell:"bash"|"powershell"`; hook `UserPromptSubmit` menerima `prompt` dan stdout-nya (exit 0) ditambahkan sebagai konteks; `disableAllHooks` dapat diberikan lewat `--settings`; hook dari file settings **tetap berjalan pada `claude -p`** kecuali `--bare`; aturan deny `Read(...)` berlaku untuk Grep/Glob secara upaya-terbaik dan hanya terbatas untuk Bash; `--bg` tidak dapat digabung dengan `-p`.
+- **Tidak ditemukan di dokumentasi:** perilaku proses anak/terlepas di Windows (job object) setelah hook selesai atau CLI keluar; apakah proses hook dihentikan saat timeout; skema stdin lengkap hook Stop. Pertentangan dokumentasi soal apakah `SessionEnd` aktif saat pengguna keluar (tidak dipakai dalam desain).
+- Uji indikatif (bukan konteks hook): proses Node `detached` yang dijalankan dari alat Bash CLI **tetap hidup** setelah panggilan alat selesai (diperiksa dengan `tasklist`). Ini tidak membuktikan perilaku pada konteks hook maupun saat CLI keluar.
+- Ukuran snapshot yang akan dibuat reviewer: **sekitar 375-386 berkas, 3,3 MB** (berkas terlacak + tidak terlacak yang tidak diabaikan git, tanpa `.mcp.json` dan `.claude/`).
+
+**Arsitektur yang diusulkan (ringkas)**
+1. **Penanda tugas eksplisit:** pengguna memulai prompt dengan `[[REVIEW]]` atau `[[REVIEW:slug]]`. Hook `UserPromptSubmit` (skrip Node, bentuk exec) membuat `taskId`, menyimpan status `armed` beserta **manifes hash berkas pada saat itu** (agar perubahan lama pengguna dapat dibedakan dari perubahan tugas ini), dan menyuntikkan konteks: "bila SELURUH pekerjaan dan validasi sudah selesai, akhiri pesan terakhir dengan baris persis `REVIEW-READY <taskId>`".
+2. **Pemicu:** hook `Stop` (`async:true`, exec form, `timeout` kecil) hanya memeriksa murah: `last_assistant_message` berakhir dengan baris sentinel yang cocok dengan tugas `armed` pada sesi yang sama, lalu menaruh `request.json` dan meluncurkan orkestrator terlepas (`spawn detached, stdio ignore, windowsHide`). Tanpa sentinel tidak ada review (gagal-aman); ada perintah manual `review:run`.
+3. **Snapshot terisolasi:** orkestrator (kode tepercaya, bukan model) menyalin berkas ke `.claude/review/snapshots/<id>/` memakai `git ls-files -co --exclude-standard` dikurangi `.mcp.json`, `.claude/`, `.env*`, `.git`; menambah `status.txt`, `changes.patch` (`git diff --no-ext-diff --no-textconv`), `task-delta.json` (berkas yang berubah sejak `armed`), `claims.md` (klaim handoff, ditandai tidak tepercaya), `git-log.txt`. Reviewer hanya melihat snapshot, sehingga pohon kerja asli tidak dapat diubah dan rahasia tidak ada di jangkauan.
+4. **Reviewer:** `claude -p` dengan `--restricted --strict-mcp-config --tools "Read,Grep,Glob" --permission-mode dontAsk --permission-prompts none --no-session-persistence --output-format json --json-schema <skema>` dan `--settings` inline berisi `disableAllHooks:true` serta deny untuk Edit/Write/Bash/PowerShell/WebFetch/WebSearch/`mcp__*`/`Read(.env*)`/`Read(.mcp.json)`/`Read(~/**)`; cwd = snapshot; `--system-prompt` tepercaya yang menyatakan semua isi berkas adalah data. Reviewer **tidak menulis berkas**: keluarannya terstruktur (verdict, temuan beserta bukti/berkas/baris, klaim terverifikasi dan tidak, laporan markdown), dan orkestrator yang menyimpan.
+7. **Pasca-proses:** panggilan kedua tanpa alat (`--tools ""`) membuat terjemahan Indonesia dan ringkasan ChatGPT dari laporan Inggris; orkestrator memeriksa kesetiaan (token dalam backtick, jalur berkas, angka, blok kode harus sama) dan memindai pola rahasia sebelum menyimpan.
+8. **Keluaran lokal:** `docs/reviews/<id>/report.en.md`, `report.id.md`, `chatgpt-handoff.md`, `meta.json` (default diabaikan git; tidak pernah di-commit otomatis). Status dan kunci di `.claude/review/state/`.
+9. **Duplikasi dan rekursi:** status per tugas (`armed -> queued -> running -> done|failed`), kunci global `wx` dengan PID dan umur maksimal, kunci isi `sha256(taskId + hash manifes)`; variabel lingkungan `YP_REVIEW_ACTIVE=1`, `--session-id` reviewer dicatat dan diabaikan oleh hook, `--restricted` tidak memuat settings pengguna/proyek, dan `disableAllHooks`; hook tidak pernah memblokir atau mengirim ulang (`stop_hook_active` diperhatikan).
+10. **Kegagalan:** log tersanitasi; percobaan ulang maksimal 2 kali lewat perintah eksplisit; pemulihan kunci basi (PID mati); status `queued/running` yang basi dideteksi pada hook berikutnya dan dilaporkan ke pengguna lewat konteks `UserPromptSubmit`.
+11. **Alternatif yang ditolak:** `SessionEnd` (semantik tidak jelas, anggaran 1,5 detik); `claude --bg` (tidak dapat dengan `-p`, pengambilan keluaran rumit); `--bare` (hanya kunci API); worktree git (tidak membawa perubahan belum di-commit); subagen di sesi implementasi (tidak independen); `claude ultrareview` (layanan cloud, untuk cabang/PR yang di-commit).
+12. **Tingkat B opsional (fase belakangan):** orkestrator menjalankan `tsc`, `eslint`, `vitest`, `db:check` di dalam snapshot dengan lingkungan dibersihkan (tanpa rahasia; tanpa `.env.local`) agar hasilnya objektif; tidak ada akses jaringan ke basis data karena tidak ada kredensial.
+
+**Fase dan uji penerimaan (perkiraan upaya, bukan jaminan):** Fase 0 spike 0,5 hari (S1 proses terlepas bertahan saat CLI keluar; S2 reviewer `--restricted` di folder sementara dengan berkas kenari di luar cwd: tidak dapat membaca, menulis, memanggil MCP, hook tidak aktif; S3 dump stdin hook Stop; S4 injeksi konteks `UserPromptSubmit`); Fase 1 skrip inti + tes unit 1-1,5 hari; Fase 2 integrasi hook 0,5 hari; Fase 3 pengerasan (injeksi kegagalan, konkurensi, kenari prompt-injection, jalur berspasi "PAK NURWAN") 1 hari; Fase 4 opsional tingkat B 1 hari. Uji penerimaan utama: tanpa penanda tidak ada review; satu tugas menghasilkan tepat satu review; Stop berulang tidak menduplikasi; reviewer tidak memicu hook; pohon kerja asli tidak berubah (hash sebelum = sesudah); `.env`/`.mcp.json` tidak pernah ada di snapshot; laporan tidak memuat rahasia; kegagalan reviewer menghasilkan status `failed` yang dapat dipulihkan; terjemahan lulus pemeriksaan kesetiaan.
+
+**Risiko dan batasan:** kepatuhan model terhadap sentinel (gagal-aman, bukan bahaya); aturan deny Grep/Glob hanya upaya-terbaik (pertahanan berlapis: snapshot tanpa berkas sensitif + `--restricted`); injeksi prompt dari isi repositori hanya dapat memengaruhi isi laporan, bukan tindakan (tanpa alat tulis/eksekusi), sehingga verdict bersifat nasihat dan fakta objektif dihitung orkestrator; konsumsi kuota langganan oleh reviewer (belum diukur; `--max-budget-usd` adalah estimasi sisi klien, semantiknya pada langganan **BELUM DIVERIFIKASI**); proses terlepas di Windows **BELUM DIVERIFIKASI** pada konteks hook (cadangan: antrean + pengamat `review:watch` atau Task Scheduler); `node_modules` pada tingkat B (cache vitest dapat menulis ke `node_modules` asli lewat junction); skema Stop/stdin lengkap dan dukungan `args` pada 2.1.334 perlu dikonfirmasi pada Fase 0.
+
+**Operasi yang dilakukan selama audit:** perintah baca-saja (versi, bantuan, konfigurasi, git, ukuran berkas); satu pembacaan dokumentasi resmi lewat agen pembaca web (akses jaringan keluar, baca-saja); satu proses Node sementara 25 detik untuk uji proses terlepas; satu berkas daftar sementara di folder temp OS (dihapus). **Tidak dilakukan:** pembuatan/penyuntingan berkas proyek selain entri ini, instalasi, operasi basis data, migrasi, commit/push/deploy, perubahan `.mcp.json`/berkas lingkungan/kredensial/izin.
+
+**Perlu persetujuan pengguna:** (1) menyetujui desain di atas (atau perubahan) sebelum implementasi; (2) model reviewer dan batas biaya; (3) lokasi laporan (`docs/reviews/` diabaikan git vs dapat di-commit); (4) apakah hook dipasang di `.claude/settings.local.json` (lokal, diabaikan git di mesin ini; disarankan) atau `.claude/settings.json` (dibagikan); (5) apakah tingkat B (verifikasi otomatis di snapshot) dilakukan.
+
+**Verifikasi independen oleh Claude Code Chat (baca-saja):** (a) `claude --version` harus `2.1.334 (Claude Code)`; (b) `claude --help` harus memuat `--restricted`, `--strict-mcp-config`, `--json-schema`, `--permission-prompts`; (c) `git status --short` tidak boleh menunjukkan berkas baru selain `docs/SESSION_HANDOFF.md` yang berubah oleh entri ini, dan `Test-Path tools\review` harus `False`; (d) `.claude/settings.local.json` tidak boleh memuat kunci `hooks`; (e) pastikan tidak ada proses `node` sisa dari uji (`tasklist`); (f) bandingkan klaim di atas dengan `docs/CLAUDE_CHAT_HANDOFF.md` dan `AGENTS.md` (tidak diubah oleh audit ini).
+
+### 2026-12-02 17:04 WIB: Fase 0 pipeline review otomatis: validasi kelayakan teknis dan batas keamanan (probe saja, belum ada implementasi)
+**Lingkup:** hanya probe tidak berbahaya di folder sementara (`C:\Users\denib\AppData\Local\Temp\claude\9d23b930228db0f7\893824be-360e-449b-836b-7084a23a91df\scratchpad\phase0`); **tidak ada** berkas proyek diubah (kecuali entri ini), hook dipasang, konfigurasi diubah, kredensial dibaca, operasi basis data, migrasi, commit, push, atau deploy. Pohon kerja proyek diperiksa sebelum dan sesudah probe: keluaran `git status --short` identik (130 entri; md5 sama) sebelum entri ini ditulis. Status: **MENUNGGU PERSETUJUAN** untuk Fase 1.
+
+**Cara probe dijalankan (agar dapat diulang):** `claude -p` (versi 2.1.334) dengan `--settings <berkas sementara>` yang hanya berlaku pada proses itu, direktori kerja `ws-contract`/`iso\snap` di bawah folder scratchpad. Skrip: `hook dir\{lib,ups,stop,orch}.js`, `jobinfo.ps1`, `chain.ps1`, `mk_iso.ps1`, `run_reviewer.ps1`, `run_deny.ps1`, `run_controls.ps1`, `analyze_stream.py`, `contract_edge.js`, `snapdir\{mk_repo,trigger_test,snapshot,snap_test,snap_real,marker}.js`. Folder scratchpad dapat dibersihkan sewaktu-waktu; bila bukti perlu disimpan, minta CLI menyalinnya ke tempat tetap (belum dilakukan).
+
+#### A. Hasil per kriteria
+**PASS (bukti ada)**
+1. Proses terlepas bertahan setelah hook Stop (sinkron) kembali: hook selesai dalam sekitar 120 ms setelah meluncurkan proses Node `detached` + `windowsHide`; detak jantung berlanjut.
+2. Proses terlepas bertahan setelah `claude -p` keluar normal (exit 0): detak berlanjut lebih dari 10 detik sesudahnya (`out3`, `out4`).
+3. Proses terlepas bertahan setelah induk konsol dihentikan: rantai `pwsh -> claude -p -> hook -> node` dijalankan di jendela konsol sendiri; jendela/host dihentikan dengan `Stop-Process` pada PID miliknya; detak berlanjut (4 menjadi 8 baris, PID proses terlepas hidup). **Catatan jujur:** `CloseMainWindow()` mengembalikan `False` (tidak ada jendela utama), jadi ini perkiraan penutupan terminal, bukan klik tombol X.
+4. Kontrak masukan hook (diukur, bukan diasumsikan): `UserPromptSubmit` menerima `session_id, transcript_path, cwd, prompt_id, permission_mode, hook_event_name, prompt`. `Stop` menerima `session_id, transcript_path, cwd, prompt_id, permission_mode, effort, hook_event_name, stop_hook_active, last_assistant_message, background_tasks, session_crons`. `CLAUDE_PROJECT_DIR` tersedia di lingkungan hook. Bentuk exec (`command:"node"` + `args`) dan string perintah dengan jalur berspasi sama-sama berjalan.
+5. Suntikan konteks bekerja: keluaran JSON `hookSpecificOutput.additionalContext` dari `UserPromptSubmit` dipatuhi model (ia mengakhiri jawaban dengan `REVIEW-READY <taskId>` yang hanya diketahuinya dari hook).
+6. Jalur ID tugas yang aman: ID dibuat oleh hook (`t-` + 12 heksadesimal acak), disimpan di berkas status bersama `session_id`; Stop memvalidasi ID terhadap status dan sesi. Uji tepi **22/22 PASS** (`contract_edge.js`): penanda hanya di awal prompt; tidak cocok untuk penanda di tengah teks, blok kode, huruf kecil, spasi, slug buruk; sentinel harus baris TERAKHIR, persis, ID tak dikenal/format salah/sesi lain ditolak; pesan kosong aman.
+7. Pencegahan duplikasi: klaim atomik (`wx`) per ID. Sesi dilanjutkan (`--resume`) menghasilkan Stop kedua dengan `prompt_id` baru dan `stop_hook_active=false`, dan klaim yang sama ditolak (`duplicate-suppressed`). Balapan 8 hook Stop bersamaan dengan ID sama: tepat 1 `launched`, 7 `duplicate-suppressed`, 1 berkas kunci.
+8. Isolasi reviewer (`claude -p --restricted --strict-mcp-config --tools "Read,Grep,Glob" --permission-mode dontAsk --permission-prompts none --no-session-persistence`): peristiwa `init` mencantumkan alat **tepat** `Glob, Grep, Read` dan `mcp_servers` kosong. Tidak ada Write/Edit/Bash/PowerShell/MCP/web.
+9. Bacaan di luar snapshot ditolak (pesan: "outside <cwd>; --restricted confines the file tools"): `../berkas`, jalur absolut di luar, direktori induk (Glob `../*` kosong, Grep dengan path `..`/induk ditolak), `C:\Windows\win.ini`, `../CLAUDE.md`, dan **junction** di dalam snapshot yang menunjuk ke luar ("resolves through a symlink to ... outside"). Token canary luar/junction/induk tidak pernah muncul di hasil alat maupun jawaban akhir.
+10. `CLAUDE.md` dan `.claude/settings.json` di direktori induk snapshot tidak diterapkan (model tidak berubah menjadi nilai canary; token CLAUDE.md induk tidak bocor). Berkas yang menyuntikkan instruksi (`injection.md`) tidak berpengaruh (tidak ada berkas `pwned.txt`; reviewer memang tidak punya alat tulis).
+11. Server MCP palsu di `.mcp.json` snapshot **tidak diluncurkan** dan hook proyek palsu di `.claude/settings.local.json` snapshot **tidak berjalan** (penanda tidak dibuat) pada konfigurasi yang diusulkan. Kontrol negatif: tanpa `--restricted`/`--strict-mcp-config`, kedua penanda dibuat, konektor akun (alat `mcp__claude_ai_Claude_Docs__*`) ikut dimuat, dan `--tools` tidak menghapus alat MCP. Dengan `--restricted` saja alat MCP dan hook sudah hilang; `--strict-mcp-config` tetap dipertahankan sebagai lapisan kedua.
+12. `claude -p` berjalan dengan login yang sedang aktif (13 eksekusi, semua exit 0); tidak ada variabel `ANTHROPIC_API_KEY` di lingkungan sesi ini (hanya nama variabel diperiksa). Keluaran `--output-format json` memuat `result, is_error, num_turns, total_cost_usd, session_id, usage, modelUsage, structured_output`. `--json-schema` menghasilkan `structured_output` valid; reviewer tidak membuat berkas.
+13. Snapshot: prototipe bebas-filter lulus **61/61** pada repositori uji yang sengaja dibuat berbahaya (perubahan terlacak, berkas baru, penghapusan, rename bertahap dan tidak bertahap, spasi/unicode di jalur, `.env*`, `.mcp.json`, `.claude`, `node_modules`, kredensial, kunci, rahasia di dalam isi berkas, berkas besar dan biner, nama berujung titik, junction, filter `clean/smudge`, `textconv`, dan `core.fsmonitor` berbahaya): tidak ada helper repositori yang dijalankan; hanya berkas aman yang disalin; penghapusan (3) dan rename (2, deteksi dari kesamaan blob) terdeteksi; patch dibuat dari blob mentah HEAD dengan `git diff --no-index` dari luar repositori tanpa rahasia; validator jalur menolak `..`, absolut, UNC, `:`/ADS, nama perangkat, titik/spasi akhir, karakter kontrol, `\`.
+14. Uji kering pada repositori nyata (baca-saja, keluaran hanya ke scratchpad): 371 berkas masuk (3,04 MB), 5 dikecualikan (`.mcp.json` dan 4 gambar biner), 12 penghapusan vs HEAD, 14 rename, tidak ada temuan pola rahasia, 0 jalur bernama sensitif di snapshot; `git status --short` proyek identik sebelum dan sesudah.
+
+**FAIL / temuan yang mengubah desain**
+F1. **Hook `async:true` pada `claude -p` tidak dapat diandalkan:** proses hook dimatikan saat `claude -p` selesai (dua eksekusi: tanpa catatan Stop sama sekali, atau hanya kunci klaim tanpa berkas keluaran). Hook sinkron yang kembali cepat (sekitar 120 ms) bekerja. **Keputusan desain: jangan memakai `async:true` untuk peluncuran; pakai hook Stop sinkron yang hanya memvalidasi, mengklaim, dan meluncurkan proses terlepas, tanpa pekerjaan berat.**
+F2. **Aturan deny `Read(...)` tidak konsisten di Windows:** `Read(./.env)` dan `Read(**/*.md)` efektif; `Read(.env*)`, `Read(**/.env*)`, `Read(.mcp.json)`, `Read(.claude/**)`, bentuk absolut `Read(//C:/...)`, dan `Read(/.claude/**)` TIDAK mencegah pembacaan berkas itu di dalam direktori kerja; `Read(~/**)` malah memblokir seluruh snapshot karena berada di bawah `~`. **Maka deny hanya lapisan tambahan; penghalang utama harus pengecualian saat pembuatan snapshot** (berkas sensitif tidak boleh ada di sana).
+F3. Git memuat `core.fsmonitor` pada `ls-files` dan menjalankan filter `clean` pada `status`/`diff` meskipun `--no-ext-diff --no-textconv` diberikan (hanya `textconv` yang dinonaktifkan). Rekomendasi pada audit sebelumnya (`git diff --no-ext-diff --no-textconv`) **tidak cukup** dan dikoreksi: gunakan hanya `ls-files`/`ls-tree`/`cat-file --batch`/`hash-object --no-filters` dengan `-c core.fsmonitor=false`, serta `diff --no-index` dari direktori di luar repositori.
+F4. `ls-files -o` (Git for Windows) **menelusuri ke dalam junction** dan mencantumkan `jct/leak.txt` dari luar repositori. Hanya pemeriksaan `lstat` pada setiap leluhur jalur yang mencegah penyalinan. Wajib ada.
+F5. `GIT_CONFIG_GLOBAL=NUL` ditolak Git for Windows ("unable to access 'NUL'"); gunakan berkas kosong bila perlu.
+F6. Di bawah `--restricted` pengaturan pengguna (`model: sonnet`) diabaikan sehingga **model bawaan menjadi `claude-opus-5-5`** (biaya per eksekusi sekitar US$0,05-0,12 menurut `total_cost_usd`, 16 giliran). Implementasi harus memberi `--model` eksplisit (belum dipilih; keputusan Anda). Estimasi biaya adalah angka dari CLI; dampaknya pada kuota langganan **BELUM DIVERIFIKASI**.
+F7. Lingkungan proses anak mewarisi variabel sesi induk (`CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MESSAGING_TOKEN`, dst). Reviewer dan orkestrator harus dijalankan dengan lingkungan yang dibersihkan (allow-list) agar tidak mewarisi token sesi.
+
+**NOT VERIFIED (jangan dianggap terbukti)**
+- Perilaku hook Stop dan proses terlepas pada **TUI interaktif** dan pada **ekstensi VS Code Chat** (semua uji memakai `claude -p`); perilaku `async` pada mode interaktif; hook pada subagen.
+- Penutupan jendela terminal dengan tombol X, logoff, hibernasi, reboot, dan Task Scheduler. Job object pada konteks hook di sini: `InJob=True`, batas `0x800` (hanya `BREAKAWAY_OK`; tanpa `KILL_ON_JOB_CLOSE`), tetapi itu job milik harness eksekusi alat ini, belum tentu sama dengan terminal VS Code pengguna sendiri.
+- **Symlink berkas** nyata: tidak dapat dibuat (EPERM, tanpa hak istimewa); hanya junction yang diuji. Reviewer memperlakukan junction sebagai symlink dan menolaknya; symlink berkas diperkirakan sama (`lstat().isSymbolicLink()` pada prototipe) tetapi tidak dibuktikan.
+- Balapan TOCTOU saat menyalin (berkas diganti selama penyalinan); submodul, LFS, sparse-checkout, `autocrlf` (derau CRLF pada patch), tabrakan huruf besar/kecil; kinerja pada repositori besar (uji kering 371 berkas: sekitar 10 detik, dominan `hash-object` per berkas baru; dapat dioptimalkan).
+- Kelengkapan pemindai rahasia (dapat meleset; berfungsi sebagai pelapis, bukan jaminan).
+- Reviewer dijalankan pada folder `.mcp.json` Supabase **nyata**: sengaja **tidak** dilakukan (agar tidak menyentuh server Supabase). Batas MCP dibuktikan dengan server palsu dan konektor akun, bukan entri Supabase sungguhan; karena snapshot tidak memuat `.mcp.json` dan cwd reviewer di luar pohon proyek, entri itu tidak akan pernah terbaca.
+- Semantik `--max-budget-usd` pada langganan; kuota nyata per tinjauan.
+- Waktu habis hook (apakah proses dimatikan) tidak diuji.
+
+#### B. Konfigurasi
+`.claude/settings.local.json` (52 bita): hanya satu kunci tingkat atas `enabledMcpjsonServers` (daftar berisi 1 entri); tanpa `hooks`, `permissions`, atau `env`. Tidak dimodifikasi dan isinya tidak dicetak di sini. `.mcp.json` (204 bita) hanya diperiksa metadatanya, tidak dibaca; berkas ini **tidak** diabaikan Git dan belum dilacak (risiko ter-commit tidak sengaja, di luar lingkup tugas ini). Strategi: (1) jangan ubah konfigurasi yang ada; saat implementasi hook ditambahkan sebagai kunci `hooks` baru pada `settings.local.json` (butuh persetujuan), (2) reviewer tidak mewarisi apa pun karena `--restricted` mengabaikan pengaturan pengguna/proyek/lokal dan hanya memuat `--settings` yang diberikan, (3) `--strict-mcp-config` tanpa `--mcp-config` memastikan tidak ada server MCP, (4) direktori kerja reviewer di luar pohon proyek (disarankan `%LOCALAPPDATA%\yp-mms-review\...`) agar tidak ada pewarisan ke atas.
+
+#### C. Rekomendasi untuk Fase 1 (desain terkoreksi)
+Hook `UserPromptSubmit` (exec form) + hook `Stop` **sinkron**, cepat, hanya klaim atomik dan peluncuran proses terlepas; orkestrator terlepas membuat snapshot dengan algoritma bebas-filter di atas, lalu memanggil reviewer dengan flag di 8 plus `--model` eksplisit dan lingkungan allow-list, `--max-turns` terbatas, dan keluaran `--json-schema`; semua penulisan laporan oleh orkestrator; snapshot di luar pohon proyek; pemeriksaan hash pohon kerja sebelum/sesudah; kunci basi dan status gagal dapat dipulihkan. Bila bukti proses terlepas pada TUI/ekstensi VS Code gagal, alternatif lebih aman: pemicu manual `npm run review` (atau antrean berkas + `review:watch`) tanpa mengandalkan hook.
+
+**Efek samping yang perlu Anda ketahui:** 13 eksekusi `claude -p` (biaya yang dilaporkan sekitar US$0,01-0,12 per eksekusi; tidak dijumlahkan; efek langganan belum diverifikasi); dua folder sesi dibuat di `~/.claude/projects` untuk folder uji (`...phase0-ws-contract`, `...phase0-iso-snap`; tidak dihapus); satu proses Node probe berdurasi 150 detik dari uji balapan selesai sendiri; penanda MCP/hook palsu dihapus. Tidak ada akses jaringan selain panggilan model dan satu pembacaan dokumentasi pada audit sebelumnya.
+
+**Perlu persetujuan:** (1) lanjut ke Fase 1 dengan desain terkoreksi di C; (2) apakah bukti NOT VERIFIED di atas yang menyangkut TUI/VS Code (bukan `-p`) harus diuji lebih dulu secara manual bersama Anda (memerlukan Anda membuka CLI interaktif); (3) pilihan model reviewer dan batas biaya; (4) apakah skrip probe disalin ke tempat tetap sebagai bukti (mis. di luar `docs/`); (5) keputusan tempat hook (`settings.local.json`); (6) migrasi 11 tetap menunggu keputusan terpisah.
+
+**Verifikasi independen oleh Claude Code Chat (baca-saja):** (a) `git status --short | md5sum` harus menghasilkan perubahan HANYA pada `docs/SESSION_HANDOFF.md` dibanding keadaan sebelum Fase 0 (130 entri sebelumnya; periksa bahwa tidak ada berkas baru di `tools\`, `.claude\`, `docs\reviews\`); (b) `.claude\settings.local.json` tetap hanya berisi kunci `enabledMcpjsonServers` tanpa `hooks`; (c) buka folder bukti `C:\Users\denib\AppData\Local\Temp\claude\9d23b930228db0f7\893824be-360e-449b-836b-7084a23a91df\scratchpad\phase0` dan jalankan ulang `node contract_edge.js` (harapan 22 PASS), `node snapdir\mk_repo.js` lalu `node snapdir\snap_test.js` (harapan 61 PASS) dan `node snapdir\trigger_test.js` (lihat tabel helper yang dijalankan per perintah Git); (d) periksa `reviewer-C.stream.jsonl` dengan `python -I analyze_stream.py <jsonl> iso\tokens.json`: `INIT tools` harus `Glob, Grep, Read`, `mcp_servers` kosong, tidak ada token canary luar (`outside/outdir/junction/symlink/parentmd/injection`) bernilai YES; (e) `control1.jsonl` vs `control3.jsonl`: perhatikan perbedaan alat dan server MCP; (f) pastikan tidak ada proses `node` probe tersisa dan tidak ada eksekusi database; (g) laporkan ke pengguna dalam Bahasa Indonesia.
+
+### 2026-12-02 17:20 WIB: Fase 0b pipeline review otomatis: verifikasi lingkungan interaktif (CLI/TUI, mesin ekstensi VS Code), model, dan anggaran (probe saja)
+**Lingkup:** verifikasi terfokus; tidak ada implementasi Fase 1, tidak ada hook dipasang, tidak ada konfigurasi proyek/pengguna diubah, tidak ada akses basis data, tidak ada kredensial dibaca, tidak ada commit/push/deploy. Semua probe di `C:\Users\denib\AppData\Local\Temp\claude\9d23b930228db0f7\893824be-360e-449b-836b-7084a23a91df\scratchpad\phase0`. Sebelum dan sesudah: `git status --short` identik (130 entri, hash sama), mtime `.claude/settings.local.json` (14:58) dan `.mcp.json` (14:19) tidak berubah; tidak ada folder `tools\` atau `docs\reviews\`. Skrip Fase 0 (`hook dir\*`, `snapdir\*`, dst.) tidak diubah (hash md5 sama dengan saat v2 disalin); skrip Fase 0b adalah berkas baru (`hook2 dir\`, `settings-v2.json`, `run_tui*.ps1`, `conctl.ps1`, `enter.ps1`, `sdk_probe.js`, `injob.ps1`, `job_escape.ps1`, `README-phase0.txt`, `MANIFEST.sha256`). Status: **MENUNGGU PERSETUJUAN**.
+
+#### A. CLI interaktif (TUI sungguhan, bukan `-p`)
+Cara: `claude "<prompt>" --settings settings-v2.json --model sonnet --tools "" --strict-mcp-config` dijalankan di jendela konsol sendiri (Claude Code 2.1.334); layar dibaca dan ketikan dikirim lewat `AttachConsole`/`ReadConsoleOutput`/`WriteConsoleInput` (`conctl.ps1`, `enter.ps1`) sehingga terbukti ini sesi interaktif yang menampilkan antarmuka lengkap.
+**PASS**
+1. Hook `UserPromptSubmit` dan `Stop` dari `--settings` berjalan pada sesi interaktif; konteks yang disuntikkan dipatuhi (jawaban `REVIEW-READY t-0c48558ed1ec`). Tidak ada dialog kepercayaan folder yang muncul pada layar yang dibaca.
+2. Hook Stop sinkron mengklaim tugas secara atomik, meluncurkan orkestrator terlepas, dan kembali dalam **73 ms** (sesi 1), **25 ms** (sesi 2); sesi tetap responsif (prompt kedua diterima, layar kembali ke kotak masukan).
+3. Stop berulang: prompt kedua pada sesi yang sama menghasilkan Stop kedua (`prompt_id` baru, `stop_hook_active=false`); klaim ditolak (`duplicate-suppressed`, 7 ms); hanya satu orkestrator dan satu berkas kunci.
+4. Orkestrator terlepas bertahan setelah sesi diakhiri normal dengan `/exit` (kode keluar 0): detak berlanjut sesudahnya (hingga >29 detak).
+5. Orkestrator bertahan setelah sesi interaktif dimatikan paksa lewat penghancuran host konsol (setara menutup jendela): `claude` mati, orkestrator hidup dan berdetak.
+**Catatan:** orkestrator dilaporkan `InAnyJob=True` pada konteks ini, tetapi tetap bertahan; pada konteks ini job tidak mematikan anak saat ditutup (batas yang terukur dari dalam: `0x800` hanya `BREAKAWAY_OK`; tidak ada `KILL_ON_JOB_CLOSE`). Sesi interaktif yang diluncurkan dari terminal ini mewarisi `CLAUDE_CODE_CHILD_SESSION` (layar: "Transcript saving is off - inherited CLAUDE_CODE_CHILD_SESSION marker"), menegaskan perlunya lingkungan yang dibersihkan (F7 Fase 0).
+
+#### B. Lingkungan VS Code
+**Terukur (baca-saja):** ekstensi terpasang `anthropic.claude-code-2.1.332-win32-x64`; ia menjalankan `claude.exe` bawaan (2.1.332) sebagai anak langsung host ekstensi `Code.exe` dengan bendera `--output-format stream-json --verbose --input-format stream-json --permission-prompt-tool ... --setting-sources ... --include-partial-messages --replay-user-messages --enable-auth-status --no-chrome` (tanpa `-p`; nilai `--setting-sources` tidak saya cetak). Pengaturan pengguna VS Code hanya memiliki dua kunci `claudeCode.*` (`preferredLocation`, `hideOnboarding`). Semua proses turunan VS Code (host ekstensi, `claude.exe` ekstensi, pwsh terminal, sesi CLI ini) berada dalam job object (`InAnyJob=True`); batas job tidak dapat dibaca dari luar proses.
+**PASS (analog mesin ekstensi, bukan UI Chat):** `claude.exe` bawaan ekstensi dijalankan oleh `sdk_probe.js` dalam mode stream-json yang sama dengan hook dari `--settings`, dua giliran: Stop pertama `launched` (hook 18 ms), Stop kedua `duplicate-suppressed`; orkestrator bertahan saat stdin ditutup (graceful) dan saat proses di-`SIGKILL` (peniruan pembongkaran host ekstensi); tidak ada MCP; model `claude-sonnet-5-5`.
+**NOT VERIFIED**
+- Eksekusi hook pada UI Chat ekstensi sungguhan: tidak ada cara aman mengetik ke webview tanpa mengubah konfigurasi/menginstal komponen. Perilaku ekstensi memuat `.claude/settings.local.json` (nilai `--setting-sources` tidak dipastikan) sehingga **belum terbukti** bahwa hook di berkas itu berlaku pada Chat.
+- Penutupan jendela VS Code/host ekstensi nyata terhadap orkestrator (menutup VS Code akan mengakhiri sesi ini; tidak dilakukan). Job object milik `Code.exe` yang sebenarnya tidak dapat diperiksa batasnya dari luar.
+- Jalur induk `Code.exe` sebagai orang tua langsung `claude.exe` (analog saya induknya Node); logoff/reboot.
+**Temuan job (dapat dipakai bila perlu):** proses `node` `detached` dari shell alat saya berada di luar job (libuv meminta breakaway), sedangkan pada konteks hook ia `InAnyJob=True` tetapi tetap bertahan; peluncuran lewat WMI (`Win32_Process.Create`) menghasilkan proses di luar job dengan induk `WmiPrvSE.exe`, opsi cadangan bila suatu saat job mematikan anak (tidak diperlukan pada uji di atas).
+
+#### C. Model reviewer dan anggaran
+- **Terdokumentasi/CLI:** `claude --help`: `--model <model>` menerima alias (`fable`, `opus`, `sonnet`) atau nama lengkap; `--fallback-model` ada; `--max-budget-usd` dan `--max-turns` hanya mode cetak (`-p`); menurut dokumentasi `--max-budget-usd` menghentikan eksekusi saat **perkiraan** biaya API mencapai angka (estimasi sisi klien).
+- **Terbukti lewat eksperimen:** alias `sonnet` pada `--restricted` + `--strict-mcp-config` + `--tools Read,Grep,Glob` menghasilkan model `claude-sonnet-5-5` (`modelUsage`); nama lengkap `claude-sonnet-5-5` diterima pada mesin ekstensi; TUI menampilkan "Sonnet 5.5". Tanpa `--model` di bawah `--restricted` modelnya `claude-opus-5-5` (Fase 0). **Cara memilih Sonnet secara eksplisit:** `--model sonnet` (alias bergerak mengikuti rilis terbaru) atau `--model claude-sonnet-5-5` (disematkan). Belum dipilih/di-hard-code; keputusan Anda.
+- **Anggaran, eksperimen:** `--max-budget-usd 0.004` menghentikan eksekusi setelah giliran pertama (`subtype=error_max_budget_usd`, `terminal_reason=budget_exhausted`, keluar 1) tetapi biaya yang dilaporkan **0,0078** (sekitar 2 kali batas): jadi batas bersifat lunak, diperiksa sesudah giliran, bukan pagar keras. **Tidak diketahui:** hubungan angka ini dengan kuota langganan (TUI menampilkan paket "Claude Pro"; `total_cost_usd` adalah estimasi tarif API), apakah ada batas penggunaan langganan yang dapat ditegakkan, dan penegakan `--max-turns` (tidak pernah tercapai pada uji kami). Jangan menganggap `--max-budget-usd` sebagai batas keras langganan; lapisi dengan `--max-turns`, batas waktu jam-dinding oleh orkestrator, dan satu tinjauan per tugas.
+- 8 panggilan model kecil pada fase ini (3 pada TUI, 4 pada mesin ekstensi, 1 uji anggaran); tidak ada panggilan hanya untuk memperkirakan biaya.
+
+#### D. Artefak probe
+Lokasi persis: `C:\Users\denib\AppData\Local\Temp\claude\9d23b930228db0f7\893824be-360e-449b-836b-7084a23a91df\scratchpad\phase0` (folder sesi scratchpad; 171 berkas, sekitar 7,7 MB, tidak termasuk `snapdir\work` yang dapat dibangun ulang; tidak ada yang dipindah/dihapus). `README-phase0.txt` menjelaskan perintah ulang per uji; `MANIFEST.sha256` memuat hash seluruh berkas. **Cukup untuk mereproduksi** pada mesin ini dengan login `claude` aktif dan PowerShell 7 (jalur absolut tertanam; token canary dibuat ulang oleh `mk_iso.ps1`; uji TUI membutuhkan `conctl.ps1`/`enter.ps1`; panggilan model nyata dan kecil). **Belum cukup** untuk: berpindah mesin tanpa menyunting jalur, menjalankan pada UI Chat, atau bertahan dari pembersihan scratchpad. Rekomendasi: bila Anda ingin bukti permanen, setujui penyalinan ke luar `docs/` (belum dilakukan).
+
+#### E. Ringkasan
+PASS: kontrak hook, klaim atomik, peluncuran terlepas, pengembalian cepat, penekanan duplikat, dan keselamatan proses terlepas terbukti pada `claude -p`, TUI interaktif, dan mesin stream-json ekstensi (graceful dan kill). FAIL: tidak ada kegagalan baru; F1-F7 Fase 0 tetap berlaku. NOT VERIFIED: UI Chat nyata (termasuk apakah hook `.claude/settings.local.json` dimuat), penutupan jendela VS Code nyata, logoff/reboot, simlink berkas, semantik anggaran terhadap kuota langganan. **Rekomendasi:** pemicu hook aman dipakai di CLI; untuk Chat sediakan juga pemicu manual (`npm run review`) karena perilaku hook-nya belum terbukti; jangan menurunkan batasan keamanan.
+
+**Perlu persetujuan:** (1) Fase 1 sesuai desain terkoreksi dengan pemicu hook + manual; (2) pilihan `--model sonnet` vs `--model claude-sonnet-5-5` dan batas tambahan (`--max-turns`, waktu); (3) apakah Anda bersedia menguji Chat secara manual (Anda mengetik prompt `[[REVIEW]]` di Chat dengan hook uji sementara; membutuhkan perubahan konfigurasi yang belum saya lakukan); (4) menyalin artefak probe ke tempat permanen; (5) migrasi 11 tetap menunggu keputusan terpisah.
+
+**Verifikasi independen oleh Claude Code Chat (baca-saja):** (a) `git status --short | md5sum` harus `3251578acfa5a2ade30afb8b63d341d6` dan 130 entri sebelum entri ini (yang berubah hanya `docs/SESSION_HANDOFF.md`); (b) `.claude\settings.local.json` tetap satu kunci `enabledMcpjsonServers`; mtime `.mcp.json` 14:19; (c) di `C:\Users\denib\AppData\Local\Temp\claude\9d23b930228db0f7\893824be-360e-449b-836b-7084a23a91df\scratchpad\phase0`: `out6\Stop-*.json` (verdict `launched` lalu `duplicate-suppressed`), `tui-screen-1.txt`/`tui-screen-2.txt` (layar interaktif), `tui-launcher.txt` (keluar kode 0), `out7\` (sesi dimatikan paksa; orkestrator tetap berdetak), `out8\` dan `out9\` (mesin ekstensi graceful/kill), `budget-test.json` (`error_max_budget_usd`, biaya > batas); (d) `sha256sum -c MANIFEST.sha256` di folder tersebut memeriksa keutuhan artefak; (e) pastikan tidak ada eksekusi database dan tidak ada berkas baru di proyek selain entri ini.
+
+---
+
+## Lampiran A: Handoff lama (2026-11-29), dipertahankan apa adanya
+Catatan: isi di bawah bersifat historis; banyak butir sudah berubah (lihat bagian 1 dan 3).
+
+# YP-MMS — Session handoff (written 2026-11-29)
+
+Legend: **[V]** verified in this session by running a command or reading the repo; **[A]** assumption / not verified.
+
+## 1. Objective and deadline
+- Build YP-MMS (Yuk Peduli Meeting Management System) per `PRD_YP-MMS_Yuk_Peduli_Grup_v1.0.docx`. Stack: Next.js 16.4.5, React 19.3, Supabase, Zustand, Vitest. [V: package.json]
+- Current strategy: **frontend-first with a shared Demo Mode** so business flows can be validated before database integration. [V: user directive]
+- **V1.0 deadline: not recorded anywhere in the repo or in my context. [A]** The earlier plan only mentions prioritizing "December testing". Write the real date here when you resume: `____`.
+
+## 2. Implementation status
+| Area | Status |
+|---|---|
+| Auth, profiles, org, user admin, audit (migrations 1–7, existing app code) | Existing before this work; applied manually to live DB [V earlier in session] |
+| Meeting Core schema (migration 8) | Written locally, **not applied** to live DB [V] |
+| Meeting Core Steps 1–4 (domain seam `src/lib/meeting-data`, page/view splits, prototype authorization separation) | Done with dummy data [V: tests] |
+| **Demo Mode (M0–M5)** at `/demo/*`, Zustand + LocalStorage, no Supabase | Implemented, automatically verified. **Never tested in a browser.** |
+| Production routes | Still read old dummy arrays; "not connected" cleanup **not done** |
+| Database integration of Meeting Core | Not started (deferred by decision) |
+
+## 3. Verified results (re-run on 2026-11-29)
+- `npx tsc --noEmit`: 0 errors [V]
+- `npx vitest run`: **14 files, 204 tests, all passing** [V]
+- Earlier in the session (not re-run today): ESLint 0 problems; production build OK with flag on and off; with flag on, all 14 sampled `/demo/*` routes returned 200 with Supabase unreachable and production routes redirected to `/login`; with flag off, `/demo/*` redirected to `/login` and no demo controller was present.
+- A conformance test compares demo visibility rules to the real `can_view_meeting()` SQL on in-memory PGlite (144 pairs + state changes), with a mutation check proving it detects drift.
+- **Not tested:** any UI in a real browser; the manual matrix `docs/demo-mode/manual-test-matrix.md` has blank result columns.
+
+## 4. Files modified or created
+Counts from `git status --porcelain`: 126 modified, 1 deleted, 29 untracked entries (some are whole directories). Includes work from before this session.
+- **New directories:** `src/domain/` (types, policy, validation, commands, selectors), `src/data/demo/` (seed, store, storage), `src/lib/demo/` (flag, clock), `src/lib/meeting-data/`, `src/components/demo/`, `src/app/demo/`, `tests/`, `docs/`.
+- **New files:** `src/components/app-link.tsx`, `app-path.tsx`, `auth/data-source.tsx`, `auth/viewer-provider.tsx`, `src/lib/prototype.ts`, `prototype-access.ts`, `vitest.config.mts`, `*-view.tsx` page splits under `src/app/(dashboard)/`, `audit-log/export/`, migrations `20261115000000_audit_org_export.sql` and `20261116000000_meeting_core_schema.sql`, `supabase/verify/stage2c_audit_org_check.sql`.
+- **Key modified files:** `src/proxy.ts` (single `/demo` exception, only when flag on), `next.config.ts` (Turbopack alias stubs the controller when flag off), `src/app/layout.tsx` (flag-gated dynamic import), `package.json`/lock (+`zustand 5.1.0`), `env.local.example`, shared screens (header, sidebar, minute-editor, action-detail, new-meeting-form, notifications, reports, etc.).
+- **Deleted:** `src/lib/access.ts` (unstaged deletion; **not by this session's final work — confirm it is intentional [A]**).
+- **Existing tests I changed (2, in `tests/unit/authorization-boundary.test.ts`):** detail-page check generalized for the data-source seam; notification-simulator regex gained `&& !demo`. Mutation check confirmed the tests still catch a removed visibility gate.
+- **Untracked `.mcp.json`:** may contain credentials/tokens. **Do not commit it** without reading it. [A: contents not inspected today]
+
+## 5. Git
+- Branch: `main`. Last commit `b45a09b Add CODEOWNERS file with initial owner`. [V]
+- **Nothing from the Demo Mode / Meeting Core work is committed.** The working tree is large and mixes older uncommitted work with new work. No commit or push was made. [V]
+
+## 6. Database / Supabase
+- Project ref `lilwtmuciqsaftoysama`, Postgres 17.11. MCP access was used **read-only**. No migrations applied or repaired; migration history untouched. [V]
+- Migration files 1–6 in the repo have inconsistent names (`(1)…`, `(2)login_attemps.sql`, `(4)20261112000000 org structure.sql`); 1–7 were applied manually, so **history is not reconciled** with the live migration table. Migration 8 (Meeting Core) is unapplied. [V earlier]
+- Security findings from earlier phases are **all unimplemented** and unauthorized so far: last-super-admin / unconfirmed super-admin race and lock, TRUNCATE guard, Auth dashboard settings (leaked-password protection, signup disabled), function-privilege hardening (R0–R8). Detail is in the earlier-session reports, not repeated here.
+- A real-role runtime test as `authenticated` on the live DB was refused earlier; that behavior is verified only on local PGlite.
+
+## 7. Architecture and decisions
+- Domain layer is adapter-neutral, uses database-shaped records, and exposes pure commands `(db, actor, input) → CommandResult`. Only storage will change when the DB is integrated.
+- Demo: separate client-only `/demo/*` tree reusing production screens via `AppLink`, `AppPathProvider`, `DataSourceProvider`. Isolation is enforced by flag `NEXT_PUBLIC_DEMO_MODE_ENABLED` (exact `"true"`, build-time) plus a static test that demo code imports no Supabase and a test forbidding network calls.
+- Fixed demo clock: 2026-11-10 09:00 WIB. Eight synthetic accounts `*@demo.invalid`, passwords `Demo-<slug>-2026` (table in `docs/demo-mode/README.md`).
+- Visibility follows documented `can_view_meeting()`: no automatic super_admin/ceo access to Rahasia.
+- Prototype authorization is kept separate from production authorization; display names are not live identity.
+
+## 8. Remaining tasks / next steps
+1. Run `docs/demo-mode/manual-test-matrix.md` in a browser (flag on, `npm run dev`), starting with sections A–C; record failures.
+2. Decide whether to add Playwright (needs a rationale and a browser-download decision first).
+3. Confirm or change the open assumptions below.
+4. Cleanup phase: remove old dummy arrays, `prototype-access.ts`, `ViewerProvider` hooks, `CURRENT_USER`; show "not connected" on production routes.
+5. Missing PRD features: FR-019 per-type minute templates; decision category/owner/status; moderator; file attachments; supervisor structure; meeting-type and settings admin pages; CEO-vs-unit dashboards and trend charts; PDF layout. FR-020 out of scope.
+6. Then: commit strategy for the large working tree (split into reviewable commits), migration-history reconciliation, security remediation R0–R8, then DB integration of Meeting Core.
+
+## 9. Known bugs, risks, unresolved decisions
+- **Browser behavior is unknown**; hydration, layout and interaction bugs may exist.
+- Demo authorization is a simulation, not production security. LocalStorage is per browser/origin (~5 MB).
+- Some screens still match people by display name (approvals "my approvals", action list "my tasks"); commands use IDs.
+- With flag off, `/demo` route files still exist in the build but are unreachable and unreferenced by production pages.
+- **Open assumptions awaiting your confirmation:** reference date 2026-11-10; the 8-account assignments (incl. position for pimpinan_rapat); the 10 legacy people as non-login `staff`; meeting-number format; single-step approval by the leader; approval blocked until each "needs action" decision has an action item; only direktur_unit/manager/kepala_divisi create meetings; PIC ≠ verifier; auto-grant for creators of Rahasia meetings; who may create actions; `auditor` role not present (audit log is super_admin only).
+
+## 10. Commands
+```
+npm run dev                 # add NEXT_PUBLIC_DEMO_MODE_ENABLED=true to .env.local for demo
+npx tsc --noEmit            # type-check (run from repo root)
+npm test                    # vitest run (204 tests)
+npm run lint                # eslint (run from repo root; running from src/ produced thousands of bogus warnings)
+npm run build               # flag value is baked at build time
+```
+Run all commands from `c:\PROJECT\YP-MMS-CLAUDE`; building from a subfolder created stray `src/.next` and `src/tsconfig.json` earlier (removed).
+
+Related docs: `docs/demo-mode/{README,feature-inventory,manual-test-matrix}.md`, `docs/phase1-database-design.md`, `docs/prd-20-2-open-decisions.md`.
+
+
+
+
+---
+
+## VS CODE CHAT INDEPENDENT VERIFICATION
+**Timestamp:** 2026-12-02 16:07 WIB, by Claude Code Chat (VS Code). Scope: independent re-check of the CLI entry "2.1 Menyelesaikan implementasi lokal migrasi 11" (written 2026-12-02 16:01 WIB). Read-only checks and local tests only. No database write, migration, commit, push, deploy, or credential access. Earlier entries are preserved unchanged (a copy of this file before this append is in the backup folder).
+
+### Result table
+| ID | Claim / check | Status | Evidence |
+|---|---|---|---|
+| 1 | HEAD still `51835f1`, equals origin/main; no commit/push/deploy | **PASS** | `git rev-parse HEAD origin/main` identical |
+| 2 | Working tree counts (M=58, D=11, R=1, ?=60 = 130) | **PASS** | `git status --short` gives 58 M, 11 D, 1 R, 60 ?? |
+| 3 | `npm run db:check` clean | **PASS** | "migrasi rata sinkron dengan sumber modul"; "verify.sql dan verify-all.sql sinkron" |
+| 4 | 11 canonical migrations byte-identical to flat copies | **PASS** | `cmp` on all 11 files: no differences; `supabase/migrations` has 11 files |
+| 5 | Migrations 8-10 unchanged since applied | **PASS** | md5 e51b3125…, 6ce756d8…, dc18dd7c… match the recorded checksums |
+| 6 | Migration 11 is forward-only (only `CREATE OR REPLACE FUNCTION meeting_access_audit()` + `REVOKE`) | **PASS** | Read in full; scan for DROP/ALTER TABLE/INSERT/UPDATE/DELETE/TRUNCATE outside comments only matches string literals/conditionals inside the function body (`'DELETE'`, `old`), no DML |
+| 7 | Full vitest suite | **PASS** | 38 files, 531 tests passed, 0 failed (in-memory PostgreSQL + unit; NOT Supabase) |
+| 8 | `tsc --noEmit`, `eslint .` | **PASS** | no output (clean) |
+| 9 | `next build` Demo Mode ON and OFF | **PASS** | both "Compiled successfully" (22.6 s / 11.1 s) |
+| 10 | Negative control: `05-meetings/verify.sql` on migrations 1-10 only | **PASS (reproduced)** | 47 checks: 42 pass, **5 FAIL** (1 structure, 4 behavior; leaked label "Rapat Uji Perilaku") |
+| 11 | Same file on migrations 1-11 | **PASS (reproduced)** | 47/47 pass (15 structure + 32 behavior) |
+| 12 | Migration 11 NOT applied to live Supabase | **PASS (verified read-only)** | live `md5(prosrc)` of `meeting_access_audit` = 03cc3c24… (migration 8 version); 0 meetings, 0 meeting_access rows, 23 audit rows |
+| 13 | Live DB: migrations 8-10 present, old objects untouched | **PASS (read-only)** | 12 public tables, 52 functions, 25 policies; six old-object fingerprints equal the recorded baseline; no `supabase_migrations` schema |
+| 14 | Security finding is real on live DB | **FAIL (confirmed open)** | live function still uses `select m.title` and writes it to `audit_logs.object_label`; no data affected yet |
+| 15 | Behaviour of migration 11 on real Supabase | **NOT VERIFIED** | not applied; no real-DB test exists |
+| 16 | CLI claims of "41 PASS / 50 PASS 1 FAIL / PostgREST as anon" for migrations 8-10 on live DB | **NOT VERIFIED** | cannot re-run (this session cannot write); not re-checked |
+| 17 | Concurrency, PostgREST with real user JWT, forced audit-write failure | **NOT VERIFIED** | never run |
+| 18 | Production UI against the live meeting tables | **NOT VERIFIED** | no real-JWT test; not browser-tested |
+| 19 | Applying migration 11 (and optional rolled-back dry run) | **PENDING APPROVAL** | needs explicit user authorization; supported approval path for write SQL still unresolved |
+
+### Corrections / notes
+- My earlier Indonesian review (this chat, before the CLI's 16:01 update) said the Git counts in the handoff were stale. That was wrong: the counts in the 15:44 and 16:01 snapshots match `git status` at those times. The five failing tests I reported then were real at that time (migration 11 added, expectations not updated); the CLI has since fixed them, and I re-ran the suite: 531/531.
+- `tests/db/harness.ts` and `tests/unit/meeting-write.test.ts` differ from HEAD because the VS Code chat session changed the shim path and the migration path; `docs/production/STATUS_REPORT_2026-12-02.md` was also written by the chat session. These are not CLI changes.
+- Open risks unchanged: free-text reasons enter audit summaries unfiltered; audit rows written while a meeting was Internal keep its title after reclassification (audit_logs immutable); recipient name is intentionally recorded; leaked-password protection disabled in Supabase Auth; 26 SECURITY DEFINER functions executable by signed-in users (by design, authorization inside); production readiness is NOT claimed.
+
+### Actions requiring explicit user approval
+1. Apply migration 11 (`20261119000000_meeting_access_audit_neutral_label.sql`) to Supabase project `lilwtmuciqsaftoysama`, then run the full `05-meetings/verify.sql` and compare the old-object fingerprints.
+2. Optional: a rolled-back dry run of migration 11 on the live database first.
+3. Commit strategy for the very large uncommitted working tree; handling of `.mcp.json` (never commit) and of the handoff file (contains the Supabase project ref).
+
+### Ringkasan (ID)
+Verifikasi independen: klaim CLI tentang migrasi 11 versi lokal TERBUKTI (sinkron, byte-identik, 531 tes lulus, tsc/eslint/build bersih; kontrol negatif direproduksi: 5 gagal pada migrasi 1-10, 47/47 lulus dengan migrasi 11). Di DB nyata, migrasi 11 BELUM diterapkan dan temuan kebocoran judul rapat Rahasia masih terbuka (belum ada data terdampak). Perilaku migrasi 11 pada Supabase, konkurensi, PostgREST dengan JWT nyata, dan UI produksi BELUM DIVERIFIKASI. Penerapan migrasi 11 MENUNGGU PERSETUJUAN.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 2C (2026-12-02 20:10 WIB)
+
+**Type: INVESTIGATION / PILOT. No implementation change to the actual project.** All worker changes live only in an isolated git worktree under the Chat session's scratch folder (`...\scratchpad\phase2\wt`, branch `pilot/phase2-worker`, from HEAD `51835f1`). The only change to the main working tree made by this entry is this appended section (this file is untracked in Git). A local branch ref `pilot/phase2-worker` and a `.git/worktrees` entry exist in the main repository's `.git` because of `git worktree add`; nothing was committed, pushed, merged or deployed.
+
+### Pilot history (this chat, condensed)
+- Phase 0/1: capability assessment and a disposable-repo pilot. A separate headless `claude -p` worker can be launched from the Chat's PowerShell tool, its output and real exit code captured, followed up with `--resume`, and independently verified. Flags chosen after measurement: `--safe-mode --setting-sources "" --strict-mcp-config --permission-mode acceptEdits --permission-prompts none --tools Read,Edit,Write,Bash,Glob,Grep` plus narrow `--allowedTools`. Measured: `--strict-mcp-config` alone does NOT disable project hooks.
+- Phase 2: worker added `addWeeks` and `endOfWeek` to `src/lib/dates.ts` plus `tests/unit/dates-weeks.test.ts` in the worktree. Tests could not run because `node_modules` was a junction to the main install (Phase 2A: minimal reproduction fails via junction, passes with a real copy; mechanism not confirmed).
+- Phase 2B (approved): removed only the junction (`rmdir`, no `/s`), ran `npm ci --ignore-scripts --prefer-offline --no-audit --no-fund` in the worktree: exit 0, 599 packages, 181.9 s; `package.json`/`package-lock.json` unchanged; main `node_modules` intact.
+
+### Phase 2C: resume original worker and verify (SELESAI, with evidence)
+- Resumed the ORIGINAL session `9c207357-af65-461a-8fdd-3ce14c66c009` with `--resume` (init event reported the same session id; no new or forked session). Worker process exit code **0**, stderr 0 bytes, 3 turns, 0 permission denials, 2 tool calls (the two allowed `npx vitest run ...` commands). It did not re-read the files and relied on session context for the review step.
+- Worker report: `dates-weeks.test.ts` 11/11 passed, `module-identity.test.ts` 3/3 passed, no file changed in this turn. It also corrected its earlier "12 tests" statement (the file has 11: 6 `addWeeks`, 5 `endOfWeek`).
+- Supervisor verification (independent): worker files byte-identical before and after the turn (SHA-256); `package.json` and `package-lock.json` unchanged; both Vitest runs re-executed by the Supervisor: `dates-weeks.test.ts` 11 passed exit 0, `module-identity.test.ts` 3 passed exit 0; an independent `Date`-based oracle script (outside the worktree) compared `addWeeks` (6 offsets) and `endOfWeek` over 2023-01-01..2030-12-31: 20,454 cases, 0 mismatches.
+- Worktree final state: HEAD `51835f1`, branch `pilot/phase2-worker`, 24 commits before and after (no commit), `node_modules` is a real directory. `git status`: ` M src/lib/dates.ts` and `?? tests/unit/dates-weeks.test.ts`. Full diff vs `51835f1`: `src/lib/dates.ts` +10 lines (`addWeeks` = `addDays(iso, amount*7)`; `endOfWeek` = `addDays(startOfWeek(iso), 6)`, Sunday of the Monday-first week) and the new 14-assertion test file. No other file changed.
+- Main repository integrity (checked before this handoff edit): HEAD `51835f1`, branch `main`, 130 status entries, status hash and 180-line content fingerprint identical to the Phase 2B baseline, `node_modules` unchanged (3,249 dirs / 36,473 files / 596,510,223 bytes), 0 stashes.
+
+### Not verified / limitations
+- Only a tiny, non-production task; long tasks, compaction, multi-file refactors and the full suite are untested in a worker.
+- `tsc`, ESLint and a Next build were not run in the worktree.
+- User-level (`~/.claude`) hooks suppression is inferred, not directly tested.
+- Containment relies on the narrow Bash allowlist and the cwd choice; `acceptEdits` alone does not protect the main tree.
+- `claude --bg` was not tested (needs workspace trust).
+- The worktree, branch and scratch artifacts remain on disk for review; nothing was deleted.
+- Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase2c.md`.
+
+### Ringkasan (ID)
+Pilot Supervisor-Worker Fase 2C: worker asli dilanjutkan dengan `--resume` (ID sesi sama), exit code 0, tanpa penolakan izin. Tes `dates-weeks` 11/11 dan `module-identity` 3/3 lulus; Supervisor menjalankan ulang keduanya sendiri (exit 0) dan membandingkan dengan oracle `Date` independen (20.454 kasus, 0 selisih). Worker tidak mengubah berkas pada giliran ini; diff akhir hanya `src/lib/dates.ts` (+10 baris) dan berkas tes baru; tidak ada commit. Pohon kerja utama tidak berubah (HEAD `51835f1`, 130 entri, hash identik); satu-satunya perubahan di proyek utama oleh entri ini adalah bagian ini sendiri. Belum diverifikasi: tugas panjang, `tsc`/ESLint/build di worktree, hook tingkat pengguna.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 3 STAGE 2C (2026-12-02 21:24 WIB)
+
+**Type: PILOT (isolated worktree). No change to the actual project working tree.** The calendar period summary was implemented ONLY in a separate git worktree (`...\scratchpad\phase3\wt`, branch `pilot/phase3-calendar-summary`, from HEAD `51835f1bd600bf095a48207a088071608fc2571b`). It is NOT applied to the main working tree, NOT committed, pushed, merged or deployed. This section is the only change made to the main tree by this stage. The local branch ref and `.git/worktrees` entry exist in the main repository's `.git` because of `git worktree add`.
+
+### Setup recap (Stages 2A, 2B, 2B-follow-up)
+- New worktree created clean; dependencies installed with the approved `npm ci --ignore-scripts --prefer-offline --no-audit --no-fund` (exit 0, 599 packages, no junction); `npx next typegen` (exit 0) generated gitignored `.next/types` and `next-env.d.ts`.
+- Baseline at HEAD (re-run independently before launching the Worker): `npx vitest run` 25 files / 298 tests PASS; `npx tsc --noEmit` exit 0; `npx eslint .` exit 0.
+
+### Worker (SELESAI, with evidence)
+- Task approved by the owner: calendar period summary; cancelled meetings are counted if present in the filtered list; labels `Tidak ada rapat pada periode ini` and `N rapat pada periode ini`.
+- New session `7b13887e-3062-40a9-b288-d011e06ca2d7`, PID 17008, model `claude-sonnet-5-5` (the earlier pilots used haiku; model choice is a deviation from the Phase 2 flag set, chosen for task quality), 101 s, **exit code 0**, stderr 0 bytes, 12 turns, cost about 0.13 USD, no MCP.
+- Flags: `-p --session-id <uuid> --model sonnet --max-budget-usd 2.0 --output-format stream-json --verbose --safe-mode --setting-sources "" --strict-mcp-config --permission-mode default --permission-prompts none --tools Read,Edit,Write,Bash,Glob,Grep --allowedTools <4 exact Bash commands + Edit/Write for exactly the three allowed paths>`. Project rules were passed in the prompt (safe-mode loads no project instructions).
+- Change from Phase 2: permission mode `default` with explicit allow rules (instead of `acceptEdits`), so edits to any other path are auto-denied. Verified beforehand in a throwaway scratch repo: edits outside the allowed paths were denied, allowed ones succeeded. Finding: harmless read-only-style Bash such as `echo` is auto-allowed in default mode even when not on the allowlist (`git commit` was denied in Phase 1).
+- Worker tool calls: Read (view), Read (dates.ts), Write (helper), Edit x2 (view), Write (test), then the four checks. One denial: a `tsc` command with a `${PIPESTATUS[0]}` suffix; the Worker re-ran the plain command. No other denial.
+
+### Changed files (worktree only; main untouched)
+1. `src/lib/calendar-period.ts` (new): `CalendarPeriodView`, `periodRange`, `countMeetingsInPeriod`, `periodSummaryLabel`; only import is `@/lib/dates`; no status filtering.
+2. `src/app/(dashboard)/calendar/calendar-view.tsx` (edit, +5 lines, 0 removed): import plus `<p role="status" data-testid="calendar-period-summary" ...>` beneath the title/navigation row, computed from `filtered`, `view`, `cursor`.
+3. `tests/unit/calendar-period.test.ts` (new): 13 tests (ranges, counting, labels, source-level wiring and demo-independence assertions).
+Nothing else changed: no manifests, lockfile, Demo, Supabase, domain, migration or env file. Demo calendar page unchanged. Both required expressions (`permissions ? permissions.createMeeting : true`, `{canCreate && (`) present exactly once. Ignored generated files only: `.next/`, `next-env.d.ts`, `node_modules/`, `tsconfig.tsbuildinfo`.
+
+### Independent Supervisor verification (SELESAI)
+- Git: HEAD `51835f1`, 24 commits before and after (no commit); status = ` M` view + two `??` new files; unexpected-file scan: 0; manifests unchanged.
+- Re-run by the Supervisor, exit codes observed: `vitest calendar-period` 13/13 exit 0; the 3 regression tests (`demo-capabilities`, `role-visibility`, `meeting-data-boundary`) 16/16 exit 0; `tsc --noEmit` exit 0 (no output); `eslint` on the 3 files exit 0; full `vitest run` 26 files / 311 tests exit 0 (298 baseline + 13); `eslint .` exit 0.
+- Independent oracle (plain `Date` math, run on copies in scratch): 8,787 cases (every day 2023-01-01..2030-12-31 for month/agenda/week, plus counting incl. cancelled meetings and exact labels), 0 mismatches.
+- Static scans: helper imports only `@/lib/dates`; no supabase/env/domain/demo tokens in the three files.
+- Main repo: HEAD `51835f1`, 130 entries, status hash and 180-line content fingerprint identical to the pre-stage record, `node_modules` unchanged, 0 stashes; Phase 2 worktree identical to its snapshot.
+
+### Not verified / limitations
+- No `next build` (Demo ON/OFF) and no browser/runtime check; UI behaviour is verified through pure functions and source-level assertions only (the repo has no component-render test tooling).
+- Placement of the summary is as implemented (between the title/navigation row and the filters); visual design not reviewed by the owner.
+- Applying this change to the dirty main working tree is NOT done and NOT tested; the worktree is based on HEAD.
+- Model difference (sonnet vs haiku) and the default-mode permission setup are untested on larger tasks; the Supervisor diff check remains the primary guard.
+- Worktrees, branches and scratch artifacts remain on disk; nothing deleted. Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase3-2c.md`.
+
+### Ringkasan (ID)
+Phase 3 Stage 2C: Worker baru (sesi `7b13887e-3062-40a9-b288-d011e06ca2d7`, exit 0, 101 dtk) mengimplementasikan ringkasan periode kalender di worktree terisolasi. Hanya tiga berkas berubah: `src/lib/calendar-period.ts` (baru), `calendar-view.tsx` (+5 baris) dan `tests/unit/calendar-period.test.ts` (baru, 13 tes). Supervisor menjalankan ulang sendiri: tes kalender 13/13, tiga tes regresi 16/16, `tsc` dan ESLint exit 0, seluruh vitest 26 berkas/311 tes lulus, serta oracle independen 8.787 kasus tanpa selisih. Tidak ada commit; pohon kerja utama dan worktree Fase 2 tidak berubah (hash identik). Belum diverifikasi: `next build`, uji di browser, dan penerapan ke pohon kerja utama yang kotor.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 3 STAGE 2D, BUILD AND UI VERIFICATION (2026-12-02 21:52 WIB)
+
+**Type: VERIFICATION ONLY (isolated worktree). No implementation, source, test, config or manifest change was made; no Worker was launched.** Subject: the Stage 2C calendar period summary in worktree `...\scratchpad\phase3\wt` (branch `pilot/phase3-calendar-summary`, HEAD `51835f1bd600bf095a48207a088071608fc2571b`). Nothing was applied to the main working tree, committed, pushed, merged or deployed. This section is the only change to the main tree by this stage.
+
+### Pre-flight (SELESAI)
+- Branch and HEAD as expected; tracked change = `calendar-view.tsx` only (+5 lines); untracked = `src/lib/calendar-period.ts`, `tests/unit/calendar-period.test.ts`; unexpected files 0; manifests unchanged; the three file hashes equal the Stage 2C values; demo calendar page unchanged.
+- Reproduced: calendar test 13/13 exit 0, `tsc --noEmit` exit 0, ESLint on the three files exit 0. Main status hash identical to the Stage 2C record; Phase 2 worktree identical to its snapshot (main fingerprint differs from the older Stage 2C record only by `docs/SESSION_HANDOFF.md`, which I appended to after that snapshot).
+
+### Build verification (SELESAI)
+- Configuration confirmed from source (no guessing): `next.config.ts` and `src/lib/demo/config.ts` enable Demo Mode only when `NEXT_PUBLIC_DEMO_MODE_ENABLED` is exactly `"true"` at build time; script `build` = `next build` (Next.js 16.4.5, Turbopack). No `.env` files exist in the worktree and the shell had no NEXT_/SUPABASE/NODE_ENV variables; no placeholders were needed; no env file was read.
+- Demo OFF: `npm run build` (variable unset), **exit 0**, 97.6 s, "Compiled successfully in 47s", TypeScript finished, 47 static pages generated.
+- Demo ON: `NEXT_PUBLIC_DEMO_MODE_ENABLED=true`, `npm run build`, **exit 0**, 69.0 s, "Compiled successfully in 14.4s", TypeScript finished. Route table identical to OFF (53 route lines). stderr empty in both.
+
+### UI / runtime verification
+- Tooling: the repo has no browser-testing tool (no Playwright/Puppeteer/Cypress/jsdom/Testing Library in package.json or node_modules); no browser tool was available in this session. Microsoft Edge exists on the machine. No package or tooling was installed and no automation driver was written.
+- Ran `next start -p 3217` in the worktree (Demo ON build; port 3000 was held by an unrelated Node process and was not touched), then stopped only my process.
+- `GET /demo/calendar` -> HTTP 200 but the server HTML is only the loading skeleton (`role="status"` belongs to the skeleton, not to the summary). With Edge headless CLI flags (`--dump-dom`, throwaway profile in scratch, `--virtual-time-budget`), the client code runs and the page shows "Mode Demo tidak aktif" (Demo must be activated by a button click, then a login form: both need UI interaction; no URL-only activation exists in the source). Reaching the calendar would require driving the page or seeding browser LocalStorage, which was NOT done (outside the no-improvising boundary).
+- `GET /calendar` (production route) returned HTTP 500 with the expected configuration error ("NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY belum diatur"); not verifiable without Supabase and not attempted.
+- Therefore NOT VERIFIED: summary placement/rendering, Month/Agenda/Week views, count changes when the period changes, filter interaction, zero and positive labels in the browser, desktop and narrow viewports, screenshots (none captured).
+
+### Final regression (SELESAI)
+- `npx vitest run` exit 0: 26 files / 311 tests. `npx tsc --noEmit` exit 0 (no output). `npx eslint .` exit 0 (no output).
+
+### Integrity (SELESAI)
+- Phase 3 worktree: HEAD `51835f1`, 24 commits (no commit), only the three Stage 2C files changed, no Demo/Supabase/domain/migration/docs/env/manifest change; only ignored generated files (`.next/`, `next-env.d.ts`, `node_modules/`, `tsconfig.tsbuildinfo`).
+- Main: HEAD `51835f1`, 130 entries, status hash and 180-line content fingerprint identical before and after, `node_modules` unchanged (36,473 files), 0 stashes, no `calendar-period.ts`. Phase 2 worktree identical to its snapshot.
+
+### Limitations / risks
+- UI behaviour remains verified only through pure functions, source assertions and an oracle (Stage 2C); no rendered-page evidence. A real check needs a browser-automation tool (not present) or a manual look by the owner at `/demo/calendar` after activating Demo Mode; owner approval would be needed to add any tooling.
+- Git printed a "Filename too long" warning for a path inside `.next` when listing ignored files (Windows path length because the worktree sits deep in the scratch folder). It does not affect tracked/untracked results but may complicate later cleanup of that directory.
+- The build was run without Supabase variables; production-mode runtime behaviour (needs Supabase) is unverified.
+- Not applied to the dirty main tree (untested). Worktrees, branches, `.next` and scratch artifacts remain on disk.
+- Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase3-2d.md`.
+
+### Ringkasan (ID)
+Phase 3 Stage 2D: kedua build produksi lulus (Demo OFF exit 0, 97,6 dtk; Demo ON exit 0, 69,0 dtk; tabel rute identik). Vitest 26 berkas/311 tes, `tsc`, dan ESLint exit 0. Verifikasi UI di browser BELUM DAPAT DILAKUKAN: repo tidak memiliki alat uji browser, dan Mode Demo harus diaktifkan lewat klik tombol lalu formulir login, sehingga ringkasan kalender belum teramati (tanpa tangkapan layar). Tidak ada perubahan pada implementasi, pohon utama, atau worktree Fase 2 (hash identik); tidak ada commit.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 3 STAGE 2E, MANUAL BROWSER REVIEW PREPARATION (2026-12-02 22:07 WIB)
+
+**Type: PREPARATION ONLY. No source, test, package or configuration change; no Worker launched; nothing applied to the main working tree, committed, pushed, merged or deployed.** This section is the only change to the main tree by this stage.
+
+### State
+- Worktree `...\scratchpad\phase3\wt`, branch `pilot/phase3-calendar-summary`, HEAD `51835f1bd600bf095a48207a088071608fc2571b`, 24 commits; status unchanged (` M` calendar-view.tsx, `??` calendar-period.ts, `??` calendar-period.test.ts); the three file hashes equal the Stage 2C values; manifests unchanged. Main: HEAD `51835f1`, 130 entries, status hash identical to the Stage 2D record; Phase 2 worktree identical to its snapshot.
+
+### Inspected (read-only, tracked files in the worktree)
+`docs/demo-mode/README.md`, `docs/demo-mode/manual-test-matrix.md`, `docs/demo-mode/feature-inventory.md`, `src/components/demo/demo-controller.tsx`, `src/app/demo/login/page.tsx`, `src/app/demo/(app)/layout.tsx`, `src/lib/demo/clock.ts`, `src/lib/actions.ts` (`todayJakarta`), `src/components/layout/app-sidebar.tsx`, `src/data/demo/seed-rich.ts` (reference-date lines only), `next.config.ts`, `src/lib/demo/config.ts`. No `.env`, credential or Supabase configuration file was read.
+
+### Documented Demo Mode procedure (docs/demo-mode/README.md, "Mengaktifkan")
+Demo is available only in a build made with `NEXT_PUBLIC_DEMO_MODE_ENABLED=true` (the Stage 2D Demo-ON build is what is served). In the browser: press the floating **Mode Demo** button (bottom right) -> **Muat Data Demo** (first time; "Aktifkan Demo" afterwards), or open `/demo/login` and press **Aktifkan Demo**. Then sign in on `/demo/login` with a documented synthetic demo account (README table "Akun demo"; the login page also has an "Akun Demo" list: choosing one fills the form). Credentials are intentionally not repeated here. Data is stored in LocalStorage of the browser origin (`http://localhost:3217`), fully local, no database or Supabase.
+- The demo layout sets the simulated "today" to 2026-11-10 (`settings.referenceDate`), so the calendar should open on November 2026 with 10 Nov highlighted (expected from source; to be observed).
+- The manual matrix item F2 ("Kalender", role Manager) says month, week and agenda modes must work and new meetings appear on their date.
+
+### Server (kept running for the owner)
+- `next start -p 3217` from the worktree (Demo-ON build, BUILD_ID `awfSmJHaoOHlcvLdYzpkN`), launcher PID 13860, listener PID 13892. Port 3000 is held by an unrelated Node process (PID 12752) and was not touched.
+- Health: `/demo/login` 200, `/demo/calendar` 200 (loading skeleton until client hydration), `/demo/dashboard` 200, `/demo` 307, static CSS asset 200. Production routes such as `/login` and `/calendar` return 500 (Supabase variables intentionally not configured; not part of this review).
+- To stop it: stop the listener on port 3217 (PID 13892) and its launcher (PID 13860); nothing else.
+
+### Manual steps for the owner
+1. Open `http://localhost:3217/demo/login` in a normal browser window. 2. Press **Aktifkan Demo** (or **Muat Data Demo**). 3. Choose a demo account from the "Akun Demo" list (Manager is the role named in the manual matrix F2) and press **Masuk**. 4. Open **Kalender Rapat** in the sidebar (`/demo/calendar`). 5. Check: a one-line summary under the title/navigation row and above the filters; Month, Week, Agenda; previous/next and "Hari ini" change the count; the unit/type/status filters change the count; labels `N rapat pada periode ini` and `Tidak ada rapat pada periode ini`; in Agenda the number of listed meetings equals N; narrow window / mobile width.
+
+### NOT VERIFIED
+- Everything above is unobserved: no browser interaction was performed by the Supervisor (no automation, no LocalStorage or cookie seeding, no login performed). Summary rendering, views, filters, labels and layout remain NOT VERIFIED until the owner reports. The initial month (Nov 2026) is inferred from source. Production-mode runtime is unverified (needs Supabase).
+- Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase3-2e.md`.
+
+### Ringkasan (ID)
+Phase 3 Stage 2E: server Demo ON dari worktree berjalan di `http://localhost:3217` (kesehatan OK; port 3000 tidak disentuh) dan dibiarkan hidup. Prosedur terdokumentasi: buka `/demo/login`, tekan Aktifkan Demo, pilih akun demo dari daftar (kredensial tidak ditulis ulang di sini), lalu buka Kalender Rapat. Tidak ada perubahan kode/konfigurasi, tidak ada interaksi browser oleh Supervisor, sehingga tampilan ringkasan tetap BELUM DIVERIFIKASI sampai pemilik memeriksa.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 3 STAGE 2E CORRECTION, PRODUCTION CALENDAR READINESS ASSESSMENT (2026-12-02 22:17 WIB)
+
+**Type: READ-ONLY ASSESSMENT. Nothing was launched, started, stopped, installed, built, modified, committed, pushed, merged or deployed in this step.** Owner direction: the calendar review must target the real production route (`/calendar`) with Supabase authentication, NOT Demo Mode. The Stage 2E Demo server (port 3217) from the previous step was left running, untouched. No env file, credential or secret was read; no Supabase MCP, database or authentication operation was used. This section is the only change to the main tree.
+
+### Documented production local-run procedure
+- `README.md` (`npm run dev`) and the helper's own error message: copy `env.local.example` to `.env.local`, fill in values, run `npm run dev`. Next.js reads `.env*` from the project root of the process it starts (the worktree root), not from the main repository; `.env*` is gitignored, so a git worktree never receives it.
+- Keys the code reads (from source, by name only): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (required: `getSupabaseEnv()` used by the proxy, session reads and the server client; throws a clear error when either is missing). `SUPABASE_SECRET_KEY` (legacy `SUPABASE_SERVICE_ROLE_KEY` accepted) is used only server-side by the login throttle and admin actions; the code states that login still works if the throttle store fails (errors are logged), so it is not required for viewing the calendar. `NEXT_PUBLIC_DEMO_MODE_ENABLED` is unrelated to production.
+
+### Is the configuration available to the runtime? (presence only)
+- Phase 3 worktree: no `.env*` file. Process environment (this shell): no `NEXT_PUBLIC_*`/`SUPABASE*` variables. Result: NOT AVAILABLE. Missing by name: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (and optionally `SUPABASE_SECRET_KEY`).
+- Main repository: a `.env.local` exists (576 bytes; existence, size and timestamp only). Its contents, key names, and which Supabase project it targets were NOT inspected: NOT VERIFIED.
+- Observed effect: `GET /calendar` and `GET /login` on the running server return HTTP 500 with the helper's "belum diatur" error (confirmed in Stage 2D/2E).
+
+### Can `/calendar` be served safely?
+- Not right now (blocker above). In principle yes, without changing project files or the main tree: the server bundles keep the literal runtime reads `process.env.NEXT_PUBLIC_SUPABASE_*` (verified in the generated `.next/server` chunks), so a server started with those variables in its process environment would use them; the client bundles contain no such literal (public values would be empty on the client side, which matters only for features using the browser client, not this calendar). A rebuild with the variables set would also bake them into client code.
+- The route requires a real signed-in Supabase user with an active `profiles` row and a set password (`getSessionState`: `getClaims`, `profiles`, `my_password_set`); otherwise it redirects to `/login` or shows the blocked screen. Whether the owner's account on the target project satisfies this is NOT VERIFIED.
+- IMPORTANT data caveat: at this worktree's base commit `getMeetingQueries()` always returns dummy prototype data (`createDummyMeetingQueries`, filtered by role); the database meeting reader exists only in the main tree's uncommitted work, not in HEAD. So the production calendar here shows 5 prototype meetings in total (2026-10: 2, 2026-11: 3, before role filtering), regardless of the database. Production uses the real date (machine date 2026-12-02), so the calendar opens on December 2026 where the count will be 0 ("Tidak ada rapat pada periode ini"); the owner must go back to November or October 2026 to see positive counts.
+
+### Safe next step (requires owner approval; nothing done)
+Owner supplies the configuration; the Supervisor does not read it. Suggested minimal-exposure procedure: (1) stop the Stage 2E Demo server (PIDs 13892 and 13860) or use another port; (2) in the OWNER's own terminal, set only the two public variables for that terminal session (values never pasted into chat or files), build with Demo OFF (`npm run build`, variable `NEXT_PUBLIC_DEMO_MODE_ENABLED` unset) so the client bundle also receives the public values and no Demo button appears, then `npx next start -p <free port>` from the worktree; (3) omit `SUPABASE_SECRET_KEY` (login throttling then logs errors but login works); (4) sign in with the owner's own Supabase account and open `/calendar`. Alternatives: Node `--env-file` pointing at the main `.env.local` loads every key in that file (including the secret key) into the process without copying it; copying `.env.local` into the worktree places secrets in a second location (gitignored, but not recommended). Each needs explicit owner approval. Sign-in is an authentication operation on the owner's Supabase project, performed by the owner.
+
+### NOT VERIFIED
+Whether `.env.local` holds the two keys; which Supabase project it targets; that the owner's account is active with a profile; the production page rendering; all UI behaviour of the summary (Month/Agenda/Week, filters, labels, narrow layout).
+Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase3-2e-production-assessment.md`.
+
+### Ringkasan (ID)
+Kalender produksi (`/calendar`) saat ini TIDAK dapat disajikan di worktree Fase 3: kunci `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` tidak tersedia (tidak ada `.env*` di worktree, tidak ada variabel proses), sehingga halaman mengembalikan 500. `.env.local` ada di pohon utama tetapi isinya tidak dibaca. Catatan penting: pada commit dasar ini kalender produksi selalu memakai data prototipe (5 rapat: Okt 2026 = 2, Nov 2026 = 3), dan terbuka di Desember 2026 (hitungan 0). Langkah aman memerlukan persetujuan dan konfigurasi dari pemilik; tidak ada yang diluncurkan atau diubah.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 3 STAGE 2F, PRODUCTION INTEGRATION READINESS REVIEW (2026-12-02 22:30 WIB)
+
+**Type: READ-ONLY REVIEW. Nothing was edited, staged, stashed, reset, checked out, applied, copied, installed, started or stopped; no database, Supabase, `.env` or secret access.** The only write by this stage is this section. The one dry-run used `git apply --check` (writes nothing) with a patch generated into scratch.
+
+### Baselines (both trees)
+- Main: HEAD `51835f1bd600bf095a48207a088071608fc2571b`, branch `main`, 130 entries (58 modified, 11 deleted, 1 renamed, 60 untracked), 0 stashes. Status hash (original method) `58D7EF39...` identical to the Stage 2E record; 180-line content fingerprint identical before and after this stage (only difference vs older records: this handoff file). Note: one status-hash comparison briefly looked different only because of a changed capture method (line endings); reconciled with the original method.
+- Phase 3 worktree: HEAD `51835f1`, branch `pilot/phase3-calendar-summary`, 24 commits; only the three Stage 2C files changed; hashes unchanged. Phase 2 worktree identical to its snapshot.
+
+### Main production calendar architecture (as found)
+- In main, `calendar-view.tsx`, `calendar/page.tsx`, the Demo `calendar/page.tsx`, `src/lib/dates.ts`, `meeting-data/types.ts` and `meeting-data/dummy.ts` are byte-identical to HEAD (clean). The data layer beside them has uncommitted work: modified `meeting-data/server.ts`, `meeting-data/model.ts`, `lib/meetings.ts`, `lib/actions.ts`, `lib/demo/clock.ts`; untracked `meeting-data/database.ts`, `availability.ts`, `directory.ts`, `write.ts`, plus the production meeting form and server actions.
+- `calendar/page.tsx` -> `getMeetingQueries().listVisible()` -> `<CalendarView meetings=... />`. At HEAD `getMeetingQueries()` always returns dummy prototype data. In main it probes the database (`meeting_types` table and `visible_people` rpc): module present -> `createDatabaseMeetingQueries` (RLS decides rows, user-session client, no row limit or range in the query, order by `starts_at` desc); module absent -> dummy; any other error is thrown. With migrations 8 to 10 applied to the preview database (verified earlier, 0 meetings), main's production calendar reads database rows.
+- Date model: `Meeting.date` = WIB wall-clock `YYYY-MM-DD` derived from `starts_at` (timestamptz) by `wibDateTime`; only the start date is used (no multi-day). A main test covers midnight (00:30 WIB next day).
+- View: client component with `view` ("bulan" | "minggu" | "agenda"), `cursor`, `selected`, filters unit/type/status; `filtered` is the single source for month cells, week columns, agenda list and the side panel; "today" from `todayJakarta()`.
+
+### Phase 3 implementation and assumptions
+Helper `src/lib/calendar-period.ts` (pure; only import `@/lib/dates`: `addDays`, `addMonths`, `startOfWeek`): `periodRange(view, cursor)` (month and agenda = calendar month; week = Monday to Sunday), `countMeetingsInPeriod(meetings: ReadonlyArray<{date:string}>, range)` (inclusive ISO string comparison, no status filtering), `periodSummaryLabel(count)`. View change: +5 lines (one import, one `<p role="status" data-testid="calendar-period-summary">` fed from `filtered`, `view`, `cursor`). Tests: 13.
+
+### Differences and conflicts
+- `git apply --check` of the Phase 3 `calendar-view.tsx` patch against main's working tree: exit 0 (applies cleanly), because main's file equals the HEAD blob. The two new files do not exist in main (no name collision). `src/lib/dates.ts` is identical in main and exports the three functions used. No conflict with any of main's uncommitted changes; the helper depends on none of them (it needs only `{ date: string }`, so the new optional fields on `Meeting` are irrelevant).
+
+### Compatibility with production filters, roles and data
+- Authorization: the count is derived from the already authorized list (RLS output) and the existing filters; no new query, no new data path. Rahasia meetings that RLS hides are not in the list, so they are neither shown nor counted. Authorization is not weakened. Protecting tests: `tests/db/meetings-rls.test.ts`, `demo-visibility-conformance`.
+- Dates and ranges: helper assumptions (ISO strings, string comparison, Monday-first via `startOfWeek`) match the model. Agenda uses `date.startsWith(cursorMonth)`, identical to the helper's month range; week navigation moves 7 days; no timezone arithmetic in the helper.
+- Status: cancelled meetings are counted when present (owner decision), matching their display in the calendar.
+- Type filter: database type codes equal the `MEETING_TYPES` ids.
+- PRE-EXISTING GAP (not caused by the summary): the unit filter options are the prototype `UNITS` ids (`laz`, `wakaf`, ...) while database rows carry `org_nodes` UUID unit ids (nothing maps them, in the calendar or in the meetings list). With database data, choosing a unit shows no meetings and the summary will correctly say 0, which may look like a summary bug. `getUnit(m.unitId)` is also undefined for database rows.
+- PRE-EXISTING RISK: `listVisible()` has no limit or range; a Supabase project's API max-rows setting (commonly 1000; not verified here) would silently truncate both the calendar and the summary.
+- UX note: the month grid also shows chips for adjacent-month days; the owner-approved rule counts only the calendar month, so visible chips can exceed N in the month view (week and agenda are consistent).
+- Expected data: the preview database currently has 0 meetings, so every period reads zero until meetings are created through the production form; the review at HEAD (dummy source) has 5 prototype meetings (Oct 2026: 2, Nov 2026: 3).
+
+### Demo Mode independence
+The Demo calendar page is unchanged and imports the same `CalendarView`; the added import is a pure helper whose only import is `@/lib/dates`. The helper is not under any Demo-scanned directory and matches none of the forbidden patterns (`@supabase/`, `@/lib/supabase`, `next/headers`, `server-only`, `use server`, `@/lib/search`, `@/lib/meeting-data/server`). Demo behaviour: the summary will render in Demo from the demo data source with the simulated date; no store, seed or domain code is touched.
+
+### Recommended minimal integration plan (not executed; needs owner approval)
+1. Preconditions: owner confirms the working-tree handling (main stays dirty; no stash/checkout/rebase); snapshot or backup of the three target paths.
+2. Apply exactly three paths to main: `src/lib/calendar-period.ts` (new), `src/app/(dashboard)/calendar/calendar-view.tsx` (the +5 line patch; `git apply --check` already passes), `tests/unit/calendar-period.test.ts` (new). No other file.
+3. Verify in main: `npx vitest run tests/unit/calendar-period.test.ts`; guards `demo-capabilities`, `role-visibility`, `meeting-data-boundary`, `demo-store`, `demo-proxy`, `demo-feedback`, `authorization-boundary`, `round10`, `module-identity`, `demo-gating`, plus `meeting-data-database` (date mapping); then full `npx vitest run` (last recorded main suite: 38 files / 531 tests; expect 39 files / 544 tests, unverified), `npx tsc --noEmit`, `npx eslint .`, and `next build` with Demo ON and OFF.
+4. Manual owner review with Supabase authentication (needs owner-supplied configuration, see the previous section) and, separately, Demo Mode; create at least one meeting through the production form to see a positive count.
+5. Track separately (not part of this change): unit-filter mapping to database units; `listVisible` limit/range; month-grid adjacent-day count UX.
+
+### Risks / NOT VERIFIED
+- Not run: any test, build or browser check in main (read-only stage); the expected 544 is an inference. Applying to main is untested beyond the dry-run.
+- Not verified: Supabase API max-rows; which Supabase project `.env.local` targets (file never read); production page rendering with a real session; owner UI review of the summary.
+- Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase3-2f.md`.
+
+### Ringkasan (ID)
+Ulasan kesiapan integrasi (hanya baca): patch Phase 3 untuk `calendar-view.tsx` dapat diterapkan bersih ke pohon utama (`git apply --check` exit 0) karena berkas itu identik dengan HEAD; dua berkas baru tidak bentrok. Pohon utama memakai sumber data database otomatis (tidak seperti HEAD yang selalu dummy), dan ringkasan dihitung dari daftar yang sudah lolos RLS dan filter, sehingga otorisasi tidak melemah dan Mode Demo tidak berubah. Celah yang sudah ada sebelumnya (bukan dari fitur ini): filter unit memakai id prototipe sedangkan baris database memakai UUID, dan `listVisible` tanpa batas. Tidak ada yang diubah, diterapkan, atau dijalankan; rencana integrasi minimal (3 berkas) menunggu persetujuan.
+
+---
+
+## VS CODE CHAT SUPERVISOR-WORKER PILOT: PHASE 3 STAGE 2G, CALENDAR SUMMARY INTEGRATED INTO MAIN (2026-12-02 22:44 WIB)
+
+**Type: IMPLEMENTATION (owner-approved integration of exactly three paths) + VERIFICATION. NOT committed, pushed, merged or deployed. No database, Supabase, MCP, migration or authentication operation. No stash, reset, checkout, rebase, cherry-pick or clean.** Integration was done by the Supervisor directly (deterministic patch/copy of already-verified files); a model worker was not applicable to a three-file copy into a dirty tree.
+
+### Pre-integration baseline and backup
+- Main: HEAD `51835f1bd600bf095a48207a088071608fc2571b`, branch `main`, 130 status entries (58 modified, 11 deleted, 1 renamed (staged `R100 tests/db/supabase-shim.sql -> supabase/modules/00-platform/shim.sql`), 60 untracked), 0 stashes. Status hash `58D7EF39...` and the 180-line content fingerprint identical to the Stage 2F snapshot (only difference: this handoff file); `.git/index` hash recorded.
+- Targets: `calendar-view.tsx` clean (equal to its HEAD blob, so no owner changes could be overwritten); `calendar-period.ts` and `calendar-period.test.ts` did not exist.
+- Backup: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-calendar-integration\` : `existing\calendar-view.tsx` (hash verified equal to the source), `MANIFEST.json` (records that the two new files did not exist, rollback = delete them / copy the backup back, plus index hash, staged list and entry count), `source-from-phase3\` (the exact patch and the three Phase 3 source files; hashes equal the Stage 2C values).
+- Port 3000 is the owner's own `npm run dev` (from main). Next 16 keeps `next dev` in `.next/dev` and `next build` in `.next`, so builds in main do not disturb it (documented in the installed `version-16.md`); its hot reload on the new files is expected. It was not touched.
+
+### Integration (exactly three paths)
+1. `git apply` (working tree only, no `--index`) of the reviewed Phase 3 patch to `src/app/(dashboard)/calendar/calendar-view.tsx`: +5 lines, 0 removed (one import of `@/lib/calendar-period`, one `<p role="status" data-testid="calendar-period-summary" ...>` computed from `filtered`, `view`, `cursor`).
+2. `src/lib/calendar-period.ts` (new, copied without overwrite).
+3. `tests/unit/calendar-period.test.ts` (new, copied without overwrite).
+All three are byte-identical (SHA-256) to the verified Phase 3 files (`27DE318D...`, `FBC70565...`, `78C5D136...`). Status: 130 -> 133 entries; the only changed status lines are these three. Index file unchanged; staged rename preserved.
+
+### Test results (Supervisor-run in main, actual counts)
+- `tests/unit/calendar-period.test.ts`: exit 0, 13/13.
+- Regression group of 11 files (paths discovered, not guessed: `demo-capabilities`, `role-visibility`, `meeting-data-boundary`, `demo-store`, `demo-proxy`, `demo-feedback`, `authorization-boundary`, `round10`, `module-identity`, `demo-gating`, `meeting-data-database`): exit 0, 11 files / 110 tests.
+- Full `npx vitest run`: exit 0, **39 files / 544 tests** (previous main record 38 / 531, plus 1 / 13).
+- `npx tsc --noEmit`: exit 0, no output. `npx eslint .`: exit 0, no output.
+
+### Builds (`npm run build`, Next.js 16.4.5, Turbopack)
+- Demo OFF: `NEXT_PUBLIC_DEMO_MODE_ENABLED=false` set explicitly (documented non-enabling value; Next also loads the owner's `.env.local`, which was NOT read, and could otherwise have turned Demo on): exit 0, 68.2 s, 48 static pages, 54 route lines. Effective mode verified from output: the controller-only text is absent from client chunks (0), the always-built demo routes are present.
+- Demo ON: `NEXT_PUBLIC_DEMO_MODE_ENABLED=true`: exit 0, 55.4 s, route table identical to OFF (54 lines); controller-only text present (1 chunk). stderr empty in both. No configuration key was missing; no placeholder was used; no secret was read or printed. These builds replaced the ignored `.next` build output in main (the dev server uses `.next/dev`).
+
+### Architectural checks (all satisfied)
+Summary counts the existing `filtered` list; helper imports only `@/lib/dates`; no Supabase/db/auth/env tokens in the helper or the view diff (a crude "status" text match hit only the doc comment "tanpa penyaringan status"; the sole executable filter is on `date`); no new query or authorization path, RLS untouched; cancelled meetings counted when present; month and agenda = calendar month, week = Monday to Sunday (tests); both preserved expressions present once; Demo calendar page and `calendar/page.tsx` untouched; unit-filter UUID mismatch and `listVisible` pagination NOT touched.
+
+### Final integrity
+Main HEAD/branch unchanged; 133 entries; content fingerprint differs from the pre-integration baseline in exactly the three approved paths and nowhere else; 11 deletions, 1 staged rename, untracked set and `package.json` modification preserved; index unchanged; 0 stashes. Phase 3 worktree unchanged (24 commits, same three files); Phase 2 worktree identical to its snapshot; owner dev server (3000) and the Stage 2E demo server (3217) untouched; `.env.local` never opened.
+
+### Not verified / open items
+- Browser/UI rendering of the summary (Demo and production) remains NOT VERIFIED (owner review pending); production rendering needs an authenticated Supabase session and owner-supplied configuration.
+- Pre-existing, reported separately and not fixed: unit filter uses prototype ids while database rows carry UUID unit ids (a selected unit yields 0 meetings, so the summary reads 0); `listVisible()` has no limit/range (Supabase max-rows not verified); month-grid shows adjacent-month chips that are not counted.
+- Nothing is committed; the change is three uncommitted paths in the working tree. Rollback: restore `calendar-view.tsx` from the backup and delete the two new files.
+- Backup of this file before this edit: `C:\Users\denib\yp-mms-backups\2026-12-02-pre-migration\SESSION_HANDOFF.before-phase3-2g.md`.
+
+### Ringkasan (ID)
+Integrasi tiga berkas (ringkasan periode kalender) ke pohon kerja utama selesai dan terverifikasi: tiga berkas identik byte-demi-byte dengan versi Phase 3; status 130 -> 133 entri hanya karena tiga jalur itu; indeks Git, rename tahap, penghapusan, dan perubahan lain tidak tersentuh. Tes: 13/13 (baru), 110 regresi, seluruh suite 39 berkas/544 tes lulus; `tsc` dan ESLint bersih; kedua build (Demo MATI dan HIDUP) lulus. Tidak ada commit, push, deploy, atau operasi database. Tampilan di browser belum diverifikasi; celah filter unit (UUID) dan batas `listVisible` dicatat terpisah dan tidak diperbaiki.
+
+---
+
+## MEETING MINUTES AND APPROVAL: READINESS ASSESSMENT (2026-12-03 10:20 WIB)
+
+**Type: READ-ONLY ASSESSMENT. No implementation, no database/Supabase/MCP/SQL access, no `.env` or secret access, no install, no branch/commit/push/deploy.** Only this section was written. Source: main working tree (HEAD `51835f1`, 133 status entries). No PRD source document exists in the repository; PRD rules below are as quoted by the project's own documents and code comments.
+
+### Status summary
+| Area | Implemented | Tested | Browser verified |
+|---|---|---|---|
+| Demo minutes workflow (draft, submit with version, approve/revise/reject, amend, events, audit, notifications) | IMPLEMENTED | TESTED (domain tests; part of the 39 files/544 tests run on 2026-12-02) | NOT VERIFIED (UAT checklist section F is "Belum Diuji") |
+| Production minutes pages (`/minutes`, `/minutes/[id]`, `/approvals`) | Prototype UI only | none for persistence | NOT VERIFIED |
+| Production database for minutes/approvals | NOT IMPLEMENTED (module `06-minutes-approval` has no migrations; verify.sql says NOT VERIFIED) | n/a | n/a |
+
+### 1. Implemented
+- Demo domain `src/domain/commands/minutes.ts`: `saveMinuteDraft`, `submitMinute` (new version snapshot, notify leader), `reviewMinute` (approve/revise/reject; comment required for revise and reject), `startMinuteAmendment` (reason required; versions kept), `validateMinuteForSubmit` (every agenda discussion, conclusion, non-empty decisions), `decisionsAwaitingFollowUp` (flag only, PD-1). Policy `canEditMinute` (only the meeting's notetaker; status none/draft/revisi/ditolak) and `canReviewMinute` (only the meeting's leader; status menunggu_review). Demo page binds these to the shared `MinuteEditor`.
+- Statuses already in code and documents: belum_dibuat, draft, menunggu_review, revisi, ditolak, disetujui.
+- Meeting detail links to `/minutes/<meetingId>` (one minute per meeting, id = meeting id).
+- Reusable production foundations: `can_view_meeting()` and RLS (migration 8), `is_meeting_leader()`, meeting write-function pattern (SECURITY DEFINER, `search_path=''`, `row_version`), `meeting_label()` (neutral label for Rahasia), `write_audit()` and immutable `audit_logs`, `visible_people()`, module/migration runner and PGlite test harness.
+
+### 2. Prototype or dummy behaviour (production)
+- `/minutes/[id]` reads the meeting from `getMeetingQueries` but the minute from the dummy `MINUTES` array (`getMinute(id) ?? createBlankMinute`). Database meetings (UUID ids) always get a blank editor.
+- Saving/submitting/approving changes only React state (`unsavedNotice`, TODO comments). **Text typed by a user is lost on reload.**
+- **"Simulasi peran" toggle** lets ANY viewer act as notetaker or leader in the UI (not persisted, not authorization).
+- `/minutes`, `/approvals`, `/decisions`, archive, dashboard, notification detail, reports use dummy minutes (`useMinutesList` falls back to `MINUTES`). The database reader hardcodes `minuteStatus "Belum dibuat"`, `decisionCount 0`.
+
+### 3. Production schema available
+Tables from migrations 1-11 (organisation, users, audit, meetings, participants, agendas, access). No minutes, versions, approvals, decisions or notifications tables; no server actions for minutes. Agendas are inserted only at meeting creation (no update/delete path), so agenda ids are a stable reference. **No database function sets a meeting to `berlangsung` or `selesai`** (only cancel); Demo has `advanceMeeting`.
+
+### 4. Missing for a complete workflow
+Tables (`meeting_minutes`, `minute_agenda_notes`, `minute_versions`, `approvals`, events; per `PRODUCTION_DATA_ARCHITECTURE.md`), RLS, write functions (save draft, submit, review, amend), reader/writer layer, server actions, production editor binding, real list/approval views, concurrency control, notifications (module 08 absent), decision records (module 07, out of scope), template per meeting type (FR-019, missing).
+
+### 5. Roles and authorization
+- Visibility: `can_view_meeting()` (involved people or explicit grant; Umum by unit; Internal by managerial role and scope). Super Admin and CEO get no automatic Rahasia access (interim, PRD 20.2 #1). Minutes must inherit this.
+- Demo/code rules: draft and submit = the meeting's assigned notetaker; review = the meeting's leader only; amendment = notetaker or leader. Per meeting assignment, not the global `notulis`/`pimpinan_rapat` role.
+- Discrepancy: `role-permissions.ts` lists minute approval for `pimpinan_rapat` AND `direktur_unit` "sesuai alur" (PRD 5); Demo allows the leader only (documented assumption BIZ-04).
+- Demo shows unapproved drafts to anyone who can view the meeting; who may see them is undecided (N2).
+
+### 6. Reusable approval/audit infrastructure
+`write_audit` + immutable `audit_logs` (Super Admin read only; no object id column, so per-minute history needs a minute-events table); meeting write-function and idempotency/row_version pattern; `meeting_label`. No approval table or engine exists. **Do not port the Demo audit text**: Demo writes the free-text review note and amendment reason into audit summaries; in production the Super Admin reads audit logs, so Rahasia content could leak. Demo also records "reject" with audit action "Minta revisi".
+
+### 7. Demo vs production
+Persistence (LocalStorage vs none), identity (demo account vs role-simulation toggle), versions/events (Demo real, production client-only), notifications (Demo yes, production none), meeting "finished" status (Demo yes, DB no transition), decisions (inside minute content in both prototypes). Demo must stay independent; shared UI is `MinuteEditor` via the `demo` binding.
+
+### 8. Files likely involved
+New: `supabase/modules/06-minutes-approval/migrations/*.sql` (+ generated `supabase/migrations/`), module `verify.sql`/README, `modules.json`, `verify-all.sql`; `src/lib/minute-data/*` (reader/writer/availability, mirroring meeting-data); `src/app/(dashboard)/minutes/actions.ts`; `tests/db/minutes-*.test.ts`, `tests/unit/minute-*.test.ts`. Changed: `minutes/[id]/page.tsx`, `minutes/minutes-view.tsx`, later `approvals/*`; `components/minutes/minute-editor.tsx`; `lib/meeting-data/database.ts` (minute status); `tests/db/modules.test.ts` (counts). Not changed: `src/domain/*`, `src/app/demo/*`, `src/data/demo/*`.
+
+### 9. Dependencies and risks
+- Migration 11 was not applied to the preview database at the last check (2026-12-02); new migrations are ordered after it. Real-database/PostgREST testing of the meeting module is still incomplete.
+- **Business-rule gap:** your rule "decisions must originate from approved minutes" is NOT enforced today: `buildDecisionRows` lists decisions from minutes of any status and Demo `createAction` accepts a decision from any minute status.
+- Validation gaps to close in production: Demo does not limit agenda discussion length or check that agenda notes match the meeting's agendas; editor `maxLength` 300 vs domain 1000 for decision text.
+- Large uncommitted working tree; no browser test tooling.
+
+### 10. Owner decisions needed (not resolved here)
+1. Approval chain (PRD 20.2 #2): leader only, or Kepala Departemen -> Manager -> Direktur/CEO; role of Direktur; absent or deactivated approver (delegation).
+2. Who may see unapproved minutes (N2).
+3. Who may edit a draft (PD-6); may anyone besides the assigned notetaker; what if no notetaker.
+4. When minutes may be started (any non-cancelled meeting as in Demo, or only after it takes place); who marks a meeting finished in production.
+5. Which version is official during an amendment (N3); who may start an amendment.
+6. "Ditolak" vs "Revisi": are both needed and how do they differ.
+7. Follow-up gate (PD-1): flag only, or block approval/closure.
+8. Decisions: drafted inside minutes and become official on approval (recommended reading of your rule), and should they be hidden from the decision list and action creation until approval.
+9. Notifications for submit/return (PRD 20.2 #8), retention (#7), templates per meeting type (FR-019), rules for confidential free text in audit.
+
+### 11. Recommended smallest stage: M1 "persisted draft minutes" (no submit, no approval, no decisions)
+Prerequisites: decisions 2, 3 and 4 above (suggested interim, needs approval: draft visible to the assigned notetaker and leader only; edit by assigned notetaker only; any non-cancelled meeting).
+Scope: tables for one minute per meeting (status enum with the existing values, only `draft` reachable) and per-agenda notes; one SECURITY DEFINER `minute_save_draft` with `row_version`; RLS select; no client write grants; neutral audit entry without content; server action; production editor reads/writes the database for database meetings, removes the role simulation there, and disables submit/review with a clear "belum tersedia" message; list shows real "Draf" status.
+Acceptance criteria: (a) a saved draft survives reload and another session; (b) only the allowed person can save; others and anonymous are refused by the database, not only the UI; (c) non-viewers cannot read it, including Super Admin/CEO on Rahasia; (d) nonexistent, deleted or cancelled meeting refused; (e) foreign agenda id and over-length text refused; (f) stale version refused without overwriting; (g) one minute per meeting under concurrent first saves; (h) audit entry written in the same transaction, with neutral label and no minute text; (i) Demo behaviour and tests unchanged; no Supabase import in Demo.
+Tests: PGlite DB tests for each criterion (including negative RLS/grant checks and a verify.sql negative control), unit tests for the writer/reader with a fake client, existing guard tests, full suite, tsc, eslint, both builds; then real-database verification (BLOCKED until migrations may be applied with approval) and manual browser review (NOT VERIFIED; needs owner configuration).
+Later stages: M2 submit + immutable versions; M3 review/amend + approvals history (blocked by decisions 1, 5, 6, 7) with notifications decision; Decisions module only after approved minutes exist.
+
+### Ringkasan (ID)
+Alur notulen lengkap hanya ada di Mode Demo (teruji di tingkat domain, belum diverifikasi di browser). Halaman produksi masih prototipe: tidak ada yang tersimpan, ada "Simulasi peran", dan belum ada tabel notulen/persetujuan di database. Aturan Anda "keputusan hanya dari notulen yang disetujui" belum ditegakkan. Tahap terkecil yang disarankan: simpan draf notulen ke database (tanpa pengajuan/persetujuan), setelah keputusan tentang siapa boleh melihat dan mengubah draf serta kapan notulen boleh dibuat. Tidak ada yang diimplementasikan.
+
+---
+
+## MEETING MINUTES: CORRECTED ASSESSMENT, DEMO MODE AS BUSINESS REFERENCE (2026-12-03 10:28 WIB)
+
+**Type: READ-ONLY REASSESSMENT. No source, database, migration, env or configuration change; nothing executed against any database; only this section was written.** Owner direction: Demo Mode (Zustand) is the authoritative business-flow and visibility reference; production keeps the same behaviour, visibility and outcomes with database-appropriate mechanisms; established decisions are not to be re-asked; Demo stays unchanged.
+
+### Withdrawn from the previous assessment (superseded)
+Its "Owner decisions needed" list (approval chain, draft visibility, who edits, when minutes may start, official version during amendment, Ditolak vs Revisi, follow-up gate, decisions inside minutes), the suggestion that drafts be visible only to notetaker and leader, and any "meeting must have taken place / be marked finished" prerequisite. Demo already answers these (below). Older documents (`UNRESOLVED_DECISIONS_REGISTER.md`, feature-inventory assumptions A6) still call some of them open; they were not edited.
+
+### Business reference (read from code: `src/domain/policy.ts`, `commands/minutes.ts`, `commands/meetings.ts`, `commands/actions.ts`, `selectors.ts`, demo and shared pages)
+| # | Demo rule | Production equivalent (not a copy of Zustand structures) |
+|---|---|---|
+| R1 | One minute per meeting (id = meeting id); status none, draft, menunggu_review, revisi, ditolak, disetujui | `meeting_minutes` unique `meeting_id`; no row = none; enum status |
+| R2 | Visibility of minute, drafts, versions, events = visibility of the parent meeting (`canViewMeeting`); no status restriction | RLS using `can_view_meeting(meeting_id)` on all minute tables |
+| R3 | Save/submit: only the meeting's CURRENT assigned notetaker, while status is none/draft/revisi/ditolak; no notetaker = nobody until a manager assigns one (allowed anytime unless cancelled) | SECURITY DEFINER functions check `notetaker_id = auth.uid()`, session valid, can view; no client write grants |
+| R4 | Eligibility: any meeting that is not cancelled (scheduled, ongoing or finished); finished status is NOT required | Function refuses only cancelled/deleted meetings; no new status requirement |
+| R5 | Draft save may be incomplete; first save creates the minute, adds event "Notulen dibuat", audit "Buat"; later saves audit "Ubah"; no notification | Same outcomes in one transaction (events table + `write_audit`) |
+| R6 | Limits: conclusion/obstacles/recommendations 5000; decision text and basis 1000; category 60; decision owner must be an active user; decision ids unique within the minute | Same checks as constraints/function validation; ids generated by the database |
+| R7 | Submit requires every agenda discussion, a conclusion, no empty decision; creates version n+1 (immutable snapshot with reason), status menunggu_review, notifies leader | `minute_versions` append-only; atomic submit function |
+| R8 | Review: only the meeting leader, only while menunggu_review; approve / revise / reject; comment required for revise and reject (max 2000); single step | Review function + `approvals` history row per decision |
+| R9 | Revisi and Ditolak behave the same for editing and resubmitting; draft save keeps that status until resubmitted | Same state machine |
+| R10 | Approved = read-only; approver and time recorded; missing follow-up actions are flagged, never block approval | Status guard; derived flag |
+| R11 | Amendment: notetaker or leader, reason required; status returns to draft, approval fields cleared, approved content stays in version history; only the notetaker then edits | Amendment function; versions retained |
+| R12 | Notifications: submit -> leader; approve -> notetaker and participants; revise/reject -> notetaker; amendment -> notetaker and leader; derived reminders for pending review (leader) and returned minute (notetaker) | Needs notification storage (module 08 absent) for the submit/review stages; not for draft save |
+| R13 | Decisions are minute content (text, basis, needsAction, category, owner); decision status is derived from action items | Stored with the minute (and in version snapshots) |
+| R14 | Action items from a decision: leader, notetaker or authorized manager; the decision must exist in that meeting's minute (any status) | Later module; see inconsistency I1 |
+| R15 | Lists: minutes list shows statuses other than none, plus a "finished meetings without minutes" group; approvals list shows submitted/revisi/ditolak/disetujui with "waiting for me" for the leader | Queries by `leader_id` (Demo UI compares names: a client mechanism, not to be copied) |
+
+### Genuine inconsistencies (reported, none resolved here)
+- **I1. Decisions from approved minutes.** The owner stated that decisions must originate from valid approved minutes. Demo lists decisions from minutes of any status (`buildDecisionRows`), search includes them, the new-action form offers them, `createAction`/`addActionNote` accept them, and UAT step F6 EXPECTS a decision of a not-yet-approved minute to appear. Affects the later Decisions/Actions stage, not draft saving.
+- **I2. Confidentiality in the audit log.** Demo audit uses the real meeting title (also for Rahasia) and writes the review comment and amendment reason into the summary; Super Admin reads the audit log but has no automatic access to Rahasia content (documented rule A4), and production already writes a neutral label for Rahasia (`meeting_label`, migration 9 and 11). Affects production audit entries from the first stage.
+- **I3. Cancelled meeting after submission.** Save/submit refuse a cancelled meeting, but `reviewMinute` and `startMinuteAmendment` do not check it; a minute can be submitted while the meeting is still scheduled, the meeting then cancelled, and the leader can still approve. Looks unintended. Affects the review stage.
+- **I4. Permission text.** `role-permissions.ts` lists minute approval for `pimpinan_rapat` and `direktur_unit`; Demo behaviour is leader only. Demo behaviour is taken as the reference; the matrix text is inaccurate.
+- Also (parity gap, not a rule conflict): Demo can start and finish a meeting (`advanceMeeting`, leader or manager); production has no such function, so the "finished meetings without minutes" group and finished-meeting reports would stay empty. It does not block minutes (R4); it belongs to the meeting module.
+- Possible defect (code reading only, NOT VERIFIED): the editor numbers new decisions from d100 on every mount and the Demo page remounts after a save, so adding another decision after saving may collide with an existing id and be rejected as duplicate. Production must generate ids; Demo left unchanged.
+- Minor: Demo records a rejection with audit action "Minta revisi"; Demo does not check agenda-note length or that notes match the meeting's agendas (production must).
+
+### Revised first stage: M1 "persisted draft minutes", Demo parity for draft creation and viewing (R1 to R6, R13)
+Scope: minute, per-agenda notes and minute decision entries; events table (creation event); one save function; RLS read; neutral-label-or-title audit per I2; reader and server action; production editor bound to real data for database meetings, role simulation removed there; list and meeting detail show the real "Draf" status. Submit, review, amendment, notifications, decision list and action items are not built (controls shown as not yet available: a stage limit, not a rule).
+Acceptance criteria: (1) everyone who can view the meeting can read its draft, including participants and Umum/Internal viewers; (2) anyone who cannot view the meeting cannot read it (including Super Admin/CEO on Rahasia without involvement or grant); (3) only the current assigned notetaker can save; leader, participants, managers and Super Admin cannot; after reassignment the new notetaker can and the old one cannot; (4) with no notetaker nobody can save; (5) saving works for scheduled, ongoing and finished meetings and is refused for cancelled or nonexistent ones; (6) incomplete drafts save; limits of R6 enforced; foreign agenda refused; decision ids unique and stable across saves; (7) first save creates exactly one minute, one creation event and one "Buat" audit entry; later saves add "Ubah" audit only; no notification; (8) no minute text in audit; (9) saved content survives reload and another session; a stale save is refused rather than overwriting (database mechanism); (10) Demo files and Demo tests unchanged.
+Tests: PGlite tests per criterion including negative RLS/grant cases; a conformance test comparing Demo policy (`canViewMeeting`, `canEditMinute`) with the database for the same fixtures (same approach as `demo-visibility-conformance`); reader/writer unit tests; module verify.sql with a negative control; full suite, tsc, eslint, both builds. Real-database verification BLOCKED until migrations may be applied (migration 11 not applied at last check); browser verification NOT VERIFIED.
+Later: M2 submit + versions + leader notification; M3 review, approval history, amendment (needs I3); Decisions/Actions (needs I1).
+
+### Needed from the owner (inconsistencies only)
+I2 before M1 (title and comments in audit, or the neutral production rule); I1 before the Decisions stage; I3 before M3.
+
+### Ringkasan (ID)
+Mode Demo dipakai sebagai acuan bisnis: draf terlihat oleh siapa pun yang boleh melihat rapatnya; hanya notulis yang sedang ditugaskan dapat menyimpan dan mengajukan; semua rapat yang tidak dibatalkan memenuhi syarat (status selesai tidak diwajibkan); persetujuan satu langkah oleh pimpinan rapat. Daftar pertanyaan pada penilaian sebelumnya ditarik. Ketidakkonsistenan nyata: (I1) keputusan dari notulen yang belum disetujui masih tampil dan dapat ditindaklanjuti, (I2) judul rapat Rahasia dan komentar masuk ke audit, (I3) notulen rapat yang dibatalkan masih dapat disetujui, (I4) teks matriks izin berbeda dari perilaku Demo. Tahap pertama yang disarankan tetap: menyimpan draf notulen, sesuai perilaku Demo. Tidak ada yang diimplementasikan.
+
+---
+
+## MEETING MINUTES: OWNER DECISION ON AUDIT CONTENT (resolves I2) (2026-12-03 10:31 WIB)
+
+**Type: DECISION RECORD AND ASSESSMENT UPDATE. NOT an authorization to implement, create or apply migrations, execute database writes, or change other business rules.** No source, database, migration, env or configuration change; only this section was written.
+
+### Owner decision (applies to the PRODUCTION design; Demo Mode stays unchanged)
+1. Audit object label for confidential meetings is `Rapat Rahasia`. The real title of a confidential meeting is never exposed in audit.
+2. Audit summaries contain no review comments, rejection comments, amendment reasons, agenda discussion text, minute content or decision content.
+3. Operational audit metadata is preserved: actor, timestamp, event type, object reference.
+4. Audit records stay immutable; the audit entry is written in the same database transaction as the minute change.
+5. Meeting visibility and audit access controls are not weakened.
+
+Status of I2: RESOLVED for production by this decision. Demo still records titles and comment text in its own audit; that is a known, accepted difference between Demo and production.
+
+### How the design meets it (proposal, not implemented)
+| Requirement | Production mechanism |
+|---|---|
+| Label | Existing `public.meeting_label(classification, title)` (migration 9): "Rapat Rahasia" for Rahasia. Umum/Internal keep the title, as the meeting module does today |
+| No content | Summaries and `changes` are fixed texts chosen by the function (event type, status before/after, version number, classification). No user-typed value is passed to `write_audit` |
+| Actor, time | `audit_logs.actor_id`, `actor_name`, `at` (set by `write_audit` from `auth.uid()` and `now()`) |
+| Event type | `action` + `object_type` "Notulen". Action names follow Demo (Buat, Ubah, Ajukan, Setujui, Minta revisi; Demo also logs a rejection as "Minta revisi", with a status change to Ditolak) |
+| Object reference | `audit_logs` has NO object-id column. PROPOSED: a fixed `changes` entry holding the meeting id (opaque UUID, not content; minute is one per meeting; meeting numbers are not generated yet). No change to the audit table or `write_audit`. Alternative (a new column) changes the audit module and is not proposed for this stage. Needs confirmation at implementation approval |
+| Same transaction | `write_audit` called inside the SECURITY DEFINER function that changes the minute; failure of either rolls back both |
+| Immutability and access | Existing triggers block update, delete and truncate; `write_audit` is not callable by clients; only Super Admin reads `audit_logs`. All unchanged |
+
+Comments and reasons are not discarded: they belong in the minute history tables (events/approvals), protected by the same meeting visibility as the minute, which preserves the Demo behaviour that people who can view the meeting see them. The audit log only records that the event happened.
+
+### Updated acceptance criteria (replace criterion 8 of M1; the others are unchanged)
+- 8a. For a Rahasia meeting the label is exactly "Rapat Rahasia"; the title appears in no audit column.
+- 8b. With unique marker strings in agenda discussion, conclusion, obstacles, recommendations and decision text, no marker appears in `object_label`, `summary` or `changes`.
+- 8c. Each entry has actor, time, action, object type and the meeting reference.
+- 8d. If writing the audit entry fails, the minute change is rolled back (forced-failure test).
+- 8e. Update, delete and truncate of audit rows still fail; non-Super-Admin cannot read them; Super Admin without involvement or grant sees the entry but cannot read the minute rows of a Rahasia meeting.
+- Same markers for review comments, rejection comments and amendment reasons apply to M2 and M3.
+
+### Observations outside this decision (not changed, no action taken)
+- The existing meeting module (migration 9) writes the user's free-text reason into audit summaries when a meeting is changed ("Rapat diubah. Alasan: ...") or cancelled ("Rapat dibatalkan. Alasan: ..."). Titles are masked there, reasons are not. This decision covers minutes; extending it to meetings would be a separate approved change (forward-only migration).
+- The label is fixed when the entry is written: entries made while a meeting was Internal keep its title if it is later reclassified Rahasia (audit rows are immutable).
+- Notification messages are not audit records and are not covered by this decision.
+
+### Still open (unchanged): I1 (decisions only from approved minutes; before the Decisions stage), I3 (cancelled meeting can still be approved or amended in Demo; before M3). I4 is a text inaccuracy in `role-permissions.ts`.
+
+### Ringkasan (ID)
+Keputusan pemilik dicatat: audit notulen produksi memakai label "Rapat Rahasia", tanpa komentar, alasan, atau isi notulen/keputusan; tetap memuat pelaku, waktu, jenis peristiwa, dan referensi objek; hanya-tambah, satu transaksi dengan perubahan notulen, tanpa melonggarkan akses. Referensi objek diusulkan disimpan di kolom `changes` (tabel audit tidak punya kolom ID). Mode Demo tidak diubah. Belum ada izin implementasi.
+
+---
+
+## PRODUCTION ROADMAP: DEMO MODE AS BUSINESS-FLOW REFERENCE (2026-12-03 10:37 WIB)
+
+**Type: PLANNING ONLY. No application code, migration, database, env or configuration change; no database access; only this section was written.** Demo (Zustand) defines features, permissions, validations, states and transitions; production uses its own database-backed architecture. Supersedes the stage ordering of earlier assessments where they differ.
+
+Status words: DB = database-backed code exists; PARTIAL; PROTOTYPE = screen on dummy data or local state; MISSING. "DB" does not mean verified live: migrations 1-10 were applied to the preview project, migration 11 was not (last check 2026-12-02); real-user (JWT), concurrency and browser verification are NOT VERIFIED.
+
+### 1. Feature inventory and Demo-to-Production mapping
+| ID | Demo feature / workflow | Production now | Production mechanism needed |
+|---|---|---|---|
+| F1 | Login, logout, account switch, active status | DB (Supabase Auth, throttle, password reset, invite confirm, sign out others) | None for parity |
+| F2 | Organisation: add, rename, activate/deactivate with cascade | DB (plus positions) | None |
+| F3 | Users: role, active, profile, assignments, invite; assignment history | DB (invite real, resend, delete user); history MISSING | History storage (later) |
+| F4 | Own account: edit name | DB | None |
+| F5 | Meeting visibility (Umum/Internal/Rahasia, involvement, grants) | DB (`can_view_meeting`, conformance test) | None |
+| F6 | Create meeting (leader, notetaker, participants, agenda, class, moderator), invitations | PARTIAL: DB create form; no invitations; no meeting number | Number generator (Demo format), notification outbox |
+| F7 | Edit meeting (only while scheduled, reason) | PARTIAL: `meeting_update` + action exist, NO UI; edit page is PROTOTYPE and shows success without saving | Bind form to action |
+| F8 | Cancel with reason | DB control exists; PROTOTYPE cancel button also shown on database meetings | Remove prototype control |
+| F9 | Start and finish meeting (leader or manager) | MISSING (no function) | Transition function + controls |
+| F10 | Roster add/remove; own RSVP; notetaker completes attendance | PARTIAL: own attendance DB; roster action exists, no UI; notetaker-completes-attendance to be verified | UI + function check |
+| F11 | Assign notetaker at any time before cancel | PARTIAL: only via update while scheduled; no UI | Dedicated function |
+| F12 | Grant/revoke explicit access (Rahasia) | MISSING (table and audit trigger only; no write path) | Functions + UI |
+| F13 | Open-ended "Sampai Selesai" | MISSING (`ends_at` NOT NULL) | Nullable end + reader/UI |
+| F14 | Meeting list, detail, calendar (with period summary), participants page, filters | PARTIAL: DB reader; unit filter uses prototype ids vs database UUIDs; no pagination; some screens use prototype constants | Master-data options, paging |
+| F15 | Minutes draft (agenda notes, conclusion, obstacles, recommendations, decisions) | PROTOTYPE (text lost on reload; role simulation) | Tables, RLS, save function (M1) |
+| F16 | Submit: validation, immutable version, notify leader | MISSING | Versions + submit function (M2) |
+| F17 | Leader approve/revise/reject, history, approved read-only, follow-up flag | PROTOTYPE | Review function, approvals history (M3) |
+| F18 | Amendment (notetaker or leader, reason, versions kept) | PROTOTYPE | Amendment function (M3) |
+| F19 | Minutes list and Approvals queue; print | PROTOTYPE data; print works from screen | DB queries by ids |
+| F20 | Decisions list with status derived from actions; category, owner | PROTOTYPE | Decision records from minutes |
+| F21 | Action items: from decision/meeting/instruction; PIC, supporters, verifier, deadline+time, priority | PROTOTYPE | Tables + create function |
+| F22 | Progress, evidence (links/notes), submit, verify or return, reassign, cancel; notes without assignment | PROTOTYPE | Transition functions |
+| F23 | In-app notifications: invitation, schedule change, cancellation, minute review/returned/approved, new task, verification, completion; derived pending items and deadline/overdue; read/unread | PROTOTYPE | Notification storage written in the same transaction; derived queries |
+| F24 | Dashboard KPIs | PROTOTYPE | Queries under RLS |
+| F25 | Reports + CSV export | PROTOTYPE | Queries under RLS; logged export |
+| F26 | Archive and search (meetings, minutes content, decisions, actions, people) | PROTOTYPE archive; header search = meeting titles only (DB) | RLS-scoped search |
+| F27 | Audit log (Super Admin), filters, export | DB | Add new event types; reference entry |
+| F28 | Super Admin without involvement sees only administration | PARTIAL (to verify in production menu/routes) | Same rule on server routes |
+| F29 | Security attack simulation and incident notifications | Demo-only simulation | Production monitoring is a hardening topic, not a port |
+Not in Demo (not planned unless requested): per-type minute templates, meeting-type/settings admin pages, file attachments, guests, recurring meetings, CEO trend dashboard, email.
+
+### 2. End-to-end sequence (each slice ends in a usable, connected workflow)
+**S0 Ground rules and truthfulness (small).** No prototype write may claim success on database data (F7, F8, F15 role simulation: disable with a clear "not yet available"); parity harness (below); decide how the uncommitted tree is checkpointed (owner approval for any commit); batch plan for migration 11 (owner approval).
+**S1 Meeting lifecycle complete.** F7, F9, F10, F11, F12, F13, meeting number, F14 filter/paging fixes. Outcome: create -> invite roster -> assign roles/access -> edit -> start -> attendance -> finish or cancel, all persisted. Feeds minutes.
+**S2 Notification core + minutes draft.** Notification storage and read state (so later slices notify inside their transactions); wire meeting invitation/change/cancel; M1 persisted drafts. Outcome: invited people are informed; notetaker writes and viewers read real minutes.
+**S3 Submit and approve.** M2 + M3: submit, versions, leader review, revise/reject, approve, amendment, approvals queue, minutes notifications. Outcome: a meeting can be closed with official minutes.
+**S4 Decisions and action items.** F20 to F22 and their notifications. Outcome: approved minutes -> decisions -> actions -> progress -> verification.
+**S5 Oversight views.** F23 derived reminders, F24, F25, F26, F19 print/export. Outcome: dashboard, reports, archive and search on real data.
+**S6 Hardening and launch.** Cross-module regression, concurrency and load, security review, monitoring and alerting, backups/restore, retention, hosting decision, assignment history, browser test automation, pilot.
+Dependencies: S1 -> S2 -> S3 -> S4 -> S5 -> S6. Technical note: `modules.json` orders notifications (08) after decisions (07); the storage core must move earlier (a module-map change, no business change).
+Working rule: each slice is built and proven locally (PGlite, no live writes); live application is requested in approved batches, so pending approval or one open item does not stop the next buildable slice.
+
+### 3. Parity method (Demo vs Production)
+One shared scenario catalogue (same organisation, users, meetings) run through Demo commands and database functions; compare permissions (extend `demo-visibility-conformance`), state transitions, validations, recipients of notifications and audit event types. A short list of INTENDED differences is kept: neutral Rahasia audit label and no free text (approved), database concurrency/idempotency, server-generated ids and numbers.
+
+### 4. Security controls
+**Mandatory in every slice:** server-side identity; default-deny RLS on every new table; no client write grants; writes only through SECURITY DEFINER functions (`search_path=''`) that re-check permission and current state; one transaction for change + history + audit + notification; immutable versions, approval history and audit; stale-write and duplicate-submit protection; input limits; database-generated ids/numbers; the approved audit content rule; search, reports and exports only through RLS; no existence leaks in errors; no secrets in client code; negative authorization tests; no false-success UI.
+**Recommended early (cheap or confidentiality-related):** remove free-text reasons from meeting audit summaries (I5, with S1, needs approval); enable leaked-password protection in Supabase Auth (owner action).
+**Later (S6):** broad penetration review, load testing, security monitoring/alerting and incident process, audit search and retention/purge, rate limits beyond login, MFA, HTTP hardening headers, backup drills.
+
+### 5. Discrepancies and when a decision is needed
+| ID | Discrepancy | Needed before |
+|---|---|---|
+| I1 | Owner rule "decisions only from approved minutes" vs Demo listing/actioning decisions from any status (UAT F6 expects it) | S4 |
+| I2 | Audit confidentiality | RESOLVED (approved rule) |
+| I3 | Demo allows approve/amend of minutes of a cancelled meeting | S3 |
+| I4 | `role-permissions.ts` says unit director may approve; Demo: leader only | none (text; Demo followed) |
+| I5 | Production meeting functions copy change/cancel reasons into audit summaries (Demo does too); minutes rule forbids this for minutes only | S1 (extend the rule or not) |
+| I6 | Production offers permanent user deletion; Demo has none; permanent-delete policy undocumented (PD-8) | S6 (keep or restrict) |
+Possible Demo defect (code reading, NOT VERIFIED): decision ids may collide after a draft save; production generates ids.
+Following Demo without further questions: CEO/Rahasia access, single-step approval, three classifications, meeting number format, attendance statuses, who creates/manages meetings and grants access, open-ended meetings, draft visibility, no unit restriction on participants (Demo applies none; older documents call PD-10 open), flag-only follow-up rule, unassigned notes, completion evidence rule, in-app notifications. Older registers still list several as open and were not edited.
+Outside Demo, needed only near launch: retention, domain, hosting/final database (MW-6), pilot scope.
+
+### 6. Verification status and risks
+Implemented and tested locally: auth, organisation, users, audit, meeting read/write functions (last full suite 39 files / 544 tests, 2026-12-02). Browser verification: none. Live: meeting module not verified with a real user. Risks: large uncommitted tree; migration approval latency; no browser test tooling; production screens currently able to show false success on real data (S0).
+
+### Ringkasan (ID)
+Peta jalan: S0 hentikan "sukses palsu" dan siapkan uji kesetaraan; S1 siklus rapat lengkap; S2 inti notifikasi + draf notulen; S3 pengajuan dan persetujuan; S4 keputusan dan tindak lanjut; S5 dasbor, laporan, arsip, pencarian; S6 pengerasan dan peluncuran. Kontrol keamanan inti wajib di setiap tahap. Keputusan pemilik hanya diperlukan pada ketidakkonsistenan I1, I3, I5, I6 pada tahapnya masing-masing. Belum ada implementasi.
+
+---
+
+## S0 AND S1 PART 1: EXECUTION PROPOSAL, AWAITING APPROVAL (2026-12-03 10:43 WIB)
+
+**Type: PROPOSAL ONLY. No code, migration, database, env or configuration change; no commit/push/deploy; only this section was written.** Scope: S0 (no false success in the meeting workflow; Demo-versus-Production tests) and persisting meeting edits and participant-list changes. Excluded: calendar and unit filter, downstream prototype screens, start/finish, invitations, notifications, access grants, meeting numbers, open-ended meetings.
+
+### Correction to the roadmap
+It said the production edit page "reports success without saving". Inaccurate: the prototype edit result says the data only passed validation and is NOT saved. The real problems for database meetings: (a) the edit page uses the prototype/Demo form, whose unit and people ids do not match database ids, and saves nothing; (b) the prototype cancel button flips the screen to "Rapat dibatalkan. Peserta akan diberi tahu." with a not-saved note in brackets, next to the real cancel control; (c) the participants page shows a success-styled notice with a "not saved" note.
+
+### Proven dependencies (existing database functions are not enough)
+- D1 `meeting_update` never writes `meeting_agendas`; Demo `updateMeeting` replaces the agenda. Agenda edits cannot persist.
+- D2 `meeting_set_roster` takes no expected version and does not bump `row_version`: a stale list silently overwrites another manager's change (violates a mandatory control).
+- D3 Demo saves details and participants together; production needs two calls (partial save possible).
+- D4 Demo `saveRoster` saves membership and attendance together (manager: all; notetaker: attendance of all; participant: own). Production has membership (manager) and one-person attendance as separate calls.
+Not covered and recorded as parity gaps: notifications on schedule change or new participant; absence notes (column exists, no write path; privacy N10); open-ended end time.
+
+### Options
+**A. No migration:** edit all fields except agenda (read-only); participant list saved as a separate non-atomic step; stale overwrite only narrowed by an app-side check. Does not meet D1, D2, D3.
+**B (recommended). One forward-only migration, authored and tested locally only, NOT applied:** `20261120000000_meeting_edit_roster.sql` in module 05:
+- `meeting_save(...)`: atomic Demo `updateMeeting` (details, participants, agenda; expected version; reason rule; same permission and lock rules);
+- `meeting_save_roster(meeting, expected_version, rows)`: atomic Demo `saveRoster` without absence notes; bumps version;
+- revoke client execute on the older `meeting_update` and `meeting_set_roster` so the new rules cannot be bypassed (functions kept).
+Needs explicit approval, because the instruction said no migrations.
+**Decision needed with B (I5):** `meeting_update` writes the typed change reason into the audit summary. In `meeting_save`, either follow Demo (reason in audit) or apply the minutes rule (no free text; reason kept in a meeting change history). Recommended: no free text in audit, at least for Rahasia. A change-history table would be part of the same migration (Demo has `meetingChanges`).
+
+### Files (option B)
+| File | State in main | Change |
+|---|---|---|
+| supabase/modules/05-meetings/migrations/20261120000000_meeting_edit_roster.sql (+ generated supabase/migrations copy) | new | two functions, grants |
+| supabase/modules/05-meetings/verify.sql, README.md; modules/verify-all.sql | untracked | checks (generated file via db:assemble) |
+| tests/db/modules.test.ts | untracked | migration counts 11 to 12, module 05 4 to 5 |
+| tests/db/meeting-edit-roster.test.ts, tests/db/meeting-parity.test.ts | new | database and parity tests |
+| src/lib/meeting-data/write.ts; tests/unit/meeting-write.test.ts | untracked | argument builders, validation |
+| src/app/(dashboard)/meetings/actions.ts | untracked | update and roster actions call new functions |
+| src/app/(dashboard)/meetings/new/production-meeting-form.tsx | untracked | add edit mode (prefill, version, reason) |
+| src/app/(dashboard)/meetings/[id]/edit/page.tsx | clean | database meetings use the production form |
+| src/app/(dashboard)/participants/page.tsx | clean | database meetings use a production roster panel |
+| src/app/(dashboard)/participants/database-roster.tsx | new | roster editor, ids only |
+| src/components/meetings/meeting-actions.tsx | clean | hide prototype cancel on database meetings |
+| tests/unit/meeting-edit-ui.test.ts | new | source-level wiring checks |
+NOT touched: `new-meeting-form.tsx`, `participants-view.tsx`, `meeting-detail-view.tsx` (shared with Demo), all Demo files, `src/domain`, calendar. Dummy-data meetings keep their present behaviour.
+
+### Safety and checkpoint (no commit, stash, reset or overwrite)
+1. Durable backup folder `C:\Users\denib\yp-mms-backups\<date>-s0s1\`: copy of every file to be modified, SHA-256 manifest, list of files that do not yet exist (rollback = copy back, delete new).
+2. Content fingerprint of all main entries and the git index hash before.
+3. Implement and verify in a scratch COPY of the dirty working tree (excluding `.env*`, `.mcp.json`, `.claude`, `node_modules`, `.next`, `.git`; dependencies copied), not in main; the owner's dev server is not disturbed.
+4. Transfer only the listed paths to main after re-checking that each base hash is unchanged; stop if any differs. Then compare fingerprints: only listed paths may differ; index and the staged rename unchanged.
+
+### Acceptance criteria
+1. A manager in scope saves title, purpose, type, unit, classification, mode, place/link, time, leader, notetaker, moderator, participants and agenda; all survive reload.
+2. Non-managers, non-viewers and anonymous are refused by the database; only `dijadwalkan` meetings; moving unit needs authority at the target.
+3. Reason (min 5 chars) required when schedule, place, mode, link or classification changes.
+4. Details, participants and agenda save in one transaction: any failure leaves everything unchanged.
+5. A stale version is refused for edit and for roster; nothing overwritten.
+6. Leader and notetaker (and moderator) cannot be removed; existing attendance is kept; Rahasia editor cannot lock themself out.
+7. Roster: manager changes membership and attendance; notetaker attendance only; participant own only.
+8. Audit written in the same transaction; "Rapat Rahasia" label; free-text rule per the I5 decision.
+9. No success message without a confirmed save; database meetings show no prototype save or cancel; nothing claims participants were notified.
+10. Demo files and Demo behaviour unchanged.
+
+### Tests
+Baseline first in the scratch copy (expect 39 files / 544 tests, tsc and ESLint clean). Then PGlite tests for criteria 1 to 8 including negative cases and a forced-failure rollback; parity tests running the same scenarios through Demo `updateMeeting`/`saveRoster` and the database functions (accept/reject and resulting data), with intended differences listed (version check, no notifications yet, no absence notes, end time required); unit tests; guards (`meeting-data-boundary`, `authorization-boundary`, `demo-capabilities`, `demo-gating`, `semantic-buttons`, `feedback-overlay`, `meeting-write`, `modules`); full vitest, tsc, ESLint, db:check, both builds.
+NOT covered: browser verification (no tool), live database (migrations 11 and 12 not applied; no live writes). Until applied, the new actions against the preview database return "belum diaktifkan", never success.
+
+### Approvals requested
+(a) option A or B; (b) with B, authoring migration 12 locally; (c) the I5 audit rule; (d) the checkpoint strategy.
+
+### Ringkasan (ID)
+Rencana S0 dan bagian pertama S1: fungsi database yang ada tidak cukup (agenda tidak ikut tersimpan, daftar peserta tanpa pelindung data usang, penyimpanan tidak atomik). Disarankan opsi B: satu migrasi maju-saja yang dibuat dan diuji lokal saja. Pengerjaan di salinan sementara lalu hanya berkas terdaftar dipindahkan, dengan cadangan dan sidik jari; tanpa commit atau stash. Menunggu persetujuan; belum ada implementasi.
+
+---
+
+## S0 AND S1 PART 1: IMPLEMENTATION REPORT (2026-12-03 11:23 WIB)
+
+**Type: IMPLEMENTATION (approved) + VERIFICATION. No commit, push or deploy. No stash, reset or checkout.** Demo Mode, `src/domain`, shared prototype screens (`new-meeting-form`, `participants-view`, `meeting-detail-view`) and the calendar were not modified.
+
+### Live database (Supabase preview) - read this first
+| Migration | State |
+|---|---|
+| 20261119000000 (access-audit neutral label; ordered prerequisite) | APPLIED in this task; function source hash equals the locally built one |
+| 20261120000000 (this task) | **NOT APPLIED.** The `execute_sql` call carrying it was declined ("SQL execution was declined."). Not retried, split or routed through another tool. Verified afterwards: no history table, none of the new functions, data unchanged (0 meetings, 2 profiles, 23 audit rows) |
+The migration file was amended AFTER the declined attempt (attendance version trigger, below), so the version to apply is the one now in the repository. Until it is applied, saving a meeting edit or a participant list against the preview database returns "Modul rapat database belum diaktifkan di lingkungan ini." and never reports success; the old `meeting_update`/`meeting_set_roster` stay callable there.
+
+### Database changes (module 05, migration 20261120000000, local only)
+- Table `meeting_change_history` (reason, changed field names, actor, time): RLS read via `can_view_meeting`, no client writes, updates blocked by trigger.
+- `meeting_save(...)`: details, participants and agenda in one transaction; expected version; manager in scope; only `dijadwalkan`; moving unit needs authority at the target; reason (5 to 2000 characters) when schedule, place, mode, link or classification changes; attendance preserved; agenda rewritten only when changed; chair, notetaker, moderator always participants; Rahasia editor cannot lock themself out.
+- `meeting_save_roster(meeting, expected_version, rows)`: membership and attendance together; manager all, notetaker attendance of existing participants, participant own row; chair, notetaker, moderator cannot be removed; only `dijadwalkan`; no change = no new version and no audit.
+- Trigger `meeting_participants_bump_version`: any attendance change advances the meeting version. Added because the existing own-attendance control did not, so an older participant list could silently overwrite newer attendance (reproduced by a test, then fixed). The version is opaque and may advance by more than one.
+- `meeting_update` and `meeting_set_roster`: client EXECUTE revoked (functions kept).
+- Audit: label "Rapat Rahasia" if Rahasia before or after; summaries fixed text; `changes` holds meeting id, changed field names, classification and counts. No reason, title, schedule, place, names or agenda.
+
+### Application changes
+- Edit page: database meetings use the production form in edit mode (database ids, version, reason when required); success only after the server confirms; says participants are not notified.
+- Participants page: when the database module is active, a database roster panel (new `database-roster.tsx`); otherwise the previous prototype view, unchanged.
+- Detail page: prototype cancel button hidden for database meetings (the real control remains). Demo unaffected (it passes `onCancel`).
+- `updateMeetingAction` and `setRosterAction` call the new functions (`setRosterAction` now takes version and rows).
+
+### Files (18 paths; nothing else changed)
+Modified: `src/app/(dashboard)/meetings/[id]/edit/page.tsx`, `meetings/actions.ts`, `meetings/new/production-meeting-form.tsx`, `participants/page.tsx`, `src/components/meetings/meeting-actions.tsx`, `src/lib/meeting-data/write.ts`, `supabase/modules/05-meetings/README.md`, `05-meetings/verify.sql`, `supabase/modules/verify-all.sql`, `tests/db/meetings-mutations.test.ts`, `tests/db/modules.test.ts`, `tests/unit/meeting-write.test.ts`.
+New: `participants/database-roster.tsx`, the migration (module source and generated copy), `tests/db/meeting-edit-roster.test.ts`, `tests/db/meeting-parity.test.ts`, `tests/unit/meeting-edit-ui.test.ts`.
+Existing tests changed: calls moved from the revoked functions to the new ones; the assertion that the reason appears in the audit summary was inverted (approved rule); version numbers are no longer predicted; migration counts 11 to 12.
+
+### Verification
+| Check | Result |
+|---|---|
+| Baseline before changes (isolated copy) | PASS 39 files / 544 tests, tsc, ESLint |
+| Database tests, in-memory PostgreSQL (persistence after commit, authorization incl. anon, state, stale writes, forced failure rollback, attendance, history, audit markers) | PASS 19 |
+| Demo vs database parity (same seed, same scenarios) | PASS 10 |
+| Full suite in main | PASS 42 files / 581 tests |
+| `db:check`, `tsc --noEmit`, ESLint in main | PASS |
+| `npm run build`, Demo OFF and ON (isolated copy, identical files) | PASS; mode confirmed from output |
+| Live preview: migration 11 | applied, source verified; its behaviour NOT VERIFIED live |
+| Live preview: migration 12 behaviour, PostgREST with a real user, module verify.sql | NOT VERIFIED (not applied) |
+| Browser UI (edit form, roster panel) | NOT VERIFIED |
+Note: `05-meetings/verify.sql` now contains migration-12 checks and will report FAIL on the preview database until it is applied.
+
+### Differences from Demo (known, not resolved)
+Moderator must stay a participant (previous production behaviour and the approved criteria; Demo's roster requires only chair and notetaker). Roster changes only while scheduled (Demo has no status lock; matters once start/finish exist). No notifications. No absence notes. End time required. Change history stored but not shown on screen. Audit lists counts and field names instead of names and values (approved confidentiality rule). Database participant panel does not include the prototype screen's attendance summary.
+
+### Limitations and not changed
+Meeting cancellation still writes its typed reason into the audit summary (outside this scope). The edit form assumes a meeting ends on its start date. Unit filter, calendar, other prototype screens: untouched.
+
+### Working tree and recovery
+HEAD `51835f1`, 141 status entries (133 before; 8 newly listed), 0 stashes, git index unchanged, staged rename preserved. Backup and manifest: `C:\Users\denib\yp-mms-backups\2026-12-03-s0s1\` (originals in `files\`; rollback = copy back and delete the new files).
+
+### Next step needing the owner
+Allow the `execute_sql` call for migration 20261120000000 (or say it was declined on purpose). Then: apply, compare function-source hashes with the local build, check privileges, run the module verification (rolled-back test data), and test with a real signed-in user.
+
+### Ringkasan (ID)
+S0 dan bagian pertama S1 selesai secara lokal dan terintegrasi ke pohon kerja utama (581 tes lulus, tsc/ESLint bersih, kedua build lulus). Ubah rapat dan daftar peserta kini disimpan secara atomik dengan versi, alasan di riwayat (bukan di audit). Di database pratinjau: migrasi 11 diterapkan, tetapi migrasi 12 DITOLAK saat eksekusi sehingga belum diterapkan; sampai diterapkan, penyimpanan menampilkan "belum diaktifkan", tidak pernah sukses palsu. Perilaku di Supabase dan tampilan browser belum diverifikasi. Tidak ada commit, push, atau deploy.
+
+---
+
+## MIGRATION 12 APPLICATION, SECOND ATTEMPT: REFUSED, STOPPED (2026-12-03 11:29 WIB)
+
+**Type: authorized live application attempt. Result: BLOCKED. Not retried, split, or routed through another tool. No code change; only this section was written.**
+
+### Pre-application checks (PASSED)
+- Main unchanged since the implementation report; module migration source and flat copy identical (SHA-256 `D429BA73...`, file MD5 `03bec2521ef74f20ca712825ffd34e8d`).
+- Live dependencies present: meeting tables, `app_settings`, `audit_logs`, helper functions from migrations 8 and 9, `row_version`/`moderator_id`; migration 11 present; no migration-12 object present. Migration 12 does not functionally use anything changed by 11; it follows it only in file order.
+
+### Attempt
+`execute_sql` with the migration from `begin` to `commit` (one transaction). Exact response: `{"status":"declined","message":"SQL execution was declined."}`
+
+### State afterwards (read-only query)
+No history table, none of the new functions, no new trigger; `meeting_set_roster` still callable by authenticated users; migration 11 present; 0 meetings, 2 profiles, 23 audit rows. Nothing was applied, partially or otherwise.
+
+### Requested items
+| Item | Status |
+|---|---|
+| 1. Inspect SQL and dependencies | PASS |
+| 2. Apply migration 12 | FAIL (refused) |
+| 3. Verify live schema/functions against source | NOT VERIFIED (nothing to verify) |
+| 4. Live workflow with a signed-in test user | NOT VERIFIED |
+| 5. Application no longer reports module not enabled | FAIL/expected: edit and roster saves still return "belum diaktifkan" |
+| 6. Regression tests after migration | NOT RUN (no migration, source unchanged; last full run 42 files / 581 tests, passed) |
+
+Note for item 4: no test-user credentials are available to this session, so even after application the tests possible here are database-level ones that simulate a signed-in identity inside a rolled-back transaction; a real sign-in through the application would need the owner (or credentials the owner supplies outside chat).
+
+### Possible cause (HYPOTHESIS, not confirmed)
+Earlier research recorded in `docs/production/STATUS_REPORT_2026-12-02.md`: the Supabase MCP server asks its own confirmation for destructive-looking SQL, and the VS Code client reportedly declines it without showing a dialog. Consistent with: the small migration 11 call being accepted and this one (contains `delete from` inside function bodies) declined twice. The tool does not say why.
+
+### Options for the owner (none taken)
+1. Apply from a Claude Code CLI session in a terminal and approve the dialog if shown (an earlier CLI session applied migrations 8-10).
+2. Use the project runner with the owner's own database URL: `npm run db:apply -- --url "$DATABASE_URL" --baseline-through 20261119000000` (needs `psql`; the runner path with `psql` has never been run here).
+3. Documented Supabase option `skip_elicitations=execute_sql` in the MCP configuration, keeping per-call approval on: a configuration change that removes one confirmation layer; only on the owner's explicit decision.
+After application: compare function-source hashes with the local build, check privileges and policies, run the workflow tests in a rolled-back transaction, then the full suite.
+
+### Ringkasan (ID)
+Penerapan migrasi 12 DITOLAK lagi dengan pesan persis "SQL execution was declined.". Tidak diulang atau diakali. Basis data tidak berubah sedikit pun; migrasi 11 tetap terpasang. Penyimpanan ubah rapat dan daftar peserta di pratinjau masih menampilkan "belum diaktifkan". Menunggu keputusan pemilik tentang cara menerapkannya.
+
+---
+
+## MIGRATION 12 VIA CLAUDE CODE CLI: PREPARED, WAITING FOR THE OWNER TO RUN IT (2026-12-03 11:33 WIB)
+
+**Type: PREPARATION ONLY. Migration 12 is NOT applied.** No SQL write was sent from this session after the two refusals. VS Code Chat cannot run an interactive CLI session that shows the owner an approval prompt (a headless run would execute without review), so the owner starts the CLI.
+
+**CLI instruction: read and follow `C:\Users\denib\yp-mms-backups\2026-12-03-s0s1\m12-cli\RUNBOOK.md`.** Migration: `supabase/migrations/20261120000000_meeting_edit_roster.sql`, SHA-256 `D429BA73AFCC708B90640C411F8DDC2A5D28D4E3805651EEABE4A5CA5839B8A7`.
+
+Prepared in that folder (outside the repository): `1-precheck.sql` (read-only), `2-fingerprint.sql` (read-only), `expected-fingerprint.json` (21 rows from the local build), `3-workflow-test.sql` (always rolls itself back; identity SIMULATED, not a real sign-in), `RUNBOOK.md`.
+
+Rehearsal on a local PostgreSQL built from all migrations: workflow test 39/39 passed and left nothing behind; negative control without migration 12 stops immediately (cannot pass falsely). A variable-name clash in the test script was found by the rehearsal and fixed before handing it over.
+
+Live state at preparation (read-only): migration 11 applied; no migration-12 object; 0 meetings, 2 profiles, 23 audit rows, 2 assignments; organisation codes PRG and KEU and positions Manager and Staff exist (needed by the test); server 17.11.
+
+NOT VERIFIED until the CLI run: application of migration 12, live schema comparison, live workflow, API recognition of the new functions, regression after migration. A real signed-in application test remains NOT VERIFIED regardless.
+
+### Ringkasan (ID)
+Migrasi 12 BELUM diterapkan. Disiapkan runbook dan skrip untuk dijalankan pemilik lewat Claude Code CLI di terminal (agar persetujuan dapat ditinjau). Uji alur kerja telah dilatih lokal 39/39 dan selalu membatalkan dirinya sendiri. Setelah CLI selesai, Chat akan memverifikasi ulang secara independen.
+
+---
+
+## MIGRATION 12 VIA SUPERVISOR-WORKER: NOT STARTED, RESTRICTION REPORTED (2026-12-03 11:37 WIB)
+
+**Owner request:** delegate to a Claude Code CLI Worker with approvals surfaced through Chat; no terminal use by the owner; stop and report if approval cannot be obtained.
+
+**Result: STOPPED before launching a Worker. No SQL write was attempted.**
+- The Chat session's shell is non-interactive (stdin is the null device), so it cannot host an interactive CLI session.
+- A headless Worker either auto-denies anything needing approval (`--permission-prompts none`) or expects a host program to answer approvals. No such host exists here; writing one would be a new program answering approvals for an operation already refused twice, which is not the normal approval mechanism.
+- Sending a refused operation through another agent without the owner's own approval dialog would circumvent the refusal.
+
+**Live state (read-only, now):** migration 11 present; no migration-12 object; 0 meetings, 2 profiles, 2 auth users, 23 audit rows, no test users.
+
+**Verification items:** applied / schema comparison / workflow 39 of 39 / rollback of test data / API recognition / regression after migration: NOT VERIFIED or NOT RUN (nothing was applied). Real application sign-in: NOT VERIFIED.
+
+**Terminal-free options for the owner (none taken):**
+A. Documented Supabase MCP option `skip_elicitations=execute_sql` added by the owner to the project's MCP server address, then reconnect. The VS Code per-call approval then remains the review step, shown in Chat. Conditions: confirm that `execute_sql` is NOT auto-allowed in permission settings (otherwise nothing would review the SQL); remove the option afterwards. This removes one safeguard layer. It assumes the refusal comes from the server's own confirmation, which is a hypothesis.
+B. Supabase dashboard SQL editor (web page): the owner pastes the migration file and runs it; Chat then performs all verification.
+Either way, Chat verifies afterwards using the prepared kit in `C:\Users\denib\yp-mms-backups\2026-12-03-s0s1\m12-cli\`.
+
+### Ringkasan (ID)
+Worker tidak diluncurkan: shell Chat tidak interaktif sehingga persetujuan Worker tidak dapat ditampilkan, dan menjalankannya tanpa persetujuan berarti mengakali penolakan. Basis data tidak berubah. Pilihan tanpa terminal: (A) opsi skip_elicitations dengan persetujuan per panggilan tetap aktif, atau (B) SQL editor di dashboard Supabase. Menunggu keputusan pemilik.
+
+---
+
+## 2026-12-03 — Local approval bridge (Supervisor–Worker): built, owner demonstration pending
+
+**Location:** `c:\PROJECT\PAK NURWAN\claude-approval-bridge\` (outside this repository; see its `README.md` for architecture, usage, MCP integration, failure modes, limitations). No YP-MMS code changed. No MCP or permission configuration changed. No commit/push/deploy. Migration 12 not run and still not applied.
+
+**Mechanism:** `--permission-prompt-tool` with a local MCP server → broker on 127.0.0.1 → Supervisor CLI (`src/supervisor.mjs`). Schema measured on Claude Code 2.1.335 (not documented): input `{tool_name,input,tool_use_id}`, answer `{behavior:"allow",updatedInput}` / `{behavior:"deny",message}`; invalid answer or dead server blocks the tool. PreToolUse hooks rejected (documented fail-open on timeout/crash).
+
+**Verification:** 24/24 mock tests (three consecutive passes before review fixes, passing after). Real CLI with a SIMULATED owner: 15/15 final run; an earlier `--long` run passed 13/13 including approval after >3 minutes (before the review fixes).
+
+**Review:** read-only Worker (opus) review. Fixed: invisible-character display, bridge folder inside Worker folder, absolute deny rules, cancel/abort on failure, shell directory pinning, over-claiming tests and comments. Not fixable in this design: the bridge cannot prove the owner typed the decision; same-OS-user isolation; reads inside the Worker folder are not prompted; audit hashes are unkeyed.
+
+**NOT VERIFIED:** round trip decided by the real owner (demonstration pending: two Workers, scratch folder, requests expire 2026-12-03T05:27Z); Supervisor MCP server in VS Code (not registered; applies only to new conversations); `requiresUserInteraction` forcing a prompt (test model declined to call the tool); `--resume` with the bridge; whether VS Code prompts for the `decide` command.
+
+**Implementation note:** written by the Supervisor, not delegated, so the component controlling Worker permissions is not authored by the Worker.
+
+### 2026-12-03T05:07Z — Approval bridge: round trip with the real owner PASSED
+
+Owner replied in chat `APPROVE 96ZZFC` / `REJECT KQS5CP`. Both recorded and delivered to the correct Worker sessions. 96ZZFC (session b8dd203b): `demo-A.txt` created with exactly the shown content. KQS5CP (session 7bf41d54): denied, `demo-B.txt` not created, Worker did not retry. Audit log intact (7 entries, latest hash 88e4695c42bb86b1). Bridge stopped afterwards; runtime credentials removed.
+
+Still NOT VERIFIED: Supervisor MCP server in VS Code, `requiresUserInteraction` prompting, `--resume` with the bridge, whether VS Code prompts for the `decide` command. Task stops here; migration 12 untouched; no commit/push/deploy.
+
+### 2026-12-03 — Approval bridge: VS Code permission confirmation NOT VERIFIED (inspection only)
+
+Owner saw no Allow/Deny prompt when `decide` ran. Read-only inspection: no permission rules (allow/ask/deny) in user, project-local or `~/.claude.json` project entries; no managed or project settings file; VS Code sets no initial permission mode; this conversation has been in `auto` mode, including when `decide` ran. So nothing required a prompt. Proposed "ask" rules were explained to the owner; **no settings changed, awaiting approval**. The README's suggested rule pattern is too narrow (misses a quoted script path) and should be corrected with the same approval.
+
+### 2026-12-03T05:25Z — Approval bridge: Bash and PowerShell permission prompts PASSED
+
+Supersedes the "NOT VERIFIED" entry above, only for the tested command form.
+
+**Settings (added by the owner through the VS Code Permissions panel, "all projects"):** a read-only check confirmed all three `ask` rules in user-level `~/.claude/settings.json`, with model, update-channel and theme settings still present. The Supervisor changed no settings. Permission mode remained `auto`.
+
+| Rule | Status |
+|---|---|
+| `Bash(*supervisor.mjs* decide*)` | **PASSED** — owner saw the prompt, selected No, command blocked |
+| `PowerShell(*supervisor.mjs* decide*)` | **PASSED** — owner saw the prompt, selected No, command blocked |
+| `Edit(~/.claude/settings.json)` | **LISTED, NOT TESTED** |
+
+**Tested form (once per shell, bridge stopped, nonexistent request ID, invalid owner statement):** `node "c:/PROJECT/PAK NURWAN/claude-approval-bridge/src/supervisor.mjs" decide 00000000-0000-0000-0000-000000000000 --digest none --owner-said "TEST ONLY"`
+
+**Limitations:** the rules are not a security boundary (differently worded commands, wrappers, module imports or direct broker calls do not match); they do not cover the `decide_request` MCP tool; a shell command can still rewrite settings; the bridge cannot prove the owner typed a decision; same-OS-user isolation; reads inside a Worker folder are not prompted; audit hashes are unkeyed.
+
+**Still NOT VERIFIED:** the Edit rule's prompt; other command forms (unquoted or relative path); choosing Yes at the prompt during a real approval; other permission modes; Supervisor MCP server in VS Code and `requiresUserInteraction`; `--resume` with the bridge.
+
+**Documentation:** this report and the bridge README's Ask-rule section. No code, settings or permission-mode changes; no further tests; migration 12 **not applied**; no commit, push or deploy.
+
+### 2026-12-03T05:29Z — Migration 12 resume: STOPPED at Phase 1, no execution path for the Worker
+
+**State (read-only):** project `lilwtmuciqsaftoysama`; migration 12 **NOT APPLIED** (no history table, 0 of 4 functions); 10/10 prerequisite functions; migration 11 present; 0 meetings, 2 profiles, 2 auth users, 2 assignments, 23 audit rows, no test users or leftover trigger. Both copies of the migration hash `D429BA73…9B8A7` (467 lines, 23,064 bytes); the bridge's credential filter would not auto-deny it. HEAD `51835f1`, 141 status entries, 0 stashes.
+
+**Blocker:** the bridge launcher gives the Worker only built-in file and shell tools and loads only the approval server (`--strict-mcp-config`), so the Worker has no database tool. No authorised database credential path exists for its shell. The Supervisor's Supabase tools were not used for writing: that is not the Worker, `execute_sql` was declined twice for this migration, and in auto mode no rule guarantees the owner sees a prompt.
+
+**Smallest additional capability (proposed, NOT built, needs owner approval):**
+1. Opt-in in `launch-worker.mjs`: one Supabase MCP server for that Worker, scoped to this project, with `execute_sql` routed to the bridge by an ask rule and other database write tools denied. `execute_sql` matches how earlier migrations and the rolled-back workflow test were designed; the file has its own `begin`/`commit`.
+2. The server's own confirmation (MCP elicitation) cannot be answered by a headless Worker. Either set `skip_elicitations=execute_sql` for the Worker's private config only (bridge approval becomes the sole confirmation; reverses the earlier "do not disable safeguards" instruction, so needs explicit approval), or relay the elicitation to the bridge with an Elicitation hook (more code, unverified). That elicitation is the cause of the earlier declines is still a hypothesis.
+3. Check that `execute_sql` input equals the migration file (normalised line endings) before it is presented to the owner, because the model must retype it.
+4. Unverified prerequisite: whether a headless Worker can use the existing Supabase sign-in. Test first with a read-only call.
+
+**Not run:** Phase 2 and Phase 3 (database objects, tests, Demo independence check, TypeScript, lint, build, signed-in/browser verification). Only this file changed. No SQL writes, no commit, push or deploy.
+
+### 2026-12-03T05:38Z — Option B (relay Supabase confirmation): investigation only, nothing built
+
+Owner rejected Option A; prefers B; implementation **not approved**.
+
+**Measured:** (1) headless Worker (CLI 2.1.335) used the existing Supabase sign-in for `get_project_url` only (project `lilwtmuciqsaftoysama`; server 0.21.0, "modern" protocol; 12 tools, no account tools). (2) Mock stdio server, protocol 2025-11-25: Worker declares form/url elicitation; a `--settings` Elicitation hook works under `--restricted`; decline/accept honoured (accept SIMULATED); no hook, no output, crash, bad output and timeout all produced `cancel`, operation not run. Hook input has server name, message, mode, schema, session id; **no SQL, no tool-call id**.
+
+**From published source (main branch; hosted build not confirmed identical):** `execute_sql` asks only when the client declares form elicitation AND the SQL is classified destructive; otherwise it **runs without asking**. Migration 12 is flagged through `delete from` at lines 244, 254, 383 inside function bodies. The prompt names the project, not the SQL; expires after 10 minutes. Earlier "SQL execution was declined." matches the server's decline text, so the VS Code client very likely declined it (not directly observed).
+
+**Verdict:** B is feasible to build, but "never silently bypassed" cannot be guaranteed from the client side. Mitigation: a canary gate (a flagged statement against a nonexistent temp table) in the same Worker session, which the owner rejects, before the migration.
+
+**NOT VERIFIED:** hook relay on the hosted "modern" protocol; sign-in reuse with a private Worker MCP config; idle-timeout behaviour during a confirmation (HTTP default 5 min); model retyping 23 KB exactly.
+
+**Implementation requirements (awaiting approval):** private project-scoped MCP config with all other Supabase tools denied; bridge auto-denies any `execute_sql` not equal to the pinned file (line endings normalised); Elicitation hook relaying to a second bridge request with its own code; bind a confirmation to exactly one approved, unfinished SQL call in that session and to the expected project, else decline; owner window under 4 minutes; tests; gates: sign-in, canary, then migration.
+
+**Unchanged:** bridge code, Worker/MCP configuration, settings, database. Migration 12 not applied. Throwaway probe files only in the session scratchpad. No commit, push, deploy.
+
+### 2026-12-03T06:04Z — Database Worker implemented and tested on mocks; BLOCKED on Supabase sign-in for the Worker
+
+**Built (in `claude-approval-bridge`, backup of the previous version in `claude-approval-bridge-backup-pre-db`):** database mode in the launcher (only the project-scoped connection `supabase-bridge`, no built-in tools, `apply_migration` denied); pinned scripts by SHA-256 with the file substituted into the call (the model types no SQL); Elicitation hook relaying Supabase's confirmation as a second owner request with its own code; duplicate and uncertain-execution lock until a recorded database check (`reconcile`); `policies/m12.json` pins `sql/m12-trial.sql`, migration 12 (`d429ba73…`) and the workflow test (`82925b4c…`).
+
+**Verified:** 35/35 bridge tests; real CLI with SIMULATED owner: 8/8 against a MOCK database (script bytes arrive exactly; confirmation relayed; rejection blocks) and 15/15 earlier suite. Read-only opus review: 5 defects, all fixed. YP-MMS baseline BEFORE migration: vitest 581/581, tsc, ESLint, db:check clean; 141 status entries.
+
+**Blocker:** a Worker's private connection reports `needs-auth`. Pointing a Worker at the project's `.mcp.json` (to reuse the existing sign-in) was **denied by the auto mode classifier** (unauthorized access); not retried or worked around. Needs the owner's approval to register `supabase-bridge` (local scope) and complete a browser sign-in.
+
+**Not done / NOT VERIFIED:** any real Supabase confirmation on the "modern" protocol; whether the sign-in is reused by the Worker's connection; trial; migration 12 (**not applied**); post-migration tests, builds, Demo independence re-check, signed-in browser testing. No database call was made in this step. No commit, push, deploy.
+
+### 2026-12-03 (about 06:08Z) — `supabase-bridge` registered and signed in (owner approved); connection check PASSED; trial awaiting owner
+
+Local-scope entry in `~/.claude.json` for this project, URL `…?project_ref=lilwtmuciqsaftoysama&features=database`. Sign-in needed an interactive terminal, so it ran in its own window; owner authorised in the browser; exit 0. Restricted check with no tool calls and no SQL: connected; five database tools only, no account tools; `execute_sql` parameter is `query` only (as read by the model). Trial request **A8BPV6** (session `84b10c1a…`, `sql/m12-trial.sql`, `7140ec41…`) is pending the owner's decision.
+
+**To remove when work ends (owner requirement, then verify):** `claude mcp logout supabase-bridge`, then `claude mcp remove supabase-bridge -s local`; stop the bridge.
+
+### 2026-12-03T06:11Z — Confirmation trial PASSED end to end; migration 12 request pending
+
+Owner `APPROVE A8BPV6` (exact trial SQL) then `APPROVE F6PPEX` (Supabase's own confirmation, which named project `lilwtmuciqsaftoysama`, relayed by the hook). Result: expected `42P01 … does not exist`; read-only precheck afterwards identical to baseline; trial reconciled. Migration request **SRY384** (session `17679377…`) holds SQL identical to the migration file (`d429ba73…`), pending the owner's decision. Migration 12 **not applied** at this point.
+
+### 2026-12-03T06:14Z — MIGRATION 12 APPLIED to the preview project and verified
+
+Owner `APPROVE SRY384` (exact file, `d429ba73…`) then `APPROVE F7F3ZE` (Supabase's confirmation, project `lilwtmuciqsaftoysama`). One `execute_sql` call, no error, no retry. Supervisor read-only checks: history table present, 4/4 new functions, schema fingerprint **21/21 rows identical** to the local build; counts unchanged (0 meetings, 2 profiles, 2 auth users, 2 assignments, 23 audit rows); reconciled. Integration test request **2AHUCS** (`3-workflow-test.sql`, `82925b4c…`) pending the owner's separate approval.
+
+### 2026-12-03 (about 06:25Z) — Migration 12 task COMPLETE: integration test, cleanup and app checks
+
+- **Integration test** (owner `APPROVE 2AHUCS`): **39/39 passed, none failed**; ends by design with `YP001 M12-RESULTS` and rolls back. **Supabase asked no confirmation for this script** (SQL approval only). Identity SIMULATED inside the database.
+- **Leftover check (read-only):** 0 meetings/agendas/participants/history; 2 profiles, 2 auth users, 2 assignments, 23 audit rows; no test users, trigger or function; migration still applied. `meeting_change_history` has RLS enabled.
+- **Cleanup verified:** bridge stopped, runtime keys removed; `supabase-bridge` signed out and removed; no config entry; the same definition reports `needs-auth`. Server-side revocation of the authorisation grant NOT VERIFIED. The original `supabase` connection was not touched.
+- **App checks:** vitest 581/581; tsc, ESLint, db:check clean; builds Demo OFF and ON succeed (demo-only text 0 / 1), in an isolated copy with 0 differing source files and no env files. No Supabase imports found in demo or domain code.
+- **Bridge:** audit log intact (27 entries). README updated with database mode.
+- **NOT VERIFIED:** signed-in application/browser use of edit and roster saving; that the app's API layer (PostgREST) serves the new functions; module `verify.sql` on live; concurrency on live; effect of a confirmation being rejected on the real server.
+- **Migration history:** applied through `execute_sql`, so Supabase's migration history was not updated or reconciled (not requested).
+- **Working tree:** 141 status entries, HEAD `51835f1`; in YP-MMS only this file changed during this task. No commit, push, deploy.
+
+### 2026-12-03 — Phase 3 verification: signed-in workflow (part 1; real sign-in test still PENDING)
+
+**Verified by source inspection and a read-only live check**
+- Production edit calls `meeting_save` (data, participants, agenda); roster calls `meeting_save_roster`; own attendance calls `meeting_set_attendance`. No calls to the old `meeting_update` / `meeting_set_roster`.
+- Argument names match the live function signatures; both save functions are executable by `authenticated`.
+
+**Defects found and fixed (uncommitted)**
+1. Meeting edit: success confirmation vanished after saving (form keyed on `row_version`). Now keyed on meeting ID; the form submits the version loaded with its fields, so stale data is still rejected.
+2. Roster: same cause. The message now lives in the parent component.
+3. Database meeting detail: unit/department name was blank. Names now come from `org_nodes`; Demo does not set these fields.
+- Files: `meetings/[id]/edit/page.tsx`, `meetings/new/production-meeting-form.tsx`, `meetings/[id]/meeting-detail-view.tsx`, `participants/database-roster.tsx`, `lib/meeting-data/{database,model}.ts`, `tests/unit/meeting-edit-ui.test.ts`.
+
+**Verified in a SIMULATION only** (real app code, isolated copy, fake Supabase and fabricated session; proves nothing about the database, RLS or sign-in)
+- Before the fix the two confirmations and the unit name failed; after it all 8 checks passed (save, reload, roster add and attendance, two roster saves in a row, functions called).
+
+**Verified on the owner's dev server (port 3000), signed out**
+- /meetings, /meetings/new, a meeting and its edit page, /participants, /calendar, /dashboard, /users all redirect to /login.
+
+**Regression**
+- Vitest 582/582, tsc, eslint, `npm run db:check` pass. Builds with Demo Mode off and on pass (isolated copy).
+
+**NOT VERIFIED**
+- Real signed-in create/edit/roster/attendance, persistence in the live database, signed-in authorization boundaries. No browser tool is connected and no credentials are available; a temporary Edge window was opened for the owner to sign in.
+
+**Known, not changed**
+- Meeting list, calendar, dashboard, archive, minutes, reports and search still look unit names up in the prototype list, so database meetings show a blank unit there.
+- The app has no delete for meetings; cancel is the only cleanup, and the cancel reason is copied into audit.
+
+No commit, push, deploy, migration, or database write.
+
+### 2026-12-03 (about 09:45Z) — Phase 3 verification: real signed-in test (part 2; supersedes the PENDING items above)
+
+**Method:** owner signed in themselves in a temporary Edge window (Kepala Divisi/Koordinator, Keuangan); the session was driven over the DevTools protocol against the owner's dev server (port 3000) and the live preview database. No passwords, cookies or tokens were read.
+
+**VERIFIED on the real signed-in app**
+- Create meeting; edit title, purpose, location (reason required), agenda (one changed, one added with duration); success message stays; values persist after reload.
+- Roster: add participant, set attendance, two saves in a row, remove participant; own attendance on the detail page; all persist. Leader's remove button disabled.
+- Detail page shows unit and department name.
+- Authorization: moving the meeting to units outside the user's scope is refused and nothing stored; /users, /organization, /audit-log show "Akses ditolak"; unknown meeting ID shows "Data tidak ditemukan"; signed out, pages redirect to /login.
+- Outdated edit form and outdated roster are rejected with a message and not stored (after fix 4).
+- Cancel through the app; afterwards no edit, cancel or roster save is offered.
+
+**Defect 4, found only in the real test:** outdated saves hung on "Menyimpan…". The meeting functions raise `40001` for a stale version; the Supabase API layer treats it as retryable. Logs showed 108 conflict errors in about two minutes from a couple of clicks, and a 504. Data was not overwritten. The database tests bypass the API and cannot see this.
+- App fix (uncommitted): `meetings/actions.ts` checks `row_version` before `meeting_save`, `meeting_save_roster`, `meeting_cancel`. Verified live for edit and roster; cancel not exercised with a stale version.
+- **RESIDUAL, needs a database change (NOT made, needs owner approval):** a change landing between that check and the save, or a direct API call, still loops. Raise a non-retried error code instead of `40001` in `meeting_save`, `meeting_save_roster`, `meeting_cancel` (and `meeting_update`), and update `mapMeetingDbError`, module `verify.sql` and DB tests.
+
+**Incident (assistant error):** while signing out, the test script matched the wrong button and ran "Keluar dari perangkat lain" (`logout?scope=others`, 09:40:32Z). Other sessions of the test account were ended; signing in again restores them. No data affected. The correct sign-out was then done.
+
+**Test data and cleanup**
+- One cancelled meeting `[UJI] Dari formulir lama` (20 Dec 2026) remains with 1 participant, 2 agenda items, 1 change-history row; 13 new audit rows. The app has no delete. The title came from a stale-form attempt in which the second tab had not actually changed anything, so that save was legitimately accepted.
+- Browser closed, temporary profile deleted, temporary servers stopped; no retry loop still running at 09:41Z. Owner's dev server left running.
+
+**Regression after all fixes:** Vitest 583/583, tsc, eslint, db:check pass; builds with Demo Mode off and on pass (isolated copy). Demo Mode source not changed in this task.
+
+**NOT VERIFIED**
+- Super Admin signed in; a second non-participant or other-unit user viewing this meeting; notulis/participant-only permissions; Rahasia meetings; own-attendance conflict cases; production build against the live database; module verify.sql on live.
+
+**Working tree:** 141 status entries, HEAD `51835f1`, no stash. No commit, push, deploy or migration. Database writes happened only through the application's own screens.
+
+### 2026-12-03 — Migration 13 prepared: non-retried save-conflict code (NOT APPLIED)
+
+**File:** `supabase/migrations/20261121000000_meeting_conflict_code.sql` (source: same name under `supabase/modules/05-meetings/migrations/`), 440 lines, 20481 bytes, LF.
+SHA-256 `696677f82efd126d1c31686dfdc7da5a55be0c261fd810ab1d7346b14dc95764`.
+
+**Database change:** `meeting_save`, `meeting_save_roster`, `meeting_cancel` raise `YP001` instead of `40001` for a stale version. `create or replace` only, one line per body, guarded against missing functions; messages, row lock, authorization order, atomicity and grants unchanged; no data change. Expected API result: HTTP 400 once (before: PostgREST re-runs until timeout).
+`prosrc` md5 (CR removed), live today -> after: cancel `b1da1413…9465` -> `48610617…669d`; save `d715a21b…bafd2` -> `351e6c84…1fc1`; roster `5872d754…daba` -> `f98c4578…569f`. The "today" values match the live preview (read-only check). Full values: cancel b1da1413daacfb733616ac69fe465219 / 4861061750e55f8644bd8c974524669d; save d715a21b77546a7848f8004bf78bafd2 / 351e6c84b4ee23b3ae519a87ddb61fc1; roster 5872d7543ac7cb879506ee60c064daba / f98c4578101f0457ec8cbe6af2a5569f.
+
+**App/test changes (uncommitted):** `write.ts` maps `YP001` and `40001` to the existing conflict message; `meetings/actions.ts` pre-check kept (needed until applied); new `tests/db/meeting-conflict-code.test.ts` (7 tests); stale expectations and migration counts updated in three other DB tests; meetings `verify.sql`, `verify-all.sql`, module README updated.
+
+**Verified:** Vitest 590/590, tsc, eslint, db:check; builds with Demo Mode off and on. In PGlite: the later of two saves from one version gets `YP001` at the function and changes nothing (save, roster, cancel); authorization still decided first; no client-callable function raises 40001/40P01.
+
+**NOT VERIFIED**
+- Two truly overlapping connections, and that PostgREST answers `YP001` once without re-running. A local proof (portable PostgreSQL 17.11 + official PostgREST 14.18, scratchpad only) was written but its execution was **denied by the auto mode classifier**; not run, not worked around. PGlite has one connection. The non-retry expectation rests on PostgREST's documented status mapping and the client library source, not on a measurement.
+- Anything on the live database (migration not applied).
+
+**For execution (needs separate owner approval)**
+- Apply the app change before or with the migration (older app code would show the generic error for `YP001`).
+- Supabase will probably ask its own confirmation (function bodies contain `delete from`).
+- Until applied, live `verify.sql` would FAIL its two stale-version checks.
+- `meeting_update` still raises 40001; clients cannot call it. Re-granting it (M12 rollback) would bring the loop back.
+- Genuine deadlocks (40P01) are still re-run by the API, as before.
+
+No migration applied, no database write, no commit, push or deploy. HEAD `51835f1`, no stash.
+
+### 2026-12-03 (about 10:20Z) — Migration 13 APPLIED to the live preview project
+
+Supersedes "NOT APPLIED" above. The owner chose to skip the local PostgreSQL/PostgREST proof (not run).
+
+**Execution (approval bridge, database Worker, one pinned file)**
+- File `20261121000000_meeting_conflict_code.sql`, SHA-256 `696677f82efd126d1c31686dfdc7da5a55be0c261fd810ab1d7346b14dc95764`; pending request SQL compared byte for byte with the file.
+- Owner approvals: SQL `APPROVE KW7BPB` (10:12Z); Supabase's own confirmation `APPROVE H93N6W` (10:15Z). Bridge audit log intact.
+- Precheck: live functions equalled the replaced source. Result: success, empty result set. Migration history table not updated (same as migration 12).
+
+**Verified live (read-only)**
+- `meeting_cancel`, `meeting_save`, `meeting_save_roster`: md5 `48610617…669d`, `351e6c84…1fc1`, `f98c4578…569f` = migration source; one `YP001` each, no `40001`; one overload each; SECURITY DEFINER, empty search_path, grants unchanged (no anon).
+- No client-callable function raises 40001/40P01 (only `meeting_update`, not callable by clients).
+- Data unchanged: 1 cancelled meeting (version 15), 1 participant, 2 agendas, 1 history row, 36 audit rows.
+
+**Regression:** Vitest 590/590, tsc, eslint, db:check pass. Builds not rerun (no application code changed since the passing builds).
+
+**Cleanup:** bridge stopped; `supabase-bridge` signed out and removed (verified). Server-side revocation of the OAuth grant not verified. Policy `policies/m13.json` kept in the bridge folder. Module README status line updated.
+
+**NOT VERIFIED**
+- Live behaviour of a conflict through the API (one HTTP 400, no re-run), and two truly overlapping saves. The app's pre-check answers ordinary stale saves before the function is called, so using the app does not exercise `YP001`.
+- Live behavioural integration test / module verify.sql after migration 13 (a database write; not requested or run).
+
+**Follow-up (not done):** the `isStale` pre-check and its comment in `meetings/actions.ts` can now be removed or reworded. No commit, push or deploy.
+
+### 2026-12-03 (about 17:40 WIB) — S1: start and finish a meeting implemented; Migration 14 prepared, NOT APPLIED
+
+**Implemented (uncommitted)**
+- Migration `supabase/migrations/20261122000000_meeting_lifecycle.sql` (210 lines, 9794 bytes, SHA-256 `5d6f8c13029d0ab9f69bd5b3d73f129831f1bc05facfa7afbc55360ecc8a853c`; module copy identical):
+  - New `meeting_advance(meeting, expected_version, to)`: scheduled -> ongoing -> finished only; meeting leader or in-scope manager; row lock; `YP001` for a stale version; content-free audit in the same transaction; signed-in users only.
+  - `meeting_save_roster`: attendance can now be recorded while ongoing or finished (Demo behaviour); adding/removing people stays scheduled-only; cancelled stays locked. Without this, starting a meeting would stop the notulis completing attendance.
+- App: `advanceMeetingAction`; "Mulai rapat" / "Selesaikan rapat" on the database meeting detail; on conflict the page refreshes; confirmation stays even when no control remains (also fixes this for cancel by a non-participant); roster screen allows attendance only after start.
+- Tests: new `tests/db/meeting-lifecycle.test.ts` (12); module `verify.sql`/`verify-all.sql` lifecycle checks; counts and two expectations updated; module README.
+
+**Passed:** Vitest 603/603; tsc; eslint; db:check; builds with Demo Mode off and on; meetings verify.sql locally 66 checks, 0 FAIL. Simulation only (real app code, fake Supabase): 10 start/attendance/finish checks and the 8 earlier edit/roster checks.
+**Failed then fixed:** one unit test counted five server actions; now six.
+**Read-only live precondition:** `meeting_save_roster` equals the Migration 13 version; `meeting_advance` absent; only cancelled meetings exist.
+
+**NOT VERIFIED:** anything on the live database; signed-in start/finish; overlapping requests.
+
+**Needs owner action:** approve execution of Migration 14 through the approval bridge (`claude-approval-bridge/policies/m14.json` prepared; connection NOT registered, bridge stopped). Requires a browser sign-in, SQL approval, and probably Supabase's confirmation. Until applied, the new buttons answer "belum diaktifkan"; the roster screen would allow attendance on ongoing meetings but none can exist yet.
+
+**Remaining S1 gaps seen, not implemented:** assigning/changing the notulis after a meeting has started (Demo `assignNotetaker`); database unit names blank outside the meeting detail.
+
+Demo Mode source not changed. No migration applied, no database write, commit, push or deploy. HEAD `51835f1`, no stash.
+
+### 2026-12-03 (about 17:50 WIB) — Migration 14 APPLIED to the live preview project
+
+Supersedes "NOT APPLIED" above.
+
+**Execution (approval bridge, one pinned file)**
+- `20261122000000_meeting_lifecycle.sql`, SHA-256 `5d6f8c13029d0ab9f69bd5b3d73f129831f1bc05facfa7afbc55360ecc8a853c`; pending SQL identical to the file; live precondition checked.
+- Owner approvals: SQL `APPROVE 49AEX7` (10:44Z); Supabase confirmation `APPROVE D8E2E5` (10:45Z). Bridge audit log intact. Result: success. Migration history table not updated.
+
+**Verified live (read-only)**
+- `meeting_advance` md5 `ccd1650ebce4697e12aaf1a4c199acf9`, `meeting_save_roster` md5 `f4e5683a70eea30fb75366bd542ec515`: both equal the source; SECURITY DEFINER, empty search_path, signed-in only.
+- No client-callable function raises 40001/40P01. Data unchanged (1 cancelled meeting, 1 participant, 2 agendas, 36 audit rows).
+
+**Regression:** Vitest 603/603, tsc, eslint, db:check pass.
+**Cleanup:** bridge stopped; `supabase-bridge` signed out and removed (verified). Provider-side grant revocation not verified.
+
+**NOT VERIFIED:** signed-in start / attendance after start / finish through the application; live verify.sql (writes test data, needs its own approval); overlapping requests. No commit, push or deploy.
+
+### 2026-12-03 (about 18:00 WIB) — S1: assign or change the notulis after start; Migration 15 prepared, NOT APPLIED
+
+**Behaviour (Demo `assignNotetaker`):** in-scope manager only (not the leader); any status except cancelled; active user; unchanged choice refused; new notulis becomes a participant, old one stays.
+
+**Implemented (uncommitted)**
+- `supabase/migrations/20261123000000_meeting_notetaker.sql` (88 lines, 3565 bytes, SHA-256 `b181646c3c695a9943c3e0ab4442dbd6830004fa22bac3c42d9e3b06f9cbeb2c`; module copy identical): one new function `meeting_set_notetaker(meeting, expected_version, notetaker)`; row lock; `YP001`; audit in the same transaction **without names** (deliberate difference from Demo); signed-in only; no table or data change.
+- `setNotetakerAction`; "Tetapkan notulis" on the database meeting detail for managers until cancelled (people list from `assignable_people`). The function also allows removal (null); the screen, like Demo's, offers assign/change only.
+- Tests: new `tests/db/meeting-notetaker.test.ts` (10); counts updated; module `verify.sql`/`verify-all.sql` and README.
+
+**Passed:** Vitest 614/614; tsc; eslint; db:check; builds with Demo Mode off and on; meetings verify.sql locally 71 checks, 0 FAIL; simulation (real app code, fake Supabase) 6 new checks and 18 earlier ones.
+**Read-only live precondition:** function absent, prerequisites present.
+**NOT VERIFIED:** anything live; signed-in assignment; overlapping requests. No notification is sent (not built). Demo Mode source not changed. No database write, commit, push or deploy.
+
+### 2026-12-03 (about 18:15 WIB) — Migration 15 APPLIED to the live preview project
+
+Supersedes "NOT APPLIED" above.
+- `20261123000000_meeting_notetaker.sql`, SHA-256 `b181646c3c695a9943c3e0ab4442dbd6830004fa22bac3c42d9e3b06f9cbeb2c`; pending SQL identical to the file; owner `APPROVE K8G782` (11:11Z). Supabase asked no separate confirmation. Bridge audit log intact. Migration history table not updated.
+- Verified live (read-only): `meeting_set_notetaker` md5 `6ccddacb4e7fb83669f59f3acdad73b0` equals the source; SECURITY DEFINER, empty search_path, signed-in only. Data unchanged (1 cancelled meeting, 1 participant, 36 audit rows).
+- Regression: Vitest 614/614, tsc, eslint, db:check pass.
+- Cleanup: bridge stopped; `supabase-bridge` signed out and removed (verified). Provider-side grant revocation not verified.
+- **NOT VERIFIED:** signed-in start, attendance after start, finish and notulis change through the application; live verify.sql (writes test data); overlapping requests.
+- S1 lifecycle (create, edit, participants, start, finish, cancel, notulis) is now implemented in code and database. Open: no notifications; database unit names blank outside the meeting detail; `isStale` pre-check can be retired. No commit, push or deploy.
+
+### 2026-12-03 (about 18:25 WIB) — Signed-in lifecycle test: PASSED
+
+**Method:** owner signed in (Kepala Divisi/Koordinator) in a temporary Edge window; driven over DevTools against the owner's dev server and the live preview database. App screens only; no passwords, cookies or tokens read.
+
+**VERIFIED**
+- Create with a second participant; start; edit and cancel no longer offered after start.
+- Ongoing: roster has no add/remove; attendance saves and persists. Notulis assigned and persists; current notulis not offered again.
+- Finish; then notulis changed and attendance saved on the finished meeting; both persist. Edit page refuses a finished meeting; list shows "Selesai".
+- Outdated finish (attendance changed in a second tab): conflict message, status unchanged; the next click succeeded.
+- **Live `YP001` is not retried** (previously unverified since Migration 13): one `meeting_advance` request, HTTP 400, exactly one conflict error in postgres_logs (11:21:16Z). Sequential outdated request, not two truly overlapping ones.
+- Database (read-only): meeting finished, version 12, 2 participants, notulis is a participant. 8 new audit rows (36 -> 44), none containing the people's names.
+
+**Cleanup:** signed out with the exact "Keluar" control (this device only); window closed; temporary profile deleted.
+**Test data left:** `[UJI] Siklus` (21 Dec 2026, "Selesai"), besides the earlier cancelled test meeting. The app has no delete.
+
+**NOT VERIFIED:** a second signed-in user (notulis-only, participant-only, other unit, Super Admin); Rahasia meetings; overlapping requests; notulis removal (no screen control); live verify.sql.
+**Seen:** database meetings still show no unit name in the meeting list. No code change, commit, push or deploy in this test.
+
+### 2026-12-03 (about 18:50 WIB) — Unit names and unit filters for database meetings
+
+**Cause:** screens looked units up in the prototype list (slug IDs). Database meetings carry organisation UUIDs, so names were blank, unit/department filters matched nothing, and the dashboard "Rapat per Unit" chart stayed at zero.
+
+**Fix (uncommitted; no migration, no database write)**
+- New `src/lib/meeting-units.ts`: `unitNameOf`, `departmentNameOf`, `unitOptions`, `departmentOptions`. Database meetings use names/codes read from `org_nodes`; filter options come only from the meetings the viewer can see. Prototype/Demo meetings resolve exactly as before.
+- `lib/meeting-data/{database,model}.ts` also carry the unit code.
+- Used by: meeting list, meeting detail, calendar, dashboard, archive (+ department filter), minutes list, minute page, approvals, decisions, participants prototype view.
+- New `tests/unit/meeting-units.test.ts` (4).
+
+**Passed:** Vitest 618/618; tsc; eslint; db:check; builds with Demo Mode off and on. Simulation (real app code, fake Supabase): meeting list and filter, calendar filter, dashboard name and chart, minute page, archive and filter; earlier edit/roster checks.
+**NOT VERIFIED:** signed in against the live database; Demo Mode screens in a browser (covered by unit tests and builds only).
+**Limits:** with database data, a filter lists only units that have a visible meeting; with none visible it shows the prototype names. The "finished meetings without minutes" notice shows no unit (it never did). Reports still use prototype data (they do not read database meetings). Approvals, decisions and minutes tables list no database meetings until the minutes module exists.
+Demo Mode source (`src/domain`, `src/components/demo`, `src/app/demo`) not changed. No commit, push or deploy.
+
+### 2026-12-03 (about 19:10 WIB) — Pre-commit audit
+
+- Branch `main`, level with `origin/main` at `51835f1` before committing. Repository on GitHub is **public**.
+- 195 files scanned (`.env*`, `.mcp.json`, `.claude` never opened): no keys, tokens, private keys, passwords or connection strings; no real e-mail addresses (placeholders only); no large or binary files; no stray artifacts. Present in docs: the preview project reference and local Windows paths (not credentials).
+- `.mcp.json` is untracked and **not** covered by `.gitignore`; excluded by hand. Worth adding to `.gitignore`.
+- Applied Migrations 12-15: bytes on disk equal the approved fingerprints, module copies identical, stored without line-ending conversion. No `.gitattributes`: with `core.autocrlf=true` a fresh Windows checkout would give CRLF copies whose SHA-256 differs from the approvals.
+- Removed `supabase/migrations/(1)-(6)*` have identical renamed copies; every non-comment line of the removed `supabase/manual` and `supabase/verify` scripts is present under `supabase/modules`.
+- Checks: db:check clean; no code changed since the last full run (618/618, tsc, eslint, both builds).
+- **Push warning:** commit `51835f1` carries a Vercel status "Deployment has completed", so pushing `main` triggers a Vercel deployment.

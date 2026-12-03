@@ -64,7 +64,7 @@ function DeadlineCell({ item, today }: { item: ActionItem; today: string }) {
   return (
     <div className={`flex items-center gap-2 ${overdue ? "font-medium text-red-600" : "text-slate-600"}`}>
       {overdue ? <AlertTriangle className="size-3.5" /> : <CalendarDays className="size-3.5 text-blue-500" />}
-      {formatDate(item.deadline)}
+      {formatDate(item.deadline)}{item.deadlineTime ? ` ${item.deadlineTime}` : ""}
       {overdue && <span className="text-xs">(terlambat)</span>}
     </div>
   );

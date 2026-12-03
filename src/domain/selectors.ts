@@ -59,6 +59,7 @@ export function toMeetingModel(db: DemoDb, rec: MeetingRec): Meeting {
     link: rec.meetingUrl ?? undefined,
     leader: nameOf(db, rec.leaderId),
     notetaker: nameOf(db, rec.notetakerId),
+    moderator: rec.moderatorId ? nameOf(db, rec.moderatorId) : undefined,
     classification: CLASSIFICATION_LABEL[rec.classification],
     status: MEETING_STATUS_LABEL[rec.status],
     minuteStatus: MINUTE_STATUS_LABEL[minute?.status ?? "belum_dibuat"],
@@ -74,6 +75,7 @@ export function toMeetingModel(db: DemoDb, rec: MeetingRec): Meeting {
     // Identitas stabil (additif): dipakai formulir dan perintah demo, bukan nama.
     leaderId: rec.leaderId,
     notetakerId: rec.notetakerId ?? undefined,
+    moderatorId: rec.moderatorId ?? undefined,
     participantIds: db.participants.filter((p) => p.meetingId === rec.id).map((p) => p.userId),
     agendaOwnerIds: db.agendas.filter((a) => a.meetingId === rec.id).sort((a, b) => a.position - b.position).map((a) => a.ownerId ?? ""),
     orgNodeId: rec.orgNodeId,
@@ -143,6 +145,7 @@ export function toActionModel(db: DemoDb, rec: ActionRec): ActionItem {
     pic: nameOf(db, rec.picId),
     supporters: rec.supporterIds.map((id) => nameOf(db, id)),
     deadline: rec.deadline,
+    deadlineTime: rec.deadlineTime,
     priority: PRIORITY_LABEL[rec.priority],
     status: ACTION_STATUS_LABEL[rec.status],
     progress: rec.progress,
