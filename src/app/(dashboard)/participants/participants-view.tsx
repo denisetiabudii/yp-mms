@@ -21,9 +21,9 @@ import { Badge } from "@/components/ui/badge";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { allowedStatuses, attendanceLockReason, NEEDS_REASON, SHOWS_NOTE } from "@/lib/attendance";
 import { unsavedNotice } from "@/lib/prototype";
 import {
-  ATTENDANCE_STATUSES,
   attendanceStyles,
   formatDate,
   formatTimeRange,
@@ -43,11 +43,6 @@ const secondaryButton =
 
 /** Yang dihitung hadir: hadir fisik, daring, atau terlambat. */
 const PRESENT: AttendanceStatus[] = ["Hadir", "Online", "Terlambat"];
-/** Status yang wajib disertai alasan. */
-const NEEDS_REASON: AttendanceStatus[] = ["Izin", "Sakit"];
-/** Status yang masih menunjukkan alasan opsional. */
-const SHOWS_NOTE: AttendanceStatus[] = ["Izin", "Sakit", "Tidak hadir"];
-
 type Roster = Record<string, MeetingParticipant[]>;
 type Tab = "rapat" | "rekap";
 
@@ -55,23 +50,6 @@ function buildRoster(meetings: Meeting[]): Roster {
   return Object.fromEntries(
     meetings.map((meeting) => [meeting.id, meeting.participants.map((p) => ({ ...p }))]),
   );
-}
-
-/** Rapat yang belum berlangsung belum bisa berstatus Terlambat. */
-function allowedStatuses(meeting: Meeting): AttendanceStatus[] {
-  return meeting.status === "Dijadwalkan"
-    ? ATTENDANCE_STATUSES.filter((s) => s !== "Terlambat")
-    : [...ATTENDANCE_STATUSES];
-}
-
-/** Alasan data terkunci, atau null bila boleh diubah. */
-function lockReason(meeting: Meeting) {
-  if (meeting.status === "Dibatalkan") return "Rapat dibatalkan; kehadiran tidak dapat diubah.";
-  if (meeting.minuteStatus === "Disetujui") {
-    return "Notulen sudah disetujui sehingga daftar hadir terkunci. Perubahan dilakukan lewat amandemen notulen.";
-  }
-
-  return null;
 }
 
 /** Rapat terdekat yang akan datang; bila tidak ada, yang terbaru. */
@@ -82,8 +60,13 @@ function defaultMeetingId(meetings: Meeting[]) {
   return (upcoming ?? sorted[sorted.length - 1]).id;
 }
 
-/** Mode Demo: simpan daftar peserta dan kehadiran lewat perintah bisnis (otorisasi dan audit dijaga domain). */
-export type SaveRoster = (meetingId: string, rows: MeetingParticipant[]) => { ok: true } | { ok: false; message: string };
+type SaveOutcome = { ok: true } | { ok: false; message: string };
+
+/** Simpan daftar peserta dan kehadiran lewat sumbernya (perintah Demo atau fungsi database; hak dijaga di sana). */
+export type SaveRoster = (meetingId: string, rows: MeetingParticipant[]) => SaveOutcome | Promise<SaveOutcome>;
+
+/** Sumber database: moderator juga tidak dapat dikeluarkan; catatan hanya bila database dapat menyimpannya. */
+export type RosterDatabase = { notesSupported: boolean; initialMeetingId?: string };
 
 /**
  * Mode Demo: siapa yang boleh mengelola daftar peserta (turunan policy: pengelola rapat dalam cakupan). Tanpa ini (produksi/prototipe)
@@ -95,22 +78,26 @@ export type SaveRoster = (meetingId: string, rows: MeetingParticipant[]) => { ok
  */
 export type RosterAccess = { canManage: (meetingId: string) => boolean; canFillAttendance?: (meetingId: string) => boolean; selfName: string };
 
-export function ParticipantsPageView({ meetings, onSave, access }: { meetings: Meeting[]; onSave?: SaveRoster; access?: RosterAccess }) {
+type ViewProps = { meetings: Meeting[]; onSave?: SaveRoster; access?: RosterAccess; database?: RosterDatabase };
+
+export function ParticipantsPageView({ meetings, onSave, access, database }: ViewProps) {
   // Gagal-tertutup: tanpa rapat yang boleh dilihat, tidak ada yang ditampilkan.
   if (meetings.length === 0) {
     return <p className="py-16 text-center text-sm text-muted-foreground">Belum ada rapat yang dapat Anda lihat.</p>;
   }
 
   // key: bila daftar rapat yang terlihat berubah (mis. ganti akun), state dibuat ulang.
-  return <ParticipantsView key={meetings.map((m) => m.id).join(",")} meetings={meetings} onSave={onSave} access={access} />;
+  return <ParticipantsView key={meetings.map((m) => m.id).join(",")} meetings={meetings} onSave={onSave} access={access} database={database} />;
 }
 
-function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; onSave?: SaveRoster; access?: RosterAccess }) {
+function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
+  const notesOn = database ? database.notesSupported : true;
+  const [saving, setSaving] = React.useState(false);
   const PEOPLE = usePeople();
   const confirm = useConfirmDialog();
   const [saved, setSaved] = React.useState<Roster>(() => buildRoster(meetings));
   const [draft, setDraft] = React.useState<Roster>(() => buildRoster(meetings));
-  const [meetingId, setMeetingId] = React.useState(() => defaultMeetingId(meetings));
+  const [meetingId, setMeetingId] = React.useState(() => (meetings.some((m) => m.id === database?.initialMeetingId) ? database!.initialMeetingId! : defaultMeetingId(meetings)));
   const [tab, setTab] = React.useState<Tab>("rapat");
   const [addName, setAddName] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -119,7 +106,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
 
   const meeting = meetings.find((m) => m.id === meetingId) as Meeting;
   const rows = draft[meetingId] ?? [];
-  const locked = lockReason(meeting);
+  const locked = attendanceLockReason(meeting);
   const manage = access ? access.canManage(meetingId) : true; // demo: hanya pengelola yang menambah/menghapus peserta
   const fillAll = manage || !!access?.canFillAttendance?.(meetingId); // notulis juga boleh mengisi kehadiran semua peserta
   const statuses = allowedStatuses(meeting);
@@ -191,11 +178,12 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
     setNotice("");
   }
 
-  function save() {
+  async function save() {
     const found: Record<string, string> = {};
 
     rows.forEach((row) => {
-      if (NEEDS_REASON.includes(row.attendance) && !row.note?.trim()) {
+      // Hanya baris yang boleh diisi pengguna ini yang dituntut beralasan.
+      if (notesOn && NEEDS_REASON.includes(row.attendance) && !row.note?.trim() && (!database || fillAll || row.name === access?.selfName)) {
         found[row.name] = `Alasan wajib diisi untuk status ${row.attendance}.`;
       }
     });
@@ -208,7 +196,11 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
     }
 
     if (onSave) {
-      const outcome = onSave(meetingId, rows);
+      if (saving) return;
+
+      setSaving(true);
+      const outcome = await onSave(meetingId, rows);
+      setSaving(false);
 
       if (!outcome.ok) {
         setNotice(outcome.message);
@@ -216,7 +208,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
       }
 
       setSaved((current) => ({ ...current, [meetingId]: rows.map((r) => ({ ...r })) }));
-      setNotice("Daftar peserta dan kehadiran tersimpan di data demo.");
+      setNotice(database ? "Daftar peserta dan kehadiran tersimpan." : "Daftar peserta dan kehadiran tersimpan di data demo.");
       return;
     }
 
@@ -393,7 +385,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
                     {rows.map((row) => {
                       const isLeader = row.name === meeting.leader;
                       const isNotetaker = row.name === meeting.notetaker;
-                      const protectedRow = isLeader || isNotetaker;
+                      const protectedRow = isLeader || isNotetaker || (!!database && row.name === meeting.moderator);
                       const noteId = `note-${row.name.replace(/\s+/g, "-")}`;
 
                       return (
@@ -425,7 +417,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
                           </td>
 
                           <td className="px-5 py-4">
-                            {SHOWS_NOTE.includes(row.attendance) ? (
+                            {notesOn && SHOWS_NOTE.includes(row.attendance) ? (
                               <>
                                 <label htmlFor={noteId} className="sr-only">Alasan {row.name}</label>
                                 {fillAll || row.name === access?.selfName ? (
@@ -456,7 +448,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
                             <button
                               type="button"
                               onClick={() => requestRemoveParticipant(row.name)}
-                              disabled={!!locked || protectedRow || meeting.status === "Selesai"}
+                              disabled={!!locked || protectedRow || meeting.status === "Selesai" || (!!database && meeting.status !== "Dijadwalkan")}
                               aria-label={`Hapus ${row.name} dari daftar peserta`}
                               title={
                                 protectedRow
@@ -504,12 +496,12 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
                   </button>
                 </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Anda dapat memperbarui kehadiran Anda sendiri. Daftar peserta dikelola oleh pengelola rapat.</p>
+                  <p className="text-xs text-muted-foreground">{database && meeting.status !== "Dijadwalkan" ? "Peserta tidak dapat ditambah atau dihapus setelah rapat dimulai; kehadiran masih dapat diisi." : "Anda dapat memperbarui kehadiran Anda sendiri. Daftar peserta dikelola oleh pengelola rapat."}</p>
                 )}
 
                 <div className="flex gap-2">
                   <button type="button" onClick={discard} disabled={!dirty} className={`${secondaryButton} btn-neutral`}>Batalkan perubahan</button>
-                  <button type="button" onClick={save} disabled={!dirty || !!locked} className={`${primaryButton} btn-primary`}>
+                  <button type="button" onClick={save} disabled={!dirty || !!locked || saving} className={`${primaryButton} btn-primary`}>
                     <CheckCircle2 className="size-4" />
                     Simpan
                   </button>
@@ -598,7 +590,7 @@ function ParticipantsView({ meetings, onSave, access }: { meetings: Meeting[]; o
       )}
 
       <p className="text-xs text-muted-foreground">
-        Daftar peserta dikelola oleh pengelola rapat dalam cakupannya. Notulis rapat dapat mengisi kehadiran semua peserta tetapi tidak dapat menambah atau menghapus peserta. Peserta lain hanya mengisi kehadirannya sendiri. Pembatasan hak ini ditegakkan oleh aturan Mode Demo; di produksi akan ditegakkan di server.
+        Daftar peserta dikelola oleh pengelola rapat dalam cakupannya. Notulis rapat dapat mengisi kehadiran semua peserta tetapi tidak dapat menambah atau menghapus peserta. Peserta lain hanya mengisi kehadirannya sendiri. {database ? "Pembatasan hak ini ditegakkan oleh database." : "Pembatasan hak ini ditegakkan oleh aturan Mode Demo; di produksi akan ditegakkan di server."}{database && !database.notesSupported ? " Catatan ketidakhadiran belum diaktifkan di lingkungan ini." : ""}
       </p>
     </div>
   );

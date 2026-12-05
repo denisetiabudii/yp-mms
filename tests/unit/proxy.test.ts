@@ -9,6 +9,9 @@ const state = {
   claims: null as Claims,
   profile: { data: null as unknown, error: null as null | { message: string } },
   signOutScopes: [] as string[],
+  /** Jawaban database atas is_session_valid(). */
+  session: { data: true as boolean, error: null as null | { message: string } },
+  sessionChecks: 0,
   profileLookups: 0,
 };
 
@@ -20,6 +23,11 @@ vi.mock("@supabase/ssr", () => ({
         state.signOutScopes.push(scope);
         return { error: null };
       },
+    },
+    rpc: async (fn: string) => {
+      if (fn !== "is_session_valid") throw new Error(`unexpected rpc ${fn}`);
+      state.sessionChecks += 1;
+      return state.session;
     },
     from: () => ({
       select: () => ({
@@ -52,6 +60,8 @@ beforeEach(() => {
   state.profile = { data: null, error: null };
   state.signOutScopes = [];
   state.profileLookups = 0;
+  state.session = { data: true, error: null };
+  state.sessionChecks = 0;
 });
 
 describe("proxy: protecting every page (default deny)", () => {
@@ -107,18 +117,30 @@ describe("proxy: account and session validity", () => {
     expect(state.signOutScopes).toEqual(["global"]);
   });
 
-  it("rejects a token issued before an admin changed the profile", async () => {
-    signedIn({ is_active: true, session_revoked_at: new Date((NOW + 60) * 1000).toISOString() }, NOW);
+  it("ends a session the database no longer accepts, even though its token has not expired", async () => {
+    signedIn({ is_active: true });
+    state.session = { data: false, error: null };
     const res = await updateSession(req("/dashboard"));
     expect(res.status).toBe(303);
     expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("session-revoked");
     expect(state.signOutScopes).toEqual(["local"]);
   });
 
-  it("accepts a token issued after the revocation time", async () => {
-    signedIn({ is_active: true, session_revoked_at: new Date((NOW - 600) * 1000).toISOString() }, NOW);
+  it("asks the database on every protected request and lets a valid session through", async () => {
+    signedIn({ is_active: true });
+    expect((await updateSession(req("/dashboard"))).status).toBe(200);
+    expect((await updateSession(req("/meetings"))).status).toBe(200);
+    expect(state.sessionChecks).toBe(2);
+  });
+
+  it("fails closed when the session check itself fails", async () => {
+    signedIn({ is_active: true });
+    state.session = { data: false, error: { message: "timeout" } };
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await updateSession(req("/dashboard"));
-    expect(res.status).toBe(200);
+    spy.mockRestore();
+
+    expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("service-error");
   });
 
   it("fails closed when the account status cannot be checked, after one retry", async () => {

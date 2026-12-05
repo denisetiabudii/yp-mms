@@ -34,8 +34,8 @@ type AppHeaderProps = {
    */
   onSignOut?: () => void;
   /**
-   * Mode Demo: penyedia saran pencarian global. Harus sudah menerapkan otorisasi (peran dan cakupan) sebelum mengembalikan hasil.
-   * Produksi tidak mengisinya: perilaku lama (cari notulen lewat server) tidak berubah.
+   * Penyedia saran pencarian global. Harus sudah menerapkan otorisasi (peran dan cakupan) sebelum mengembalikan hasil.
+   * Tanpa penyedia: Enter mencari notulen (atau pengguna) lewat halaman terkait.
    */
   searchSuggest?: (query: string) => SearchSuggestion[];
   /**
@@ -43,6 +43,8 @@ type AppHeaderProps = {
    * berfokus pada pengguna (bukan notulen). Produksi tidak mengisinya: perilaku lama tidak berubah.
    */
   workflowHidden?: boolean;
+  /** Dipanggil saat kolom cari difokuskan (produksi memuat indeks pencariannya di sini). */
+  onSearchFocus?: () => void;
 };
 
 function getInitials(name: string) {
@@ -60,6 +62,7 @@ export function AppHeader({
   onSignOut,
   searchSuggest,
   workflowHidden = false,
+  onSearchFocus,
 }: AppHeaderProps) {
   const router = useRouter();
   const pathname = useAppPathname();
@@ -152,7 +155,7 @@ export function AppHeader({
           searchRef.current?.focus();
           searchRef.current?.select();
         } else {
-          router.push(href(SEARCH_ROUTE));
+          router.push(href(searchRoute));
         }
       }
     }
@@ -160,7 +163,7 @@ export function AppHeader({
     document.addEventListener("keydown", handleShortcut);
 
     return () => document.removeEventListener("keydown", handleShortcut);
-  }, [router, href]);
+  }, [router, href, searchRoute]);
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -243,7 +246,10 @@ export function AppHeader({
                 setSuggestOpen(true);
                 setActive(-1);
               }}
-              onFocus={() => setSuggestOpen(true)}
+              onFocus={() => {
+                setSuggestOpen(true);
+                onSearchFocus?.();
+              }}
               role={searchSuggest ? "combobox" : undefined}
               aria-expanded={searchSuggest ? suggestOpen && debounced.trim().length >= 2 : undefined}
               aria-controls={searchSuggest ? listId : undefined}

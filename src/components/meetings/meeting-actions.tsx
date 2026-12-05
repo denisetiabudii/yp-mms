@@ -8,6 +8,8 @@ import { meetingLock, type Meeting } from "@/lib/meetings";
 
 const MIN_REASON = 5;
 
+type CancelOutcome = { ok: true } | { ok: false; message: string };
+
 /**
  * Aksi di halaman detail rapat: ubah dan batalkan. Hanya untuk yang berwenang
  * (canManage) dan hanya selama rapat masih Dijadwalkan.
@@ -20,8 +22,8 @@ export function MeetingActions({
 }: {
   meeting: Meeting;
   canManage: boolean;
-  /** Mode Demo: batalkan lewat perintah bisnis (alasan divalidasi ulang, audit dan notifikasi dicatat). */
-  onCancel?: (reason: string) => { ok: true } | { ok: false; message: string };
+  /** Mode Demo dan database: batalkan lewat sumbernya (alasan divalidasi ulang, audit dan notifikasi dicatat). */
+  onCancel?: (reason: string) => CancelOutcome | Promise<CancelOutcome>;
   /** Jumlah tindak lanjut terkait yang belum selesai, untuk peringatan saat membatalkan. */
   openActionItems: number;
 }) {
@@ -29,6 +31,8 @@ export function MeetingActions({
   const [reason, setReason] = React.useState("");
   const [error, setError] = React.useState("");
   const [cancelled, setCancelled] = React.useState(false);
+
+  const [sending, setSending] = React.useState(false);
 
   const lock = meetingLock(meeting);
 
@@ -47,25 +51,29 @@ export function MeetingActions({
 
   if (!canManage || lock) return null;
 
-  // Rapat dari database: pembatalan nyata ada pada kontrol database di halaman detail. Tombol prototipe (tidak menyimpan)
-  // tidak ditampilkan. Mode Demo selalu memberikan onCancel sehingga perilakunya tidak berubah.
+  // Rapat dari database tanpa onCancel tidak menampilkan tombol prototipe (tidak menyimpan). Mode Demo dan halaman
+  // database memberikan onCancel.
   const prototypeCancel = !(meeting.source === "database" && !onCancel);
 
-  function confirmCancel() {
+  async function confirmCancel() {
     if (reason.trim().length < MIN_REASON) {
       setError(`Alasan pembatalan wajib diisi (minimal ${MIN_REASON} karakter).`);
       return;
     }
 
     if (onCancel) {
-      const outcome = onCancel(reason);
+      if (sending) return;
+
+      setSending(true);
+      const outcome = await onCancel(reason);
+      setSending(false);
 
       if (!outcome.ok) {
         setError(outcome.message);
         return;
       }
 
-      // Data demo berubah; tampilan detail dirender ulang dari data yang sama (status Dibatalkan).
+      // Data sumber berubah; tampilan detail dirender ulang dari data yang sama (status Dibatalkan).
       setOpen(false);
       return;
     }
@@ -133,6 +141,7 @@ export function MeetingActions({
             <button
               type="button"
               onClick={confirmCancel}
+              disabled={sending}
               className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-danger"
             >
               <CheckCircle2 className="size-4" />

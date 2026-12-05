@@ -26,6 +26,8 @@ import {
 
 import {
   deleteUserAction,
+  deactivateWithReplacementAction,
+  responsibilityBlockersAction,
   setUserActiveAction,
   setUserAssignmentsAction,
   updateUserProfileAction,
@@ -33,6 +35,9 @@ import {
   type ActionResult,
 } from "./actions";
 import { resendInviteAction } from "./invite/actions";
+import { pendingPrimaryButton as primaryButton, pendingSecondaryButton as secondaryButton } from "@/components/ui/form-styles";
+import { disablableFilterClass as selectClass } from "@/components/ui/form-styles";
+import { ResponsibilityHandover, type HandoverBlocker } from "@/components/users/responsibility-handover";
 
 export type UserVM = {
   id: string;
@@ -43,17 +48,13 @@ export type UserVM = {
   status: UserStatus;
   lastLogin: string | null;
   assignments: { orgNodeId: string; positionId: string }[];
+  /** Riwayat penugasan (PRD 19); kosong bila belum dicatat. */
+  history?: { id: string; orgNodeId: string; positionId: string; startedAt: string; endedAt: string | null }[];
 };
 
 type PositionOption = { id: string; name: string; active: boolean };
 type DraftItem = { key: number; orgNodeId: string; positionId: string };
 type Draft = { name: string; employeeNo: string; items: DraftItem[] };
-const selectClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
-const primaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60";
-const secondaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60";
 
 const statusStyles: Record<UserStatus, string> = {
   Aktif: "border-emerald-200 bg-emerald-100 text-emerald-700",
@@ -64,11 +65,17 @@ const statusStyles: Record<UserStatus, string> = {
 const STATUSES: UserStatus[] = ["Aktif", "Diundang", "Nonaktif"];
 
 export function UsersView({
+  initialSearch = "",
   users,
   nodeOptions,
   positions,
   selfId,
+  recentlyActive,
 }: {
+  /** Akun aktif yang masuk dalam 30 hari terakhir. */
+  recentlyActive: number;
+  /** Kata kunci dari pencarian header. */
+  initialSearch?: string;
   users: UserVM[];
   nodeOptions: NodeOption[];
   positions: PositionOption[];
@@ -77,7 +84,7 @@ export function UsersView({
   const [pending, startTransition] = React.useTransition();
   const draftKey = React.useRef(1);
 
-  const [search, setSearch] = React.useState("");
+  const [search, setSearch] = React.useState(initialSearch);
   const [role, setRole] = React.useState("all");
   const [unit, setUnit] = React.useState("all");
   const [status, setStatus] = React.useState("all");
@@ -145,8 +152,31 @@ export function UsersView({
     );
   }
 
+  const [handover, setHandover] = React.useState<{ user: UserVM; blockers: HandoverBlocker[] } | null>(null);
+
+  /** Bila penonaktifan ditolak karena akun ini penanggung jawab tunggal, tawarkan pengalihan sekaligus. */
+  async function offerHandover(user: UserVM) {
+    const found = await responsibilityBlockersAction(user.id);
+
+    if (found.ok && found.blockers.length > 0) {
+      setHandover({ user, blockers: found.blockers.map((b) => ({ meetingId: b.meetingId, candidates: b.candidateIds.map((id) => ({ id, name: users.find((u) => u.id === id)?.name ?? id.slice(0, 8) })) })) });
+    }
+  }
+
+  function recover(user: UserVM, replacements: { meetingId: string; userId: string }[]) {
+    run(
+      () => deactivateWithReplacementAction(user.id, replacements),
+      () => {
+        setHandover(null);
+        toast.success(`${user.name} dinonaktifkan dan tanggung jawab rapat dialihkan.`);
+      },
+      (message) => toast.error(`${user.name} tidak dinonaktifkan. ${message}`),
+    );
+  }
+
   function setActive(user: UserVM, active: boolean) {
     setConfirmId(null);
+    setHandover(null);
 
     run(
       () => setUserActiveAction(user.id, active),
@@ -156,7 +186,10 @@ export function UsersView({
             ? `${user.name} diaktifkan kembali.`
             : `${user.name} dinonaktifkan. Ia tidak dapat masuk lagi, tetapi riwayatnya tetap tersimpan.`,
         ),
-      (message) => toast.error(`${user.name} tidak ${active ? "diaktifkan" : "dinonaktifkan"}. ${message}`),
+      (message) => {
+        toast.error(`${user.name} tidak ${active ? "diaktifkan" : "dinonaktifkan"}. ${message}`);
+        if (!active) void offerHandover(user);
+      },
     );
   }
 
@@ -270,6 +303,7 @@ export function UsersView({
     { label: "Aktif", value: count("Aktif"), icon: UserCheck, color: "text-emerald-600", bg: "bg-emerald-50" },
     { label: "Menunggu Undangan", value: count("Diundang"), icon: MailPlus, color: "text-amber-600", bg: "bg-amber-50" },
     { label: "Nonaktif", value: count("Nonaktif"), icon: UserX, color: "text-slate-600", bg: "bg-slate-100" },
+    { label: "Masuk 30 Hari Terakhir", value: count("Aktif") ? `${Math.round((recentlyActive / count("Aktif")) * 100)}%` : "—", icon: UserCheck, color: "text-indigo-600", bg: "bg-indigo-50" },
   ];
 
   return (
@@ -291,7 +325,9 @@ export function UsersView({
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {handover && <ResponsibilityHandover userName={handover.user.name} blockers={handover.blockers} pending={pending} onCancel={() => setHandover(null)} onConfirm={(replacements) => recover(handover.user, replacements)} />}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {summary.map((item) => (
           <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
@@ -304,7 +340,6 @@ export function UsersView({
           </Card>
         ))}
       </div>
-
 
       <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-3 border-b bg-card-toolbar p-5">
@@ -342,15 +377,14 @@ export function UsersView({
 
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-sm">
+            <table className="w-full min-w-[860px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>
-                  <th className="px-5 py-4 text-left font-semibold">Pengguna</th>
-                  <th className="px-5 py-4 text-left font-semibold">Peran</th>
-                  <th className="px-5 py-4 text-left font-semibold">Penugasan</th>
-                  <th className="px-5 py-4 text-left font-semibold">Status</th>
-                  <th className="px-5 py-4 text-left font-semibold">Terakhir Masuk</th>
-                  <th className="px-5 py-4 text-center font-semibold">Aksi</th>
+                  <th className="px-3 py-4 text-left font-semibold">Pengguna</th>
+                  <th className="px-3 py-4 text-left font-semibold">Peran</th>
+                  <th className="px-3 py-4 text-left font-semibold">Penugasan</th>
+                  <th className="px-3 py-4 text-left font-semibold">Status / terakhir masuk</th>
+                  <th className="px-3 py-4 text-center font-semibold">Aksi</th>
                 </tr>
               </thead>
 
@@ -358,13 +392,13 @@ export function UsersView({
                 {sectionRoles.map((rk) => (
                   <React.Fragment key={rk}>
                     <tr data-role={rk} className="border-t border-slate-100">
-                      <td colSpan={6} className="p-0">
+                      <td colSpan={5} className="p-0">
                         <RoleHeader role={rk} count={membersOf(rk).length} open={sections.isOpen(rk)} onToggle={() => sections.toggle(rk)} id={`users-role-${rk}`} />
                       </td>
                     </tr>
                     {sections.isOpen(rk) && membersOf(rk).length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-5 py-4 text-sm text-muted-foreground">Tidak ada pengguna dengan peran ini.</td>
+                        <td colSpan={5} className="px-3 py-4 text-sm text-muted-foreground">Tidak ada pengguna dengan peran ini.</td>
                       </tr>
                     )}
                     {sections.isOpen(rk) && membersOf(rk).map((user) => {
@@ -374,7 +408,7 @@ export function UsersView({
                   return (
                     <React.Fragment key={user.id}>
                       <tr className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
-                        <td className="px-5 py-4">
+                        <td className="px-3 py-4">
                           <p className="font-semibold text-slate-800">
                             {user.name}
                             {isSelf && <span className="ml-2 text-xs font-normal text-blue-600">(Anda)</span>}
@@ -383,7 +417,7 @@ export function UsersView({
                           {user.employeeNo && <p className="mt-0.5 text-xs text-slate-400">NOID {user.employeeNo}</p>}
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-3 py-4">
                           <select
                             aria-label={`Peran ${user.name}`}
                             value={user.role}
@@ -403,7 +437,7 @@ export function UsersView({
                           )}
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-3 py-4">
                           {user.assignments.length === 0 ? (
                             <p className="text-xs text-amber-700">Belum ada penugasan</p>
                           ) : (
@@ -420,15 +454,12 @@ export function UsersView({
                           )}
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-3 py-4">
                           <Badge variant="outline" className={statusStyles[user.status]}>{user.status}</Badge>
+                          <p className="mt-2 text-xs text-slate-600">{user.lastLogin ? formatDateTime(user.lastLogin) : "Belum pernah masuk"}</p>
                         </td>
 
-                        <td className="px-5 py-4 text-xs text-slate-600">
-                          {user.lastLogin ? formatDateTime(user.lastLogin) : "Belum pernah"}
-                        </td>
-
-                        <td className="px-5 py-4 text-center">
+                        <td className="px-3 py-4 text-center">
                           <div className="flex flex-col items-center gap-1.5">
                             <button type="button" onClick={() => startEdit(user)} disabled={pending} className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-60 btn-edit">
                               <Pencil className="size-3.5" />
@@ -487,7 +518,7 @@ export function UsersView({
 
                       {deleteId === user.id && (
                         <tr className="bg-red-50/60">
-                          <td colSpan={6} className="px-5 py-5">
+                          <td colSpan={5} className="px-5 py-5">
                             <form
                               onSubmit={(event) => {
                                 event.preventDefault();
@@ -555,7 +586,7 @@ export function UsersView({
 
                       {editing && draft && (
                         <tr className="bg-blue-50/40">
-                          <td colSpan={6} className="px-5 py-5">
+                          <td colSpan={5} className="px-5 py-5">
                             <form
                               onSubmit={(event) => {
                                 event.preventDefault();
@@ -635,6 +666,19 @@ export function UsersView({
                                 </button>
                               </fieldset>
 
+                              {!!user.history?.length && (
+                                <div>
+                                  <p className="mb-1 text-xs font-medium text-slate-600">Riwayat penugasan</p>
+                                  <ul className="space-y-0.5 text-xs text-slate-600">
+                                    {user.history.map((h) => (
+                                      <li key={h.id}>
+                                        {positionById.get(h.positionId)?.name ?? "—"} · {nodeById.get(h.orgNodeId)?.label ?? "—"} · sejak {h.startedAt} · {h.endedAt ? `berakhir ${h.endedAt}` : "masih berlaku"}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+
                               {draftError && <p role="alert" className="text-sm text-red-600">{draftError}</p>}
 
                               <div className="flex gap-2">
@@ -655,7 +699,7 @@ export function UsersView({
 
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                    <td colSpan={5} className="py-12 text-center text-muted-foreground">
                       {users.length === 0 ? "Belum ada pengguna." : "Tidak ada pengguna yang sesuai dengan saringan."}
                     </td>
                   </tr>

@@ -27,7 +27,7 @@ export interface ReaderClient {
 
 export const MEETING_SELECT =
   "id, meeting_number, title, purpose, org_node_id, classification, status, mode, location, meeting_url, starts_at, ends_at, leader_id, notetaker_id, moderator_id, row_version, " +
-  "meeting_types(code), meeting_participants(user_id, attendance_status), meeting_agendas(position, topic, owner_id, duration_minutes)";
+  "meeting_types(code, name), meeting_participants(user_id, attendance_status, absence_note), meeting_agendas(position, topic, owner_id, duration_minutes)";
 
 export type MeetingRow = {
   id: string;
@@ -41,13 +41,14 @@ export type MeetingRow = {
   location: string | null;
   meeting_url: string | null;
   starts_at: string;
-  ends_at: string;
+  /** null = "Sampai Selesai". */
+  ends_at: string | null;
   leader_id: string;
   notetaker_id: string | null;
   moderator_id: string | null;
   row_version: number;
-  meeting_types: { code: string } | null;
-  meeting_participants: { user_id: string; attendance_status: string }[];
+  meeting_types: { code: string; name?: string } | null;
+  meeting_participants: { user_id: string; attendance_status: string; absence_note?: string | null }[];
   meeting_agendas: { position: number; topic: string; owner_id: string | null; duration_minutes: number | null }[];
 };
 
@@ -95,7 +96,7 @@ export function unitAndDepartment(orgNodeId: string, orgRows: readonly OrgRow[])
 export function mapMeetingRow(row: MeetingRow, names: ReadonlyMap<string, PersonName>, orgRows: readonly OrgRow[]): Meeting {
   const name = (id: string | null) => (id ? (names.get(id)?.full_name ?? UNKNOWN_NAME) : "");
   const start = wibDateTime(row.starts_at);
-  const end = wibDateTime(row.ends_at);
+  const end = row.ends_at ? wibDateTime(row.ends_at).time : "";
   const unit = unitAndDepartment(row.org_node_id, orgRows);
   const orgName = (id?: string) => orgRows.find((n) => n.id === id)?.name;
   const agenda = [...(row.meeting_agendas ?? [])].sort((a, b) => a.position - b.position);
@@ -106,6 +107,7 @@ export function mapMeetingRow(row: MeetingRow, names: ReadonlyMap<string, Person
     title: row.title,
     purpose: row.purpose ?? "",
     typeId: row.meeting_types?.code ?? "",
+    typeName: row.meeting_types?.name,
     unitId: unit.unitId,
     departmentId: unit.departmentId,
     unitName: orgName(unit.unitId),
@@ -113,8 +115,8 @@ export function mapMeetingRow(row: MeetingRow, names: ReadonlyMap<string, Person
     departmentName: orgName(unit.departmentId),
     date: start.date,
     startTime: start.time,
-    endTime: end.time,
-    endMode: "fixed",
+    endTime: end,
+    endMode: end ? "fixed" : "open",
     mode: MODE[row.mode],
     location: row.location ?? "",
     link: row.meeting_url ?? undefined,
@@ -131,6 +133,7 @@ export function mapMeetingRow(row: MeetingRow, names: ReadonlyMap<string, Person
       name: name(p.user_id),
       position: names.get(p.user_id)?.position_label ?? "",
       attendance: p.attendance_status as Meeting["participants"][number]["attendance"],
+      note: p.absence_note ?? undefined,
     })),
     leaderId: row.leader_id,
     notetakerId: row.notetaker_id ?? undefined,
@@ -180,8 +183,13 @@ export function createDatabaseMeetingQueries(client: ReaderClient): MeetingQueri
       const [meeting] = await hydrate([row]);
       const manage = await client.rpc("can_manage_meeting", { p_meeting: id });
 
-      // `canManage` hanya petunjuk tampilan; setiap aksi tetap diotorisasi ulang oleh fungsi database.
-      return { meeting, canManage: manage.error ? false : manage.data === true };
+      const access = await client.rpc("can_manage_access", { p_meeting: id });
+      const canManage = manage.error ? false : manage.data === true;
+      // Sebelum migrasi penanggung jawab diterapkan fungsi itu belum ada: berlaku aturan lama (pengelola mengatur akses).
+      const missing = access.error && ["PGRST202", "42883"].includes((access.error as { code?: string }).code ?? "");
+
+      // Keduanya hanya petunjuk tampilan; setiap aksi tetap diotorisasi ulang oleh fungsi database.
+      return { meeting, canManage, canManageAccess: missing ? canManage : !access.error && access.data === true };
     },
   };
 }

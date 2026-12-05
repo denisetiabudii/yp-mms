@@ -13,7 +13,7 @@ import { WhenDemoHydrated } from "@/components/demo/demo-gate";
 import { useDemoDb, useDemoMode, useDemoSession } from "@/components/demo/use-demo";
 import { ToastProvider } from "@/components/feedback/toast-provider";
 import { AppHeader } from "@/components/layout/app-header";
-import { ADMIN_HOME_ROUTE, demoPermissions, hasWorkflowAccess, isWorkflowRoute } from "@/domain/capabilities";
+import { ADMIN_HOME_ROUTE, demoPermissions, hasWorkflowAccess, mayPickPeople, withDecisionOwners, isWorkflowRoute } from "@/domain/capabilities";
 import { searchDemo } from "@/domain/global-search";
 import { ModuleScope } from "@/components/layout/module-scope";
 import { AppSidebar } from "@/components/layout/app-sidebar";
@@ -71,10 +71,12 @@ function DemoShell({ children }: { children: React.ReactNode }) {
         ? {
             permissions: demoPermissions(db, session.actor),
             meetings: selectVisibleMeetings(db, session.actor),
-            minutes: selectVisibleMinutes(db, session.actor),
+            minutes: withDecisionOwners(db, selectVisibleMinutes(db, session.actor)),
             actions: selectVisibleActions(db, session.actor),
             orgNodes: db.orgNodes.filter((n) => n.isActive).map((n) => ({ id: n.id, name: n.name, kind: n.kind, parentId: n.parentId })),
-            people: selectDirectory(db).map((p) => ({ id: p.id, name: p.name, position: p.position, unitId: p.unitId, orgNodeIds: p.orgNodeIds })),
+            // Sama dengan Produksi: daftar orang hanya untuk yang berwenang menugaskan; Super Admin tidak pernah menjadi pilihan.
+            people: mayPickPeople(db, session.actor) ? selectDirectory(db).filter((p) => p.role !== "super_admin").map((p) => ({ id: p.id, name: p.name, position: p.position, unitId: p.unitId, orgNodeIds: p.orgNodeIds })) : [],
+            // Nama penanggung jawab keputusan tetap terbaca tanpa daftar orang.
           }
         : { meetings: [], minutes: [], actions: [], people: [], orgNodes: [] },
     [db, session],

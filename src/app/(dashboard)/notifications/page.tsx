@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { getSessionState } from "@/lib/auth/session";
+import { loadNotificationFeed } from "@/lib/notification-data/server";
 
+import { DatabaseNotifications } from "./database-notifications";
 import { NotificationsView } from "./notifications-view";
 
 export default async function NotificationsPage() {
@@ -9,5 +11,8 @@ export default async function NotificationsPage() {
 
   if (session.status !== "ok") redirect("/login");
 
-  return <NotificationsView loginName={session.user.fullName} />;
+  // Tabel notifikasi belum diterapkan: tampilan prototipe yang ada tidak berubah.
+  const feed = await loadNotificationFeed(session.user.id);
+
+  return feed ? <DatabaseNotifications loginName={session.user.fullName} feed={feed} /> : <NotificationsView loginName={session.user.fullName} />;
 }

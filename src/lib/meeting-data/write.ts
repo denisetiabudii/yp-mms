@@ -28,7 +28,8 @@ export type MeetingWrite = {
   meetingUrl?: string | null;
   /** ISO 8601 dengan zona waktu eksplisit (mis. 2026-12-10T09:00:00+07:00). */
   startsAt: string;
-  endsAt: string;
+  /** null = "Sampai Selesai": tidak ada jam selesai terjadwal. */
+  endsAt: string | null;
   leaderId: string;
   notetakerId?: string | null;
   moderatorId?: string | null;
@@ -54,13 +55,13 @@ export function validateMeetingWrite(i: MeetingWrite): string | null {
   if (!isUuid(i.orgNodeId)) return "Pilih unit penyelenggara.";
   if (!MEETING_CLASSIFICATIONS.includes(i.classification)) return "Klasifikasi tidak valid.";
   if (!MEETING_MODES_DB.includes(i.mode)) return "Mode rapat tidak valid.";
-  if (!ISO_WITH_ZONE.test(i.startsAt ?? "") || !ISO_WITH_ZONE.test(i.endsAt ?? "")) return "Waktu rapat tidak valid.";
+  if (!ISO_WITH_ZONE.test(i.startsAt ?? "") || (i.endsAt !== null && !ISO_WITH_ZONE.test(i.endsAt ?? ""))) return "Waktu rapat tidak valid.";
 
   const start = Date.parse(i.startsAt);
-  const end = Date.parse(i.endsAt);
+  const end = i.endsAt === null ? null : Date.parse(i.endsAt);
 
   if (Number.isNaN(start) || Number.isNaN(end)) return "Waktu rapat tidak valid.";
-  if (end <= start) return "Waktu selesai harus setelah waktu mulai.";
+  if (end !== null && end <= start) return "Waktu selesai harus setelah waktu mulai.";
   if ((i.purpose ?? "").length > 2000) return "Tujuan rapat maksimal 2000 karakter.";
   if ((i.location ?? "").length > 200) return "Lokasi maksimal 200 karakter.";
   if ((i.meetingUrl ?? "").length > 500) return "Tautan maksimal 500 karakter.";
@@ -85,10 +86,9 @@ export function validateMeetingWrite(i: MeetingWrite): string | null {
 
 const blank = (v: string | null | undefined) => (v ?? "").trim() || null;
 
-/** Argumen untuk `public.meeting_create` (nama parameter harus sama dengan fungsi database). */
-export function toCreateArgs(requestId: string, i: MeetingWrite) {
+/** Isian rapat yang sama pada pembuatan dan perubahan. */
+function meetingFields(i: MeetingWrite) {
   return {
-    p_request_id: requestId,
     p_title: i.title.trim(),
     p_purpose: blank(i.purpose),
     p_type_code: i.typeCode,
@@ -102,6 +102,14 @@ export function toCreateArgs(requestId: string, i: MeetingWrite) {
     p_leader: i.leaderId,
     p_notetaker: i.notetakerId || null,
     p_moderator: i.moderatorId || null,
+  };
+}
+
+/** Argumen untuk `public.meeting_create` (nama parameter harus sama dengan fungsi database). */
+export function toCreateArgs(requestId: string, i: MeetingWrite) {
+  return {
+    p_request_id: requestId,
+    ...meetingFields(i),
     p_participants: [...new Set(i.participantIds)],
     p_agendas: i.agenda.map((a) => ({ topic: a.topic.trim(), owner_id: a.ownerId || null, duration_minutes: a.durationMinutes ?? null })),
   };
@@ -112,19 +120,7 @@ export function toUpdateArgs(meetingId: string, expectedVersion: number, reason:
     p_meeting: meetingId,
     p_expected_version: expectedVersion,
     p_reason: blank(reason),
-    p_title: i.title.trim(),
-    p_purpose: blank(i.purpose),
-    p_type_code: i.typeCode,
-    p_org_node: i.orgNodeId,
-    p_classification: i.classification,
-    p_mode: i.mode,
-    p_location: blank(i.location),
-    p_url: blank(i.meetingUrl),
-    p_starts: i.startsAt,
-    p_ends: i.endsAt,
-    p_leader: i.leaderId,
-    p_notetaker: i.notetakerId || null,
-    p_moderator: i.moderatorId || null,
+    ...meetingFields(i),
   };
 }
 
@@ -135,7 +131,8 @@ export function toSaveArgs(meetingId: string, expectedVersion: number, reason: s
   return { ...toUpdateArgs(meetingId, expectedVersion, reason, i), p_participants, p_agendas };
 }
 
-export type RosterWriteRow = { userId: string; attendanceStatus: string };
+/** `absenceNote` hanya dikirim bila database mendukungnya; tanpa kunci itu catatan lama dipertahankan. */
+export type RosterWriteRow = { userId: string; attendanceStatus: string; absenceNote?: string };
 
 /** Galat bentuk daftar peserta (Indonesia) atau null. Aturan bisnis ditegakkan database. */
 export function validateRosterWrite(rows: readonly RosterWriteRow[]): string | null {
@@ -148,7 +145,7 @@ export function validateRosterWrite(rows: readonly RosterWriteRow[]): string | n
 
 /** Argumen untuk `public.meeting_save_roster`. */
 export function toRosterArgs(meetingId: string, expectedVersion: number, rows: readonly RosterWriteRow[]) {
-  return { p_meeting: meetingId, p_expected_version: expectedVersion, p_rows: rows.map((r) => ({ user_id: r.userId, attendance_status: r.attendanceStatus })) };
+  return { p_meeting: meetingId, p_expected_version: expectedVersion, p_rows: rows.map((r) => ({ user_id: r.userId, attendance_status: r.attendanceStatus, ...(r.absenceNote === undefined ? {} : { absence_note: r.absenceNote }) })) };
 }
 
 export type DbError = { code?: string; message?: string } | null | undefined;
@@ -169,6 +166,8 @@ export function mapMeetingDbError(error: DbError): string {
     case "YP001":
     case "40001":
       return "Data rapat sudah berubah oleh pengguna lain. Muat ulang lalu coba lagi.";
+    // YP002: rapat Rahasia akan kehilangan penanggung jawab terakhirnya.
+    case "YP002":
     case "22023":
     case "55000":
       return message || "Data tidak valid.";

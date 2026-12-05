@@ -18,6 +18,13 @@ export function canCreateMeeting(role: AppRole | null | undefined) {
   return !!role && MEETING_MANAGER_ROLES.includes(role);
 }
 
+/** PRD 13: Laporan untuk pimpinan sesuai cakupan. Datanya tetap dibatasi RLS. */
+export const REPORT_ROLES: readonly AppRole[] = ["ceo", "direktur_unit", "manager", "kepala_divisi"];
+
+export function canViewReports(role: AppRole | null | undefined) {
+  return !!role && REPORT_ROLES.includes(role);
+}
+
 export function canAdminister(role: AppRole | null | undefined) {
   return !!role && ADMIN_ROLES.includes(role);
 }

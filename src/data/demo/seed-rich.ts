@@ -33,6 +33,7 @@ import type {
   Priority,
   Profile,
 } from "@/domain/types";
+import { ROMAN } from "@/domain/core";
 
 const T = "+07:00";
 const at = (date: string, time: string) => `${date}T${time}:00${T}`;
@@ -73,7 +74,7 @@ export const RICH_ORG: OrgNode[] = [
 ];
 
 const SEED = "2026-11-01T08:00:00+07:00";
-const positionId = (name: string) => `pos-${name.toLowerCase().replace(/\s+/g, "-")}`;
+export const positionId = (name: string) => `pos-${name.toLowerCase().replace(/\s+/g, "-")}`;
 
 export function richProfiles(): Profile[] {
   return RICH_PEOPLE.map((p, index): Profile => ({
@@ -144,7 +145,7 @@ const MEETINGS: Mt[] = [
   {
     id: "mtg-203", title: "Koordinasi Penyaluran Bantuan Pangan", type: "koordinasi", node: "laz-program", cls: "internal", st: "selesai", date: "2026-10-06", start: "10:00", end: "12:00", mode: "luring", loc: "Ruang Program",
     leader: PM, notetaker: N, by: M, created: "2026-09-30T08:30", purpose: "Menyusun jadwal dan pembagian tugas penyaluran bantuan pangan Oktober.",
-    parts: [[M, "Hadir"], [PM, "Hadir"], [N, "Hadir"], [S, "Hadir"], ["usr-07", "Hadir"], ["u2", "Sakit"], [D, "Hadir"]],
+    parts: [[M, "Hadir"], [PM, "Hadir"], [N, "Hadir"], [S, "Hadir"], ["usr-07", "Hadir"], ["u2", "Sakit", "Demam, istirahat di rumah"], [D, "Hadir"]],
     agenda: [["Data penerima manfaat", S, 30], ["Jadwal dan logistik penyaluran", "usr-07", 60]],
     minute: {
       st: "disetujui", by: N, submitted: "2026-10-07T09:30", decided: "2026-10-07T15:00", decider: PM,
@@ -342,7 +343,6 @@ export type RichRecords = {
   audit: AuditRec[];
 };
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 export function buildRichRecords(ctx: {
   profiles: readonly Profile[];

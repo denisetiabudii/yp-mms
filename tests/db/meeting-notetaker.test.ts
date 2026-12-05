@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createTestDb, type Query, type TestDb } from "./harness";
+import { claims, createTestDb, type Query, type TestDb } from "./harness";
 
 /**
  * Migration 20261123000000: meeting_set_notetaker. Behaviour follows Demo Mode (assignNotetaker), except that the
@@ -33,7 +33,7 @@ describe("meetings: assign or change the notetaker", () => {
   const become = async (q: Query, who: string) => {
     await q("reset role");
     await q("select set_config('request.jwt.claim.sub', $1, true)", [who]);
-    await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: who, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+    await q("select set_config('request.jwt.claims', $1, true)", [claims(who, Math.floor(Date.now() / 1000) + 10)]);
     await q("set local role authenticated");
   };
 

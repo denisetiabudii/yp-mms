@@ -56,6 +56,9 @@ describe("demo visibility rules == database can_view_meeting()", () => {
 
     const types = await t.admin<{ id: string; code: string }>("select id, code from public.meeting_types");
 
+    // Satu transaksi: rapat dan penanggung jawabnya ada saat commit (invarian migrasi 22).
+    await t.db.exec("begin");
+
     for (const m of demo.meetings) {
       const rows = await t.admin<{ id: string }>(
         `insert into public.meetings
@@ -69,8 +72,14 @@ describe("demo visibility rules == database can_view_meeting()", () => {
       meetingIds[m.id] = rows[0].id;
     }
 
+    for (const mm of demo.meetingManagers) {
+      await t.admin("insert into public.meeting_managers (meeting_id, user_id) values ($1, $2)", [meetingIds[mm.meetingId], userIds[mm.userId]]);
+    }
+
+    await t.db.exec("commit");
+
     for (const p of demo.participants) {
-      await t.admin("insert into public.meeting_participants (meeting_id, user_id, attendance_status) values ($1, $2, $3)", [meetingIds[p.meetingId], userIds[p.userId], p.attendanceStatus]);
+      await t.admin("insert into public.meeting_participants (meeting_id, user_id, attendance_status, absence_note) values ($1, $2, $3, $4)", [meetingIds[p.meetingId], userIds[p.userId], p.attendanceStatus, p.absenceNote]);
     }
 
     for (const g of demo.accessGrants) {

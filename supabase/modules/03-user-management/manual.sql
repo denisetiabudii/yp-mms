@@ -20,7 +20,8 @@ select u.id, u.email from auth.users u left join public.profiles p on p.id = u.i
 
 -- [ADMIN] Mengubah peran/status lewat FUNGSI (mencatat audit, mengakhiri sesi) membutuhkan sesi Super Admin; di Editor SQL tiru sesi:
 --   select set_config('request.jwt.claim.sub', '<id-super-admin>', true);
---   select set_config('request.jwt.claims', json_build_object('sub', '<id-super-admin>', 'role', 'authenticated', 'iat', extract(epoch from now())::bigint)::text, true);
+--   select set_config('request.jwt.claims', json_build_object('sub', '<id-super-admin>', 'role', 'authenticated', 'iat', extract(epoch from now())::bigint,
+--     'session_id', gen_random_uuid(), 'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint)))::text, true);
 --   select public.admin_set_user_role('<id-pengguna>', 'manager');   -- [MODIFIES DATA] (jalankan di dalam begin; ... commit;)
 -- Perubahan langsung pada tabel (bagian 2 di 01-auth-session/manual.sql) TIDAK menulis audit; pakai fungsi bila jejak dibutuhkan.
 

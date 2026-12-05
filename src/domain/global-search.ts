@@ -80,7 +80,7 @@ export function searchDemo(db: DemoDb, actor: Actor, query: string, today: strin
 
     if (!meeting) continue;
 
-    const body = [mn.content.conclusion, mn.content.agendaNotes.map((n) => n.discussion).join(" ")].join(" ");
+    const body = [mn.content.conclusion, mn.content.agendaNotes.flatMap((n) => [n.discussion, n.keyPoints, n.facts, n.inputs, n.issues]).join(" ")].join(" ");
 
     push({ key: `notulen:${mn.meetingId}`, kind: "notulen", title: `Notulen: ${meeting.title}`, subtitle: `${meeting.date} · Notulis ${meeting.notetaker || "belum ditetapkan"}`, status: mn.status, href: `/minutes/${mn.meetingId}`, score: score(meeting.title, `${meeting.notetaker} ${mn.status} ${body}`, terms) });
   }

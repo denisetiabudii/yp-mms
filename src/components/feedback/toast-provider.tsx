@@ -32,8 +32,8 @@ export function useToast(): ToastApi {
 }
 
 /**
- * variant "toast" (bawaan, produksi): toast di pojok kanan bawah seperti sebelumnya.
- * variant "modal" (HANYA Mode Demo): umpan balik modal di tengah layar yang memblokir latar sampai "Mengerti".
+ * variant "toast" (bawaan): toast di pojok kanan bawah.
+ * variant "modal" (Mode Demo dan Produksi): umpan balik modal di tengah layar yang memblokir latar sampai "Mengerti".
  */
 export function ToastProvider({ children, variant = "toast" }: { children: React.ReactNode; variant?: "toast" | "modal" }) {
   if (variant === "modal") return <ModalFeedbackProvider>{children}</ModalFeedbackProvider>;

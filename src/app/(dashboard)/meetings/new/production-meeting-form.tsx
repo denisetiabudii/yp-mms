@@ -2,26 +2,30 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
 
 import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meetings/actions";
+import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
+import { groupAllPeopleByOrg, type OrgNodeLite } from "@/domain/org-selection";
+import { describeMeetingChanges } from "@/lib/meetings";
 import { toWibIso, validateMeetingWrite, type DbClassification, type DbMode, type MeetingWrite } from "@/lib/meeting-data/write";
 
 /**
  * Formulir rapat PRODUKSI: membuat (`meeting_create`) atau, bila `meeting` diberikan, mengubah (`meeting_save`: data,
  * peserta, dan agenda dalam satu transaksi, dengan versi yang diharapkan).
- * Semua orang dan unit dirujuk dengan ID dari database (bukan nama, bukan slug prototipe). Tidak ada "Sampai Selesai"
- * (jam selesai wajib; keputusan terbuka #18). Tidak ada pembatasan unit bagi peserta (PD-10 terbuka).
- * Tidak memakai data dummy dan tidak memakai state atau komponen Mode Demo.
+ * Semua orang dan unit dirujuk dengan ID dari database (bukan nama, bukan slug prototipe). Jam selesai boleh "Sampai
+ * Selesai". Tidak ada pembatasan unit bagi peserta (PD-10 terbuka); daftar hanya dikelompokkan menurut organisasi.
+ * Susunan bagian sama dengan formulir Mode Demo. Tidak memakai data dummy dan tidak memakai state Mode Demo.
  *
  * Validasi di sini hanya kenyamanan; server dan database memeriksa ulang semuanya.
  */
 
 const control = "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400";
 const area = "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
-const primary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60";
+const primary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:opacity-60 btn-primary";
 const secondary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
 
 type Agenda = { key: number; topic: string; ownerId: string; duration: string };
@@ -48,6 +52,7 @@ function initialValues(meeting: Meeting | undefined, directory: MeetingDirectory
     date: meeting.date || initialDate,
     start: meeting.startTime,
     end: meeting.endTime,
+    endMode: (meeting.endTime ? "fixed" : "open") as "fixed" | "open",
     leaderId: meeting.leaderId ?? "",
     notetakerId: meeting.notetakerId ?? "",
     moderatorId: meeting.moderatorId ?? "",
@@ -88,12 +93,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
   const [link, setLink] = React.useState(init?.link ?? "");
   const [date, setDate] = React.useState(init?.date ?? initialDate);
   const [start, setStart] = React.useState(init?.start ?? "09:00");
-  const [end, setEnd] = React.useState(init?.end ?? "10:00");
+  const [end, setEnd] = React.useState(init ? init.end : "10:00");
+  const [endMode, setEndMode] = React.useState<"fixed" | "open">(init?.endMode ?? "fixed");
   const [leaderId, setLeaderId] = React.useState(init?.leaderId ?? "");
   const [notetakerId, setNotetakerId] = React.useState(init?.notetakerId ?? "");
   const [moderatorId, setModeratorId] = React.useState(init?.moderatorId ?? "");
   const [participantIds, setParticipantIds] = React.useState<string[]>(init?.participantIds ?? []);
-  const [filter, setFilter] = React.useState("");
   const [agenda, setAgenda] = React.useState<Agenda[]>(init?.agenda.length ? init.agenda : [{ key: 1, topic: "", ownerId: "", duration: "" }]);
   const [reason, setReason] = React.useState("");
   const [saved, setSaved] = React.useState(false);
@@ -103,11 +108,47 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
   const [pending, startTransition] = React.useTransition();
 
   const unit = directory.units.find((u) => u.id === unitId);
-  const visiblePeople = people.filter((p) => p.label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const [filter, setFilter] = React.useState("");
+  const effectiveEnd = endMode === "open" ? "" : end;
+
+  const groups = React.useMemo(() => {
+    const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
+      { id: u.id, name: u.name, kind: "unit", parentId: null },
+      ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: u.id })),
+    ]);
+    const needle = filter.trim().toLowerCase();
+    const matching = directory.people.filter((p) => !needle || p.name.toLowerCase().includes(needle) || participantIds.includes(p.id));
+
+    return groupAllPeopleByOrg(nodes, matching.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
+  }, [directory, filter, participantIds, unitId]);
+
+  const nameOf = (id: string) => directory.people.find((p) => p.id === id)?.name ?? (id ? "(tidak tersedia)" : "");
+  const diff = meeting && init
+    ? describeMeetingChanges(
+        meeting,
+        {
+          title, purpose, typeId: typeCode, date, startTime: start, endTime: effectiveEnd, endMode,
+          mode: (mode[0].toUpperCase() + mode.slice(1)) as Meeting["mode"],
+          classification: (classification[0].toUpperCase() + classification.slice(1)) as Meeting["classification"],
+          location, link,
+          leader: leaderId === init.leaderId ? meeting.leader : nameOf(leaderId),
+          notetaker: notetakerId === init.notetakerId ? meeting.notetaker : nameOf(notetakerId),
+          moderator: moderatorId === init.moderatorId ? (meeting.moderator ?? "") : nameOf(moderatorId),
+          participantNames: participantIds.map((id) => meeting.participants[init.participantIds.indexOf(id)]?.name ?? nameOf(id)),
+          agenda: agenda.map((a) => {
+            const i = a.ownerId ? (meeting.agendaOwnerIds ?? []).indexOf(a.ownerId) : -1;
+
+            return { topic: a.topic, owner: i >= 0 ? meeting.agenda[i].owner : nameOf(a.ownerId), duration: a.duration };
+          }),
+        },
+        (id) => directory.types.find((t) => t.code === id)?.name ?? id,
+      )
+    : null;
+  const unitChanged = !!init && (subId || unitId) !== (meeting?.orgNodeId ?? "");
 
   const needsReason =
     !!init &&
-    (date !== init.date || start !== init.start || end !== init.end || mode !== init.mode || location.trim() !== init.location || link.trim() !== init.link || classification !== init.classification);
+    (date !== init.date || start !== init.start || effectiveEnd !== init.end || mode !== init.mode || location.trim() !== init.location || link.trim() !== init.link || classification !== init.classification);
 
   function validateFields(): FieldErrors {
     const e: FieldErrors = {};
@@ -115,8 +156,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
     if (title.trim().length < 3) e.title = "Judul rapat minimal 3 karakter.";
     if (!unitId) e.unit = "Pilih unit penyelenggara.";
     if (!date) e.date = "Tanggal rapat wajib diisi.";
-    if (!start || !end) e.time = "Waktu mulai dan selesai wajib diisi.";
-    else if (end <= start) e.time = "Waktu selesai harus setelah waktu mulai.";
+    if (!start || (endMode === "fixed" && !end)) e.time = endMode === "open" ? "Waktu mulai wajib diisi." : "Waktu mulai dan selesai wajib diisi, atau pilih Sampai Selesai.";
+    else if (endMode === "fixed" && end <= start) e.time = "Waktu selesai harus setelah waktu mulai.";
     if (mode !== "daring" && !location.trim()) e.location = "Lokasi wajib diisi untuk rapat luring/hibrida.";
     if (mode !== "luring" && !link.trim()) e.link = "Tautan rapat wajib diisi untuk rapat daring/hibrida.";
     if (!leaderId) e.leader = "Pimpinan rapat wajib dipilih.";
@@ -145,7 +186,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
       location,
       meetingUrl: link,
       startsAt: toWibIso(date, start),
-      endsAt: toWibIso(date, end),
+      endsAt: endMode === "open" ? null : toWibIso(date, end),
       leaderId,
       notetakerId: notetakerId || null,
       moderatorId: moderatorId || null,
@@ -186,7 +227,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
     return (
       <div role="status" className="mx-auto max-w-3xl space-y-4 rounded-xl border border-emerald-200 bg-emerald-50 p-6">
         <p className="flex items-center gap-2 text-base font-semibold text-emerald-900"><CheckCircle2 className="size-5" />Perubahan rapat tersimpan.</p>
-        <p className="text-sm text-emerald-900">Data, peserta, dan agenda tersimpan di database. Peserta belum diberi tahu otomatis (notifikasi belum tersedia).</p>
+        <p className="text-sm text-emerald-900">Data, peserta, dan agenda tersimpan di database.</p>
         <Link href={`/meetings/${meeting.id}`} className={primary}>Kembali ke detail rapat</Link>
       </div>
     );
@@ -211,21 +252,33 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mx-auto max-w-3xl space-y-6" aria-busy={pending}>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{meeting ? "Ubah Rapat" : "Buat Rapat"}</h1>
-        <p className="text-sm text-muted-foreground">Rapat disimpan ke database dan diotorisasi di server.</p>
+    <form onSubmit={submit} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
+      <div className="space-y-3">
+        <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-700">
+          <ArrowLeft className="size-4" />
+          {meeting ? "Kembali ke detail rapat" : "Kembali ke daftar rapat"}
+        </Link>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{meeting ? "Ubah Rapat" : "Buat Rapat"}</h1>
+          <p className="text-sm text-muted-foreground">
+            Isi data rapat, peserta, dan agenda. Kolom bertanda <span className="text-red-500">*</span> wajib diisi.
+          </p>
+        </div>
       </div>
 
       {serverError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{serverError}</p>}
 
-      <div className="grid min-w-0 gap-4 md:grid-cols-2">
-        <div className="md:col-span-2">
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
+          <CardTitle className="text-base">Identitas Rapat</CardTitle>
+        </CardHeader>
+        <CardContent className="grid min-w-0 gap-5 p-5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
           <Field id="field-title" label="Judul rapat" required error={errors.title}>
             <input id="field-title" className={control} value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={!!errors.title} maxLength={200} />
           </Field>
         </div>
-        <div className="md:col-span-2">
+        <div className="sm:col-span-2">
           <Field id="field-purpose" label="Tujuan">
             <textarea id="field-purpose" className={area} value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={2000} />
           </Field>
@@ -255,16 +308,41 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
             {unit?.sub.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
+        <div className="rounded-lg border border-dashed border-card-edge bg-card-body px-4 py-3 sm:col-span-2">
+          <p className="text-xs text-slate-500">Nomor rapat</p>
+          <p className="mt-1 font-mono text-sm font-semibold text-blue-800">{meeting ? meeting.number || "Belum bernomor" : "(otomatis)"}</p>
+          {!meeting && <p className="mt-1 text-xs text-slate-500">Nomor urut dibuat otomatis oleh sistem saat rapat disimpan.</p>}
+        </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
+          <CardTitle className="text-base">Waktu dan Tempat</CardTitle>
+        </CardHeader>
+        <CardContent className="grid min-w-0 gap-5 p-5 sm:grid-cols-2">
         <Field id="field-date" label="Tanggal (WIB)" required error={errors.date}>
           <input id="field-date" type="date" className={control} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date} />
         </Field>
-        <Field id="field-time" label="Waktu mulai - selesai (WIB)" required error={errors.time}>
-          <div className="flex min-w-0 items-center gap-2">
-            <input id="field-time" type="time" aria-label="Waktu mulai" className={control} value={start} onChange={(e) => setStart(e.target.value)} aria-invalid={!!errors.time} />
-            <span aria-hidden="true">-</span>
-            <input type="time" aria-label="Waktu selesai" className={control} value={end} onChange={(e) => setEnd(e.target.value)} aria-invalid={!!errors.time} />
-          </div>
+        <Field id="field-time" label="Waktu mulai (WIB)" required error={errors.time}>
+          <input id="field-time" type="time" aria-label="Waktu mulai" className={control} value={start} onChange={(e) => setStart(e.target.value)} aria-invalid={!!errors.time} />
         </Field>
+        <fieldset className="min-w-0 space-y-1.5">
+          <legend className="text-sm font-medium text-slate-700">Jam selesai</legend>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            {([["fixed", "Jam tertentu"], ["open", "Sampai Selesai"]] as const).map(([value, label]) => (
+              <label key={value} className={`flex cursor-pointer items-center gap-2 text-sm ${endMode === value ? "font-semibold" : ""}`}>
+                <input type="radio" name="end-mode" value={value} checked={endMode === value} onChange={() => setEndMode(value)} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {endMode === "fixed" ? (
+            <input type="time" aria-label="Waktu selesai" className={control} value={end} onChange={(e) => setEnd(e.target.value)} aria-invalid={!!errors.time} />
+          ) : (
+            <p className="text-xs text-slate-500">Tidak ada jam selesai terjadwal; sistem tidak memperkirakannya.</p>
+          )}
+        </fieldset>
         <Field id="field-mode" label="Pelaksanaan" required>
           <select id="field-mode" className={control} value={mode} onChange={(e) => setMode(e.target.value as DbMode)}>
             <option value="luring">Luring</option>
@@ -282,9 +360,15 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
             <input id="field-link" className={control} value={link} onChange={(e) => setLink(e.target.value)} aria-invalid={!!errors.link} placeholder="https://" maxLength={500} />
           </Field>
         )}
-      </div>
+        </CardContent>
+      </Card>
 
-      <div className="grid min-w-0 gap-4 md:grid-cols-3">
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
+          <CardTitle className="text-base">Pengelola dan Peserta</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5 p-5">
+      <div className="grid min-w-0 gap-5 sm:grid-cols-3">
         <Field id="field-leader" label="Pimpinan rapat" required error={errors.leader}>
           <select id="field-leader" className={control} value={leaderId} onChange={(e) => setLeaderId(e.target.value)} aria-invalid={!!errors.leader}>
             <option value="">Pilih pimpinan…</option>
@@ -304,7 +388,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
           </select>
         </Field>
       </div>
-      {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia: Anda harus terlibat sebagai pimpinan, notulis, moderator, atau peserta agar tetap dapat membukanya.</p>}
+      {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab. Anda menjadi penanggung jawab pertamanya.</p>}
 
       <fieldset className="min-w-0 space-y-2">
         <legend className="text-sm font-medium text-slate-700">Peserta ({participantIds.length} dipilih; pimpinan, notulis, dan moderator otomatis ikut)</legend>
@@ -313,23 +397,26 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         ) : (
           <>
             <input aria-label="Cari peserta" type="search" className={control} placeholder="Cari nama…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-            <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
-              {visiblePeople.length === 0 && <li className="text-sm text-slate-500">Tidak ada yang cocok.</li>}
-              {visiblePeople.map((p) => (
-                <li key={p.id}>
-                  <label className="flex min-w-0 items-center gap-2 text-sm">
-                    <input type="checkbox" checked={participantIds.includes(p.id)} onChange={(e) => setParticipantIds((cur) => (e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id)))} />
-                    <span className="min-w-0 break-words">{p.label}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <OrgPeoplePicker
+              groups={groups}
+              selectedIds={participantIds}
+              onToggle={(id) => setParticipantIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+              onSetMany={(ids, selected) => setParticipantIds((cur) => (selected ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x))))}
+              emptyMessage="Tidak ada yang cocok."
+            />
           </>
         )}
       </fieldset>
+        </CardContent>
+      </Card>
 
+      <Card className="border-card-edge shadow-sm">
+        <CardHeader className="border-b bg-card-header">
+          <CardTitle className="text-base">Agenda <span className="text-red-500">*</span></CardTitle>
+        </CardHeader>
+        <CardContent className="p-5">
       <fieldset className="min-w-0 space-y-2">
-        <legend className="text-sm font-medium text-slate-700">Agenda <span className="text-red-500">*</span></legend>
+        <legend className="sr-only">Agenda</legend>
         {errors.agenda && <p role="alert" className="text-xs text-red-600">{errors.agenda}</p>}
         {agenda.map((a, index) => (
           <div key={a.key} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_12rem_6rem_auto]">
@@ -344,6 +431,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         ))}
         <button type="button" className={secondary} onClick={() => setAgenda((cur) => [...cur, { key: nextKey.current++, topic: "", ownerId: "", duration: "" }])}><Plus className="size-4" />Tambah agenda</button>
       </fieldset>
+        </CardContent>
+      </Card>
 
       {needsReason && (
         <Field id="field-reason" label="Alasan perubahan (jadwal, tempat, atau klasifikasi berubah)" required error={errors.reason}>
@@ -351,7 +440,21 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         </Field>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {diff && (
+        <section aria-label="Ringkasan perubahan" className="rounded-lg border border-card-edge bg-card-body p-4 text-sm">
+          <h2 className="font-semibold text-slate-800">Ringkasan perubahan</h2>
+          {diff.changes.length === 0 && !unitChanged ? (
+            <p className="mt-1 text-slate-500">Belum ada perubahan.</p>
+          ) : (
+            <ul className="mt-1 list-disc space-y-0.5 break-words pl-5 text-slate-700">
+              {unitChanged && <li>Unit/departemen penyelenggara diubah</li>}
+              {diff.changes.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row-reverse">
         <button type="submit" className={primary} disabled={pending}>{pending ? "Menyimpan…" : meeting ? "Simpan Perubahan" : "Simpan Rapat"}</button>
         <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={secondary}>Batal</Link>
       </div>

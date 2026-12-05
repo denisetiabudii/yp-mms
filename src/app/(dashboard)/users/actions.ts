@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { isAppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { UUID_PATTERN, normalizeName } from "@/lib/org-validation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   mapUserDbError,
@@ -67,10 +68,63 @@ export async function setUserActiveAction(userId: string, active: boolean): Prom
 
   if (error) return fail(mapUserDbError(error));
 
-  // Akun nonaktif langsung ditolak di login dan di layout dashboard (profil is_active = false).
+  const blocked = await setSignInBlock(userId, active);
+
   refresh();
 
+  if (!blocked) {
+    return fail(active ? "Akun diaktifkan, tetapi blokir masuk belum dibuka. Ulangi Aktifkan." : "Akun dinonaktifkan di aplikasi, tetapi blokir di layanan masuk belum terpasang. Ulangi atau hubungi administrator.");
+  }
+
   return { ok: true };
+}
+
+/**
+ * Akun nonaktif langsung ditolak di login dan di layout dashboard (profil is_active = false). Agar layanan masuk juga
+ * tidak menerbitkan sesi baru, akun diblokir/dibuka lewat Admin API resmi. Dipanggil HANYA setelah fungsi database
+ * mengizinkan perubahannya.
+ */
+async function setSignInBlock(userId: string, active: boolean) {
+  const admin = createAdminClient();
+  const ban = admin ? await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" }) : null;
+
+  if (!ban || ban.error) console.error("[pengguna] blokir masuk gagal:", ban?.error?.code ?? ban?.error?.status ?? "kunci admin belum diatur");
+
+  return !!ban && !ban.error;
+}
+
+/** Rapat Rahasia (hanya ID) yang menghalangi penonaktifan, beserta calon pengganti yang layak. */
+export async function responsibilityBlockersAction(userId: string): Promise<{ ok: true; blockers: { meetingId: string; candidateIds: string[] }[] } | { ok: false; error: string }> {
+  const ctx = await adminContext();
+
+  if (!ctx) return { ok: false, error: NOT_ALLOWED };
+  if (!UUID_PATTERN.test(userId)) return { ok: false, error: "Data tidak valid." };
+
+  const { data, error } = await ctx.supabase.rpc("admin_responsibility_blockers", { p_user: userId });
+
+  // Sebelum migrasi penanggung jawab diterapkan fungsi itu belum ada: tidak ada yang menghalangi.
+  if (error) return error.code === "PGRST202" || error.code === "42883" ? { ok: true, blockers: [] } : { ok: false, error: mapUserDbError(error) };
+
+  return { ok: true, blockers: ((data ?? []) as { meeting_id: string; candidate_ids: string[] }[]).map((r) => ({ meetingId: r.meeting_id, candidateIds: r.candidate_ids })) };
+}
+
+/** Pemulihan: nonaktifkan dan alihkan sekaligus. Aturan ditegakkan admin_deactivate_with_replacement(). */
+export async function deactivateWithReplacementAction(userId: string, replacements: { meetingId: string; userId: string }[]): Promise<ActionResult> {
+  const ctx = await adminContext();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(userId) || !Array.isArray(replacements) || replacements.length > 500 || !replacements.every((r) => UUID_PATTERN.test(r?.meetingId ?? "") && UUID_PATTERN.test(r?.userId ?? ""))) return fail("Data tidak valid.");
+  if (userId === ctx.selfId) return fail("Anda tidak dapat menonaktifkan akun sendiri.");
+
+  const { error } = await ctx.supabase.rpc("admin_deactivate_with_replacement", { p_user: userId, p_replacements: replacements.map((r) => ({ meeting_id: r.meetingId, user_id: r.userId })) });
+
+  if (error) return fail(mapUserDbError(error));
+
+  const blocked = await setSignInBlock(userId, false);
+
+  refresh();
+
+  return blocked ? { ok: true } : fail("Akun dinonaktifkan dan tanggung jawab dialihkan, tetapi blokir di layanan masuk belum terpasang. Hubungi administrator.");
 }
 
 export async function updateUserProfileAction(userId: string, fullName: string, employeeNo: string): Promise<ActionResult> {

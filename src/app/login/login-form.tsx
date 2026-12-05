@@ -22,6 +22,8 @@ import {
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MASCOT, mascotImageStyle } from "@/components/auth/mascot";
+import { MAX_EMAIL_LENGTH, cleanOnChange, handleEmailChange } from "@/lib/auth/email";
 
 import { signInAction, type LoginState } from "./actions";
 
@@ -49,15 +51,7 @@ const initialState: LoginState = {};
 // mengandung karakter tak terlihat bisa tersimpan, lalu tidak pernah cocok di
 // sini karena karakter itu dibuang saat login.
 
-const MAX_EMAIL_LENGTH = 254;
-const MAX_EMAIL_LOCAL_LENGTH = 64;
 const MAX_PASSWORD_LENGTH = 128;
-
-/** Bagian lokal (sebelum @): huruf, angka, titik, dan simbol atext RFC 5322. */
-const DISALLOWED_LOCAL_CHARS = /[^A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]/g;
-
-/** Domain (setelah @): hanya huruf, angka, titik, dan tanda hubung. */
-const DISALLOWED_DOMAIN_CHARS = /[^A-Za-z0-9.-]/g;
 
 /**
  * Karakter kontrol, pemformat tak terlihat (zero-width space, BOM, soft hyphen,
@@ -73,42 +67,6 @@ const INVISIBLE_CHARS = new RegExp(
 );
 
 /**
- * Aturan email saat mengetik atau menempel:
- * - hanya satu @ (yang pertama), @ berikutnya dibuang;
- * - bagian lokal: karakter lazim saja, tanpa titik di awal, tanpa titik
- *   berurutan, tanpa titik tepat sebelum @, maksimal 64 karakter;
- * - domain: huruf, angka, titik, tanda hubung; tidak diawali titik/hubung,
- *   tanpa titik berurutan, dan tanpa hubung yang menempel pada titik;
- * - total maksimal 254 karakter.
- * Titik atau hubung di ujung akhir dibiarkan supaya alamat masih bisa diketik.
- * Struktur akhir (TLD, dsb.) tetap diperiksa di server.
- */
-function sanitizeEmail(value: string) {
-  const at = value.indexOf("@");
-  const rawLocal = at === -1 ? value : value.slice(0, at);
-  const rawDomain = at === -1 ? null : value.slice(at + 1);
-
-  let local = rawLocal
-    .replace(DISALLOWED_LOCAL_CHARS, "")
-    .replace(/\.{2,}/g, ".")
-    .replace(/^\./, "")
-    .slice(0, MAX_EMAIL_LOCAL_LENGTH);
-
-  if (rawDomain === null) return local;
-
-  local = local.replace(/\.$/, "");
-
-  const domain = rawDomain
-    .replace(DISALLOWED_DOMAIN_CHARS, "") // sekaligus membuang @ tambahan
-    .replace(/\.{2,}/g, ".")
-    .replace(/^[.-]+/, "")
-    .replace(/-+\./g, ".")
-    .replace(/\.-+/g, ".");
-
-  return `${local}@${domain}`.slice(0, MAX_EMAIL_LENGTH);
-}
-
-/**
  * Password sengaja tidak di-trim dan simbol tidak dibatasi, karena spasi dan
  * simbol bisa menjadi bagian dari password yang sah. Yang dibuang hanya
  * karakter kontrol dan karakter tak terlihat (lihat INVISIBLE_CHARS), lalu
@@ -121,61 +79,7 @@ function sanitizePassword(value: string) {
     .replace(/[\uD800-\uDBFF]$/, "");
 }
 
-/**
- * Membersihkan nilai input saat mengetik atau menempel. Input tetap
- * uncontrolled (agar perilaku reset form setelah aksi tidak berubah), jadi
- * nilai hanya ditulis ulang jika memang ada yang dibuang. Posisi kursor
- * dipertahankan supaya mengedit di tengah teks tidak melompat ke akhir.
- */
-function cleanOnChange(sanitize: (value: string) => string) {
-  return (event: React.ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget;
-    const raw = input.value;
-    const cleaned = sanitize(raw);
-
-    if (cleaned === raw) return;
-
-    // Bernilai null pada input type="email" di sebagian browser.
-    const caret = input.selectionStart;
-
-    input.value = cleaned;
-
-    if (caret !== null) {
-      const nextCaret = sanitize(raw.slice(0, caret)).length;
-
-      try {
-        input.setSelectionRange(nextCaret, nextCaret);
-      } catch {
-        // Tipe input tidak mendukung seleksi; biarkan kursor di akhir.
-      }
-    }
-  };
-}
-
-const handleEmailChange = cleanOnChange(sanitizeEmail);
 const handlePasswordChange = cleanOnChange(sanitizePassword);
-
-/**
- * Maskot: kanvas PNG 512x512, area yang terlihat hanya x 134–357 dan
- * y 32–481 (224x450). Gambar di-crop lewat CSS supaya maskot tampil
- * penuh tanpa perlu mengedit file PNG.
- */
-const MASCOT = {
-  canvas: 512,
-  x: 134,
-  y: 32,
-  w: 224,
-  h: 450,
-};
-
-const mascotImageStyle: React.CSSProperties = {
-  position: "absolute",
-  maxWidth: "none",
-  width: `${(MASCOT.canvas / MASCOT.w) * 100}%`,
-  height: `${(MASCOT.canvas / MASCOT.h) * 100}%`,
-  left: `${-(MASCOT.x / MASCOT.w) * 100}%`,
-  top: `${-(MASCOT.y / MASCOT.h) * 100}%`,
-};
 
 export function LoginForm({ next, notice }: { next: string; notice?: LoginNotice }) {
   const [state, formAction, pending] = React.useActionState(signInAction, initialState);

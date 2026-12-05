@@ -1479,3 +1479,222 @@ Demo Mode source (`src/domain`, `src/components/demo`, `src/app/demo`) not chang
 - Branch `main`; commit `88f54f674582d274f3c36993a0eda11e63d82f18` (195 files) plus this handoff commit.
 - **Not pushed.** The request was to push but not deploy to Vercel, and a push to `main` triggers a Vercel deployment. Owner decision needed.
 - Working tree: only the untracked `.mcp.json` remains (deliberately not committed).
+
+### 2026-12-03 (18:53 WIB) — Pushed `main` to GitHub on the owner's instruction
+
+- Branch `main` -> remote `origin` (`denisetiabudii/yp-mms`, stays PUBLIC: BNSP examiners need access). Fast-forward `51835f1..9990a09`; no force, no history change.
+- `88f54f674582d274f3c36993a0eda11e63d82f18` feat: database-backed meeting lifecycle and organisation unit lookup
+- `9990a0964b13f29ce128809c9db6eff9ba99513d` docs: record the commit and the held push in the session handoff (its "PUSH HELD" note is superseded by this entry)
+- https://github.com/denisetiabudii/yp-mms/commit/9990a0964b13f29ce128809c9db6eff9ba99513d
+- Verified: remote HEAD equals local; GitHub shows the two commits, 195 files, no `.mcp.json`/`.env`/`.claude`/`.pem`.
+- GitHub message on push: "Bypassed rule violations for refs/heads/main: Changes must be made through a pull request."
+- Vercel (automatic, accepted by the owner): status success, "Deployment has completed" (11:52:30Z); `yp-mms.vercel.app/login` returns 200. NOT verified: signed-in behaviour on the deployed site, or which Supabase project it uses.
+- Working tree after the push: this handoff entry is uncommitted; `.mcp.json` untracked. No database, Vercel setting or visibility change.
+
+### 2026-12-05 (about 09:30 WIB) — S2: in-app notifications and minute drafts implemented; Migrations 16–17 prepared, NOT APPLIED
+
+**Notifications** (`supabase/modules/08-notifications/migrations/20261124000000_notifications.sql`, 762 lines, SHA-256 `17a8bb64198cb2919abeb32364ce69ee2077bd161b839d01ae1a4da18545786d`)
+- Tables `notifications`, `notification_reads`; internal `notify_meeting`; `notifications_set_read`. `meeting_create`, `meeting_save`, `meeting_cancel`, `meeting_save_roster`, `meeting_set_notetaker` replaced with ONLY notification calls added (same transaction).
+- Demo events/wording: invitation (create, added participant, notulis assigned), schedule/place change, cancellation with reason; actor not notified; recipient-only reads, only while the meeting is visible. Derived "today/tomorrow" reminders. Separate from security incidents and audit.
+- App: database feed on `/notifications` (cards, read state, mark all), real header badge (the fixed "3" removed).
+
+**Minute drafts** (`supabase/modules/06-minutes-approval/migrations/20261125000000_minute_drafts.sql`, 239 lines, SHA-256 `11a9fb96881f5b16ddbb6d6166ad0f37e5be41dfa31629bf496d10719cec1e8b`)
+- `meeting_minutes` (one per meeting, `row_version`), append-only `minute_events`, `minute_save_draft`. Current notulis only; any non-cancelled meeting; draft/revisi/ditolak; `YP001` on stale; read by whoever may view the meeting; content-free audit.
+- Demo versions minutes only on submission, so drafts have history (events) but no versions yet. Submit/review/amend NOT built (S3); controls hidden for database meetings.
+- App: database editor on `/minutes/[id]`; stored status on lists/detail; decision owners are chosen from meeting participants (Demo offers all users).
+
+**Modules:** 06 and 08 now implemented with README and `verify.sql`; 08 depends only on 05.
+
+**Passed:** Vitest 653/653; tsc; eslint; db:check; builds with Demo Mode off and on. Module verify.sql 06 and 08: 10 checks each, 0 FAIL (local).
+**Simulation only** (real app code, fake Supabase, isolated copy): 17 Production checks; Demo smoke test 4 checks (notifications, minute save and reload).
+**Read-only live precondition:** the five meeting functions equal the sources replaced; new objects absent.
+**NOT VERIFIED:** anything on the live database; signed-in behaviour; overlapping requests.
+**Limits:** feed shows the newest 200; no minute/task notifications yet; no email/push; reminders are computed when pages are read (no scheduler); notification of grant-access is not applicable (no access-grant path in production).
+No database write, commit, push or deploy so far.
+
+### 2026-12-05 (about 09:15 WIB) — Migrations 16 and 17 APPLIED to the live preview project
+
+Supersedes "NOT APPLIED" above.
+- Approval bridge, pinned files, pending SQL identical to each file. Migration 16: `APPROVE EZUG6S` (SQL, 02:08Z) and `APPROVE 5JP3CR` (Supabase confirmation, 02:09Z). Migration 17: `APPROVE C43KW8` (02:10Z; no separate confirmation). Bridge audit log intact. Migration history table not updated.
+- Precheck: the five replaced meeting functions equalled their sources; new objects absent.
+- Verified live (read-only): `meeting_create`, `meeting_save`, `meeting_cancel`, `meeting_save_roster`, `meeting_set_notetaker`, `notify_meeting`, `notifications_set_read`, `minute_save_draft`, `minute_text` fingerprints equal the sources; `notify_meeting` and `minute_text` not client-callable; the four new tables have RLS, signed-in SELECT only, no anon access. Existing data unchanged (2 meetings, 44 audit rows); 0 notifications and 0 minutes (no backfill: earlier meetings have no notifications).
+- Regression after applying: Vitest 653/653, tsc, eslint, db:check pass.
+- Cleanup: bridge stopped; `supabase-bridge` signed out and removed (verified). Provider-side grant revocation not verified.
+- **NOT VERIFIED:** signed-in notification and draft behaviour on the live database; second-user visibility there; overlapping requests; live `verify.sql` (writes test data, needs its own approval). The owner's dev server on port 3000 was not responding at 09:15.
+- Not committed, pushed or deployed. The deployed site runs the previous commit: its meeting functions now write notifications, but it has no database notification screen or draft saving until this work is released.
+
+### 2026-12-05 (about 09:30 WIB) — Signed-in S2 test: PASSED
+
+**Method:** owner signed in two accounts in turn in a temporary Edge window (Koordinator/Kepala Divisi, then Super Admin as a participant); app screens only; no passwords, cookies or tokens read; each signed out with "Keluar" (this device); window closed and profile deleted.
+
+**VERIFIED on the live preview database**
+- Actor: "Rapat besok" derived reminder, details on opening, mark read persists, bell count; no notification for own changes (create, room change, cancel).
+- Draft: save, reload, second save without reload; outdated tab refused with the conflict message, typed text kept, newer draft not overwritten; list and meeting detail show "Draf"; no submit or role simulation; read-only after cancellation.
+- Recipient: three cards (invitation, schedule/place change, cancellation); opening does not mark read; mark one, mark all, mark unread persist; "Lakukan Tindakan" opens the meeting; draft readable, not editable, with history.
+- Database (read-only): 3 notifications; draft v3; 3 content-free "Notulen" audit rows.
+**Seen (same as Demo):** a room-only change produces "Jadwal rapat ... berubah menjadi <date time>" without naming the room.
+**Test data left:** cancelled meeting `[UJI] S2` with its draft and notifications.
+**NOT VERIFIED:** a non-involved user, another unit, Rahasia meetings, notulis reassignment while signed in.
+
+### 2026-12-05 (about 09:45 WIB) — Eight test accounts: SQL route rejected; BLOCKED on a supported provisioning step
+
+- A one-time SQL script writing to Supabase Auth tables was submitted (`UJQWHM`) and **rejected by the owner**. Nothing was created (verified: 2 auth users, no test unit, audit unchanged). Script, pin and its password file deleted; bridge stopped; connection removed. Owner instruction: no direct writes to internal Auth tables.
+- **Blocker:** no connected tool calls the Supabase Auth Admin API; the application's only provisioning workflow is an e-mail invitation (needs real mailboxes, gives no preset password); the admin key may not be read or used outside the app's existing workflow. Public signup stays disabled.
+- **Prepared:** `.local/TEST_ACCOUNTS.local.md` (8 accounts, unique random passwords, status NOT CREATED), `.local/` added to `.gitignore` and verified with `git check-ignore`; `docs/testing/PRODUCTION_ROLE_TEST_MATRIX.md` (rules, implemented scope, 8 discrepancies, planned accounts).
+- **Waiting for owner:** choose (A) owner adds the 8 users in the Supabase dashboard with auto-confirm, then the assistant sets names, roles, `[UJI]` unit and assignments through the app signed in as Super Admin; or (B) approve a temporary Super-Admin-only server action that calls `auth.admin.createUser` inside the app, removed afterwards.
+- No account created or verified. No commit, push or deploy.
+
+### 2026-12-05 (about 10:00 WIB) — Eight test accounts created and verified (Option B)
+
+Supersedes the "BLOCKED" entry above.
+- Owner approved Option B and signed in as Super Admin. A temporary Super-Admin-only page and server action (development server only) created 8 confirmed accounts with the Supabase Auth Admin API (`createUser`, no e-mail), the units `UJI` > `UJD` > `UJV`, roles and assignments through the existing authorised database functions. No direct Auth-table write; no SQL script; the admin key stayed on the server.
+- **Temporary code removed** after use: no files, no references, no `createUser` call in `src`.
+- Verified by actual sign-in on the login page, one fresh browser per account: all 8 sign in with the correct role; permissions and refusals recorded in `docs/testing/PRODUCTION_ROLE_TEST_MATRIX.md`.
+- Credentials only in `.local/TEST_ACCOUNTS.local.md` (ignored by Git, statuses updated). Not recorded here.
+- Data: 10 auth users (8 test, 2 original unchanged); one finished meeting `[UJI] Matriks Peran` with draft and notifications; no refused attempt stored.
+- **Risks to the owner:** simple temporary passwords; the test Super Admin has full administration over real users and the test CEO sees Internal meetings of every unit. Deactivate both when testing ends. The deployed site may use the same database.
+- No commit, push or deploy.
+
+### 2026-12-05 (about 11:50 WIB) — Migration 18 (meeting access) applied and verified
+
+- Applied to preview `lilwtmuciqsaftoysama` through the approval bridge: owner approved B8TGUQ, then Supabase's confirmation 2TFCTY. SQL = the pinned file `20261126000000_meeting_access.sql`.
+- Verified live: the four function bodies match the file; SECURITY DEFINER, empty search_path, no anon execute; two SELECT policies on `meeting_access`; authenticated has SELECT only.
+- Verified with signed-in test accounts: uninvolved Super Admin, CEO, Direktur and Kepala Divisi read nothing of a Rahasia meeting; grant and revoke work; audit shows `Rapat Rahasia` with no meeting content or cancel reason.
+- App fix (no SQL change): the Production revoke button now asks for confirmation with the same dialog and wording as Demo; regression test added.
+- Rollback comment in the migration file is incomplete; the missing statement is in `supabase/modules/05-meetings/README.md`.
+- **Open policy risk 1 (same as Demo):** an in-scope Manager, Direktur Unit or Kepala Divisi who only holds a grant can grant others and revoke anyone's grant, including the creator's. No status or creator restriction.
+- **Open policy risk 2 (same as Demo):** a Rahasia meeting can end up with nobody able to manage it (creator revoked, remaining manager revokes themselves). Recovery needs a database change.
+- Cancellation reasons written to the audit log before this migration remain (audit records are immutable; test data).
+- Migration 19 (inactive-account reads) NOT applied; awaiting presentation and owner approval. No commit, push or deploy.
+
+### 2026-12-05 (about 12:45 WIB) — Role and permission gaps closed; migration 19 applied
+
+- Migration 19 (`20261127000000_inactive_account_reads.sql`) applied to preview through the approval bridge (owner approved XUCRAG; no Supabase confirmation was requested). Five policies verified live; 17 policies on those tables, all admin paths go through `is_super_admin()`, which requires a valid session.
+- Application changes (uncommitted): Super Admin workflow menus and pages gated; create action hidden and `/meetings/new` redirected for non-creators; access grant/revoke screen with confirmation; deactivation also blocks/unblocks sign-in through the Auth Admin API; neutral message for blocked accounts.
+- Results for the six items and all eight roles: `docs/testing/PRODUCTION_ROLE_TEST_MATRIX.md` (including limitations).
+- Deactivation retest with the Staff test account: open and old sessions refused, new sign-in refused, reactivation restores new sign-in without reviving old sessions. Account is active again; no password changed.
+- Checks: 667 tests, typecheck, lint, db:check pass; builds with Demo Mode off and on passed on the final application code.
+- Test data left (all cancelled or finished, no delete function): the `[UJI]` meetings including `[UJI] Matriks Peran`; audit and notification rows remain.
+- Temporary `supabase-bridge` connection and its stored login removed; bridge stopped. No temporary provisioning code in `src`.
+- **Open:** access tokens of other devices stay valid until expiry after "Keluar dari perangkat lain"; own profile readable by a deactivated token; `my_*` helpers outside migration 19; delegation and no-manager risks.
+- Next task requested by owner: codebase structure cleanup and duplication audit. No commit, push or deploy.
+
+### 2026-12-05 — Codebase structure cleanup and duplication audit
+
+- Inventory, decisions, file changes and remaining debt: `docs/audit/CODEBASE_STRUCTURE_AUDIT.md`.
+- Consolidated: confirmation flow; notification titles, kind type and date helpers; email input handling and format check; mascot layout; form field and class strings; `byId`, `ROMAN`, `positionId`, `dateOf`, meeting write fields, form error type, meeting manager roles.
+- Deleted 6 unreferenced files; moved 1. No database, permission or schema change.
+- One behaviour difference: the sign-in email field now tidies pasted addresses like the other sign-in screens.
+- Verified: 673 tests, typecheck, lint, db:check, both builds, eight-role browser pass, revoke dialog retest.
+- Note: on this machine under load the full test suite took about 8 minutes (it looked like a hang at a 10-minute limit).
+- Test account `[UJI]` data and `.local/TEST_ACCOUNTS.local.md` unchanged. No commit, push or deploy.
+
+### 2026-12-05 — Owner decision on lib/search; task closed
+
+- Keep `src/lib/search` as a tested but not yet integrated capability. Integration into the header is deferred until global search behaviour and role-based and confidential-meeting visibility requirements are defined.
+- Closing check (read-only): migration 19's policies are live and all eight test accounts are active and not blocked. No tests repeated. No commit, push or deploy.
+
+### 2026-12-05 — Security remediation: migration 20 (session revocation) applied and verified
+
+- Design and root causes: `docs/audit/SECURITY_REMEDIATION_2026-12.md`. Fail closed: a session needs a UUID `session_id` and a valid `amr` time; `iat` is never used.
+- Applied to preview through the approval bridge (HM3ZE4; no Supabase confirmation). Eight functions match the file; `ended_sessions` and `session_cutoffs` have RLS, no policies and no client privileges.
+- Live with real sessions: both sign-out methods refuse old and refreshed tokens for reads and writes; requester and new sign-ins work; app buttons verified in two browsers; deactivate/reactivate retest passed; all eight accounts sign in and are active.
+- **NOT TESTED:** password-recovery and invitation token compatibility (no mailbox for the `.test` accounts; deferred by owner).
+- Known limit: signing out directly through the Supabase Auth API, outside the app, does not revoke already issued access tokens.
+- Migrations 21 and 22 not applied at the time of this entry. No commit, push or deploy.
+
+### 2026-12-05 (about 17:25 WIB) — Migrations 21 and 22 revised and submitted for approval (NOT applied)
+
+- First version of migration 21 rejected by the owner (WPCWVE, unused). Fixed: authority re-checked after the row lock in every write function that needed it; invariant triggers lock before reading; `meeting_update`/`meeting_set_roster` retired; direct writes revoked from `service_role`; recovery `admin_deactivate_with_replacement` (Demo parity, Users screens).
+- Also fixed an **existing** bug live on the preview until migration 21 is applied: `meeting_set_attendance` lets anyone who can view a meeting WITHOUT a notetaker set another person's attendance.
+- Evidence: 691 tests; `npm run test:concurrency` 72/72 on PostgreSQL 17.12 (previous design fails it); parity 51 Rahasia, 7 Internal, 17 recovery; rehearsal on the 11 preview meetings.
+- Pending: 7F3BC9 (migration 21), RFJBRS (migration 22). Neither applied. Preview verified directly: migration 20 applied; no migration 21/22 objects.
+- Environment context only: 12 local Supabase containers (stack "yp-mms", created 2026-11-27) restarted when Docker Desktop was opened for the concurrency tests. They are not work of this task and say nothing about the preview; a read-only check showed neither migration 20 nor 21 objects there. The test container was removed; Docker Desktop is still open.
+- No commit, push or deploy.
+
+### 2026-12-05 (about 17:30 WIB) — Migration 21 applied and verified
+
+- Owner approved 7F3BC9 and Supabase's confirmation AW4643. Applied file SHA-256 `2ad3a8367b6c1010…`.
+- Verified live: 19 functions match the file; 11 meetings each have their creator as responsible manager; existing rows unchanged; no client or service_role direct writes on the four meeting authority tables; M22 absent.
+- Real accounts: attendance of others refused without a notetaker; grant-only manager refused on grant, revoke, manager changes, cancel and notulis; uninvolved Super Admin and CEO see nothing; sole manager cannot remove self; six rounds of simultaneous removals never left the meeting unmanaged; transfer works; audit shows no title; UI shows the controls only to the responsible manager.
+- Test data: `[UJI] Rapat Penanggung Jawab` (cancelled).
+- Until migration 22 is applied: do not deactivate, re-role or re-assign people who are responsible managers (Dimas for the two Rahasia meetings).
+- No commit, push or deploy.
+
+### 2026-12-05 — Security remediation complete: migration 22 applied; final verification
+
+- Migration 22 applied (RFJBRS, Supabase confirmation TYP3BN). Nine functions match the file; five deferred triggers enabled; no unmanaged Rahasia meeting. All three remediation migrations (20, 21, 22) are now on the preview.
+- Live: deactivation, role change, assignment removal and direct assignment delete of a sole responsible manager are refused. Super Admin recovery works on the Users screen, gives the admin no access and shows no title; after reactivation the old token stays refused and the responsibility is not restored.
+- A unit-level Rahasia meeting where only the director is eligible has no replacement candidate until a Super Admin assigns one.
+- Final regression: 691 tests, typecheck, lint, db:check, concurrency 72/72 (PostgreSQL 17), builds with Demo Mode off and on, eight-role browser pass.
+- **NOT TESTED:** password-recovery and invitation links under the new session rule (no mailbox). Kepala Divisi and Notulis authority actions were not exercised live under the new rules (automated tests only).
+- Accounts: eight test accounts unchanged and active. Dimas is sole responsible manager of four cancelled `[UJI]` Rahasia meetings (each has one eligible replacement). New test data: `[UJI] Rapat Pemulihan A` (set to Internal, cancelled) and `[UJI] Rapat Pemulihan B` (cancelled).
+- Documents: `docs/testing/PRODUCTION_ROLE_TEST_MATRIX.md`, `docs/audit/SECURITY_REMEDIATION_2026-12.md`.
+- Temporary `supabase-bridge` connection and stored login removed; bridge stopped. Docker Desktop left open.
+- All changes remain uncommitted. No commit, push or deploy.
+
+### 2026-12-05 (about 19:20 WIB) — Remaining Production features built; migration catalog (nothing applied, committed or deployed)
+
+**Current state (read this; the summary at the top of this file is old).**
+- SELESAI (code and automated tests): minute submit/review/revise/reject/amend with versions; action items (create, progress, evidence, verify, rework, reassign, cancel); notes without assignment; task and approval notifications and reminders; meeting numbers (Demo format); assignment history; absence notes. All workflow screens now read the database instead of sample data. Calendar department filter and archive participant filter (Demo and Production).
+- MENUNGGU PERSETUJUAN: five new migrations, none applied, each to be approved separately: `20261201000000_minute_workflow`, `20261202000000_action_items`, `20261203000000_meeting_numbering`, `20261204000000_assignment_history`, `20261205000000_attendance_note`. Until applied, the features stay switched off on the preview.
+- BELUM DIVERIFIKASI: none of the new features has run on Supabase or been used signed in.
+- Tests: 722 passed (59 files); typecheck, lint, db:check pass; concurrency 72/72 (PostgreSQL 17, existing authority cases only — no new concurrency cases for tasks or approval); builds with Demo Mode off and on pass. Browser: eight roles on the preview (new pages degrade cleanly); Demo walkthrough of minute approval, task create/submit/verify and the new filters.
+- Migrations: install guide `supabase/modules/INSTALL.md`, index `supabase/modules/MIGRATION_INDEX.md`. The 22 applied files are byte-identical to the start of the task. **The preview's CLI history table is empty: do not run `supabase db push` against it.**
+- Database reads this task: `list_migrations`, `get_project_url`, and signed-in page reads with the test accounts. No writes.
+- Not built: header global search (earlier owner deferral), FR-019 templates, FR-020, attachments, meeting-type/settings admin, supervisor structure, meeting deletion, security monitoring. See `docs/production/PRD_FEATURE_TRACKING.md`.
+- Decisions for the owner: approve the five migrations (absence notes are readable by anyone who can view the meeting, N10); Demo behaviours now carried into Production although still open (past deadlines refused, single-step approval, task visibility rules); header search.
+- Git: `main` at 9990a09, equal to origin; all work uncommitted, including earlier work; `.mcp.json` untracked and untouched.
+
+### 2026-12-05 (about 21:00 WIB) — Migrations 23-27 applied and verified; features live; UI aligned with Demo
+
+**Current state (this replaces the previous entry).**
+- SELESAI: all five migrations applied to preview through the approval bridge, one at a time, each verified (function bodies equal the files, privileges, RLS, data unchanged). Approvals: 23 WD7PXM; 24 NEUHNG + Supabase E6GNAD; 25 VGFY4V; 26 HDDQEK; 27 T3CNCD + Supabase PQDJXS. Bridge connection and stored login removed; bridge stopped.
+- Live with the eight test accounts: minute submit/revise/reject/approve/amend and versions; tasks, evidence, verification, rework, reassignment, cancellation, notes, deadline reminder and read state; meeting numbers (including two simultaneous creations); assignment history; absence notes; role refusals. API and app screens, with reload checks.
+- UI: Production meeting detail uses Demo's cancel dialog and a full-width control panel; participants uses the Demo screen itself; meeting form has Demo's section cards; Users table no longer clips its action buttons; outdated notification footer fixed.
+- Final: 722 tests, typecheck, lint, db:check, concurrency 72/72, builds with Demo Mode off and on, eight-role browser pass, Demo walkthrough (minute approval, task flow, participants save, meeting cancel).
+- BELUM DIVERIFIKASI: overdue reminder live (test task due 2026-12-07 left open); Kepala Divisi acting on a meeting in its own division and confidential-meeting tasks under the new functions (automated tests only); password reset and invitation links.
+- Test data left on preview: `[UJI]` meetings "Rapat Alur Notulen" (approved minute), "Rapat Peserta dan Tugas", "Rapat Bernomor A" (scheduled), "Bernomor B" and "Lewat Formulir" (cancelled), and their tasks and notes. Eight test accounts unchanged (Staff briefly given one extra assignment and restored).
+- Remaining differences and PRD gaps: `docs/production/PRD_FEATURE_TRACKING.md`. Header global search still deferred.
+- Git: `main` at 9990a09; all work uncommitted. No commit, push or deploy.
+
+## 2026-12-05 (WIB) — Perbaikan 66 temuan audit dan celah PRD: SEDANG BERJALAN (CLI)
+
+Belum selesai. Tidak ada commit, push, atau deploy.
+
+**Database**
+- Migrasi baru `20261206000000`–`20261210000000` (batas wewenang, aturan kehadiran, metadata audit dan masuk/keluar, paritas rapat, pelengkap PRD) sudah ditulis dan lolos uji PGlite, **belum diterapkan** ke preview.
+- Migrasi 28 menunggu persetujuan pemilik lewat approval bridge; 29–32 menyusul satu per satu.
+- Sampai diterapkan, di preview belum berfungsi: "Sampai Selesai", alasan kehadiran dari halaman rapat, rincian pembahasan per agenda (akan dibuang diam-diam oleh database lama), pengaturan Super Admin, metadata audit, pengelompokan peserta.
+
+**Aplikasi (belum diverifikasi di peramban)**
+Super Admin tanpa alur kerja; satu aturan kehadiran; cetak notulen berisi peserta dan tindak lanjut; pencarian pengguna; matriks izin; audit masuk/keluar dan saringan peran; Sampai Selesai, pemilih peserta per organisasi, ringkasan perubahan; penugasan di Akun; dialog umpan balik Produksi sama dengan Demo; saringan status rapat di Arsip; rincian per agenda; pengaturan jenis rapat, batas tinjauan, aturan selesai; laporan SLA; saringan unit pada tugas; saringan dan indikator dashboard; batas isian organisasi Demo.
+
+**Pemeriksaan terakhir:** unit 457/457, `tsc`, `eslint`, `db:check`, uji DB terarah (25/25). Belum diulang: seluruh uji DB, konkurensi, build Demo ON/OFF, uji peramban delapan role.
+
+**Sisa:** pencarian header lintas modul, indikator adopsi, detail keputusan, paginasi, runbook, daftar keputusan bisnis, tabel status 66 temuan, adendum PRD dan dokumen terkait.
+
+## 2026-12-06 (WIB) — Perbaikan 66 temuan audit dan celah PRD: SELESAI sejauh yang terdefinisi (CLI)
+
+Menggantikan entri "SEDANG BERJALAN" 2026-12-05. **Tidak ada commit, push, atau deploy.**
+
+**Database pratinjau:** migrasi `20261206000000`–`20261210000000` diterapkan satu per satu lewat approval bridge dengan persetujuan pemilik (3GBQZA; FFQ2SD + konfirmasi 9U5957; FHNNES; C6PN3C; 5MVWSU) dan diverifikasi (isi fungsi cocok, hak akses, pemicu, data). Total 32 diterapkan; 27 yang lama tidak berubah. Satu perubahan data: 16 rapat lama diberi nomor. Bridge sudah dihentikan, login keluar, dan registrasi MCP lokalnya dihapus.
+
+**Status per temuan dan daftar keputusan:** `docs/production/REMEDIATION_STATUS_2026-12-05.md`. Dokumen lain: `PRD_ADDENDUM_v1.1.md` (draf, PRD asli tidak diubah), `OPERATIONS_RUNBOOK.md` (belum pernah diuji coba), matriks role, pelacakan fitur, README modul.
+
+**Pemeriksaan akhir:** 746 uji (61 berkas), `tsc`, `eslint`, `db:check`, konkurensi 76/76, build Demo OFF/ON, dua skrip penelusuran Demo, delapan akun uji di peramban (port 3000), pemeriksaan langsung RPC, lebar 390/768/1440 tanpa luapan, PDF notulen.
+
+**Perubahan perilaku yang perlu diketahui pemilik:**
+- Produksi memakai dialog umpan balik yang sama dengan Demo (uji lama yang mewajibkan toast diubah).
+- Pencarian header lintas modul dibangun, menggantikan penundaan sebelumnya (mengikuti instruksi paritas).
+- Laporan hanya untuk CEO, Direktur Unit, Manager, Kepala Divisi (PRD 13).
+
+**Belum:** keputusan D1–D14; latihan backup/restore, UAT, deployment; email asli (undangan, reset); paginasi sisi server; proteksi kata sandi bocor di Supabase Auth masih mati (pengaturan dasbor, milik pemilik).
+
+**Data uji tersisa di pratinjau:** jenis rapat "Uji Jenis" (nonaktif), rapat "[UJI] Rapat Sampai Selesai (diubah)" (dibatalkan), draf notulen berisi rincian pada "[UJI] Rapat Peserta dan Tugas", aturan penyelesaian unit uji (nilai bawaan). Batas tinjauan dikembalikan ke 2.
+
+**Catatan alat:** salinan build harus dibuat lewat PowerShell `robocopy` lalu diverifikasi dengan `diff`; salinan dari Git Bash pernah gagal diam-diam.
+
+## 2026-12-06 (WIB) — Commit dan push ke `origin/main` (CLI)
+
+Pemilik mengizinkan commit dan push pekerjaan di atas ke GitHub; **tanpa deploy**, tanpa perubahan Supabase. Dikecualikan: `.mcp.json`, `.env*`, `.local/`, `.claude/`, keluaran build. Hash commit: lihat `git log`. Catatan "belum ada commit/push" pada entri sebelumnya berlaku saat entri itu ditulis.

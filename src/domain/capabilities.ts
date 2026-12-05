@@ -3,7 +3,7 @@
  * hanya menjawab "apakah pengguna ini berwenang atas fitur ini sama sekali?" supaya menu, tombol, dan halaman fitur yang
  * pasti ditolak disembunyikan. Penegakan tetap di perintah domain (createMeeting/createAction menolak pelaku tak berwenang).
  */
-import { canCreateAction, canCreateMeetingAt, canViewAction, canViewMeeting, getProfile } from "@/domain/policy";
+import { canCreateAction, canCreateMeetingAt, getProfile, canManageAction } from "@/domain/policy";
 import type { Actor, DemoDb } from "@/domain/types";
 
 /** Berwenang membuat rapat pada setidaknya satu node dalam cakupannya (role pengelola rapat + cakupan). */
@@ -30,19 +30,27 @@ export const isWorkflowRoute = (path: string) => WORKFLOW_ROUTES.some((route) =>
 /**
  * Apakah akun ini berurusan dengan alur kerja bisnis sama sekali?
  *  - Semua role selain Super Admin: ya (cakupan datanya diatur kebijakan yang ada).
- *  - Super Admin: TIDAK, kecuali ia terlibat pada suatu rekaman lewat jalur yang sudah ada (pimpinan/notulis/peserta/izin
- *    eksplisit). Peran Super Admin (PRD 5) = master data, pengguna, role, dan audit; tidak ada akses otomatis ke isi rapat
- *    (keputusan interim D1). Ini turunan policy, bukan izin baru: bila tak ada rekaman yang terlihat, halaman alur kerja
- *    hanya akan kosong, sehingga disembunyikan.
+ *  - Super Admin: TIDAK PERNAH, walau tercatat terlibat atau diberi izin (keputusan pemilik proyek: peran administrasi
+ *    dan keamanan murni).
  */
 export function hasWorkflowAccess(db: DemoDb, actor: Actor): boolean {
-  if (getProfile(db, actor.id)?.role !== "super_admin") return true;
-
-  return db.meetings.some((meeting) => canViewMeeting(db, actor, meeting)) || db.actions.some((action) => canViewAction(db, actor, action));
+  return getProfile(db, actor.id)?.role !== "super_admin";
 }
 
 export type DemoPermissions = { createMeeting: boolean; createAction: boolean };
 
 export function demoPermissions(db: DemoDb, actor: Actor): DemoPermissions {
   return { createMeeting: canCreateAnyMeeting(db, actor), createAction: canCreateAnyAction(db, actor) };
+}
+
+/**
+ * Padanan `assignable_people`/`action_people` Produksi: daftar orang hanya untuk yang dapat membuat rapat atau
+ * tindak lanjut, atau mengelola salah satu tindak lanjut.
+ */
+export function mayPickPeople(db: DemoDb, actor: Actor): boolean {
+  return canCreateAnyMeeting(db, actor) || canCreateAnyAction(db, actor) || db.actions.some((a) => canManageAction(db, actor, a));
+}
+
+export function withDecisionOwners<T extends { content: { decisions: { ownerId?: string | null }[] } }>(db: DemoDb, minutes: T[]): T[] {
+  return minutes.map((minute) => ({ ...minute, content: { ...minute.content, decisions: minute.content.decisions.map((d) => ({ ...d, ownerName: db.profiles.find((p) => p.id === d.ownerId)?.fullName })) } }));
 }

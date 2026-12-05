@@ -9,7 +9,7 @@ import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { groupAllPeopleByOrg, type OrgGroup } from "@/domain/org-selection";
-import { validateMeetingFields } from "@/domain/validation";
+import { validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
 import {
   CLASSIFICATIONS,
   DEPARTMENTS,
@@ -22,20 +22,13 @@ import {
   type Meeting,
   type MeetingMode,
 } from "@/lib/meetings";
+import { primaryButton, secondaryButton, textareaClass } from "@/components/ui/form-styles";
+import { Field } from "@/components/ui/form-field";
 
 /* ----------------------------- Gaya bersama ----------------------------- */
 
 const controlClass =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400 aria-[invalid=true]:ring-red-400/20";
-
-const textareaClass =
-  "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
-
-const primaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
-
-const secondaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
 /** Isi formulir yang dikirim ke penyimpan (Mode Demo). Nama hanya untuk tampilan; penyimpan memetakannya ke ID. */
 export type MeetingFormPayload = {
@@ -71,53 +64,7 @@ type AgendaDraft = {
   duration: string;
 };
 
-type FormErrors = Partial<
-  Record<
-    | "title"
-    | "unitId"
-    | "date"
-    | "startTime"
-    | "endTime"
-    | "location"
-    | "leader"
-    | "agenda"
-    | "link"
-    | "reason",
-    string
-  >
->;
-
-function Field({
-  id,
-  label,
-  required,
-  error,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-slate-700">
-        {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
-      </label>
-      {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-red-600">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
+type FormErrors = MeetingFieldErrors;
 
 /**
  * Formulir rapat. Tanpa `meeting` = membuat rapat baru; dengan `meeting` = mengubah
@@ -127,8 +74,11 @@ export function NewMeetingForm({
   initialDate,
   meeting,
   onSave,
+  types = MEETING_TYPES,
 }: {
   initialDate: string;
+  /** Jenis rapat yang dapat dipilih (dapat ditambah Super Admin). */
+  types?: readonly { id: string; name: string }[];
   meeting?: Meeting;
   /** Mode Demo: simpan lewat perintah bisnis. Tanpa ini, formulir tetap prototipe (hanya validasi). */
   onSave?: (payload: MeetingFormPayload) => MeetingFormResult;
@@ -141,7 +91,7 @@ export function NewMeetingForm({
 
   const [title, setTitle] = React.useState(meeting?.title ?? "");
   const [purpose, setPurpose] = React.useState(meeting?.purpose ?? "");
-  const [typeId, setTypeId] = React.useState<string>(meeting?.typeId ?? MEETING_TYPES[0].id);
+  const [typeId, setTypeId] = React.useState<string>(meeting?.typeId ?? types[0]?.id ?? "");
   const [unitId, setUnitId] = React.useState(meeting?.unitId ?? "");
   const [departmentId, setDepartmentId] = React.useState(meeting?.departmentId ?? "");
   const [date, setDate] = React.useState(meeting?.date ?? initialDate);
@@ -194,7 +144,7 @@ export function NewMeetingForm({
         title, purpose, typeId, date, startTime, endTime, endMode, mode, location, link, leader, notetaker, moderator, classification,
         participantNames: PEOPLE.filter((p) => participantIds.includes(p.id)).map((p) => p.name),
         agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })),
-      })
+      }, (id) => types.find((t) => t.id === id)?.name ?? meeting.typeName ?? id)
     : null;
   const needsReason = !!diff && (diff.scheduleChanged || diff.classificationChanged);
 
@@ -417,7 +367,7 @@ export function NewMeetingForm({
                 onChange={(e) => setTypeId(e.target.value)}
                 className={controlClass}
               >
-                {MEETING_TYPES.map((t) => (
+                {types.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                   </option>

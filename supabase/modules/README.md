@@ -12,15 +12,20 @@ Seluruh pekerjaan basis data diorganisasi **per fungsi bisnis**. Setiap modul ad
 ```
 Sumber kebenaran: `modules.json` (id, ketergantungan, status). Tidak ada tabel atau aturan bisnis yang diduplikasi antarmodul; fungsi bersama punya satu implementasi (catatan tata letak di README 02, 03, 04).
 
-| Modul | Status | Migrasi | Terapan di Supabase pratinjau |
-|---|---|---|---|
-| 00-platform | shim uji/non-Supabase | — | disediakan penyedia |
-| 01-auth-session | diimplementasikan | 3 | ya (manual) |
-| 02-organization | diimplementasikan | 1 | ya (manual) |
-| 03-user-management | diimplementasikan | 1 | ya (manual) |
-| 04-audit-security | audit diimplementasikan; pemantauan independen belum | 2 | ya (manual) |
-| 05-meetings | dibangun, diuji lokal; migrasi 8-10 terapan di pratinjau; migrasi 11 disiapkan lokal | 4 | 8-10 ya (manual, 2026-12-02); 11 **belum** |
-| 06–10 | belum diimplementasikan | 0 | — |
+Panduan instalasi: [INSTALL.md](INSTALL.md). Daftar semua migrasi, tujuan, prasyarat, dan urutan: [MIGRATION_INDEX.md](MIGRATION_INDEX.md).
+
+| Modul | Migrasi | Terapan di Supabase pratinjau |
+|---|---|---|
+| 00-platform | — (shim) | disediakan penyedia |
+| 01-auth-session | 4 | ya |
+| 02-organization | 3 | ya |
+| 03-user-management | 1 | ya |
+| 04-audit-security | 2 | ya (pemantauan independen belum dibuat) |
+| 05-meetings | 13 | ya |
+| 06-minutes-approval | 2 | ya |
+| 07-decisions-actions | 1 | ya |
+| 08-notifications | 1 | ya |
+| 09, 10 | 0 | tidak ada objek basis data |
 
 ## Alur migrasi (satu sumber kanonik)
 1. **Kanonik:** `modules/<modul>/migrations/<14 digit>_<nama>.sql`. Urutan global = menurut nomor versi.
@@ -43,12 +48,12 @@ Nama berkas lama → baru: `(1)20261111000000_auth_profiles` → `20261111000000
 | FR-001 login, status aktif, sesi | 01 | ya |
 | PRD §5/§6 peran, organisasi, cakupan | 01, 02, 03 | ya |
 | FR-016, §15.3 audit | 04 | ya (audit bisnis); pemantauan independen belum |
-| FR-005 buat rapat; FR-006 peserta/kehadiran; FR-017 klasifikasi; §15.1 akses | 05 | ya (belum diterapkan di Supabase) |
-| FR-007/009 notulen & persetujuan | 06 | belum |
-| FR-008/010/011 keputusan & tindak lanjut | 07 | belum |
-| FR-014 notifikasi | 08 | belum |
-| FR-012 arsip & pencarian, retensi | 09 | belum |
-| FR-013 dasbor & laporan | 10 | belum |
+| FR-005, FR-006, FR-017, §15.1 | 05 | ya |
+| FR-007, FR-011 notulen & persetujuan | 06 | ya |
+| FR-008, FR-009, FR-010 | 07 | ya |
+| FR-014 notifikasi | 08 (tugas: 07) | ya (dalam aplikasi) |
+| FR-012 arsip & pencarian | 09 | layar arsip membaca tabel modul lain; pencarian global belum; retensi belum diputuskan |
+| FR-013, FR-018 dasbor & laporan | 10 | dihitung di aplikasi dari data modul lain |
 
 ## Portabilitas
 Ketergantungan khusus penyedia: peran `anon/authenticated/service_role`, skema `auth`, `auth.uid()`, `auth.jwt()`, trigger pada `auth.users`, RPC PostgREST. Lihat `docs/production/PORTABILITY_AND_SUPABASE_DEPENDENCIES.md`. Semua DDL lain adalah PostgreSQL standar. Instalasi baru dari repositori tidak membutuhkan proyek Supabase lama.

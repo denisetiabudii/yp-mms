@@ -10,7 +10,7 @@
  */
 import { spawnSync } from "node:child_process";
 
-import { META_SQL, assemble, listMigrations, migrate, syncPreamble, syncVerifyAll } from "./lib.mjs";
+import { META_SQL, assemble, listMigrations, migrate, syncIndex, syncPreamble, syncVerifyAll } from "./lib.mjs";
 
 const [cmd, ...args] = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -52,7 +52,7 @@ switch (cmd) {
   case "sync": {
     const check = flag("--check");
 
-    report([...syncPreamble({ check }), ...syncVerifyAll({ check })], check ? "verify.sql dan verify-all.sql sinkron" : "preamble dan verify-all.sql dihasilkan");
+    report([...syncPreamble({ check }), ...syncVerifyAll({ check }), ...syncIndex({ check })], check ? "verify.sql, verify-all.sql, dan indeks migrasi sinkron" : "preamble, verify-all.sql, dan indeks migrasi dihasilkan");
     break;
   }
   case "plan":

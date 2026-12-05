@@ -142,6 +142,11 @@ export function mapUserDbError(error: DbError, context?: "delete") {
       return "Data tidak valid.";
     case "P0001":
       return message || "Terjadi kesalahan. Coba lagi.";
+    // 22023: pesan validasi yang ditulis fungsi database kita (mis. pengganti penanggung jawab tidak layak).
+    case "22023":
+      return message || "Data tidak valid.";
+    case "YP002":
+      return "Pengguna ini satu-satunya penanggung jawab sebuah rapat Rahasia. Minta tanggung jawab dialihkan lebih dahulu.";
     case "42883":
       return "Fungsi database belum terpasang. Jalankan migrasi terbaru di Supabase.";
     default:

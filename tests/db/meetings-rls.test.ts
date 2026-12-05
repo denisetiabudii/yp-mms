@@ -23,11 +23,17 @@ describe("meetings: can_view_meeting and RLS", () => {
     key: string,
     opts: { classification: string; node: string; title?: string; deleted?: boolean; leader?: string; notetaker?: string | null },
   ) {
+    // Rapat Rahasia wajib punya penanggung jawab (migrasi 22): pengguna khusus yang tidak ikut matriks keterlihatan.
     const rows = await t.admin<{ id: string }>(
-      `insert into public.meetings
-         (title, meeting_type_id, org_node_id, classification, starts_at, ends_at, leader_id, notetaker_id, created_by, deleted_at)
-       values ($1, $2, $3, $4, now() + interval '1 day', now() + interval '1 day 2 hours', $5, $6, $5, $7)
-       returning id`,
+      `with created as (
+         insert into public.meetings
+           (title, meeting_type_id, org_node_id, classification, starts_at, ends_at, leader_id, notetaker_id, created_by, deleted_at)
+         values ($1, $2, $3, $4, now() + interval '1 day', now() + interval '1 day 2 hours', $5, $6, $5, $7)
+         returning id, classification
+       ), owned as (
+         insert into public.meeting_managers (meeting_id, user_id) select id, $8 from created where classification = 'rahasia'
+       )
+       select id from created`,
       [
         opts.title ?? `Rapat ${key}`,
         typeId,
@@ -36,6 +42,7 @@ describe("meetings: can_view_meeting and RLS", () => {
         opts.leader ?? u.leader,
         opts.notetaker === undefined ? u.notetaker : opts.notetaker,
         opts.deleted ? new Date().toISOString() : null,
+        u.owner,
       ],
     );
     m[key] = rows[0].id;
@@ -67,6 +74,7 @@ describe("meetings: can_view_meeting and RLS", () => {
       { key: "outsider", role: "staff" },
       { key: "impostor", role: "staff", name: "Pimpinan Rapat" },
       { key: "gone", role: "staff" },
+      { key: "owner", role: "manager", assignments: [[org.PRG, "Manager"]] },
     ]);
 
     typeId = (await t.admin<{ id: string }>("select id from public.meeting_types where code = 'rutin'"))[0].id;
@@ -358,6 +366,8 @@ describe("meetings: can_view_meeting and RLS", () => {
       const statuses = await t.admin<{ v: string }>("select jsonb_array_elements_text(value) v from public.app_settings where key = 'attendance_statuses'");
       expect(statuses.length).toBeGreaterThanOrEqual(7);
       await t.admin("delete from public.meeting_participants where meeting_id = $1 and user_id = $2", [m.umum, u.staffPrg]);
+      // Aturan waktu dan alasan (20261207000000) diuji di remediation.test.ts; di sini hanya daftar status yang sah.
+      await t.admin("alter table public.meeting_participants disable trigger meeting_participants_attendance_rules");
       for (const { v } of statuses) {
         await t.admin(
           `insert into public.meeting_participants (meeting_id, user_id, attendance_status) values ($1, $2, $3)
@@ -365,6 +375,7 @@ describe("meetings: can_view_meeting and RLS", () => {
           [m.umum, u.staffPrg, v],
         );
       }
+      await t.admin("alter table public.meeting_participants enable trigger meeting_participants_attendance_rules");
     });
 
     it("rejects deactivated users as new participants", async () => {

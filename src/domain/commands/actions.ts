@@ -11,7 +11,7 @@
  * "Hari ini" = tanggal simulasi pada data (settings.referenceDate), bukan jam sistem.
  */
 
-import { audit, begin, clockIso, deadlineMoment, fail, forbidden, isValidClockTime, nextId, notFound, notify, ok } from "@/domain/core";
+import { audit, begin, clockIso, deadlineMoment, fail, forbidden, isValidClockTime, nextId, notFound, notify, ok, byId } from "@/domain/core";
 import { ACTION_STATUS_LABEL } from "@/domain/labels";
 import {
   canCreateAction,
@@ -21,7 +21,8 @@ import {
   canViewAction,
   canViewMeeting,
   getProfile,
-  isActiveUser,
+  inScopeOf,
+  isWorkflowPerson,
 } from "@/domain/policy";
 import type { ActionRec, ActionStatus, Actor, CommandResult, DemoDb, Priority } from "@/domain/types";
 
@@ -45,7 +46,6 @@ export type ActionInput = {
 /** "2026-11-14 17:00": tampilan tanggal dan jam batas untuk audit dan notifikasi. */
 const deadlineText = (date: string, time?: string | null) => `${date} ${time ?? "23:59"}`;
 
-const byId = <T extends { id: string }>(list: readonly T[], id: string | null | undefined) => (id ? list.find((i) => i.id === id) : undefined);
 const nameOf = (db: DemoDb, id: string) => getProfile(db, id)?.fullName ?? id;
 
 export function createAction(db: DemoDb, actor: Actor, input: ActionInput): CommandResult<{ actionId: string }> {
@@ -62,7 +62,8 @@ export function createAction(db: DemoDb, actor: Actor, input: ActionInput): Comm
   if (deadlineMoment(input.deadline, input.deadlineTime) < clockIso(db)) return fail("invalid", "Batas waktu tidak boleh sebelum waktu sekarang.", "deadline");
   if (!input.verifierId) return fail("invalid", "Verifikator wajib dipilih.", "verifier");
   if (input.verifierId === input.picId) return fail("invalid", "Verifikator tidak boleh sama dengan PIC.", "verifier");
-  if (![input.picId, input.verifierId, ...input.supporterIds].every((id) => isActiveUser(db, id))) return fail("invalid", "PIC, pendukung, dan verifikator harus pengguna aktif.", "pic");
+  if (![input.picId, input.verifierId, ...input.supporterIds].every((id) => isWorkflowPerson(db, id))) return fail("invalid", "PIC, pendukung, dan verifikator harus pengguna aktif (bukan Super Admin).", "pic");
+  if (!input.meetingId && !inScopeOf(db, actor.id, input.picId)) return fail("invalid", "PIC instruksi langsung harus berada dalam cakupan organisasi Anda.", "pic");
   if (input.supporterIds.includes(input.picId)) return fail("invalid", "PIC tidak perlu dipilih sebagai pendukung.", "supporters");
 
   if (input.decisionId) {
@@ -115,6 +116,20 @@ export function createAction(db: DemoDb, actor: Actor, input: ActionInput): Comm
   return ok(work.db, { actionId: id });
 }
 
+/** Unit tugas: unit rapat asal; untuk instruksi langsung, unit penugasan pertama PIC (sama dengan `action_unit`). */
+function actionUnitId(db: DemoDb, action: { meetingId: string | null; picId: string }): string | null {
+  let node = action.meetingId ? byId(db.meetings, action.meetingId)?.orgNodeId : db.assignments.find((a) => a.userId === action.picId)?.orgNodeId;
+
+  for (let depth = 0; node && depth < 10; depth += 1) {
+    const current = byId(db.orgNodes, node);
+
+    if (current?.kind === "unit") return current.id;
+    node = current?.parentId ?? undefined;
+  }
+
+  return null;
+}
+
 export type ProgressInput = { status: "berjalan" | "menunggu_verifikasi"; progress: number; note: string; obstacle: string; evidence: string };
 
 export function updateActionProgress(db: DemoDb, actor: Actor, actionId: string, input: ProgressInput): CommandResult<{ actionId: string }> {
@@ -137,6 +152,7 @@ export function updateActionProgress(db: DemoDb, actor: Actor, actionId: string,
 
   const evidence = input.evidence.trim();
 
+  if (done && !evidence && db.settings.completionRules?.[actionUnitId(db, action) ?? ""] === "evidence_required") return fail("invalid", "Unit ini mewajibkan bukti penyelesaian.", "evidence");
   if (evidence && !/^https?:\/\/\S+$/i.test(evidence) && evidence.length < 5) return fail("invalid", "Isi tautan (https://…) atau uraian bukti yang jelas.", "evidence");
   if (input.note.length > 2000 || input.obstacle.length > 2000 || evidence.length > 1000) return fail("invalid", "Isian terlalu panjang.", "note");
 
@@ -171,6 +187,8 @@ export function updateActionProgress(db: DemoDb, actor: Actor, actionId: string,
   });
 
   if (done) notify(work, [target.verifierId], { kind: "verifikasi", entityType: "action", entityId: actionId, message: `${target.number} menunggu verifikasi Anda: ${target.title}` }, actor.id);
+  // PRD 16.1: pembaruan progres juga memberi tahu verifikator.
+  else notify(work, [target.verifierId], { kind: "tugas-baru", entityType: "action", entityId: actionId, message: `Progres ${target.number} menjadi ${target.progress}%: ${target.title}` }, actor.id);
 
   return ok(work.db, { actionId });
 }
@@ -234,7 +252,8 @@ export function reassignAction(db: DemoDb, actor: Actor, actionId: string, chang
   if (!reason.trim()) return fail("invalid", "Alasan perubahan wajib diisi.", "reason");
   if (change.deadlineTime && !isValidClockTime(change.deadlineTime)) return fail("invalid", "Jam batas waktu tidak valid (format JJ:MM).", "deadline");
   if (deadlineChanged && deadlineMoment(nextDate, nextTime) < clockIso(db)) return fail("invalid", "Batas waktu tidak boleh sebelum waktu sekarang.", "deadline");
-  if (picChanged && (!isActiveUser(db, change.picId!) || change.picId === action.verifierId)) return fail("invalid", "PIC baru harus pengguna aktif dan bukan verifikator.", "pic");
+  if (picChanged && (!isWorkflowPerson(db, change.picId!) || change.picId === action.verifierId)) return fail("invalid", "PIC baru harus pengguna aktif dan bukan verifikator.", "pic");
+  if (picChanged && !action.meetingId && !inScopeOf(db, actor.id, change.picId!)) return fail("invalid", "PIC instruksi langsung harus berada dalam cakupan organisasi Anda.", "pic");
 
   const work = begin(db);
   const target = byId(work.db.actions, actionId)!;

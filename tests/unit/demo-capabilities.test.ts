@@ -61,7 +61,7 @@ describe("feature-level permissions are derived from the existing policy (no new
     // production: no provider => permissions null => the buttons keep their previous behaviour
     for (const f of ["src/app/(dashboard)/meetings/meetings-view.tsx", "src/app/(dashboard)/calendar/calendar-view.tsx"]) expect(read(f)).toContain("permissions ? permissions.createMeeting : true");
 
-    expect(read("src/app/(dashboard)/action-items/page.tsx")).toContain("permissions ? permissions.createAction : true");
+    expect(read("src/app/(dashboard)/action-items/action-items-view.tsx")).toContain("permissions ? permissions.createAction : true");
     expect(read("src/app/(dashboard)/decisions/decisions-view.tsx")).toContain("permissions ? permissions.createAction : true");
     expect(read("src/app/(dashboard)/meetings/new/page.tsx")).not.toContain("DemoFeatureGuard");
   });

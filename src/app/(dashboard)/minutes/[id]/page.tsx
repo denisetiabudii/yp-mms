@@ -1,8 +1,14 @@
 import { notFound } from "next/navigation";
 
 import { MinuteEditor } from "@/components/minutes/minute-editor";
+import { WorkflowSource } from "@/components/auth/workflow-source";
+import { loadSelectablePeople } from "@/lib/action-data/server";
+import { getSessionState } from "@/lib/auth/session";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
+import { loadMinute } from "@/lib/minute-data/server";
 import { createBlankMinute, getMinute } from "@/lib/minutes";
+
+import { DatabaseMinute } from "./database-minute";
 
 type Props = {
   // Id notulen = id rapat. Next.js 15+: params berupa Promise.
@@ -20,6 +26,45 @@ export default async function MinuteDetailPage({ params }: Props) {
   if (!detail) notFound();
 
   const { meeting } = detail;
+
+  // Rapat database: notulen dibaca dan disimpan di database; tidak pernah memakai editor prototipe yang tidak menyimpan.
+  if (meeting.source === "database") {
+    const session = await getSessionState();
+    const loaded = session.status === "ok" ? await loadMinute(meeting) : null;
+
+    if (session.status !== "ok" || !loaded) {
+      return (
+        <p role="status" className="mx-auto max-w-md rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
+          Penyimpanan notulen belum diaktifkan di lingkungan ini.
+        </p>
+      );
+    }
+
+    // Sama dengan database dan Mode Demo: notulis yang sedang ditugaskan, rapat tidak dibatalkan.
+    const canEdit = meeting.notetakerId === session.user.id && meeting.status !== "Dibatalkan";
+    const isLeader = meeting.leaderId === session.user.id;
+    // Penanggung jawab keputusan: pengguna aktif (sama dengan Demo) bila database menyediakan daftarnya; bila tidak, peserta rapat.
+    const selectable = await loadSelectablePeople();
+    const people = selectable
+      ? selectable.map((p) => ({ id: p.id, name: p.full_name }))
+      : (meeting.participantIds ?? []).map((userId, i) => ({ id: userId, name: meeting.participants[i]?.name ?? "" }));
+
+    return (
+      <WorkflowSource>
+        <DatabaseMinute
+          meeting={meeting}
+          minute={loaded.minute}
+          version={loaded.version}
+          canEdit={canEdit}
+          canReview={isLeader && loaded.minute.status === "Menunggu Tinjauan"}
+          canAmend={(isLeader || meeting.notetakerId === session.user.id) && loaded.minute.status === "Disetujui"}
+          workflow={loaded.workflow}
+          people={people}
+        />
+      </WorkflowSource>
+    );
+  }
+
   const minute = getMinute(id) ?? createBlankMinute(meeting);
 
   return <MinuteEditor meeting={meeting} initialMinute={minute} />;

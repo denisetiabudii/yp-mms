@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availability";
 import { createDatabaseMeetingQueries, type ReaderClient } from "@/lib/meeting-data/database";
 import { createDummyMeetingQueries } from "@/lib/meeting-data/dummy";
+import { withMinuteStatus } from "@/lib/minute-data/server";
 import type { MeetingQueries } from "@/lib/meeting-data/types";
 import { getSessionState } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ export async function getMeetingQueries(): Promise<MeetingQueries> {
   const supabase = await createClient();
 
   if ((await detectMeetingModule(supabase as unknown as ProbeClient)) === "enabled") {
-    return createDatabaseMeetingQueries(supabase as unknown as ReaderClient);
+    return withMinuteStatus(createDatabaseMeetingQueries(supabase as unknown as ReaderClient), supabase);
   }
 
   return createDummyMeetingQueries({

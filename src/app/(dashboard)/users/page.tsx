@@ -1,12 +1,16 @@
+import { hoursAgoIso } from "@/lib/audit";
 import { isAppRole, type AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
+import { wibDateTime } from "@/lib/meeting-data/database";
 import type { OrgRow } from "@/lib/organization";
 import { createClient } from "@/lib/supabase/server";
 import { buildNodeOptions, deriveUserStatus, type UserRow } from "@/lib/users-db";
 
 import { UsersView, type UserVM } from "./users-view";
 
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const { q } = await searchParams;
+  const initialSearch = typeof q === "string" ? q.slice(0, 100) : "";
   const session = await getSessionState();
   const supabase = await createClient();
 
@@ -29,6 +33,10 @@ export default async function UsersPage() {
     byUser.set(a.user_id, [...(byUser.get(a.user_id) ?? []), { orgNodeId: a.org_node_id, positionId: a.position_id }]),
   );
 
+  // Riwayat penugasan (PRD 19). Tabel belum ada (migrasi belum diterapkan) = tanpa riwayat; bagian itu tidak ditampilkan.
+  const history = await supabase.from("user_assignment_history").select("id, user_id, org_node_id, position_id, started_at, ended_at").order("id", { ascending: false });
+  const historyRows = (history.data ?? []) as { id: number; user_id: string; org_node_id: string; position_id: string; started_at: string; ended_at: string | null }[];
+
   const rows = (users.data ?? []) as UserRow[];
 
   const vm: UserVM[] = rows.map((row) => ({
@@ -40,10 +48,18 @@ export default async function UsersPage() {
     status: deriveUserStatus(row),
     lastLogin: row.last_sign_in_at,
     assignments: byUser.get(row.id) ?? [],
+    history: historyRows.filter((h) => h.user_id === row.id).map((h) => ({ id: String(h.id), orgNodeId: h.org_node_id, positionId: h.position_id, startedAt: wibDateTime(h.started_at).date, endedAt: h.ended_at ? wibDateTime(h.ended_at).date : null })),
   }));
+
+  // Indikator adopsi (PRD 3): akun aktif yang masuk dalam 30 hari terakhir.
+  const since = Date.parse(hoursAgoIso(24 * 30));
+  const recentlyActive = vm.filter((u) => u.status === "Aktif" && u.lastLogin && Date.parse(u.lastLogin) >= since).length;
 
   return (
     <UsersView
+      recentlyActive={recentlyActive}
+      key={initialSearch}
+      initialSearch={initialSearch}
       users={vm}
       nodeOptions={buildNodeOptions((nodes.data ?? []) as OrgRow[])}
       positions={((positions.data ?? []) as { id: string; name: string; is_active: boolean }[]).map((p) => ({

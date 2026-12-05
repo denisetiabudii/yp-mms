@@ -32,6 +32,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useAppHref, useAppPathname } from "@/components/app-path";
+import { REPORT_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 import { moduleOf } from "@/lib/module-identity";
 
@@ -65,7 +66,7 @@ export const workspaceItems: NavItem[] = [
 // MENU ADMINISTRASI
 export const managementItems: NavItem[] = [
   { title: "Arsip Rapat", url: "/archive", icon: Archive, iconColor: "text-amber-600", workflow: true },
-  { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600", workflow: true },
+  { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600", workflow: true, roles: REPORT_ROLES },
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
   { title: "Audit Log", url: "/audit-log", icon: ScrollText, iconColor: "text-slate-600", roles: ADMIN_ONLY },

@@ -3,8 +3,8 @@
  * semuanya dari database. TANPA Mode Demo, tanpa data dummy, tanpa nama sebagai identitas.
  *
  *  - Struktur organisasi dan jenis rapat dibaca langsung lewat RLS (org_nodes dan meeting_types dapat dibaca pengguna masuk).
- *  - Orang dibaca lewat `assignable_people()` (migrasi 20261118000000, BELUM diterapkan): hanya pengelola rapat, hanya
- *    id/nama/jabatan, tanpa batas unit (PD-10 belum diputuskan).
+ *  - Orang dibaca lewat `assignable_people()`: hanya pengelola rapat, hanya id/nama/jabatan, tanpa batas unit (PD-10
+ *    belum diputuskan). Penempatannya (`assignable_people_nodes()`) hanya dipakai untuk mengelompokkan pilihan.
  *
  * Logika murni dan pemuat dipisahkan agar dapat diuji tanpa jaringan. Klien dimasukkan dari pemanggil (server).
  */
@@ -14,11 +14,11 @@ export type DirectoryTypeRow = { code: string; name: string; is_active: boolean;
 export type DirectoryPersonRow = { id: string; full_name: string; position_label: string | null };
 
 export type DirectoryUnit = { id: string; name: string; sub: { id: string; name: string; kind: "departemen" | "divisi" }[] };
-export type DirectoryPerson = { id: string; name: string; position: string };
+export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[] };
 export type MeetingDirectory = { units: DirectoryUnit[]; types: { code: string; name: string }[]; people: DirectoryPerson[] };
 
 /** Susun direktori. Node nonaktif dan node grup tidak dapat dipilih; sub-node dikelompokkan ke unit terdekat di atasnya. */
-export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: readonly DirectoryTypeRow[], peopleRows: readonly DirectoryPersonRow[]): MeetingDirectory {
+export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: readonly DirectoryTypeRow[], peopleRows: readonly DirectoryPersonRow[], placements: readonly { user_id: string; org_node_id: string }[] = []): MeetingDirectory {
   const byId = new Map(orgRows.map((n) => [n.id, n]));
   const order = (a: { sort_order: number | null; name: string }, b: { sort_order: number | null; name: string }) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name, "id");
 
@@ -45,7 +45,7 @@ export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: re
         .map((n) => ({ id: n.id, name: n.name, kind: n.kind as "departemen" | "divisi" })),
     })),
     types: typeRows.filter((t) => t.is_active).sort(order as never).map((t) => ({ code: t.code, name: t.name })),
-    people: peopleRows.map((p) => ({ id: p.id, name: p.full_name, position: p.position_label ?? "" })),
+    people: peopleRows.map((p) => ({ id: p.id, name: p.full_name, position: p.position_label ?? "", orgNodeIds: placements.filter((x) => x.user_id === p.id).map((x) => x.org_node_id) })),
   };
 }
 
@@ -94,10 +94,11 @@ export interface DirectoryClient {
 }
 
 export async function loadMeetingDirectory(client: DirectoryClient): Promise<DirectoryResult> {
-  const [org, types, people] = await Promise.all([
+  const [org, types, people, placements] = await Promise.all([
     client.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     client.from("meeting_types").select("code, name, is_active, sort_order"),
     client.rpc("assignable_people"),
+    client.rpc("assignable_people_nodes"),
   ]);
 
   // Prioritas galat: "belum diaktifkan" mengalahkan yang lain; lalu "tidak berwenang"; lalu galat umum.
@@ -105,5 +106,8 @@ export async function loadMeetingDirectory(client: DirectoryClient): Promise<Dir
 
   for (const reason of ["not_enabled", "forbidden", "error"] as const) if (failures.includes(reason)) return { ok: false, reason };
 
-  return { ok: true, directory: buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[]) };
+  // Penempatan hanya untuk pengelompokan: bila belum tersedia, orang tetap dapat dipilih tanpa kelompok.
+  const nodes = placements.error ? [] : ((placements.data ?? []) as { user_id: string; org_node_id: string }[]);
+
+  return { ok: true, directory: buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[], nodes) };
 }

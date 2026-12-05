@@ -7,9 +7,9 @@ import { useDataSource } from "@/components/auth/data-source";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { advanceMeeting, assignNotetaker, grantMeetingAccess, revokeMeetingAccess } from "@/domain/commands/meetings";
+import { addMeetingManager, advanceMeeting, assignNotetaker, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, transferMeetingManager } from "@/domain/commands/meetings";
 import { addActionNote } from "@/domain/commands/actions";
-import { canCreateAction, canManageMeeting } from "@/domain/policy";
+import { canCreateAction, canManageAccess, canManageMeeting, isEligibleManager, responsibleManagers } from "@/domain/policy";
 
 const small =
   "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
@@ -29,6 +29,7 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
   const [notetakerChoice, setNotetakerChoice] = React.useState("");
   const [noteText, setNoteText] = React.useState("");
   const [noteDecision, setNoteDecision] = React.useState("");
+  const [successor, setSuccessor] = React.useState("");
 
   const meeting = db?.meetings.find((m) => m.id === meetingId);
 
@@ -38,8 +39,11 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
   const leader = meeting.leaderId === session.actor.id;
   const canAdvance = (manager || leader) && (meeting.status === "dijadwalkan" || meeting.status === "berlangsung");
   const grants = db.accessGrants.filter((g) => g.meetingId === meetingId);
+  const accessManager = canManageAccess(db, session.actor, meeting);
+  const responsible = responsibleManagers(db, meeting);
+  const successors = db.profiles.filter((p) => !responsible.includes(p.id) && isEligibleManager(db, p.id, meeting));
   const nameOf = (id: string) => db.profiles.find((p) => p.id === id)?.fullName ?? id;
-  const candidates = (source?.people ?? []).filter((p) => !grants.some((g) => g.userId === p.id));
+  const candidates = (source?.people ?? []).filter((p) => !responsible.includes(p.id) && !grants.some((g) => g.userId === p.id));
 
   // Catatan tanpa penugasan: pihak yang boleh membuat tindak lanjut dari rapat ini (pimpinan, notulis, pengelola).
   const canNote = canCreateAction(db, session.actor, meeting);
@@ -143,7 +147,47 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
         </div>
       )}
 
-      {manager && (
+      {accessManager && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-700">Penanggung jawab ({responsible.length})</p>
+          <ul className="space-y-1">
+            {responsible.map((id) => (
+              <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs">
+                <span>{nameOf(id)}</span>
+                <button type="button" aria-label={`Cabut tanggung jawab ${nameOf(id)}`} className={`${small} btn-danger`} onClick={() =>
+                    confirm.ask({
+                      title: "Cabut penanggung jawab rapat?",
+                      itemLabel: `${nameOf(id)} pada rapat "${meeting.title}"`,
+                      warning: "Pengguna ini tidak lagi dapat mengatur akses dan penanggung jawab rapat ini.",
+                      confirmLabel: "Ya, cabut tanggung jawab",
+                      execute: () => act((d, a) => removeMeetingManager(d, a, meetingId, id), { success: "Penanggung jawab berhasil dicabut.", dedupeKey: `unmanage:${meetingId}:${id}` }),
+                    })
+                  }>
+                  Cabut
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="Calon penanggung jawab" value={successor} onChange={(e) => setSuccessor(e.target.value)} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+              <option value="">Pilih pengelola…</option>
+              {successors.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.fullName}
+                </option>
+              ))}
+            </select>
+            <button type="button" disabled={!successor} className={`${small} btn-create`} onClick={() => { if (act((d, a) => addMeetingManager(d, a, meetingId, successor), { success: "Penanggung jawab berhasil ditambahkan.", dedupeKey: `manage:${meetingId}:${successor}` }).ok) setSuccessor(""); }}>
+              Tambah
+            </button>
+            <button type="button" disabled={!successor} className={`${small} btn-edit`} onClick={() => { if (act((d, a) => transferMeetingManager(d, a, meetingId, session.actor.id, successor), { success: "Tanggung jawab berhasil dialihkan.", dedupeKey: `transfer:${meetingId}:${successor}` }).ok) setSuccessor(""); }}>
+              Alihkan dari saya
+            </button>
+          </div>
+        </div>
+      )}
+
+      {accessManager && (
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
             <KeyRound className="size-3.5" />

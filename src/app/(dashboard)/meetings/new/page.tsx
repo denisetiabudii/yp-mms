@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+
+import { getFeatureAccess } from "@/lib/auth/workflow-access";
 import { loadMeetingDirectory, DIRECTORY_FAILURE_MESSAGE, type DirectoryClient } from "@/lib/meeting-data/directory";
 import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availability";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +25,9 @@ function validDate(value: unknown) {
 export default async function NewMeetingPage({ searchParams }: Props) {
   const { date } = await searchParams;
   const initialDate = validDate(date);
+  // Role tanpa kewenangan membuat rapat tidak mendapat halaman ini (database tetap memeriksa ulang saat menyimpan).
+  if (!(await getFeatureAccess()).createMeeting) redirect("/meetings");
+
   const supabase = await createClient();
 
   // Modul rapat database belum diterapkan: perilaku lama (formulir prototipe) tidak berubah.

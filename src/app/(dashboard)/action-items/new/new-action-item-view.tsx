@@ -11,49 +11,13 @@ import { Input } from "@/components/ui/input";
 import { PRIORITIES, todayJakarta, type Priority } from "@/lib/actions";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { useMinuteLookup, usePeople } from "@/components/auth/data-source";
+import { primaryButton, secondaryButton, textareaClass } from "@/components/ui/form-styles";
+import { Field } from "@/components/ui/form-field";
 
 const controlClass =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
-const textareaClass =
-  "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
-const primaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
-const secondaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
 type FormErrors = Partial<Record<"title" | "pic" | "deadline" | "verifier", string>>;
-
-function Field({
-  id,
-  label,
-  required,
-  error,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-slate-700">
-        {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
-      </label>
-      {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-red-600">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /**
  * Pembungkus: membaca ?meeting= dan ?decision= (dari tombol "Tindak lanjut"
@@ -76,15 +40,19 @@ export type ActionFormPayload = {
 
 export type ActionFormResult = { ok: true; actionId: string } | { ok: false; message: string; field?: string };
 
-export function NewActionItemView({ meetings, onSave }: { meetings: Meeting[]; onSave?: (payload: ActionFormPayload) => ActionFormResult }) {
+type Save = (payload: ActionFormPayload) => ActionFormResult | Promise<ActionFormResult>;
+/** `savedNote`: keterangan pada layar berhasil (berbeda untuk Mode Demo dan database). */
+type FormProps = { meetings: Meeting[]; onSave?: Save; savedNote?: string };
+
+export function NewActionItemView({ meetings, onSave, savedNote }: FormProps) {
   return (
     <Suspense fallback={null}>
-      <FormFromUrl meetings={meetings} onSave={onSave} />
+      <FormFromUrl meetings={meetings} onSave={onSave} savedNote={savedNote} />
     </Suspense>
   );
 }
 
-function FormFromUrl({ meetings, onSave }: { meetings: Meeting[]; onSave?: (payload: ActionFormPayload) => ActionFormResult }) {
+function FormFromUrl({ meetings, onSave, savedNote }: FormProps) {
   const params = useSearchParams();
   const meetingId = params.get("meeting") ?? "";
   const decisionId = params.get("decision") ?? "";
@@ -96,6 +64,7 @@ function FormFromUrl({ meetings, onSave }: { meetings: Meeting[]; onSave?: (payl
       initialDecisionId={decisionId}
       meetings={meetings}
       onSave={onSave}
+      savedNote={savedNote}
     />
   );
 }
@@ -105,11 +74,13 @@ function NewActionItemForm({
   initialDecisionId,
   meetings: MEETINGS,
   onSave,
+  savedNote = "Tersimpan di data demo; PIC dan pendukung menerima notifikasi, dan tugas terhubung ke rapat dan keputusan asal.",
 }: {
   initialMeetingId: string;
   initialDecisionId: string;
   meetings: Meeting[];
-  onSave?: (payload: ActionFormPayload) => ActionFormResult;
+  onSave?: Save;
+  savedNote?: string;
 }) {
   const PEOPLE = usePeople();
   const getMinute = useMinuteLookup();
@@ -175,7 +146,9 @@ function NewActionItemForm({
     return next;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const sending = React.useRef(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const result = validate();
@@ -190,7 +163,18 @@ function NewActionItemForm({
 
     if (onSave) {
       // Mode Demo: perintah bisnis memvalidasi ulang, memeriksa kewenangan, membuat nomor, audit, dan notifikasi.
-      const outcome = onSave({ title, meetingId, decisionId, pic, supporters, deadline, deadlineTime, priority, expectedResult, verifier });
+      if (sending.current) return;
+
+      sending.current = true;
+      let outcome: ActionFormResult;
+
+      try {
+        outcome = await onSave({ title, meetingId, decisionId, pic, supporters, deadline, deadlineTime, priority, expectedResult, verifier });
+      } catch {
+        outcome = { ok: false, message: "Tindak lanjut belum tersimpan. Periksa koneksi lalu coba lagi." };
+      } finally {
+        sending.current = false;
+      }
 
       if (!outcome.ok) {
         if (outcome.field && ["title", "pic", "deadline", "verifier"].includes(outcome.field)) {
@@ -220,7 +204,7 @@ function NewActionItemForm({
             <h1 className="text-xl font-bold">{savedId ? "Tindak lanjut berhasil dibuat" : "Data tindak lanjut lolos validasi"}</h1>
             <p className="text-sm text-muted-foreground">
               {savedId
-                ? "Tersimpan di data demo; PIC dan pendukung menerima notifikasi, dan tugas terhubung ke rapat dan keputusan asal."
+                ? savedNote
                 : "Form belum tersambung ke backend, jadi tindak lanjut ini belum benar-benar tersimpan."}
             </p>
             <div className="flex flex-col justify-center gap-3 sm:flex-row">

@@ -6,7 +6,7 @@ ada sinkronisasi langsung.
 
 ## Untuk Chat: setiap kali pengguna bertanya tentang pekerjaan CLI
 
-1. **Baca `docs/SESSION_HANDOFF.md` lebih dulu**, mulai dari bagian "1. Ringkasan keadaan saat ini", lalu entri terbaru di "3. Riwayat".
+1. **Baca `docs/SESSION_HANDOFF.md` lebih dulu**, mulai dari **entri paling bawah** (terbaru). Bagian "1. Ringkasan keadaan saat ini" di awal berkas bisa usang karena berkas kini hanya ditambah di akhir atas permintaan pemilik.
 2. **Periksa kesegaran:** bandingkan baris "Terakhir diperbarui" dengan `git log -1 --format=%cd` dan waktu ubah berkas yang dirujuk
    (`git status --short`). Bila berkas lebih baru daripada laporan, katakan bahwa laporan mungkin usang.
 3. **Verifikasi bila perlu:** buka berkas yang disebut laporan (migrasi, tes, dokumen) dan bandingkan dengan `git status --short` /
@@ -35,8 +35,8 @@ Langkah berikutnya: ...
 
 ## Untuk CLI: kewajiban di akhir setiap tugas substansial
 
-1. Perbarui `docs/SESSION_HANDOFF.md`: ringkasan keadaan di bagian 1 ditimpa dengan keadaan terbaru; tambahkan entri BARU di AKHIR bagian 3
-   (jangan menghapus entri lama; urutan kronologis dari lama ke baru, zona waktu Asia/Jakarta, jam diambil dari jam sistem, bukan ditebak).
+1. Perbarui `docs/SESSION_HANDOFF.md` dengan **menambah saja**: entri BARU di AKHIR berkas, memuat keadaan terbaru. Jangan menimpa
+   atau menghapus entri lama (urutan lama ke baru, zona waktu Asia/Jakarta, jam diambil dari jam sistem, bukan ditebak).
 2. Isi semua kolom: tujuan, pekerjaan selesai, berkas dibuat/diubah/dihapus, operasi basis data, migrasi dan verifikasinya, tes,
    build/type-check, temuan keamanan, keterbatasan, operasi yang sengaja tidak dilakukan, status Git, langkah berikutnya.
 3. Gunakan status SELESAI / GAGAL / BELUM DIVERIFIKASI / MENUNGGU PERSETUJUAN. Jangan menulis "berhasil" tanpa bukti.

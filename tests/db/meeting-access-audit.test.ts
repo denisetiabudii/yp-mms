@@ -27,9 +27,15 @@ describe("meeting_access_audit: confidential titles never reach the audit log", 
 
   const seedMeeting = async (title: string, cls: string, topic = "Pembukaan") => {
     const [row] = await t.admin<{ id: string }>(
-      `insert into public.meetings (title, meeting_type_id, org_node_id, classification, starts_at, ends_at, leader_id, created_by)
-       select $1, mt.id, $2, $3::public.meeting_classification, '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $4, $4
-         from public.meeting_types mt where mt.code = 'koordinasi' returning id`,
+      // Rapat Rahasia wajib punya penanggung jawab: pimpinannya (Manager di cakupan).
+      `with created as (
+         insert into public.meetings (title, meeting_type_id, org_node_id, classification, starts_at, ends_at, leader_id, created_by)
+         select $1, mt.id, $2, $3::public.meeting_classification, '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $4, $4
+           from public.meeting_types mt where mt.code = 'koordinasi' returning id, classification, leader_id
+       ), owned as (
+         insert into public.meeting_managers (meeting_id, user_id) select id, leader_id from created
+       )
+       select id from created`,
       [title, org.PRG, cls, u.mgr],
     );
 
@@ -136,7 +142,7 @@ describe("meeting_access_audit: confidential titles never reach the audit log", 
 
       // history is immutable and untouched (audit_logs rejects UPDATE/DELETE even for the owner)
       await expect(t.admin("update public.audit_logs set object_label = 'x' where id = (select max(id) from public.audit_logs)")).rejects.toThrow(/tidak dapat diubah/i);
-      expect(Number((await t.admin<{ n: string | number }>("select count(*) n from public.audit_logs where object_label = 'Rapat Akan Dirahasiakan Nanti'"))[0].n)).toBe(1);
+      expect(Number((await t.admin<{ n: string | number }>("select count(*) n from public.audit_logs where object_label = 'Rapat Akan Dirahasiakan Nanti' and object_type = 'Akses Rapat'"))[0].n)).toBe(1);
     });
 
     it("when the meeting row no longer exists (access rows removed with their meeting) the label is neutral, never the title", async () => {

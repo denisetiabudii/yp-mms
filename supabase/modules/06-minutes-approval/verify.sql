@@ -1,6 +1,6 @@
 -- =====================================================================
--- Verifikasi modul 06-minutes-approval (Notulen dan persetujuan): BELUM DIIMPLEMENTASIKAN di basis data.
--- Objek yang direncanakan: minutes, minute_versions, minute_events, approvals. Tidak ada pemeriksaan yang dapat dijalankan; modul dilaporkan NOT VERIFIED, bukan PASS.
+-- Verifikasi modul 06-minutes-approval (draf notulen).
+-- Prasyarat: modul 00, 01, 02, 04, 05. Uji perilaku selalu dibatalkan; tidak ada data uji tersimpan.
 -- =====================================================================
 -- >>> PREAMBLE (dihasilkan oleh scripts/db/modules.mjs dari _verify_preamble.sql; jangan disunting)
 -- Pembantu verifikasi (tabel hasil sementara + fungsi pg_temp). Tidak menyentuh data bisnis. Idempoten.
@@ -65,7 +65,10 @@ end $$;
 create or replace function pg_temp.bt_become(p_key text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', pg_temp.bt_id(p_key)::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600)::text, true);
+  -- Seperti token Supabase: session_id (UUID) dan amr; tanpa keduanya sesi ditolak (migrasi 20261128000000).
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600,
+    'session_id', md5('sesi' || p_key)::uuid,
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint + 600)))::text, true);
   set local role authenticated;
 end $$;
 
@@ -130,7 +133,40 @@ begin
 end $$;
 -- <<< PREAMBLE
 
-select pg_temp.nv('06-minutes-approval', 'structure', 'modul belum diimplementasikan di basis data', 'Tidak ada migrasi; lihat README modul untuk persyaratan, ketergantungan, dan keputusan yang menghambat.');
+select pg_temp.q('06-minutes-approval', 'structure', 'tabel meeting_minutes dan minute_events ber-RLS', $$ (select bool_and(relrowsecurity) from pg_class where oid in ('public.meeting_minutes'::regclass, 'public.minute_events'::regclass)) $$);
+select pg_temp.q('06-minutes-approval', 'structure', 'klien hanya membaca; anon tanpa akses', $$ not has_table_privilege('authenticated', 'public.meeting_minutes', 'insert') and not has_table_privilege('authenticated', 'public.meeting_minutes', 'update') and not has_table_privilege('authenticated', 'public.minute_events', 'insert') and not has_table_privilege('anon', 'public.meeting_minutes', 'select') $$);
+select pg_temp.q('06-minutes-approval', 'structure', 'minute_save_draft: SECURITY DEFINER, search_path kosong, hanya authenticated', $$ (select p.prosecdef and coalesce(p.proconfig @> array['search_path=""'], false) from pg_proc p where p.oid = 'public.minute_save_draft(uuid,integer,jsonb)'::regprocedure) and has_function_privilege('authenticated', 'public.minute_save_draft(uuid,integer,jsonb)', 'execute') and not has_function_privilege('anon', 'public.minute_save_draft(uuid,integer,jsonb)', 'execute') $$);
+
+create or replace function pg_temp.suite_minutes() returns jsonb language plpgsql as $suite$
+declare v_seed text; r jsonb := '[]'; v_node uuid; v_id uuid; v_n bigint; v_call text;
+begin
+  select id into v_node from public.org_nodes where code = 'PRG';
+  perform pg_temp.bt_user('mgr', 'manager', 'PRG', 'Manager');
+  perform pg_temp.bt_user('notetaker', 'notulis', 'PRG', 'Staff');
+  perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
+  perform pg_temp.bt_user('outsider', 'staff', 'WKF', 'Staff');
+  v_seed := format($f$select public.meeting_create(null, 'Rapat Uji Verifikasi', null, 'koordinasi', %L, 'rahasia', 'luring', 'Ruang A', null,
+      '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, %L, null, %L::uuid[], '[{"topic":"Pembukaan"}]'::jsonb)$f$,
+      v_node, pg_temp.bt_id('mgr'), pg_temp.bt_id('notetaker'), '{' || pg_temp.bt_id('staff') || '}');
+  perform pg_temp.bt_become('mgr'); execute v_seed into v_id; reset role;
+
+  v_call := 'select public.minute_save_draft(' || quote_literal(v_id) || ', %s, ''{"agendaNotes":[{"agendaOrder":1,"discussion":"PENANDA-ISI"}],"conclusion":"PENANDA-ISI"}'')';
+  r := pg_temp.bt_r(r, 'pengelola yang bukan notulis ditolak (42501)', pg_temp.bt_try('mgr', format(v_call, 0)) = '42501', '');
+  r := pg_temp.bt_r(r, 'pihak luar: rapat tidak ditemukan (P0002)', pg_temp.bt_try('outsider', format(v_call, 0)) = 'P0002', '');
+  r := pg_temp.bt_r(r, 'notulis menyimpan draf', pg_temp.bt_try('notetaker', format(v_call, 0)) = '', '');
+  r := pg_temp.bt_r(r, 'versi lama ditolak (YP001)', pg_temp.bt_try('notetaker', format(v_call, 0)) = 'YP001', '');
+  v_n := pg_temp.bt_scalar('staff', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
+  r := pg_temp.bt_r(r, 'peserta membaca draf', v_n = 1, v_n::text);
+  v_n := pg_temp.bt_scalar('outsider', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
+  r := pg_temp.bt_r(r, 'pihak luar tidak membaca draf Rahasia', v_n = 0, v_n::text);
+  select count(*) into v_n from public.audit_logs where object_type = 'Notulen' and object_label = 'Rapat Rahasia' and (summary || coalesce(changes::text, '')) not like '%PENANDA%';
+  r := pg_temp.bt_r(r, 'audit netral tanpa isi notulen', v_n >= 1, v_n::text);
+
+  return r;
+end
+$suite$;
+
+select pg_temp.bt_run('06-minutes-approval', 'pg_temp.suite_minutes');
 
 -- @module-report-begin
 select module, kind, name, status, detail from verify_results where module = '06-minutes-approval' order by n;

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { createConfirmFlow } from "@/components/demo/confirm-flow";
+import { createConfirmFlow } from "@/components/feedback/confirm-flow";
 import { acknowledgeItem, createFeedbackQueue, pushItem } from "@/components/feedback/feedback-queue";
 import { lockBackground, lockScroll, type ElementLike } from "@/components/feedback/modal-lock";
 import { saveRoster } from "@/domain/commands/meetings";
@@ -124,9 +124,9 @@ describe("feedback overlay component contract (static)", () => {
     for (const cls of ["bg-white", "text-slate-900", "text-slate-700", "text-slate-500"]) expect(css, cls).toContain(`.dark .${cls}`);
   });
 
-  it("is scoped to Demo Mode: only the demo shell and the demo panel opt in; production keeps its corner toasts", () => {
+  it("Demo and Production shells use the same dialog feedback (UI parity)", () => {
     expect(read("src/app/demo/(app)/layout.tsx")).toContain('<ToastProvider variant="modal">');
-    expect(read("src/app/(dashboard)/layout.tsx")).not.toContain('variant="modal"');
+    expect(read("src/app/(dashboard)/layout.tsx")).toContain('<ToastProvider variant="modal">');
     expect(read("src/components/feedback/toast-provider.tsx")).toContain("bottom-3"); // classic toast region still present
     expect(read("src/components/demo/demo-controller.tsx")).toContain("<FeedbackModal");
   });

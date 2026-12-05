@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createTestDb, type Query, type TestDb } from "./harness";
+import { claims, createTestDb, type Query, type TestDb } from "./harness";
 
 /**
  * Production module 1: meeting WRITE path (migration 20261117000000, prepared locally, NOT applied to Supabase).
@@ -93,7 +93,8 @@ describe("meetings: mutation functions", () => {
 
         expect(m.status).toBe("dijadwalkan");
         expect(m.created_by).toBe(u.mgr);
-        expect(m.meeting_number).toBeNull(); // numbering format is an open decision
+        // Sejak migrasi 20261203000000: format Mode Demo (format resmi masih keputusan terbuka PRD 20.2 no.4).
+        expect(m.meeting_number).toMatch(/^YP\/LAZ\/PRG\/\d{3,}\/(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\/\d{4}$/);
         expect(m.row_version).toBe(1);
 
         const people = (await q<{ user_id: string; attendance_status: string }>("select user_id, attendance_status from public.meeting_participants where meeting_id = $1", [id]));
@@ -206,8 +207,13 @@ describe("meetings: mutation functions", () => {
       });
     });
 
-    it("a rahasia meeting requires the creator to be involved (no automatic access grant: decision #16 is open)", async () => {
-      expect((await fails(mgr(), (q) => create(q, { cls: "rahasia", leader: u.dirLaz, notetaker: null, participants: [u.staffPrg] }))).message).toMatch(/Pembuat rapat Rahasia/);
+    it("a rahasia meeting: an uninvolved creator becomes its responsible manager (as in Demo) and the audit label is neutral", async () => {
+      await t.as(mgr(), async (q) => {
+        const id = await create(q, { cls: "rahasia", leader: u.dirLaz, notetaker: null, participants: [u.staffPrg] });
+
+        expect(await q("select user_id from public.meeting_managers where meeting_id = $1", [id])).toEqual([{ user_id: u.mgr }]);
+        expect(await q("select 1 from public.meetings where id = $1", [id])).toHaveLength(1);
+      });
 
       await t.as(mgr(), async (q) => {
         const id = await create(q, { cls: "rahasia", leader: u.mgr });
@@ -232,7 +238,7 @@ describe("meetings: mutation functions", () => {
         // the transaction rolls back at the end; check visibility inside the same transaction as each role
         await q("set local role authenticated");
         await q("select set_config('request.jwt.claim.sub', $1, true)", [u.dirLaz]);
-        await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: u.dirLaz, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+        await q("select set_config('request.jwt.claims', $1, true)", [claims(u.dirLaz, Math.floor(Date.now() / 1000) + 10)]);
         expect((await q("select id from public.meetings where id = $1", [id])).length).toBe(0); // director: no rahasia
       });
       expect(id).toBeTruthy();
@@ -295,7 +301,7 @@ describe("meetings: mutation functions", () => {
 
         for (const [who, code] of [[u.staffPrg, "42501"], [u.notetaker, "42501"]] as const) {
           await q("set local role authenticated");
-          await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: who, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+          await q("select set_config('request.jwt.claims', $1, true)", [claims(who, Math.floor(Date.now() / 1000) + 10)]);
           await q("select set_config('request.jwt.claim.sub', $1, true)", [who]);
           await q("savepoint s");
           await expect(upd(q, id, 1, { title: "Judul Diubah" })).rejects.toMatchObject({ code });
@@ -306,7 +312,7 @@ describe("meetings: mutation functions", () => {
         // a manager of another department: internal meeting is invisible to them -> not found
         await q("set local role authenticated");
         await q("select set_config('request.jwt.claim.sub', $1, true)", [u.mgrKeu]);
-        await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: u.mgrKeu, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+        await q("select set_config('request.jwt.claims', $1, true)", [claims(u.mgrKeu, Math.floor(Date.now() / 1000) + 10)]);
         await expect(upd(q, id, 1, { title: "Judul Diubah" })).rejects.toMatchObject({ code: "P0002" });
       });
     });
@@ -355,7 +361,7 @@ describe("meetings: mutation functions", () => {
 
   describe("meeting_save_roster and meeting_set_attendance", () => {
     const setRoster = (q: Query, id: string, version: number, rows: [string, string][]) =>
-      q("select public.meeting_save_roster($1::uuid, $2, $3::jsonb)", [id, version, JSON.stringify(rows.map(([user_id, attendance_status]) => ({ user_id, attendance_status })))]);
+      q("select public.meeting_save_roster($1::uuid, $2, $3::jsonb)", [id, version, JSON.stringify(rows.map(([user_id, attendance_status]) => ({ user_id, attendance_status, ...(["Izin", "Sakit"].includes(attendance_status as string) ? { absence_note: "Alasan uji" } : {}) })))]);
     const required = (): [string, string][] => [[u.mgr, "Belum konfirmasi"], [u.notetaker, "Belum konfirmasi"]];
 
     it("the manager adds and removes participants; leader and notetaker cannot be removed; attendance of kept people is preserved", async () => {
@@ -403,7 +409,7 @@ describe("meetings: mutation functions", () => {
           await q("reset role");
           await q("set local role authenticated");
           await q("select set_config('request.jwt.claim.sub', $1, true)", [who]);
-          await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: who, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+          await q("select set_config('request.jwt.claims', $1, true)", [claims(who, Math.floor(Date.now() / 1000) + 10)]);
           await q("savepoint s");
           try {
             return await fn();
@@ -412,7 +418,7 @@ describe("meetings: mutation functions", () => {
           }
         };
 
-        await as(u.staffPrg, () => q("select public.meeting_set_attendance($1, $2, 'Izin')", [id, u.staffPrg])); // self ok
+        await as(u.staffPrg, () => q("select public.meeting_set_attendance($1, $2, 'Izin', 'Alasan uji')", [id, u.staffPrg])); // self ok
         await as(u.notetaker, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.staffOther])); // notetaker ok
         await expect(as(u.staffPrg, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.staffOther]))).rejects.toMatchObject({ code: "42501" });
         await expect(as(u.mgr, () => q("select public.meeting_set_attendance($1, $2, 'Terbang')", [id, u.staffPrg]))).rejects.toThrow(/Status kehadiran tidak dikenal/);

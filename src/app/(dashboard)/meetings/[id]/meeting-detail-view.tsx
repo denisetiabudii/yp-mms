@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -24,9 +24,9 @@ import {
   classificationStyles,
   formatDate,
   formatTimeRange,
-  getMeetingType,
   meetingStatusStyles,
   minuteStatusStyles,
+  meetingTypeName,
 } from "@/lib/meetings";
 import { departmentNameOf, unitNameOf } from "@/lib/meeting-units";
 
@@ -45,13 +45,13 @@ export function MeetingDetailView({
   canManage: boolean;
   openActionItems: number;
   /** Mode Demo: pembatalan lewat perintah bisnis. */
-  onCancel?: (reason: string) => { ok: true } | { ok: false; message: string };
+  onCancel?: ComponentProps<typeof MeetingActions>["onCancel"];
   /** Mode Demo: kontrol tambahan (mis. mulai/selesaikan rapat, izin akses) di bawah aksi utama. */
   extra?: ReactNode;
 }) {
   const unitName = unitNameOf(meeting);
   const departmentName = departmentNameOf(meeting);
-  const type = getMeetingType(meeting.typeId);
+  const type = { name: meetingTypeName(meeting) };
 
   const attendanceSummary = ATTENDANCE_STATUSES.map((status) => ({
     status,

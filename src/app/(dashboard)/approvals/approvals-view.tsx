@@ -28,12 +28,11 @@ import {
 } from "@/lib/meetings";
 import { unitNameOf } from "@/lib/meeting-units";
 import { formatDateTime, type Minute } from "@/lib/minutes";
+import { dateOf } from "@/lib/notifications";
+import { DEFAULT_REVIEW_SLA_DAYS } from "@/lib/workflow-settings";
 
 /** Status yang ikut alur persetujuan (draft belum diajukan, jadi tidak tampil). */
 const FLOW: MinuteStatus[] = ["Menunggu Tinjauan", "Revisi", "Ditolak", "Disetujui"];
-
-/** Notulen yang menunggu lebih dari ini dianggap perlu segera ditinjau. */
-const SLA_DAYS = 2;
 
 const TABS = ["Perlu saya tinjau", "Menunggu tinjauan", "Revisi / Ditolak", "Disetujui", "Semua"] as const;
 type Tab = (typeof TABS)[number];
@@ -47,11 +46,8 @@ type Row = {
   submittedAt?: string;
 };
 
-function dateOf(iso: string) {
-  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-}
-
-export function ApprovalsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
+/** `slaDays`: batas hari tinjauan dari pengaturan; lebih lama dari ini dianggap perlu segera ditinjau. */
+export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA_DAYS }: { meetings: Meeting[]; slaDays?: number }) {
   const MINUTES = useMinutesList();
   const viewerName = usePrototypeViewer()?.name ?? "";
   const [tab, setTab] = React.useState<Tab>("Perlu saya tinjau");
@@ -100,7 +96,7 @@ export function ApprovalsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     .sort((a, b) => (a.submittedAt ?? "").localeCompare(b.submittedAt ?? ""));
 
   const count = (s: MinuteStatus) => rows.filter((r) => r.status === s).length;
-  const late = rows.filter((r) => waitingDays(r) > SLA_DAYS).length;
+  const late = rows.filter((r) => waitingDays(r) > slaDays).length;
 
   const tabCount = (t: Tab) =>
     t === "Semua"
@@ -115,7 +111,7 @@ export function ApprovalsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
   const summary = [
     { label: "Menunggu Tinjauan", value: count("Menunggu Tinjauan"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
-    { label: `Lewat ${SLA_DAYS} Hari`, value: late, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
+    { label: `Lewat ${slaDays} Hari`, value: late, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
     { label: "Revisi / Ditolak", value: count("Revisi") + count("Ditolak"), icon: RotateCcw, color: "text-orange-600", bg: "bg-orange-50" },
     { label: "Disetujui", value: count("Disetujui"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
   ];
@@ -194,7 +190,7 @@ export function ApprovalsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
               <tbody>
                 {filtered.map((row) => {
                   const days = waitingDays(row);
-                  const overdue = days > SLA_DAYS;
+                  const overdue = days > slaDays;
 
                   return (
                     <tr key={row.meeting.id} className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">

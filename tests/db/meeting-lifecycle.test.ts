@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createTestDb, type Query, type TestDb } from "./harness";
+import { claims, createTestDb, type Query, type TestDb } from "./harness";
 
 /**
  * Migration 20261122000000: meeting_advance (start and finish) and attendance recording after a meeting has started.
@@ -32,7 +32,7 @@ describe("meetings: start and finish", () => {
   const become = async (q: Query, who: string) => {
     await q("reset role");
     await q("select set_config('request.jwt.claim.sub', $1, true)", [who]);
-    await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: who, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+    await q("select set_config('request.jwt.claims', $1, true)", [claims(who, Math.floor(Date.now() / 1000) + 10)]);
     await q("set local role authenticated");
   };
 
@@ -58,7 +58,7 @@ describe("meetings: start and finish", () => {
   const advance = (q: Query, id: string, version: number, to: string | null) =>
     q<{ v: number }>("select public.meeting_advance($1, $2, $3::public.meeting_status) as v", [id, version, to]).then((r) => r[0].v);
 
-  const rows = (attendance: string, extra: string[] = []) => JSON.stringify([u.leader, u.notetaker, u.staff, u.mgr, ...extra].map((user_id) => ({ user_id, attendance_status: attendance })));
+  const rows = (attendance: string, extra: string[] = []) => JSON.stringify([u.leader, u.notetaker, u.staff, u.mgr, ...extra].map((user_id) => ({ user_id, attendance_status: attendance, ...(["Izin", "Sakit"].includes(attendance) ? { absence_note: "Alasan uji" } : {}) })));
   const roster = (q: Query, id: string, version: number, json: string) => q<{ v: number }>("select public.meeting_save_roster($1, $2, $3::jsonb) as v", [id, version, json]).then((r) => r[0].v);
 
   const read = async (q: Query, id: string) => {
@@ -141,7 +141,7 @@ describe("meetings: start and finish", () => {
       const id = await create(q);
 
       await become(q, u.staff);
-      await q("select public.meeting_set_attendance($1, $2, 'Izin')", [id, u.staff]); // version moves on
+      await q("select public.meeting_set_attendance($1, $2, 'Izin', 'Alasan uji')", [id, u.staff]); // version moves on
       const before = await read(q, id);
 
       await become(q, u.mgr);

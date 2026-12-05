@@ -34,9 +34,7 @@ import {
 } from "@/lib/notifications";
 
 import { NotificationDetail } from "./notification-detail";
-
-const selectClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+import { compactFilterClass as selectClass } from "@/components/ui/form-styles";
 
 const icons: Record<NotificationKind, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string }> = {
   undangan: { icon: CalendarCheck, color: "text-blue-600", bg: "bg-blue-50" },
@@ -75,7 +73,9 @@ export type NotificationsDemoSource = {
   resolveTarget?: TargetResolver;
 };
 
-export function NotificationsView({ loginName, demo }: { loginName: string; demo?: NotificationsDemoSource }) {
+export function NotificationsView({ loginName, demo: demoSource, database }: { loginName: string; demo?: NotificationsDemoSource; database?: NotificationsDemoSource }) {
+  // Sumber nyata (Mode Demo atau database): daftar dan status baca dari sumber itu, tanpa simulasi pengguna prototipe.
+  const demo = demoSource ?? database;
   const today = todayJakarta();
   const router = useRouter();
   const basePath = useBasePath();
@@ -291,9 +291,9 @@ export function NotificationsView({ loginName, demo }: { loginName: string; demo
       )}
 
       <p className="text-xs text-muted-foreground">
-        Notifikasi dalam aplikasi mencakup undangan, pengingat, notulen, dan tugas. Pengiriman email belum aktif
-        (PRD: keputusan terbuka nomor 8). Status baca belum tersimpan permanen dan angka di ikon lonceng header
-        masih contoh sampai tabel notifikasi tersedia di database.
+        {database
+          ? "Notifikasi dalam aplikasi untuk rapat, notulen, dan tindak lanjut, termasuk pengingat rapat dan batas waktu. Menampilkan hingga 200 terbaru. Notifikasi email belum tersedia."
+          : "Notifikasi dalam aplikasi mencakup undangan, pengingat, notulen, dan tugas. Pengiriman email belum aktif (PRD: keputusan terbuka nomor 8). Pada tampilan contoh ini status baca tidak tersimpan permanen."}
       </p>
     </div>
   );

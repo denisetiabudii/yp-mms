@@ -83,6 +83,8 @@ export type Meeting = {
   endTime: string;
   /** Mode jam selesai. Tanpa nilai = "fixed" (data lama). */
   endMode?: "fixed" | "open";
+  /** Nama jenis rapat dari sumber data (jenis dapat ditambah Super Admin). */
+  typeName?: string;
   mode: MeetingMode;
   location: string;
   link?: string;

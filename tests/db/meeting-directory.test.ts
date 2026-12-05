@@ -28,8 +28,14 @@ describe("meeting directory functions", () => {
     const type = (await t.admin<{ id: string }>("select id from public.meeting_types where code = 'rutin'"))[0].id;
     const mk = async (cls: string, title: string, participants: string[]) => {
       const id = (await t.admin<{ id: string }>(
-        `insert into public.meetings (title, meeting_type_id, org_node_id, classification, starts_at, ends_at, leader_id, notetaker_id, created_by)
-         values ($1, $2, $3, $4, now() + interval '1 day', now() + interval '1 day 2 hours', $5, $6, $5) returning id`,
+        // Rapat Rahasia wajib punya penanggung jawab: pimpinannya (Manager di cakupan).
+        `with created as (
+           insert into public.meetings (title, meeting_type_id, org_node_id, classification, starts_at, ends_at, leader_id, notetaker_id, created_by)
+           values ($1, $2, $3, $4, now() + interval '1 day', now() + interval '1 day 2 hours', $5, $6, $5) returning id, classification, leader_id
+         ), owned as (
+           insert into public.meeting_managers (meeting_id, user_id) select id, leader_id from created where classification = 'rahasia'
+         )
+         select id from created`,
         [title, type, org.PRG, cls, u.mgr, u.notetaker],
       ))[0].id;
 
@@ -47,10 +53,10 @@ describe("meeting directory functions", () => {
   });
 
   describe("assignable_people", () => {
-    it("a meeting manager gets every ACTIVE user with id, name, and position label only (no unit restriction: PD-10 open)", async () => {
+    it("a meeting manager gets every ACTIVE user (never Super Admin) with id, name, and position label only (no unit restriction: PD-10 open)", async () => {
       const rows = await t.as({ id: u.mgr }, (q) => q<Record<string, unknown>>("select * from public.assignable_people()"));
 
-      expect(names(rows as never)).toEqual(["Admin", "Budi Manager", "Citra Notulis", "Dewi Staf", "Eko Luar", "Fajar Asing"]);
+      expect(names(rows as never)).toEqual(["Budi Manager", "Citra Notulis", "Dewi Staf", "Eko Luar", "Fajar Asing"]);
       expect(Object.keys(rows[0]).sort()).toEqual(["full_name", "id", "position_label"]);
       expect(rows.find((r) => r.full_name === "Budi Manager")!.position_label).toMatch(/^Manager /);
       expect(rows.find((r) => r.full_name === "Fajar Asing")!.position_label).toBe("");

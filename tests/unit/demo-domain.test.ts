@@ -223,11 +223,12 @@ describe("meeting commands", () => {
     expect(JSON.stringify(db.counters)).toBe(before);
   });
 
-  it("creator of a Rahasia meeting who is not involved gets an explicit grant (so it is not lost)", () => {
+  it("the creator of a Rahasia meeting is its responsible manager and keeps access without a grant or a seat", () => {
     const db = seed();
     const { db: next, data } = must(createMeeting(db, actorOf(db, "demo-direktur"), { ...baseInput, orgNodeId: "laz", classification: "rahasia", leaderId: "demo-pimpinan", notetakerId: null, participantIds: [] }));
 
-    expect(next.accessGrants.some((g) => g.meetingId === data.meetingId && g.userId === "demo-direktur")).toBe(true);
+    expect(next.meetingManagers.filter((m) => m.meetingId === data.meetingId).map((m) => m.userId)).toEqual(["demo-direktur"]);
+    expect(next.accessGrants.some((g) => g.meetingId === data.meetingId)).toBe(false);
     expect(canViewMeeting(next, actorOf(next, "demo-direktur"), next.meetings.find((m) => m.id === data.meetingId)!)).toBe(true);
   });
 

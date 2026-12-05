@@ -13,3 +13,7 @@
 **Urutan migrasi:** `20261111000000_auth_profiles` → `20261111000100_login_attempts` → `20261111000200_account_security`. (Nama lama: `(1)…`, `(2)login_attemps`, `(3)account_security`.)
 **Verifikasi:** `verify.sql` (struktur + perilaku: profil otomatis, sesi valid/dicabut/nonaktif, eskalasi peran ditolak, login terkunci setelah 3 gagal, anon ditolak). **Manual:** `manual.sql` (toolkit pengguna dan sesi untuk Editor SQL).
 **Persyaratan:** FR-001 (login/logout, status aktif), PRD §5 (peran). **Batas:** kata sandi bocor dan MFA di pengaturan Auth platform (bukan SQL); lihat dokumen keamanan.
+
+## Migrasi 20261128000000_session_revocation
+
+Pencabutan sesi berlaku seketika (`session_revoke_others`, `session_end_current`, `is_session_valid` memakai waktu mulai sesi). Diuji di `tests/db/session-revocation.test.ts`. **Diterapkan di Supabase pratinjau pada 2026-12-05** (permintaan HM3ZE4) dan diverifikasi.

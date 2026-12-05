@@ -33,21 +33,19 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { formatDate } from "@/lib/meetings";
 import { formatDateTime } from "@/lib/minutes";
 import { unsavedNotice } from "@/lib/prototype";
+import { actionButton as btn, actionPrimaryButton as btnPrimary, actionSuccessButton as btnSuccess } from "@/components/ui/form-styles";
 
 const textareaClass =
   "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400";
 const selectClass =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
-const btn =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50";
-const btnPrimary = `${btn} bg-blue-600 text-white hover:bg-blue-700`;
-const btnSuccess = `${btn} bg-emerald-600 text-white hover:bg-emerald-700`;
 const btnWarning = `${btn} bg-amber-500 text-white hover:bg-amber-600`;
 const btnDanger = `${btn} bg-red-600 text-white hover:bg-red-700`;
 
 type Role = "pic" | "verifikator";
 
 type DemoOutcome = { ok: true } | { ok: false; message: string };
+type Outcome = DemoOutcome | Promise<DemoOutcome>;
 
 /**
  * Mode Demo: hak dan penyimpan berasal dari domain (identitas demo + kebijakan), bukan tombol simulasi peran.
@@ -58,14 +56,32 @@ export type ActionDemoBinding = {
   canUpdate: boolean;
   canVerify: boolean;
   canManage: boolean;
-  onUpdate: (input: { status: ActionStatus; progress: number; note: string; obstacle: string; evidence: string }) => DemoOutcome;
-  onVerify: (decision: "ok" | "rework", note: string) => DemoOutcome;
-  onReassign: (change: { deadline?: string; deadlineTime?: string; picName?: string }, reason: string) => DemoOutcome;
-  onCancel: (reason: string) => DemoOutcome;
+  onUpdate: (input: { status: ActionStatus; progress: number; note: string; obstacle: string; evidence: string }) => Outcome;
+  onVerify: (decision: "ok" | "rework", note: string) => Outcome;
+  onReassign: (change: { deadline?: string; deadlineTime?: string; picName?: string }, reason: string) => Outcome;
+  onCancel: (reason: string) => Outcome;
 };
 
-export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; demo?: ActionDemoBinding }) {
+/** `demo` = Mode Demo; `database` = produksi. Bentuk ikatannya sama: hak dan penyimpanan dari sumber, bukan simulasi peran. */
+export function ActionDetail({ initialItem, demo: demoBinding, database }: { initialItem: ActionItem; demo?: ActionDemoBinding; database?: ActionDemoBinding }) {
+  const demo = demoBinding ?? database;
   const toast = useToast();
+  const busy = React.useRef(false);
+
+  /** Satu perintah pada satu waktu; klik ganda tidak menjalankannya dua kali. */
+  async function once(command: () => Outcome): Promise<DemoOutcome | null> {
+    if (busy.current) return null;
+
+    busy.current = true;
+
+    try {
+      return await command();
+    } catch {
+      return { ok: false, message: "Perubahan belum tersimpan. Periksa koneksi lalu coba lagi." };
+    } finally {
+      busy.current = false;
+    }
+  }
   const [confirmCancel, setConfirmCancel] = React.useState(false);
   const PEOPLE = usePeople();
   const getMeeting = useMeetingLookup();
@@ -131,7 +147,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     }));
   }
 
-  function submitUpdate() {
+  async function submitUpdate() {
     const errors: typeof updateErrors = {};
     const value = Number(progress);
 
@@ -159,7 +175,9 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     const done = nextStatus === "Menunggu verifikasi";
 
     if (demo) {
-      const outcome = demo.onUpdate({ status: nextStatus, progress: value, note, obstacle, evidence });
+      const outcome = await once(() => demo.onUpdate({ status: nextStatus, progress: value, note, obstacle, evidence }));
+
+      if (!outcome) return;
 
       if (!outcome.ok) {
         toast.error(outcome.message);
@@ -190,7 +208,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     // TODO: server — simpan ke action_item_updates + audit_logs, notifikasi verifikator.
   }
 
-  function verify(decision: "ok" | "rework") {
+  async function verify(decision: "ok" | "rework") {
     if (decision === "rework" && !verifyNote.trim()) {
       setVerifyError("Komentar wajib diisi saat meminta perbaikan.");
       return;
@@ -199,7 +217,9 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     setVerifyError("");
 
     if (demo) {
-      const outcome = demo.onVerify(decision, verifyNote);
+      const outcome = await once(() => demo.onVerify(decision, verifyNote));
+
+      if (!outcome) return;
 
       if (!outcome.ok) {
         setVerifyError(outcome.message);
@@ -229,7 +249,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     setVerifyNote("");
   }
 
-  function changeAssignment() {
+  async function changeAssignment() {
     // Batas waktu = tanggal DAN jam (PRD 8.2). Salah satunya yang berubah sudah dihitung sebagai perubahan batas waktu.
     const deadlineChanged = (!!newDeadline && newDeadline !== item.deadline) || (!!newDeadlineTime && newDeadlineTime !== (item.deadlineTime ?? "23:59"));
     const picChanged = !!newPic && newPic !== item.pic;
@@ -245,7 +265,9 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     }
 
     if (demo) {
-      const outcome = demo.onReassign({ deadline: newDeadline || undefined, deadlineTime: newDeadlineTime || undefined, picName: picChanged ? newPic : undefined }, reason);
+      const outcome = await once(() => demo.onReassign({ deadline: newDeadline || undefined, deadlineTime: newDeadlineTime || undefined, picName: picChanged ? newPic : undefined }, reason));
+
+      if (!outcome) return;
 
       if (!outcome.ok) {
         setReasonError(outcome.message);
@@ -278,12 +300,14 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
     setNotice(unsavedNotice("Penugasan diubah dan dicatat di riwayat."));
   }
 
-  function runDemoCancel() {
+  async function runDemoCancel() {
     if (!demo) return;
 
     setConfirmCancel(false); // tutup dulu: konfirmasi ganda tidak menjalankan pembatalan dua kali
 
-    const outcome = demo.onCancel(reason);
+    const outcome = await once(() => demo.onCancel(reason));
+
+    if (!outcome) return;
 
     if (!outcome.ok) {
       setReasonError(outcome.message);
@@ -530,7 +554,7 @@ export function ActionDetail({ initialItem, demo }: { initialItem: ActionItem; d
 
           {asPic && item.status === "Menunggu verifikasi" && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Menunggu verifikasi dari {item.verifier}. Ganti ke peran Verifikator untuk mencoba.
+              Menunggu verifikasi dari {item.verifier}.{database ? "" : " Ganti ke peran Verifikator untuk mencoba."}
             </p>
           )}
 

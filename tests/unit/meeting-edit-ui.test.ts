@@ -28,14 +28,12 @@ describe("database meetings never use a prototype save", () => {
     expect(form).toContain("const [loadedVersion] = React.useState(meeting?.version ?? 0);");
     expect(form).toContain("if (updated.ok) setSaved(true);");
     expect(form.match(/setSaved\(true\)/g)).toHaveLength(1);
-    expect(form).toContain("Peserta belum diberi tahu otomatis");
+    expect(form).not.toMatch(/diberi tahu|belum diberi tahu/); // pemberitahuan ditulis database; layar tidak mengklaim pengiriman
   });
 
-  it("a successful save keeps its confirmation: it is not stored in a component that the new version recreates", () => {
-    expect(editPage).toContain("<ProductionMeetingForm key={meeting.id}");
-    expect(editPage).not.toMatch(/ProductionMeetingForm key={`/);
-    expect(roster.slice(roster.indexOf("export function DatabaseRoster"))).toContain("React.useState<Message | null>(null)");
-    expect(roster.slice(roster.indexOf("function RosterEditor"), roster.indexOf("export function DatabaseRoster"))).not.toContain("React.useState<Message");
+  it("a save that reached the database moves the expected version forward; stale input never overwrites others", () => {
+    expect(roster).toContain("const versions = React.useRef(new Map(meetings.map((m) => [m.id, m.version])));");
+    expect(roster).toContain("versions.current.set(meetingId, result.data.version);");
   });
 
   it("an outdated version is answered before calling the database, because the API retries 40001 until it times out", () => {
@@ -53,9 +51,11 @@ describe("database meetings never use a prototype save", () => {
     expect(actions).toContain('rpc("meeting_advance", { p_meeting: meetingId, p_expected_version: expectedVersion, p_to: to })');
     expect(controls).toContain("advanceMeetingAction(meeting.id, meeting.version!, next.to)");
     expect(controls).toContain("if (result.ok) {");
-    expect(controls).toContain("!message && !isParticipant && !cancellable && !next && !assignable");
+    expect(controls).toContain("!message && !isParticipant && !next && !assignable");
+    // Pembatalan memakai tombol dan dialog yang sama dengan Mode Demo, lewat fungsi database.
+    expect(read("src/app/(dashboard)/meetings/[id]/database-meeting-detail.tsx")).toContain("cancelMeetingAction(meeting.id, meeting.version!, reason)");
     expect(controls).not.toMatch(/diberi tahu|menyusun notulen/);
-    expect(roster).toContain("const membershipEditable = scheduled && canManage && editable;");
+    expect(roster).toContain('canManage: (id: string) => managed.includes(id) && meetingOf(id)?.status === "Dijadwalkan",');
   });
 
   it("the notetaker is assigned through its own function, offered to managers until cancelled, with no notification claim", () => {
@@ -71,7 +71,7 @@ describe("database meetings never use a prototype save", () => {
     expect(participantsPage).toContain("getMeetingQueries");
     expect(participantsPage).toContain("<DatabaseRoster");
     expect(participantsPage).toContain('=== "not_enabled"');
-    expect(roster).toContain("setRosterAction(meeting.id, meeting.version!");
+    expect(roster).toContain("setRosterAction(meetingId, version, payload)");
     expect(roster).toContain("if (result.ok) {");
     expect(roster).not.toMatch(/unsavedNotice|@\/lib\/meetings"|@\/lib\/prototype/);
     expect(roster).not.toMatch(/diberi tahu\.|akan menerima/);

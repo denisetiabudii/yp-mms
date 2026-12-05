@@ -18,6 +18,8 @@ import type { Meeting } from "@/lib/meeting-data/model";
 export type MeetingDetail = {
   meeting: Meeting;
   canManage: boolean;
+  /** Penanggung jawab: boleh mengatur izin akses dan penanggung jawab. Hanya diisi sumber database. */
+  canManageAccess?: boolean;
 };
 
 /**

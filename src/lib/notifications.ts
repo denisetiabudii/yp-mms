@@ -27,6 +27,22 @@ export type NotificationKind =
   /** Insiden keamanan simulasi (hanya Super Admin pada Mode Demo). */
   | "keamanan";
 
+/** Judul per jenis notifikasi; dipakai Mode Demo dan Produksi. */
+export const NOTIFICATION_TITLE: Record<NotificationKind, string> = {
+  undangan: "Undangan rapat",
+  pengingat: "Pengingat rapat",
+  dibatalkan: "Rapat dibatalkan",
+  "notulen-review": "Notulen menunggu tinjauan Anda",
+  "notulen-revisi": "Notulen perlu perhatian",
+  "notulen-disetujui": "Notulen disetujui",
+  "tugas-baru": "Tugas",
+  deadline: "Batas waktu mendekat",
+  terlambat: "Tugas terlambat",
+  verifikasi: "Menunggu verifikasi Anda",
+  "tugas-selesai": "Tugas selesai",
+  keamanan: "Insiden keamanan",
+};
+
 export type NotificationCategory = "Rapat" | "Notulen" | "Tugas" | "Keamanan";
 
 export const KIND_CATEGORY: Record<NotificationKind, NotificationCategory> = {

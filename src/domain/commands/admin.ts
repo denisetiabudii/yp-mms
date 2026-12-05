@@ -6,12 +6,12 @@
  * tidak ada email dan tidak ada pengguna Supabase.
  */
 
-import { audit, begin, fail, forbidden, nextId, notFound, ok } from "@/domain/core";
-import { getProfile, isAdmin } from "@/domain/policy";
+import { audit, begin, fail, forbidden, nextId, notFound, ok, byId, notify } from "@/domain/core";
+import { getProfile, isAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnmanaged, responsibilityBlockers } from "@/domain/policy";
 import type { Actor, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
 import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
+import { CODE_PATTERN } from "@/lib/org-validation";
 
-const byId = <T extends { id: string }>(list: readonly T[], id: string | null | undefined) => (id ? list.find((i) => i.id === id) : undefined);
 const norm = (value: string) => value.trim().replace(/\s+/g, " ");
 const sameName = (a: string, b: string) => norm(a).toLowerCase() === norm(b).toLowerCase();
 
@@ -46,6 +46,7 @@ export function setUserRole(db: DemoDb, actor: Actor, userId: string, role: AppR
 
   profile.role = role;
   profile.updatedAt = work.now;
+  if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
   audit(work, actor, { action: "Ubah role", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: "Peran pengguna diubah.", changes: [{ field: "Peran", before: ROLE_LABELS[before], after: ROLE_LABELS[role] }] });
 
@@ -69,8 +70,48 @@ export function setUserActive(db: DemoDb, actor: Actor, userId: string, active: 
 
   profile.isActive = active;
   profile.updatedAt = work.now;
+  if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
   audit(work, actor, { action: active ? "Aktifkan" : "Nonaktifkan", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: active ? "Akun diaktifkan kembali." : "Akun dinonaktifkan.", changes: [{ field: "Status", before: active ? "Nonaktif" : "Aktif", after: active ? "Aktif" : "Nonaktif" }] });
+
+  return ok(work.db, { userId });
+}
+
+export type Replacement = { meetingId: string; userId: string };
+
+/**
+ * Pemulihan: nonaktifkan penanggung jawab tunggal HANYA bersama pengganti yang layak, sekaligus. Super Admin tidak
+ * memperoleh wewenang rapat apa pun. Padanan admin_deactivate_with_replacement().
+ */
+export function deactivateWithReplacement(db: DemoDb, actor: Actor, userId: string, replacements: readonly Replacement[]): CommandResult<{ userId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+  if (userId === actor.id) return fail("invalid", "Anda tidak dapat menonaktifkan akun sendiri.");
+  if (!getProfile(db, userId)) return notFound("Pengguna");
+
+  const needed = responsibilityBlockers(db, userId).map((m) => m.id).sort();
+  const given = replacements.map((r) => r.meetingId).sort();
+
+  if (needed.join(",") !== given.join(",")) return fail("invalid", "Tetapkan tepat satu pengganti untuk setiap rapat Rahasia yang hanya dikelola pengguna ini.", "replacement");
+
+  const work = begin(db);
+
+  for (const { meetingId, userId: next } of replacements) {
+    const meeting = work.db.meetings.find((m) => m.id === meetingId)!;
+
+    if (next === userId || !isEligibleManager(work.db, next, meeting)) return fail("invalid", "Pengganti harus pengelola aktif yang cakupannya meliputi rapat.", "replacement");
+
+    work.db.meetingManagers = work.db.meetingManagers.filter((m) => !(m.meetingId === meetingId && (m.userId === userId || m.userId === next)));
+    work.db.meetingManagers.push({ meetingId, userId: next, assignedBy: actor.id, createdAt: work.now });
+    notify(work, [next], { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda ditetapkan sebagai penanggung jawab rapat "${meeting.title}".` }, actor.id);
+  }
+
+  const profile = getProfile(work.db, userId)!;
+
+  profile.isActive = false;
+  profile.updatedAt = work.now;
+  audit(work, actor, { action: "Nonaktifkan", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: needed.length > 0 ? `Akun dinonaktifkan; pengganti penanggung jawab ditetapkan untuk ${needed.length} rapat Rahasia.` : "Akun dinonaktifkan.", changes: [{ field: "Status", before: "Aktif", after: "Nonaktif" }] });
 
   return ok(work.db, { userId });
 }
@@ -216,6 +257,7 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
   const after = label(items);
 
   if (before === after) return ok(db, { userId });
+  if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
   // Riwayat penugasan (PRD 19: "simpan histori assignment"): penugasan yang dilepas diberi waktu berakhir, yang baru dicatat.
   // Di demo ini simulasi; produksi membutuhkan riwayat yang tahan lama dan dapat dikueri (keputusan terbuka PD-2).
@@ -273,8 +315,8 @@ export function addOrgNode(db: DemoDb, actor: Actor, input: { parentId: string; 
   const name = norm(input.name);
   const code = input.code.trim().toUpperCase() || null;
 
-  if (name.length < 2 || name.length > 100) return fail("invalid", "Nama harus 2–100 karakter.", "name");
-  if (code && !/^[A-Z0-9]{2,10}$/.test(code)) return fail("invalid", "Kode 2–10 huruf/angka.", "code");
+  if (name.length < 2 || name.length > 80) return fail("invalid", "Nama harus 2–80 karakter.", "name");
+  if (code && !CODE_PATTERN.test(code)) return fail("invalid", "Kode terdiri dari 2–6 huruf kapital atau angka.", "code");
 
   const conflict = siblingConflict(db, parent.id, name, code);
 
@@ -302,8 +344,8 @@ export function renameOrgNode(db: DemoDb, actor: Actor, nodeId: string, input: {
   const name = norm(input.name);
   const code = input.code.trim().toUpperCase() || null;
 
-  if (name.length < 2 || name.length > 100) return fail("invalid", "Nama harus 2–100 karakter.", "name");
-  if (code && !/^[A-Z0-9]{2,10}$/.test(code)) return fail("invalid", "Kode 2–10 huruf/angka.", "code");
+  if (name.length < 2 || name.length > 80) return fail("invalid", "Nama harus 2–80 karakter.", "name");
+  if (code && !CODE_PATTERN.test(code)) return fail("invalid", "Kode terdiri dari 2–6 huruf kapital atau angka.", "code");
 
   const conflict = siblingConflict(db, node.parentId, name, code, nodeId);
 
@@ -362,4 +404,62 @@ export function setOrgNodeActive(db: DemoDb, actor: Actor, nodeId: string, activ
   });
 
   return ok(work.db, { nodeId });
+}
+
+/* ------------------------------------ Pengaturan alur kerja (PRD 10 r9, 13) ------------------------------------ */
+
+export function saveMeetingType(db: DemoDb, actor: Actor, input: { id: string | null; code: string; name: string; isActive: boolean; sortOrder: number }): CommandResult<{ typeId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const name = norm(input.name);
+
+  if (name.length < 2 || name.length > 60) return fail("invalid", "Nama jenis rapat harus 2-60 karakter.", "name");
+  if (!input.id && !/^[a-z0-9_]{2,30}$/.test(input.code)) return fail("invalid", "Kode harus 2-30 huruf kecil, angka, atau garis bawah.", "code");
+  if (db.meetingTypes.some((t) => t.id !== input.id && (sameName(t.name, name) || (!input.id && t.id === input.code)))) return fail("duplicate", "Jenis rapat dengan nama atau kode ini sudah ada.", "name");
+  if (input.id && !byId(db.meetingTypes, input.id)) return notFound("Jenis rapat");
+  if (!input.isActive && !db.meetingTypes.some((t) => t.id !== input.id && t.isActive !== false)) return fail("invalid", "Minimal satu jenis rapat harus aktif.", "name");
+
+  const work = begin(db);
+  const typeId = input.id ?? input.code;
+  const next = { id: typeId, name, isActive: input.isActive, sortOrder: input.sortOrder };
+
+  work.db.meetingTypes = input.id ? work.db.meetingTypes.map((t) => (t.id === typeId ? next : t)) : [...work.db.meetingTypes, next];
+  audit(work, actor, { action: input.id ? "Ubah" : "Buat", objectType: "Jenis Rapat", objectId: typeId, objectLabel: name, summary: input.id ? "Jenis rapat diubah." : "Jenis rapat ditambahkan.", changes: [{ field: "Aktif", before: null, after: String(input.isActive) }] });
+
+  return ok(work.db, { typeId });
+}
+
+export function setReviewSla(db: DemoDb, actor: Actor, days: number): CommandResult<{ days: number }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+  if (!Number.isInteger(days) || days < 1 || days > 30) return fail("invalid", "Batas tinjauan harus 1-30 hari.", "days");
+
+  const work = begin(db);
+  const before = work.db.settings.reviewSlaDays;
+
+  work.db.settings = { ...work.db.settings, reviewSlaDays: days };
+  audit(work, actor, { action: "Ubah", objectType: "Pengaturan", objectId: "minute_review_sla_days", objectLabel: "Batas tinjauan notulen", summary: "Batas hari tinjauan notulen diubah.", changes: [{ field: "Hari", before: before ? String(before) : null, after: String(days) }] });
+
+  return ok(work.db, { days });
+}
+
+export function setCompletionRule(db: DemoDb, actor: Actor, unitId: string, rule: "note_or_evidence" | "evidence_required"): CommandResult<{ unitId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const unit = byId(db.orgNodes, unitId);
+
+  if (!unit || unit.kind !== "unit") return notFound("Unit");
+  if (rule !== "note_or_evidence" && rule !== "evidence_required") return fail("invalid", "Aturan tidak dikenal.", "rule");
+
+  const work = begin(db);
+
+  work.db.settings = { ...work.db.settings, completionRules: { ...work.db.settings.completionRules, [unitId]: rule } };
+  audit(work, actor, { action: "Ubah", objectType: "Pengaturan", objectId: unitId, objectLabel: `Aturan selesai ${unit.name}`, summary: "Aturan penyelesaian tindak lanjut unit diubah.", changes: [{ field: "Aturan", before: null, after: rule }] });
+
+  return ok(work.db, { unitId });
 }

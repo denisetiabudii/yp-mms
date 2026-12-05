@@ -328,7 +328,7 @@ describe("Bahasa Indonesia consistency of user-facing text", () => {
     expect(read("src/components/layout/app-sidebar.tsx")).toContain('title: "Dasbor"');
     expect(read("src/app/(dashboard)/action-items/new/new-action-item-view.tsx")).toContain("Simpan Tindak Lanjut");
     expect(read("src/lib/meetings.ts")).toContain("Menunggu Tinjauan");
-    expect(read("src/domain/notification-selectors.ts")).toContain("Batas waktu mendekat");
+    expect(read("src/lib/notifications.ts")).toContain("Batas waktu mendekat");
     expect(read("src/components/ui/sheet.tsx")).toContain(">Tutup<");
   });
 

@@ -7,6 +7,7 @@ import { NewMeetingForm, type MeetingFormPayload, type MeetingFormResult } from 
 import { useDataSource } from "@/components/auth/data-source";
 import { meetingPayloadToInput } from "@/components/demo/demo-bridge";
 import { DemoFeatureGuard } from "@/components/demo/feature-guard";
+import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { canCreateAnyMeeting } from "@/domain/capabilities";
 import { createMeeting } from "@/domain/commands/meetings";
@@ -25,6 +26,7 @@ function Inner() {
   const source = useDataSource();
   const act = useDemoAction();
   const initialDate = validDate(params.get("date"));
+  const types = useDemoDb()?.meetingTypes.filter((t) => t.isActive !== false);
 
   function onSave(payload: MeetingFormPayload): MeetingFormResult {
     const input = meetingPayloadToInput(source?.people ?? [], payload);
@@ -33,7 +35,7 @@ function Inner() {
     return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
   }
 
-  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} />;
+  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} types={types} />;
 }
 
 export default function DemoNewMeetingPage() {

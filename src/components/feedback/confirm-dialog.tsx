@@ -3,10 +3,11 @@
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 
+import { createConfirmFlow } from "@/components/feedback/confirm-flow";
 import { acquireScrollLock } from "@/components/feedback/scroll-lock";
 
 /**
- * Dialog konfirmasi aksi merusak (Mode Demo): menyebut rekaman yang terdampak, peringatan, tombol "Batal" (abu-abu) dan
+ * Dialog konfirmasi aksi merusak (Mode Demo dan Produksi): menyebut rekaman yang terdampak, peringatan, tombol "Batal" (abu-abu) dan
  * tombol aksi (merah). Esc atau klik latar = batal; fokus awal pada "Batal" agar Enter tidak menjalankan aksi tanpa sengaja.
  */
 export function ConfirmDialog({
@@ -102,7 +103,23 @@ export function ConfirmDialog({
 
 /** Hook: satu dialog konfirmasi per halaman; `ask` menyiapkan spesifikasi, aksi hanya berjalan lewat `confirm`. */
 export function useConfirmDialog() {
-  const [spec, setSpec] = React.useState<{ title: string; itemLabel: string; warning: string; confirmLabel: string; execute: () => void } | null>(null);
+  const [store] = React.useState(() => {
+    let changed = () => {};
+    const flow = createConfirmFlow(() => changed());
+
+    return {
+      flow,
+      subscribe: (listener: () => void) => {
+        changed = listener;
+
+        return () => {
+          changed = () => {};
+        };
+      },
+    };
+  });
+  // Alur menutup dialog sebelum menjalankan aksi, sehingga klik ganda tidak menjalankannya dua kali.
+  const spec = React.useSyncExternalStore(store.subscribe, store.flow.pending, () => null);
 
   const dialog = (
     <ConfirmDialog
@@ -111,15 +128,10 @@ export function useConfirmDialog() {
       itemLabel={spec?.itemLabel ?? ""}
       warning={spec?.warning ?? ""}
       confirmLabel={spec?.confirmLabel ?? ""}
-      onCancel={() => setSpec(null)}
-      onConfirm={() => {
-        const current = spec;
-
-        setSpec(null); // tutup lebih dulu: klik ganda tidak menjalankan aksi dua kali
-        current?.execute();
-      }}
+      onCancel={store.flow.cancel}
+      onConfirm={store.flow.confirm}
     />
   );
 
-  return { ask: setSpec, dialog };
+  return { ask: store.flow.request, dialog };
 }

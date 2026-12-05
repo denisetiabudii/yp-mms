@@ -65,7 +65,10 @@ end $$;
 create or replace function pg_temp.bt_become(p_key text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', pg_temp.bt_id(p_key)::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600)::text, true);
+  -- Seperti token Supabase: session_id (UUID) dan amr; tanpa keduanya sesi ditolak (migrasi 20261128000000).
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600,
+    'session_id', md5('sesi' || p_key)::uuid,
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint + 600)))::text, true);
   set local role authenticated;
 end $$;
 

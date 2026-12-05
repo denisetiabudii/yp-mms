@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { validatePassword } from "@/lib/auth/password";
+import { revokeOtherSessions } from "@/lib/auth/sessions";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResetState = { error?: string };
@@ -38,6 +39,9 @@ export async function updatePasswordAction(
     console.error("[reset-password] gagal memperbarui kata sandi:", error.code ?? error.message);
     return { error: "Gagal memperbarui kata sandi. Coba lagi atau minta tautan baru." };
   }
+
+  // Kata sandi diatur ulang: sesi lama di perangkat mana pun diputus (kegagalannya dicatat, kata sandi sudah berganti).
+  await revokeOtherSessions(supabase);
 
   redirect("/dashboard");
 }

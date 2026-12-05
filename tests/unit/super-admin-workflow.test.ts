@@ -34,20 +34,21 @@ describe("Super Admin: administration only unless involved (PRD 5 / interim D1)"
     for (const [role, id] of SLUGS) expect(hasWorkflowAccess(db, actorOf(db, id)), role).toBe(true);
   });
 
-  it("an explicit, documented involvement (access grant) gives the Super Admin that record without inventing any other permission", () => {
-    // find any confidential meeting plus someone who legitimately manages it (the existing rule decides who may grant)
+  it("no involvement gives the Super Admin workflow access: granting is refused and an existing grant opens nothing (owner decision)", () => {
     const options = db.meetings.filter((m) => m.classification === "rahasia").flatMap((m) => db.profiles.filter((p) => p.id !== admin.id).map((p) => ({ m, a: actorOf(db, p.id) })));
-    const found = options.find(({ m, a }) => grantMeetingAccess(db, a, m.id, admin.id, "uji").ok);
 
-    expect(found).toBeDefined();
+    expect(options.some(({ m, a }) => grantMeetingAccess(db, a, m.id, admin.id, "uji").ok)).toBe(false);
 
-    const secret = found!.m;
-    const granted = grantMeetingAccess(db, found!.a, secret.id, admin.id, "uji");
+    const secret = options[0]!.m;
+    const forced: DemoDb = {
+      ...db,
+      meetings: db.meetings.map((m) => (m.id === secret.id ? { ...m, leaderId: admin.id } : m)),
+      accessGrants: [...db.accessGrants, { meetingId: secret.id, userId: admin.id, grantedBy: "demo-ceo" } as DemoDb["accessGrants"][number]],
+    };
 
-    if (!granted.ok) throw new Error("grant expected");
-
-    expect(selectVisibleMeetings(granted.db, admin).map((m) => m.id)).toEqual([secret.id]);
-    expect(hasWorkflowAccess(granted.db, admin)).toBe(true); // only that one record is visible; nothing else opens up
+    expect(selectVisibleMeetings(forced, admin)).toHaveLength(0);
+    expect(selectVisibleMinutes(forced, admin)).toHaveLength(0);
+    expect(hasWorkflowAccess(forced, admin)).toBe(false);
   });
 
   it("direct commands stay rejected for Super Admin (no business write permission was added)", () => {
@@ -67,14 +68,17 @@ describe("navigation follows the same decision", () => {
     expect(allItems.filter((item) => !item.workflow && !item.demoOnly).map((item) => item.url)).toEqual(["/organization", "/users", "/audit-log"]);
   });
 
-  it("Super Admin without workflow sees only administration; production default is unchanged (13 items)", () => {
+  it("Super Admin without workflow sees only administration; without the flag the role list alone gives 12 items (no Laporan)", () => {
     expect(visibleFor("super_admin", true)).toEqual(["/organization", "/users", "/audit-log"]);
-    expect(visibleFor("super_admin", false)).toHaveLength(13);
+    expect(visibleFor("super_admin", false)).toHaveLength(12);
   });
 
-  it("other roles are unaffected: 10 items with or without the flag", () => {
+  it("other roles are unaffected by the flag; Laporan is limited to the PRD 13 roles", () => {
     for (const [role] of SLUGS) {
-      expect(visibleFor(role, false), role).toHaveLength(10);
+      const reports = ["ceo", "direktur_unit", "manager", "kepala_divisi"].includes(role);
+
+      expect(visibleFor(role, false), role).toHaveLength(reports ? 10 : 9);
+      expect(visibleFor(role, false).includes("/reports"), role).toBe(reports);
       expect(visibleFor(role, false), role).not.toContain("/organization");
     }
   });
@@ -113,11 +117,12 @@ describe("wiring (demo only; production untouched)", () => {
     expect(layout).toContain("ADMIN_HOME_ROUTE"); // landing redirect away from the empty dashboard
   });
 
-  it("the production layout does not pass the flag, so real navigation is unchanged", () => {
+  it("production follows the same rule, decided on the server from what the account can see (not from Demo data)", () => {
     const production = read("src/app/(dashboard)/layout.tsx");
 
-    expect(production).not.toContain("workflowHidden");
-    expect(production).toContain("<AppSidebar role={user.role} />");
+    expect(production).toContain("<AppSidebar role={user.role} workflowHidden={!access.workflow} />");
+    expect(production).toContain("workflowHidden={!access.workflow}");
+    expect(production).not.toMatch(/@\/domain|@\/components\/demo/);
   });
 
   it("the unavailable page is generic (no record details) and links to administration", () => {

@@ -19,6 +19,14 @@ export function migrationFiles() {
 export type TestDb = Awaited<ReturnType<typeof createTestDb>>;
 
 export type Identity = { id: string; iat?: number };
+
+/**
+ * Klaim JWT berbentuk seperti token Supabase: session_id (UUID, tetap per pengguna) dan amr. Sejak migrasi
+ * 20261128000000 sesi tanpa keduanya ditolak.
+ */
+export function claims(sub: string, iat = Math.floor(Date.now() / 1000) + 10) {
+  return JSON.stringify({ sub, role: "authenticated", iat, session_id: `5e551004-${sub.slice(9)}`, amr: [{ method: "password", timestamp: iat }] });
+}
 export type Query = <R = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<R[]>;
 
 export async function createTestDb() {
@@ -59,7 +67,7 @@ export async function createTestDb() {
         const iat = who.iat ?? Math.floor(Date.now() / 1000) + 10;
         await db.query("select set_config('request.jwt.claim.sub', $1, true)", [who.id]);
         await db.query("select set_config('request.jwt.claims', $1, true)", [
-          JSON.stringify({ sub: who.id, role: "authenticated", iat }),
+          claims(who.id, iat),
         ]);
       }
 

@@ -86,9 +86,21 @@ export function useMeetingLookup(): (id?: string) => Meeting | undefined {
   );
 }
 
+/** Produksi: kewenangan dari server (lihat lib/auth/workflow-access). Tindak lanjut belum punya aturan database. */
+const ProductionPermissionsContext = React.createContext<{ createMeeting: boolean; createAction: boolean } | null>(null);
+
+export function ProductionPermissionsProvider({ createMeeting, children }: { createMeeting: boolean; children: React.ReactNode }) {
+  const value = React.useMemo(() => ({ createMeeting, createAction: true }), [createMeeting]);
+
+  return <ProductionPermissionsContext.Provider value={value}>{children}</ProductionPermissionsContext.Provider>;
+}
+
 /**
- * Kewenangan fitur pengguna demo untuk menyembunyikan tombol/tautan yang pasti ditolak. Null = produksi (tidak ada perubahan perilaku).
+ * Kewenangan fitur untuk menyembunyikan tombol/tautan yang pasti ditolak: dari Mode Demo, atau dari server produksi.
  */
 export function useDemoPermissions(): { createMeeting: boolean; createAction: boolean } | null {
-  return React.useContext(DataSourceContext)?.permissions ?? null;
+  const demo = React.useContext(DataSourceContext)?.permissions;
+  const production = React.useContext(ProductionPermissionsContext);
+
+  return demo ?? production;
 }

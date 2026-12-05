@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { uniqueLabels } from "@/lib/action-data/model";
 import { getSessionState } from "@/lib/auth/session";
 import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availability";
-import { DIRECTORY_FAILURE_MESSAGE, loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
+import { loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,20 +29,40 @@ export default async function ParticipantsPage({ searchParams }: Props) {
   if (session.status !== "ok") redirect("/login");
 
   const { meeting } = await searchParams;
-  const requested = meetings.find((m) => m.id === meeting);
-  const chosen = requested ?? meetings.find((m) => m.status === "Dijadwalkan") ?? meetings[0];
-  const selected = chosen ? await queries.getById(chosen.id) : null;
+  const [rights, directory, notes] = await Promise.all([
+    Promise.all(meetings.map(async (m) => ((await supabase.rpc("can_manage_meeting", { p_meeting: m.id })).data === true ? m.id : null))),
+    loadMeetingDirectory(supabase as unknown as DirectoryClient),
+    supabase.rpc("attendance_note_supported"),
+  ]);
+  const managed = rights.filter((id): id is string => !!id);
 
-  // Daftar orang hanya diperlukan (dan hanya diizinkan database) untuk pengelola.
-  const directory = selected?.canManage ? await loadMeetingDirectory(supabase as unknown as DirectoryClient) : null;
+  // Satu label unik per orang untuk seluruh layar (daftar hadir, rekap, dan pilihan tambah).
+  const known = new Map<string, { id: string; full_name: string; position_label: string }>();
+
+  for (const m of meetings) (m.participantIds ?? []).forEach((id, i) => known.set(id, { id, full_name: m.participants[i]?.name ?? "", position_label: m.participants[i]?.position ?? "" }));
+  const candidates = directory.ok && managed.length ? directory.directory.people : [];
+
+  for (const p of candidates) if (!known.has(p.id)) known.set(p.id, { id: p.id, full_name: p.name, position_label: p.position });
+
+  const labels = uniqueLabels([...known.values()]);
+  const named = meetings.map((m) => ({
+    ...m,
+    leader: (m.leaderId && labels.get(m.leaderId)) || m.leader,
+    notetaker: (m.notetakerId && labels.get(m.notetakerId)) || m.notetaker,
+    moderator: (m.moderatorId && labels.get(m.moderatorId)) || m.moderator,
+    participants: m.participants.map((p, i) => ({ ...p, name: labels.get(m.participantIds?.[i] ?? "") ?? p.name })),
+  }));
 
   return (
     <DatabaseRoster
-      options={meetings.map((m) => ({ id: m.id, title: m.title, date: m.date, status: m.status }))}
-      selected={selected}
+      meetings={named}
       currentUserId={session.user.id}
-      people={directory?.ok ? directory.directory.people : []}
-      directoryError={directory && !directory.ok ? DIRECTORY_FAILURE_MESSAGE[directory.reason] : undefined}
+      selfName={labels.get(session.user.id) ?? session.user.fullName}
+      people={candidates.map((p) => ({ id: p.id, name: labels.get(p.id) ?? p.name, position: p.position, unitId: "", orgNodeIds: [] }))}
+      userIds={Object.fromEntries([...labels].map(([id, label]) => [label, id]))}
+      managed={managed}
+      notesSupported={notes.data === true}
+      initialMeetingId={typeof meeting === "string" ? meeting : undefined}
     />
   );
 }

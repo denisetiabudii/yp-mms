@@ -47,8 +47,10 @@ function checkContentShape(db: DemoDb, content: MinuteContentRec) {
   // Atribut keputusan (PRD FR-008, 8.1): kategori teks bebas, penanggung jawab = pengguna aktif.
   for (const d of content.decisions) {
     if ((d.category ?? "").length > 60) return fail("invalid", "Kategori keputusan maksimal 60 karakter.", "decisions");
-    if (d.ownerId && !getProfile(db, d.ownerId)?.isActive) return fail("invalid", "Penanggung jawab keputusan harus pengguna aktif.", "decisions");
+    if (d.ownerId && (!getProfile(db, d.ownerId)?.isActive || getProfile(db, d.ownerId)?.role === "super_admin")) return fail("invalid", "Penanggung jawab keputusan harus pengguna aktif.", "decisions");
   }
+
+  if (content.agendaNotes.some((n) => [n.discussion, n.keyPoints, n.facts, n.inputs, n.issues].some((v) => (v ?? "").length > 5000))) return fail("invalid", "Isi pembahasan agenda terlalu panjang.", "agenda");
 
   const ids = content.decisions.map((d) => d.id);
 

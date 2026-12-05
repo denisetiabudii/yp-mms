@@ -48,6 +48,7 @@ export function toMeetingModel(db: DemoDb, rec: MeetingRec): Meeting {
     title: rec.title,
     purpose: rec.purpose ?? "",
     typeId: rec.meetingTypeId,
+    typeName: db.meetingTypes.find((t) => t.id === rec.meetingTypeId)?.name,
     unitId: unitOf(db, rec.orgNodeId) ?? rec.orgNodeId,
     departmentId: departmentOf(db, rec.orgNodeId),
     date: dateOfIso(rec.startsAt),

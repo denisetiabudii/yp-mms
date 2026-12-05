@@ -1,4 +1,9 @@
-# 10-reporting-dashboards — pelaporan dan dasbor (BELUM diimplementasikan)
+# 10-reporting-dashboards — pelaporan, dasbor, dan pengaturan alur kerja
 
-**Tujuan (PRD):** dasbor per peran, laporan kehadiran/tugas/tindak lanjut. **Status: tidak ada migrasi;** laporan saat ini dihitung di aplikasi dari data prototipe atau state demo. Fungsi agregat harus menghormati RLS dan tidak membuka isi rapat Rahasia.
-**Dependensi:** 05, 07. **Keputusan terbuka:** dasbor CEO dan akses (PRD §20.2 no.1), derived #17. **Verifikasi:** NOT VERIFIED. **Persyaratan:** FR-013, PRD §14.
+**Tujuan (PRD):** dasbor dan laporan (FR-013, FR-018, §14), pengaturan Super Admin (§13), aturan selesai per unit (§10 r9). Laporan dan dasbor dihitung di aplikasi dari data yang sudah dibatasi RLS.
+
+**Status:** `20261210000000_requirements_completion` diterapkan di Supabase pratinjau pada 2026-12-05 (persetujuan pemilik) dan diverifikasi: rincian pembahasan per agenda, `admin_save_meeting_type`, `admin_set_review_sla`, tabel `unit_completion_rules`, `admin_set_completion_rule`.
+
+**Belum:** dasbor per peran (belum diputuskan).
+
+**Dependensi:** 05, 06, 07.

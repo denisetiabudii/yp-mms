@@ -1,0 +1,158 @@
+/**
+ * Notifikasi produksi (logika murni): baris database + pengingat turunan -> bentuk yang dipakai layar notifikasi.
+ * Aturan mengikuti Mode Demo (`selectNotifications`): judul per jenis, pengingat "rapat hari ini/besok" untuk peserta
+ * rapat terjadwal, dan pengingat turunan dilewati bila sudah ada notifikasi tersimpan sejenis untuk rapat itu.
+ * Tidak mengimpor Mode Demo; terpisah dari insiden keamanan.
+ */
+import { addDays, diffDays } from "@/lib/dates";
+import { deadlineMoment } from "@/lib/deadline";
+import { wibDateTime } from "@/lib/meeting-data/database";
+import { TARGET_TYPE_LABEL, targetFailure, type NotificationTarget } from "@/lib/notification-target";
+import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type NotificationKind } from "@/lib/notifications";
+
+export type StoredNotificationRow = {
+  id: string;
+  kind: NotificationKind;
+  entity_type: "meeting" | "minute" | "action";
+  /** Kosong untuk notifikasi tugas. */
+  meeting_id: string | null;
+  action_id?: string | null;
+  message: string;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type NotificationMeetingRow = { id: string; title: string; starts_at: string; location: string | null; status: string; meeting_participants?: { user_id: string }[] };
+
+/** Keadaan yang menurunkan pengingat notulen dan tugas (sama dengan Mode Demo). Hanya baris yang boleh dilihat pengguna. */
+export type PendingState = {
+  now: string;
+  minutes: readonly { meeting_id: string; status: string; updated_at: string; meetings: { title: string; leader_id: string; notetaker_id: string | null } | null }[];
+  actions: readonly { id: string; number: string; title: string; status: string; pic_id: string; verifier_id: string; picName: string; date: string; time: string; updated_at: string }[];
+};
+
+export type NotificationFeed = { items: Notification[]; readIds: string[]; targets: Record<string, NotificationTarget> };
+
+type EntityType = StoredNotificationRow["entity_type"];
+
+const hrefOf = (type: EntityType, id: string) => (type === "meeting" ? `/meetings/${id}` : type === "minute" ? `/minutes/${id}` : `/action-items/${id}`);
+
+/** `meetings` hanya berisi rapat yang boleh dilihat pengguna (RLS). `today` = tanggal WIB (YYYY-MM-DD). */
+export function buildNotificationFeed(
+  userId: string,
+  stored: readonly StoredNotificationRow[],
+  meetings: readonly NotificationMeetingRow[],
+  readKeys: readonly string[],
+  today: string,
+  pending?: PendingState,
+): NotificationFeed {
+  const byId = new Map(meetings.map((m) => [m.id, m]));
+  const items: Notification[] = [];
+  const readIds: string[] = [];
+  const targets: Record<string, NotificationTarget> = {};
+  const seen = new Set<string>();
+
+  const actions = new Map((pending?.actions ?? []).map((a) => [a.id, a]));
+
+  const target = (type: EntityType, entityId: string) => {
+    const href = hrefOf(type, entityId);
+
+    if (type === "action") {
+      const action = actions.get(entityId);
+
+      targets[href] = action ? { ok: true, href, typeLabel: TARGET_TYPE_LABEL.action, label: `${action.number} — ${action.title}`, context: `Batas waktu ${action.date}` } : targetFailure("missing");
+
+      return href;
+    }
+
+    const meeting = byId.get(entityId);
+
+    if (!meeting) {
+      targets[href] = targetFailure("missing");
+    } else {
+      const when = wibDateTime(meeting.starts_at);
+
+      targets[href] = { ok: true, href, typeLabel: TARGET_TYPE_LABEL[type], label: meeting.title, context: `${when.date} ${when.time}${meeting.location ? ` · ${meeting.location}` : ""}` };
+    }
+
+    return href;
+  };
+
+  for (const row of stored) {
+    const entityId = (row.entity_type === "action" ? row.action_id : row.meeting_id) ?? "";
+
+    seen.add(`${row.kind}:${entityId}`);
+    items.push({
+      id: row.id,
+      kind: row.kind,
+      category: KIND_CATEGORY[row.kind],
+      title: NOTIFICATION_TITLE[row.kind],
+      body: row.message,
+      at: row.created_at,
+      href: target(row.entity_type, entityId),
+      urgent: row.kind === "dibatalkan" || row.kind === "terlambat",
+    });
+    if (row.read_at) readIds.push(row.id);
+  }
+
+  for (const meeting of meetings) {
+    if (meeting.status !== "dijadwalkan" || !meeting.meeting_participants?.some((p) => p.user_id === userId)) continue;
+
+    const when = wibDateTime(meeting.starts_at);
+    const days = diffDays(today, when.date);
+    const key = `pengingat:${meeting.id}`;
+
+    if (days < 0 || days > 1 || seen.has(key)) continue;
+
+    items.push({
+      id: key,
+      kind: "pengingat",
+      category: KIND_CATEGORY.pengingat,
+      title: days === 0 ? `Rapat hari ini: ${meeting.title}` : `Rapat besok: ${meeting.title}`,
+      body: `${when.date} ${when.time}${meeting.location ? ` · ${meeting.location}` : ""}`,
+      at: `${today}T07:00:00+07:00`,
+      href: target("meeting", meeting.id),
+      urgent: false,
+    });
+    if (readKeys.includes(key)) readIds.push(key);
+  }
+
+  const add = (kind: NotificationKind, type: EntityType, entityId: string, title: string, body: string, at: string, urgent = false) => {
+    const key = `${kind}:${entityId}`;
+
+    if (seen.has(key)) return;
+
+    seen.add(key);
+    items.push({ id: key, kind, category: KIND_CATEGORY[kind], title, body, at, href: target(type, entityId), urgent });
+    if (readKeys.includes(key)) readIds.push(key);
+  };
+
+  for (const m of pending?.minutes ?? []) {
+    const meeting = m.meetings;
+
+    if (!meeting) continue;
+
+    if (m.status === "menunggu_review" && meeting.leader_id === userId) add("notulen-review", "minute", m.meeting_id, NOTIFICATION_TITLE["notulen-review"], meeting.title, m.updated_at);
+    if ((m.status === "revisi" || m.status === "ditolak") && meeting.notetaker_id === userId) add("notulen-revisi", "minute", m.meeting_id, m.status === "revisi" ? "Notulen dikembalikan untuk revisi" : "Notulen ditolak", meeting.title, m.updated_at);
+  }
+
+  for (const a of pending?.actions ?? []) {
+    if (a.pic_id === userId && (a.status === "belum_dimulai" || a.status === "berjalan")) {
+      const days = diffDays(today, a.date);
+
+      if (deadlineMoment(a.date, a.time) < pending!.now) add("terlambat", "action", a.id, `Tugas terlambat: ${a.title}`, `${a.number} — batas waktu ${a.date} ${a.time} sudah lewat.`, `${addDays(a.date, 1)}T08:00:00+07:00`, true);
+      else if (days <= 3) add("deadline", "action", a.id, `Batas waktu mendekat: ${a.title}`, `${a.number} — ${days === 0 ? "jatuh tempo hari ini" : `${days} hari lagi`} (${a.date} ${a.time}).`, `${today}T07:00:00+07:00`);
+    }
+
+    if (a.verifier_id === userId && a.status === "menunggu_verifikasi") add("verifikasi", "action", a.id, `Menunggu verifikasi Anda: ${a.title}`, `${a.number} — diajukan ${a.picName}.`, a.updated_at);
+  }
+
+  items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
+  return { items, readIds, targets };
+}
+
+/** Rentang waktu (ISO, WIB) yang cukup untuk pengingat hari ini dan besok. */
+export const reminderWindow = (today: string) => ({ from: `${today}T00:00:00+07:00`, before: `${addDays(today, 2)}T00:00:00+07:00` });
+
+export const unreadCount = (feed: NotificationFeed) => feed.items.filter((n) => !feed.readIds.includes(n.id)).length;

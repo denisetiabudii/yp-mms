@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { createFeedbackRunner, DUPLICATE_WINDOW_MS, type ToastLike } from "@/components/demo/action-feedback";
-import { createConfirmFlow } from "@/components/demo/confirm-flow";
+import { createConfirmFlow } from "@/components/feedback/confirm-flow";
 import { cancelAction } from "@/domain/commands/actions";
 import { advanceMeeting, cancelMeeting, createMeeting, grantMeetingAccess, revokeMeetingAccess, saveRoster, type MeetingInput } from "@/domain/commands/meetings";
 import { setUserActive, setUserAssignments, setUserRole } from "@/domain/commands/admin";

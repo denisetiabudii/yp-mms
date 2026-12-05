@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 
+import { isValidEmailFormat } from "@/lib/auth/email";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/server";
 
@@ -105,6 +106,24 @@ async function resetFailedAttempts(key: string) {
   }
 }
 
+/** Audit tidak boleh menggagalkan masuk; kegagalannya dicatat di log server. */
+async function auditSignIn(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { error } = await supabase.rpc("audit_session", { p_event: "masuk" });
+
+  if (error) console.error("[login] audit masuk gagal:", error.code ?? "tanpa kode");
+}
+
+/** Hanya email dikirim ke fungsi database (tidak disimpan); kata sandi tidak pernah. */
+async function auditFailedSignIn(email: string) {
+  try {
+    const { error } = await createThrottleClient().rpc("audit_sign_in_failed", { p_email: email });
+
+    if (error) throw error;
+  } catch (error) {
+    console.error("[login] audit masuk gagal tidak tercatat:", (error as { code?: string }).code ?? "tanpa kode");
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Pesan galat                                                                */
 /* -------------------------------------------------------------------------- */
@@ -127,16 +146,6 @@ function isServiceError(error: { name?: string; status?: number }) {
     (typeof error.status === "number" && (error.status === 0 || error.status >= 500))
   );
 }
-
-/**
- * Format email: karakter lokal mengikuti RFC 5322 (atext), titik hanya sebagai
- * pemisah (tidak di awal, akhir, atau berurutan), domain berupa label huruf/angka/
- * tanda hubung yang tidak diawali atau diakhiri tanda hubung, dan TLD berupa
- * huruf minimal dua karakter. Spasi, karakter tak terlihat, dan huruf non-ASCII
- * otomatis ditolak.
- */
-const EMAIL_PATTERN =
-  /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 
 export async function signInAction(
   _previous: LoginState,
@@ -163,7 +172,7 @@ export async function signInAction(
     return { error: "Email dan kata sandi wajib diisi.", email, invalid };
   }
   // Batas RFC: total 254 karakter, bagian sebelum @ maksimal 64 karakter.
-  if (email.length > 254 || email.indexOf("@") > 64 || !EMAIL_PATTERN.test(email)) {
+  if (!isValidEmailFormat(email)) {
     return { error: "Format email tidak valid.", email, invalid: ["email"] };
   }
   if (password.length > 128) {
@@ -195,10 +204,14 @@ export async function signInAction(
 
     // Salah kredensial: hitung sebagai percobaan gagal.
     const lockSeconds = await recordFailedAttempt(key);
+    await auditFailedSignIn(email);
 
     if (lockSeconds > 0) {
       return { error: lockedMessage(lockSeconds), email };
     }
+
+    // Akun yang diblokir (dinonaktifkan): pesan netral, karena layanan masuk dapat menolaknya sebelum memeriksa kata sandi.
+    if (error?.code === "user_banned") return { error: "Tidak dapat masuk. Periksa email dan kata sandi, atau hubungi administrator.", email };
 
     return { error: MSG_INVALID_CREDENTIALS, email, invalid: ["email", "password"] };
   }
@@ -223,6 +236,8 @@ export async function signInAction(
       email,
     };
   }
+
+  await auditSignIn(supabase);
 
   // redirect() melempar exception khusus Next.js — jangan dibungkus try/catch.
   redirect(next);

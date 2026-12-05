@@ -57,25 +57,25 @@
       "dependsOn": [
         "05-meetings"
       ],
-      "implemented": false
+      "implemented": true
     },
     {
       "id": "07-decisions-actions",
       "title": "Keputusan dan tindak lanjut",
       "dependsOn": [
         "05-meetings",
-        "06-minutes-approval"
+        "06-minutes-approval",
+        "08-notifications"
       ],
-      "implemented": false
+      "implemented": true
     },
     {
       "id": "08-notifications",
       "title": "Notifikasi",
       "dependsOn": [
-        "05-meetings",
-        "07-decisions-actions"
+        "05-meetings"
       ],
-      "implemented": false
+      "implemented": true
     },
     {
       "id": "09-archive-retention",
@@ -91,9 +91,10 @@
       "title": "Pelaporan dan dasbor",
       "dependsOn": [
         "05-meetings",
+        "06-minutes-approval",
         "07-decisions-actions"
       ],
-      "implemented": false
+      "implemented": true
     }
   ]
 }

@@ -116,7 +116,7 @@ describe("search: highlighting and separation from page-level search", () => {
   it("page-level suggestions come only from each page's own (already authorized) data, via a native datalist", () => {
     expect(read("src/components/ui/suggest-datalist.tsx")).toContain("<datalist");
 
-    for (const [file, list] of [["src/app/(dashboard)/meetings/meetings-view.tsx", "sg-meetings"], ["src/app/(dashboard)/minutes/minutes-view.tsx", "sg-minutes"], ["src/app/(dashboard)/decisions/decisions-view.tsx", "sg-decisions"], ["src/app/(dashboard)/action-items/page.tsx", "sg-actions"], ["src/app/(dashboard)/users/users-view.tsx", "sg-users"]] as const) {
+    for (const [file, list] of [["src/app/(dashboard)/meetings/meetings-view.tsx", "sg-meetings"], ["src/app/(dashboard)/minutes/minutes-view.tsx", "sg-minutes"], ["src/app/(dashboard)/decisions/decisions-view.tsx", "sg-decisions"], ["src/app/(dashboard)/action-items/action-items-view.tsx", "sg-actions"], ["src/app/(dashboard)/users/users-view.tsx", "sg-users"]] as const) {
       const text = read(file);
 
       expect(text, file).toContain(`list="${list}"`);

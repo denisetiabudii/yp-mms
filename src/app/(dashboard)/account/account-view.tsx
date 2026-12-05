@@ -14,11 +14,7 @@ import {
   updateProfileAction,
   type FormState,
 } from "./actions";
-
-const primaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60";
-const secondaryButton =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60";
+import { pendingPrimaryButton as primaryButton, pendingSecondaryButton as secondaryButton } from "@/components/ui/form-styles";
 
 const initial: FormState = {};
 
@@ -46,10 +42,12 @@ export function AccountView({
   fullName,
   email,
   roleLabel,
+  assignments,
 }: {
   fullName: string;
   email: string;
   roleLabel: string;
+  assignments: string[];
 }) {
   const [profileState, profileAction, profilePending] = React.useActionState(updateProfileAction, initial);
   const [passwordState, passwordAction, passwordPending] = React.useActionState(changePasswordAction, initial);
@@ -106,6 +104,12 @@ export function AccountView({
                 </p>
                 <p className="text-xs text-muted-foreground">Peran diatur oleh administrator.</p>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-slate-700">Penugasan</p>
+              <p className="break-words rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">{assignments.length ? assignments.join("; ") : "Tidak ada penugasan"}</p>
+              <p className="text-xs text-muted-foreground">Penugasan diatur oleh administrator.</p>
             </div>
 
             <Feedback state={profileState} id="profile-feedback" />

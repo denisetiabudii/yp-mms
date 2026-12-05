@@ -8,7 +8,9 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
-import { setUserActive, setUserAssignments, setUserRole, updateUserProfile } from "@/domain/commands/admin";
+import { deactivateWithReplacement, setUserActive, setUserAssignments, setUserRole, updateUserProfile } from "@/domain/commands/admin";
+import { ResponsibilityHandover } from "@/components/users/responsibility-handover";
+import { isEligibleManager, responsibilityBlockers } from "@/domain/policy";
 import type { AppRole, DemoDb } from "@/domain/types";
 import { PermissionMatrix } from "@/components/users/permission-matrix";
 import { RoleHeader, useOpenSections } from "@/components/ui/role-section";
@@ -19,7 +21,7 @@ import { ROLE_DISPLAY_ORDER, roleKey } from "@/lib/role-identity";
 const field = "h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs";
 const btn = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50";
 
-function UserRow({ db, userId, self, run, ask }: { db: DemoDb; userId: string; self: boolean; run: (cmd: Parameters<ReturnType<typeof useDemoAction>>[0], success?: string, key?: string) => void; ask: ReturnType<typeof useConfirmDialog>["ask"] }) {
+function UserRow({ db, userId, self, run, ask, onSoleManager }: { db: DemoDb; userId: string; self: boolean; run: (cmd: Parameters<ReturnType<typeof useDemoAction>>[0], success?: string, key?: string) => void; ask: ReturnType<typeof useConfirmDialog>["ask"]; onSoleManager: (userId: string) => void }) {
   const profile = db.profiles.find((p) => p.id === userId)!;
   const account = db.accounts.find((a) => a.userId === userId);
   const invite = (db.pendingInvites ?? []).find((i) => i.userId === userId);
@@ -52,8 +54,9 @@ function UserRow({ db, userId, self, run, ask }: { db: DemoDb; userId: string; s
           <div className="flex flex-wrap gap-1.5">
             <button type="button" className={`${btn} ${open ? "btn-neutral" : "btn-edit"}`} onClick={() => setOpen(!open)}>{open ? "Tutup" : "Ubah"}</button>
             <button type="button" className={`${btn} ${profile.isActive ? "btn-danger" : "btn-success"}`} disabled={self && profile.isActive} onClick={() =>
+              // Penanggung jawab tunggal: tidak dapat dinonaktifkan begitu saja, tawarkan pengalihan sekaligus.
               profile.isActive
-                ? ask({
+                ? responsibilityBlockers(db, userId).length > 0 ? onSoleManager(userId) : ask({
                     title: "Nonaktifkan akun ini?",
                     itemLabel: `${profile.fullName} (${account?.email ?? "tanpa akun masuk"})`,
                     warning: "Akun tidak dapat masuk dan tidak dapat dipilih pada rapat baru. Data riwayat tetap ada. Anda dapat mengaktifkannya kembali.",
@@ -148,8 +151,11 @@ function DemoUsersInner() {
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [unitFilter, setUnitFilter] = React.useState("all");
   const sections = useOpenSections(() => true);
+  const [handover, setHandover] = React.useState<string | null>(null);
 
   if (!db || !session) return null;
+
+  const blockers = handover ? responsibilityBlockers(db, handover).map((m) => ({ meetingId: m.id, candidates: db.profiles.filter((p) => p.id !== handover && isEligibleManager(db, p.id, m)).map((p) => ({ id: p.id, name: p.fullName })) })) : [];
 
   const keyword = search.trim().toLowerCase();
   const unitScope = unitFilter === "all" ? null : subtreeIds(db.orgNodes, unitFilter);
@@ -173,6 +179,17 @@ function DemoUsersInner() {
           </div>
           <Link href="/demo/users/invite" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-create">Undang Pengguna</Link>
         </div>
+
+        {handover && blockers.length > 0 && (
+          <ResponsibilityHandover
+            userName={db.profiles.find((p) => p.id === handover)?.fullName ?? ""}
+            blockers={blockers}
+            onCancel={() => setHandover(null)}
+            onConfirm={(replacements) => {
+              if (act((d, a) => deactivateWithReplacement(d, a, handover, replacements), { success: "Akun berhasil dinonaktifkan dan tanggung jawab rapat dialihkan.", dedupeKey: `recover:${handover}` }).ok) setHandover(null);
+            }}
+          />
+        )}
 
         <div className="overflow-hidden rounded-xl border border-card-edge bg-card-body shadow-sm">
           <div className="flex flex-wrap gap-3 border-b bg-card-toolbar p-4">
@@ -210,7 +227,7 @@ function DemoUsersInner() {
                     {sections.isOpen(rk) && membersOf(rk).length === 0 && (
                       <tr><td colSpan={5} className="px-3 py-3 text-sm text-muted-foreground">Tidak ada pengguna dengan peran ini.</td></tr>
                     )}
-                    {sections.isOpen(rk) && membersOf(rk).map((p) => <UserRow key={p.id} db={db} userId={p.id} self={p.id === session.profile.id} run={run} ask={confirm.ask} />)}
+                    {sections.isOpen(rk) && membersOf(rk).map((p) => <UserRow key={p.id} db={db} userId={p.id} self={p.id === session.profile.id} run={run} ask={confirm.ask} onSoleManager={setHandover} />)}
                   </React.Fragment>
                 ))}
                 {matches.length === 0 && (

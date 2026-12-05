@@ -1,5 +1,5 @@
 -- DIHASILKAN oleh scripts/db/modules.mjs (verify-all). Jangan disunting; sunting verify.sql tiap modul lalu jalankan `npm run db:sync`.
--- Urutan: 00-platform -> 01-auth-session -> 02-organization -> 03-user-management -> 04-audit-security -> 05-meetings -> 06-minutes-approval -> 07-decisions-actions -> 08-notifications -> 09-archive-retention -> 10-reporting-dashboards
+-- Urutan: 00-platform -> 01-auth-session -> 02-organization -> 03-user-management -> 04-audit-security -> 05-meetings -> 06-minutes-approval -> 08-notifications -> 07-decisions-actions -> 09-archive-retention -> 10-reporting-dashboards
 
 -- ===== 00-platform =====
 -- =====================================================================
@@ -69,7 +69,10 @@ end $$;
 create or replace function pg_temp.bt_become(p_key text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', pg_temp.bt_id(p_key)::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600)::text, true);
+  -- Seperti token Supabase: session_id (UUID) dan amr; tanpa keduanya sesi ditolak (migrasi 20261128000000).
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600,
+    'session_id', md5('sesi' || p_key)::uuid,
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint + 600)))::text, true);
   set local role authenticated;
 end $$;
 
@@ -500,7 +503,7 @@ select pg_temp.q('05-meetings', 'structure', 'indeks unik nomor rapat dan indeks
 select pg_temp.q('05-meetings', 'structure', 'fungsi hak: can_view_meeting, can_create_meeting_at, can_manage_meeting, is_meeting_leader, org_node_unit, my_unit_ids', $$ (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids')) = 6 $$);
 select pg_temp.q('05-meetings', 'structure', 'lima fungsi tulis dan dua fungsi direktori ada', $$ (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('meeting_create','meeting_update','meeting_cancel','meeting_set_roster','meeting_set_attendance','assignable_people','visible_people')) = 7 $$);
 select pg_temp.q('05-meetings', 'structure', 'trigger: guard, versi, moderator, peserta, audit akses', $$ (select count(*) from pg_trigger where not tgisinternal and tgname in ('meetings_guard','meetings_bump_version','meetings_moderator_guard','meeting_participants_guard','meeting_access_audit')) = 5 $$);
-select pg_temp.q('05-meetings', 'structure', 'kebijakan RLS: hanya SELECT pada rapat/peserta/agenda/akses; tiga pada meeting_types', $$ (select count(*) from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd = 'SELECT') = 4 and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd <> 'SELECT') and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'meeting_types') = 3 $$);
+select pg_temp.q('05-meetings', 'structure', 'kebijakan RLS: hanya SELECT pada rapat/peserta/agenda/akses; tiga pada meeting_types', $$ (select count(*) from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd = 'SELECT') = 5 and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd <> 'SELECT') and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'meeting_types') = 3 $$);
 select pg_temp.q('05-meetings', 'structure', 'klien tidak punya hak tulis langsung pada tabel rapat; anon tidak punya akses', $$ not has_table_privilege('authenticated', 'public.meetings', 'insert') and not has_table_privilege('authenticated', 'public.meetings', 'update') and not has_table_privilege('authenticated', 'public.meetings', 'delete') and not has_table_privilege('authenticated', 'public.meeting_participants', 'insert') and not has_table_privilege('anon', 'public.meetings', 'select') $$);
 select pg_temp.q('05-meetings', 'structure', 'fungsi tulis dan direktori: authenticated boleh, anon tidak; helper internal tidak dapat dipanggil klien', $$ has_function_privilege('authenticated', 'public.meeting_create(uuid,text,text,text,uuid,public.meeting_classification,public.meeting_mode,text,text,timestamptz,timestamptz,uuid,uuid,uuid,uuid[],jsonb)', 'execute') and not has_function_privilege('anon', 'public.meeting_cancel(uuid,integer,text)', 'execute') and not has_function_privilege('anon', 'public.assignable_people()', 'execute') and not has_function_privilege('authenticated', 'public.meeting_assert_active(uuid,text)', 'execute') and not has_function_privilege('authenticated', 'public.person_position_label(uuid)', 'execute') $$);
 select pg_temp.q('05-meetings', 'structure', 'semua fungsi SECURITY DEFINER bermodul ini memakai search_path kosong', $$ not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and (p.proname like 'meeting\_%' escape '\' or p.proname in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids','meetings_guard','meetings_moderator_guard','assignable_people','visible_people','person_position_label')) and not coalesce(p.proconfig @> array['search_path=""'], false)) $$);
@@ -511,6 +514,8 @@ select pg_temp.q('05-meetings', 'structure', 'migrasi 12: riwayat perubahan ber-
 select pg_temp.q('05-meetings', 'structure', 'migrasi 12: perubahan kehadiran menaikkan versi rapat', $$ exists (select 1 from pg_trigger where not tgisinternal and tgname = 'meeting_participants_bump_version') and not has_function_privilege('authenticated', 'public.meeting_attendance_bump_version()', 'execute') $$);
 select pg_temp.q('05-meetings', 'structure', 'migrasi 14: meeting_advance ada, search_path kosong, hanya authenticated', $$ (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'meeting_advance' and p.prosecdef and coalesce(p.proconfig @> array['search_path=""'], false)) = 1 and has_function_privilege('authenticated', 'public.meeting_advance(uuid,integer,public.meeting_status)', 'execute') and not has_function_privilege('anon', 'public.meeting_advance(uuid,integer,public.meeting_status)', 'execute') $$);
 select pg_temp.q('05-meetings', 'structure', 'migrasi 15: meeting_set_notetaker ada, search_path kosong, hanya authenticated', $$ (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'meeting_set_notetaker' and p.prosecdef and coalesce(p.proconfig @> array['search_path=""'], false)) = 1 and has_function_privilege('authenticated', 'public.meeting_set_notetaker(uuid,integer,uuid)', 'execute') and not has_function_privilege('anon', 'public.meeting_set_notetaker(uuid,integer,uuid)', 'execute') $$);
+select pg_temp.q('05-meetings', 'structure', 'migrasi 21: penanggung jawab ber-RLS, klien hanya baca; pembantu internal tidak dapat dipanggil', $$ (select relrowsecurity from pg_class where oid = 'public.meeting_managers'::regclass) and not has_table_privilege('authenticated', 'public.meeting_managers', 'insert') and not has_table_privilege('authenticated', 'public.meeting_managers', 'delete') and not has_table_privilege('anon', 'public.meeting_managers', 'select') and has_function_privilege('authenticated', 'public.meeting_transfer_manager(uuid,uuid,uuid)', 'execute') and not has_function_privilege('anon', 'public.meeting_add_manager(uuid,uuid)', 'execute') and not has_function_privilege('authenticated', 'public.is_eligible_manager(uuid,uuid)', 'execute') $$);
+select pg_temp.q('05-meetings', 'structure', 'migrasi 22: lima pemicu invarian penanggung jawab, ditunda sampai commit', $$ (select count(*) from pg_trigger where tgname in ('meeting_managers_keep_one','meetings_keep_manager','profiles_keep_meeting_manager','assignments_keep_meeting_manager','org_nodes_keep_meeting_manager') and tgdeferrable and tginitdeferred) = 5 $$);
 select pg_temp.q('05-meetings', 'structure', 'data awal: lima jenis rapat', $$ (select count(*) from public.meeting_types where code in ('rutin','koordinasi','evaluasi','keputusan','khusus')) = 5 $$);
 
 create or replace function pg_temp.suite_meetings() returns jsonb language plpgsql as $suite$
@@ -623,7 +628,9 @@ begin
   reset role;
   select count(*) into v_n from public.audit_logs where object_type = 'Rapat' and object_label = 'Rapat Rahasia';
   r := pg_temp.bt_r(r, 'audit rapat Rahasia memakai label netral (judul tidak bocor)', v_n >= 1 and not exists (select 1 from public.audit_logs where summary like '%Uji Perilaku%' and object_label = 'Rapat Rahasia'), v_n::text);
-  r := pg_temp.bt_r(r, 'pembuat rapat Rahasia yang tidak terlibat ditolak (22023)', pg_temp.bt_try('mgr', format($f$select public.meeting_create(null, 'Rapat Rahasia Uji', null, 'koordinasi', %L, 'rahasia', 'luring', 'A', null, '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, null, null, '{}'::uuid[], '[{"topic":"Satu"}]'::jsonb)$f$, v_node, pg_temp.bt_id('notetaker'))) = '22023', '');
+  r := pg_temp.bt_r(r, 'pembuat rapat Rahasia yang tidak terlibat diterima sebagai penanggung jawab (migrasi 21)', pg_temp.bt_try('mgr', format($f$select public.meeting_create(null, 'Rapat Rahasia Uji', null, 'koordinasi', %L, 'rahasia', 'luring', 'A', null, '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, null, null, '{}'::uuid[], '[{"topic":"Satu"}]'::jsonb)$f$, v_node, pg_temp.bt_id('notetaker'))) = '', '');
+  select count(*) into v_n from public.meeting_managers where user_id = pg_temp.bt_id('mgr') and meeting_id = v_id2;
+  r := pg_temp.bt_r(r, 'pembuat tercatat sebagai penanggung jawab', v_n = 1, v_n::text);
 
   -- 12. audit izin akses (migrasi 11): Rahasia = label netral; Umum/Internal tetap judul; metadata aman; tanpa judul pada audit
   insert into public.meeting_access (meeting_id, user_id, granted_by) values (v_id2, pg_temp.bt_id('outsider'), pg_temp.bt_id('mgr'));
@@ -647,12 +654,91 @@ select pg_temp.bt_run('05-meetings', 'pg_temp.suite_meetings');
 
 -- ===== 06-minutes-approval =====
 -- =====================================================================
--- Verifikasi modul 06-minutes-approval (Notulen dan persetujuan): BELUM DIIMPLEMENTASIKAN di basis data.
--- Objek yang direncanakan: minutes, minute_versions, minute_events, approvals. Tidak ada pemeriksaan yang dapat dijalankan; modul dilaporkan NOT VERIFIED, bukan PASS.
+-- Verifikasi modul 06-minutes-approval (draf notulen).
+-- Prasyarat: modul 00, 01, 02, 04, 05. Uji perilaku selalu dibatalkan; tidak ada data uji tersimpan.
 -- =====================================================================
 
 
-select pg_temp.nv('06-minutes-approval', 'structure', 'modul belum diimplementasikan di basis data', 'Tidak ada migrasi; lihat README modul untuk persyaratan, ketergantungan, dan keputusan yang menghambat.');
+select pg_temp.q('06-minutes-approval', 'structure', 'tabel meeting_minutes dan minute_events ber-RLS', $$ (select bool_and(relrowsecurity) from pg_class where oid in ('public.meeting_minutes'::regclass, 'public.minute_events'::regclass)) $$);
+select pg_temp.q('06-minutes-approval', 'structure', 'klien hanya membaca; anon tanpa akses', $$ not has_table_privilege('authenticated', 'public.meeting_minutes', 'insert') and not has_table_privilege('authenticated', 'public.meeting_minutes', 'update') and not has_table_privilege('authenticated', 'public.minute_events', 'insert') and not has_table_privilege('anon', 'public.meeting_minutes', 'select') $$);
+select pg_temp.q('06-minutes-approval', 'structure', 'minute_save_draft: SECURITY DEFINER, search_path kosong, hanya authenticated', $$ (select p.prosecdef and coalesce(p.proconfig @> array['search_path=""'], false) from pg_proc p where p.oid = 'public.minute_save_draft(uuid,integer,jsonb)'::regprocedure) and has_function_privilege('authenticated', 'public.minute_save_draft(uuid,integer,jsonb)', 'execute') and not has_function_privilege('anon', 'public.minute_save_draft(uuid,integer,jsonb)', 'execute') $$);
+
+create or replace function pg_temp.suite_minutes() returns jsonb language plpgsql as $suite$
+declare v_seed text; r jsonb := '[]'; v_node uuid; v_id uuid; v_n bigint; v_call text;
+begin
+  select id into v_node from public.org_nodes where code = 'PRG';
+  perform pg_temp.bt_user('mgr', 'manager', 'PRG', 'Manager');
+  perform pg_temp.bt_user('notetaker', 'notulis', 'PRG', 'Staff');
+  perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
+  perform pg_temp.bt_user('outsider', 'staff', 'WKF', 'Staff');
+  v_seed := format($f$select public.meeting_create(null, 'Rapat Uji Verifikasi', null, 'koordinasi', %L, 'rahasia', 'luring', 'Ruang A', null,
+      '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, %L, null, %L::uuid[], '[{"topic":"Pembukaan"}]'::jsonb)$f$,
+      v_node, pg_temp.bt_id('mgr'), pg_temp.bt_id('notetaker'), '{' || pg_temp.bt_id('staff') || '}');
+  perform pg_temp.bt_become('mgr'); execute v_seed into v_id; reset role;
+
+  v_call := 'select public.minute_save_draft(' || quote_literal(v_id) || ', %s, ''{"agendaNotes":[{"agendaOrder":1,"discussion":"PENANDA-ISI"}],"conclusion":"PENANDA-ISI"}'')';
+  r := pg_temp.bt_r(r, 'pengelola yang bukan notulis ditolak (42501)', pg_temp.bt_try('mgr', format(v_call, 0)) = '42501', '');
+  r := pg_temp.bt_r(r, 'pihak luar: rapat tidak ditemukan (P0002)', pg_temp.bt_try('outsider', format(v_call, 0)) = 'P0002', '');
+  r := pg_temp.bt_r(r, 'notulis menyimpan draf', pg_temp.bt_try('notetaker', format(v_call, 0)) = '', '');
+  r := pg_temp.bt_r(r, 'versi lama ditolak (YP001)', pg_temp.bt_try('notetaker', format(v_call, 0)) = 'YP001', '');
+  v_n := pg_temp.bt_scalar('staff', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
+  r := pg_temp.bt_r(r, 'peserta membaca draf', v_n = 1, v_n::text);
+  v_n := pg_temp.bt_scalar('outsider', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
+  r := pg_temp.bt_r(r, 'pihak luar tidak membaca draf Rahasia', v_n = 0, v_n::text);
+  select count(*) into v_n from public.audit_logs where object_type = 'Notulen' and object_label = 'Rapat Rahasia' and (summary || coalesce(changes::text, '')) not like '%PENANDA%';
+  r := pg_temp.bt_r(r, 'audit netral tanpa isi notulen', v_n >= 1, v_n::text);
+
+  return r;
+end
+$suite$;
+
+select pg_temp.bt_run('06-minutes-approval', 'pg_temp.suite_minutes');
+
+-- ===== 08-notifications =====
+-- =====================================================================
+-- Verifikasi modul 08-notifications (notifikasi dalam aplikasi).
+-- Prasyarat: modul 00, 01, 02, 04, 05. Uji perilaku selalu dibatalkan; tidak ada data uji tersimpan.
+-- =====================================================================
+
+
+select pg_temp.q('08-notifications', 'structure', 'tabel notifications dan notification_reads ber-RLS', $$ (select bool_and(relrowsecurity) from pg_class where oid in ('public.notifications'::regclass, 'public.notification_reads'::regclass)) $$);
+select pg_temp.q('08-notifications', 'structure', 'klien hanya membaca; anon tanpa akses', $$ not has_table_privilege('authenticated', 'public.notifications', 'insert') and not has_table_privilege('authenticated', 'public.notifications', 'update') and not has_table_privilege('authenticated', 'public.notifications', 'delete') and not has_table_privilege('anon', 'public.notifications', 'select') $$);
+select pg_temp.q('08-notifications', 'structure', 'pembantu notify_meeting tidak dapat dipanggil klien; notifications_set_read hanya authenticated', $$ not has_function_privilege('authenticated', 'public.notify_meeting(uuid,uuid[],text,text)', 'execute') and has_function_privilege('authenticated', 'public.notifications_set_read(text[],boolean)', 'execute') and not has_function_privilege('anon', 'public.notifications_set_read(text[],boolean)', 'execute') $$);
+
+create or replace function pg_temp.suite_notifications() returns jsonb language plpgsql as $suite$
+declare v_seed text; r jsonb := '[]'; v_node uuid; v_id uuid; v_n bigint; v_key text;
+begin
+  select id into v_node from public.org_nodes where code = 'PRG';
+  perform pg_temp.bt_user('mgr', 'manager', 'PRG', 'Manager');
+  perform pg_temp.bt_user('notetaker', 'notulis', 'PRG', 'Staff');
+  perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
+  perform pg_temp.bt_user('outsider', 'staff', 'WKF', 'Staff');
+  v_seed := format($f$select public.meeting_create(null, 'Rapat Uji Verifikasi', null, 'koordinasi', %L, 'rahasia', 'luring', 'Ruang A', null,
+      '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, %L, null, %L::uuid[], '[{"topic":"Pembukaan"}]'::jsonb)$f$,
+      v_node, pg_temp.bt_id('mgr'), pg_temp.bt_id('notetaker'), '{' || pg_temp.bt_id('staff') || '}');
+  perform pg_temp.bt_become('mgr'); execute v_seed into v_id; reset role;
+
+  select count(*) into v_n from public.notifications where meeting_id = v_id;
+  r := pg_temp.bt_r(r, 'membuat rapat mengundang dua peserta (bukan pembuatnya)', v_n = 2, v_n::text);
+  v_n := pg_temp.bt_scalar('staff', 'select count(*) from public.notifications');
+  r := pg_temp.bt_r(r, 'penerima membaca miliknya saja', v_n = 1, v_n::text);
+  v_n := pg_temp.bt_scalar('outsider', 'select count(*) from public.notifications');
+  r := pg_temp.bt_r(r, 'pihak luar tidak membaca apa pun', v_n = 0, v_n::text);
+  select id::text into v_key from public.notifications where meeting_id = v_id and recipient_id = pg_temp.bt_id('staff');
+  v_n := pg_temp.bt_scalar('notetaker', format('select public.notifications_set_read(array[%L], true)', v_key));
+  r := pg_temp.bt_r(r, 'tidak dapat menandai milik orang lain', v_n = 0, v_n::text);
+  v_n := pg_temp.bt_scalar('staff', format('select public.notifications_set_read(array[%L], true)', v_key));
+  r := pg_temp.bt_r(r, 'penerima menandai dibaca', v_n = 1, v_n::text);
+  r := pg_temp.bt_r(r, 'tulis langsung ditolak (42501)', pg_temp.bt_try('staff', 'delete from public.notifications') = '42501', '');
+  perform pg_temp.bt_become('mgr'); perform public.meeting_cancel(v_id, 1, 'Narasumber berhalangan'); reset role;
+  select count(*) into v_n from public.notifications where meeting_id = v_id and kind = 'dibatalkan';
+  r := pg_temp.bt_r(r, 'pembatalan memberi tahu peserta', v_n = 2, v_n::text);
+
+  return r;
+end
+$suite$;
+
+select pg_temp.bt_run('08-notifications', 'pg_temp.suite_notifications');
 
 -- ===== 07-decisions-actions =====
 -- =====================================================================
@@ -661,16 +747,18 @@ select pg_temp.nv('06-minutes-approval', 'structure', 'modul belum diimplementas
 -- =====================================================================
 
 
-select pg_temp.nv('07-decisions-actions', 'structure', 'modul belum diimplementasikan di basis data', 'Tidak ada migrasi; lihat README modul untuk persyaratan, ketergantungan, dan keputusan yang menghambat.');
-
--- ===== 08-notifications =====
--- =====================================================================
--- Verifikasi modul 08-notifications (Notifikasi): BELUM DIIMPLEMENTASIKAN di basis data.
--- Objek yang direncanakan: notifications (penerima, jenis, tautan, read_at). Tidak ada pemeriksaan yang dapat dijalankan; modul dilaporkan NOT VERIFIED, bukan PASS.
--- =====================================================================
-
-
-select pg_temp.nv('08-notifications', 'structure', 'modul belum diimplementasikan di basis data', 'Tidak ada migrasi; lihat README modul untuk persyaratan, ketergantungan, dan keputusan yang menghambat.');
+select pg_temp.chk('07-decisions-actions', 'structure', 'tabel tindak lanjut ada dengan RLS aktif',
+  (select count(*) = 4 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('action_items', 'action_supporters', 'action_updates', 'action_notes') and c.relrowsecurity), '');
+select pg_temp.chk('07-decisions-actions', 'structure', 'klien tidak dapat menulis tabel tindak lanjut langsung',
+  not exists (select 1 from information_schema.role_table_grants g where g.table_schema = 'public' and g.table_name like 'action_%' and g.grantee in ('anon', 'authenticated') and g.privilege_type <> 'SELECT'), '');
+select pg_temp.chk('07-decisions-actions', 'structure', 'fungsi perintah hanya untuk pengguna masuk',
+  (select count(*) = 8 and bool_and(has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+     from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('action_create', 'action_progress', 'action_verify', 'action_reassign', 'action_cancel', 'action_add_note', 'action_people', 'action_visible_people')), '');
+select pg_temp.chk('07-decisions-actions', 'structure', 'pembantu internal tidak dapat dipanggil klien',
+  (select count(*) = 3 and not bool_or(has_function_privilege('authenticated', p.oid, 'execute'))
+     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('notify_action', 'action_audit', 'action_lock')), '');
+select pg_temp.nv('07-decisions-actions', 'behavior', 'alur tugas', 'Diuji di tests/db/workflow.test.ts; belum ada suite perilaku di berkas ini.');
 
 -- ===== 09-archive-retention =====
 -- =====================================================================

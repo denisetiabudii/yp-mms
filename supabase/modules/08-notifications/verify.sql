@@ -1,6 +1,6 @@
 -- =====================================================================
--- Verifikasi modul 08-notifications (Notifikasi): BELUM DIIMPLEMENTASIKAN di basis data.
--- Objek yang direncanakan: notifications (penerima, jenis, tautan, read_at). Tidak ada pemeriksaan yang dapat dijalankan; modul dilaporkan NOT VERIFIED, bukan PASS.
+-- Verifikasi modul 08-notifications (notifikasi dalam aplikasi).
+-- Prasyarat: modul 00, 01, 02, 04, 05. Uji perilaku selalu dibatalkan; tidak ada data uji tersimpan.
 -- =====================================================================
 -- >>> PREAMBLE (dihasilkan oleh scripts/db/modules.mjs dari _verify_preamble.sql; jangan disunting)
 -- Pembantu verifikasi (tabel hasil sementara + fungsi pg_temp). Tidak menyentuh data bisnis. Idempoten.
@@ -65,7 +65,10 @@ end $$;
 create or replace function pg_temp.bt_become(p_key text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', pg_temp.bt_id(p_key)::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600)::text, true);
+  -- Seperti token Supabase: session_id (UUID) dan amr; tanpa keduanya sesi ditolak (migrasi 20261128000000).
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600,
+    'session_id', md5('sesi' || p_key)::uuid,
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint + 600)))::text, true);
   set local role authenticated;
 end $$;
 
@@ -130,7 +133,44 @@ begin
 end $$;
 -- <<< PREAMBLE
 
-select pg_temp.nv('08-notifications', 'structure', 'modul belum diimplementasikan di basis data', 'Tidak ada migrasi; lihat README modul untuk persyaratan, ketergantungan, dan keputusan yang menghambat.');
+select pg_temp.q('08-notifications', 'structure', 'tabel notifications dan notification_reads ber-RLS', $$ (select bool_and(relrowsecurity) from pg_class where oid in ('public.notifications'::regclass, 'public.notification_reads'::regclass)) $$);
+select pg_temp.q('08-notifications', 'structure', 'klien hanya membaca; anon tanpa akses', $$ not has_table_privilege('authenticated', 'public.notifications', 'insert') and not has_table_privilege('authenticated', 'public.notifications', 'update') and not has_table_privilege('authenticated', 'public.notifications', 'delete') and not has_table_privilege('anon', 'public.notifications', 'select') $$);
+select pg_temp.q('08-notifications', 'structure', 'pembantu notify_meeting tidak dapat dipanggil klien; notifications_set_read hanya authenticated', $$ not has_function_privilege('authenticated', 'public.notify_meeting(uuid,uuid[],text,text)', 'execute') and has_function_privilege('authenticated', 'public.notifications_set_read(text[],boolean)', 'execute') and not has_function_privilege('anon', 'public.notifications_set_read(text[],boolean)', 'execute') $$);
+
+create or replace function pg_temp.suite_notifications() returns jsonb language plpgsql as $suite$
+declare v_seed text; r jsonb := '[]'; v_node uuid; v_id uuid; v_n bigint; v_key text;
+begin
+  select id into v_node from public.org_nodes where code = 'PRG';
+  perform pg_temp.bt_user('mgr', 'manager', 'PRG', 'Manager');
+  perform pg_temp.bt_user('notetaker', 'notulis', 'PRG', 'Staff');
+  perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
+  perform pg_temp.bt_user('outsider', 'staff', 'WKF', 'Staff');
+  v_seed := format($f$select public.meeting_create(null, 'Rapat Uji Verifikasi', null, 'koordinasi', %L, 'rahasia', 'luring', 'Ruang A', null,
+      '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, %L, null, %L::uuid[], '[{"topic":"Pembukaan"}]'::jsonb)$f$,
+      v_node, pg_temp.bt_id('mgr'), pg_temp.bt_id('notetaker'), '{' || pg_temp.bt_id('staff') || '}');
+  perform pg_temp.bt_become('mgr'); execute v_seed into v_id; reset role;
+
+  select count(*) into v_n from public.notifications where meeting_id = v_id;
+  r := pg_temp.bt_r(r, 'membuat rapat mengundang dua peserta (bukan pembuatnya)', v_n = 2, v_n::text);
+  v_n := pg_temp.bt_scalar('staff', 'select count(*) from public.notifications');
+  r := pg_temp.bt_r(r, 'penerima membaca miliknya saja', v_n = 1, v_n::text);
+  v_n := pg_temp.bt_scalar('outsider', 'select count(*) from public.notifications');
+  r := pg_temp.bt_r(r, 'pihak luar tidak membaca apa pun', v_n = 0, v_n::text);
+  select id::text into v_key from public.notifications where meeting_id = v_id and recipient_id = pg_temp.bt_id('staff');
+  v_n := pg_temp.bt_scalar('notetaker', format('select public.notifications_set_read(array[%L], true)', v_key));
+  r := pg_temp.bt_r(r, 'tidak dapat menandai milik orang lain', v_n = 0, v_n::text);
+  v_n := pg_temp.bt_scalar('staff', format('select public.notifications_set_read(array[%L], true)', v_key));
+  r := pg_temp.bt_r(r, 'penerima menandai dibaca', v_n = 1, v_n::text);
+  r := pg_temp.bt_r(r, 'tulis langsung ditolak (42501)', pg_temp.bt_try('staff', 'delete from public.notifications') = '42501', '');
+  perform pg_temp.bt_become('mgr'); perform public.meeting_cancel(v_id, 1, 'Narasumber berhalangan'); reset role;
+  select count(*) into v_n from public.notifications where meeting_id = v_id and kind = 'dibatalkan';
+  r := pg_temp.bt_r(r, 'pembatalan memberi tahu peserta', v_n = 2, v_n::text);
+
+  return r;
+end
+$suite$;
+
+select pg_temp.bt_run('08-notifications', 'pg_temp.suite_notifications');
 
 -- @module-report-begin
 select module, kind, name, status, detail from verify_results where module = '08-notifications' order by n;

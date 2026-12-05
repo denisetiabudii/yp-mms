@@ -18,23 +18,22 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
 import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   CLASSIFICATIONS,
   MEETING_STATUSES,
-  MEETING_TYPES,
   classificationStyles,
   formatDate,
   formatTimeRange,
-  getMeetingType,
   meetingStatusStyles,
   minuteStatusStyles,
   type Meeting,
+  typeOptions,
+  meetingTypeName,
 } from "@/lib/meetings";
 import { departmentNameOf, unitNameOf, unitOptions } from "@/lib/meeting-units";
-
-const selectClass =
-  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:w-auto";
+import { listFilterClass as selectClass } from "@/components/ui/form-styles";
 
 /**
  * Daftar rapat. Data dimuat di server oleh page.tsx (sudah disaring sesuai hak akses pengguna) dan
@@ -125,6 +124,8 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     setClassification("all");
   }
 
+  const page = useLoadMore(filtered, JSON.stringify([keyword, unit, type, status, classification]));
+
   return (
     <div className="space-y-6">
       {/* PAGE HEADER */}
@@ -198,7 +199,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
             <select aria-label="Saring jenis rapat" value={type} onChange={(e) => setType(e.target.value)} className={selectClass}>
               <option value="all">Semua Jenis</option>
-              {MEETING_TYPES.map((t) => (
+              {typeOptions(MEETINGS).map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </select>
@@ -245,7 +246,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
               </thead>
 
               <tbody>
-                {filtered.map((meeting) => {
+                {page.shown.map((meeting) => {
                   const department = departmentNameOf(meeting);
 
                   return (
@@ -264,7 +265,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
                           {meeting.number}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          {getMeetingType(meeting.typeId)?.name} · Pimpinan: {meeting.leader}
+                          {meetingTypeName(meeting)} · Pimpinan: {meeting.leader}
                         </p>
                       </td>
 
@@ -336,9 +337,11 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
             </table>
           </div>
 
+          <LoadMoreButton remaining={page.remaining} onClick={page.more} />
+
           <div className="border-t bg-slate-50/70 px-5 py-3">
             <p className="text-xs text-muted-foreground">
-              Menampilkan {filtered.length} dari {MEETINGS.length} rapat
+              Menampilkan {page.shown.length} dari {MEETINGS.length} rapat
             </p>
           </div>
         </CardContent>

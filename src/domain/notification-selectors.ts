@@ -10,35 +10,12 @@ import { clockIso, deadlineMoment } from "@/domain/core";
 import { selectSecurityNotifications } from "@/domain/security/notifications";
 import { canViewAction, canViewMeeting, getProfile } from "@/domain/policy";
 import type { Actor, DemoDb } from "@/domain/types";
-import { KIND_CATEGORY, type Notification, type NotificationKind as UiKind } from "@/lib/notifications";
+import { addDays, diffDays } from "@/lib/dates";
+import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type NotificationKind as UiKind } from "@/lib/notifications";
 
 export type DemoNotification = Notification & { read: boolean };
 
-const addDays = (date: string, days: number) => {
-  const d = new Date(`${date}T00:00:00Z`);
-
-  d.setUTCDate(d.getUTCDate() + days);
-
-  return d.toISOString().slice(0, 10);
-};
-
-const diffDays = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 const nameOf = (db: DemoDb, id: string | null) => (id ? (getProfile(db, id)?.fullName ?? "") : "");
-
-const KIND_TITLE: Record<UiKind, string> = {
-  undangan: "Undangan rapat",
-  pengingat: "Pengingat rapat",
-  dibatalkan: "Rapat dibatalkan",
-  "notulen-review": "Notulen menunggu tinjauan Anda",
-  "notulen-revisi": "Notulen perlu perhatian",
-  "notulen-disetujui": "Notulen disetujui",
-  "tugas-baru": "Tugas",
-  deadline: "Batas waktu mendekat",
-  terlambat: "Tugas terlambat",
-  verifikasi: "Menunggu verifikasi Anda",
-  "tugas-selesai": "Tugas selesai",
-  keamanan: "Insiden keamanan",
-};
 
 type EntityType = "meeting" | "minute" | "action";
 
@@ -69,7 +46,7 @@ export function selectNotifications(db: DemoDb, actor: Actor, today: string): De
       id: n.id,
       kind: n.kind,
       category: KIND_CATEGORY[n.kind],
-      title: KIND_TITLE[n.kind],
+      title: NOTIFICATION_TITLE[n.kind],
       body: n.message,
       at: n.createdAt,
       href: hrefOf(n.entityType, n.entityId),
@@ -93,7 +70,7 @@ export function selectNotifications(db: DemoDb, actor: Actor, today: string): De
     if (!meeting || !meetingVisible(meeting.id)) continue;
 
     if (m.status === "menunggu_review" && meeting.leaderId === actor.id) {
-      add("notulen-review", "minute", meeting.id, KIND_TITLE["notulen-review"], `${meeting.title} — diajukan ${nameOf(db, meeting.notetakerId) || "notulis"}.`, m.updatedAt);
+      add("notulen-review", "minute", meeting.id, NOTIFICATION_TITLE["notulen-review"], `${meeting.title} — diajukan ${nameOf(db, meeting.notetakerId) || "notulis"}.`, m.updatedAt);
     }
 
     if ((m.status === "revisi" || m.status === "ditolak") && meeting.notetakerId === actor.id) {

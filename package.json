@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:assemble": "node scripts/db/modules.mjs assemble",
+    "test:concurrency": "node tests/concurrency/meeting-authority.mjs",
     "db:check": "node scripts/db/modules.mjs assemble --check && node scripts/db/modules.mjs sync --check",
     "db:sync": "node scripts/db/modules.mjs sync",
     "db:plan": "node scripts/db/modules.mjs plan",

@@ -32,12 +32,12 @@ import { MONTH_NAMES, addMonths, diffDays, parseISO } from "@/lib/dates";
 import {
   formatDate,
   formatTimeRange,
+  meetingTypeName,
   minuteStatusStyles,
+  typeOptions,
 } from "@/lib/meetings";
-import { unitNameOf, unitOptions } from "@/lib/meeting-units";
-
-const selectClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+import { departmentOptions, unitNameOf, unitOptions } from "@/lib/meeting-units";
+import { compactFilterClass as selectClass } from "@/components/ui/form-styles";
 
 type Period = "bulan" | "tahun" | "semua";
 
@@ -124,13 +124,26 @@ function Bars({
   );
 }
 
-export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
-  const ACTION_ITEMS = useVisibleActions();
+export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }) {
+  const allActions = useVisibleActions();
   const getMeeting = useMeetingLookup();
   const MINUTES_LIST = useMinutesList();
-  const visibleMeetingIds = new Set(MEETINGS.map((m) => m.id));
   const [period, setPeriod] = React.useState<Period>("bulan");
   const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
+  const [type, setType] = React.useState("all");
+  const [leader, setLeader] = React.useState("all");
+
+  // Saringan departemen, jenis, dan pimpinan berlaku untuk rapat serta keputusan dan tugas yang berasal darinya;
+  // instruksi langsung tidak punya ketiganya sehingga hanya ikut saat saringan itu tidak dipakai.
+  const meetingFiltered = department !== "all" || type !== "all" || leader !== "all";
+  const MEETINGS = allMeetings.filter(
+    (m) => (department === "all" || m.departmentId === department) && (type === "all" || m.typeId === type) && (leader === "all" || m.leader === leader),
+  );
+  const visibleMeetingIds = new Set(MEETINGS.map((m) => m.id));
+  const ACTION_ITEMS = meetingFiltered ? allActions.filter((a) => a.meetingId && visibleMeetingIds.has(a.meetingId)) : allActions;
+  const departments = departmentOptions(allMeetings, unit);
+  const leaders = Array.from(new Set(allMeetings.map((m) => m.leader).filter(Boolean))).sort((a, b) => a.localeCompare(b, "id"));
 
   const today = todayJakarta();
   const monthKey = today.slice(0, 7);
@@ -191,7 +204,32 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     .slice(0, 4);
 
   /* Rapat per unit (mengikuti filter periode) */
-  const units = unitOptions(MEETINGS);
+  /* Indikator (PRD 3): kelengkapan notulen rapat selesai dan keputusan yang sudah punya tindak lanjut ber-PIC. */
+  const finished = heldInPeriod.filter((m) => m.status === "Selesai");
+  const minutesComplete = finished.length ? Math.round((finished.filter((m) => m.minuteStatus === "Disetujui").length / finished.length) * 100) : null;
+  const picCoverage = needAction ? Math.round((decisions.filter((row) => row.needsAction && row.actions.length > 0).length / needAction) * 100) : null;
+
+  /* Kendala yang dicatat pada notulen rapat dalam saringan */
+  const obstacles = heldInPeriod
+    .flatMap((meeting) => {
+      const text = MINUTES_LIST.find((n) => n.meetingId === meeting.id)?.content.obstacles.trim();
+
+      return text ? [{ meeting, text }] : [];
+    })
+    .sort((a, b) => b.meeting.date.localeCompare(a.meeting.date))
+    .slice(0, 5);
+
+  /* Rapat per departemen (mengikuti saringan unit dan periode) */
+  const perDepartment = Array.from(
+    heldInPeriod.reduce((map, m) => {
+      const label = m.departmentId ? (departmentOptions(allMeetings, m.unitId).find((d) => d.id === m.departmentId)?.name ?? m.departmentId) : "Tanpa departemen";
+      const key = `${unitNameOf(m)} · ${label}`;
+
+      return map.set(key, (map.get(key) ?? 0) + 1);
+    }, new Map<string, number>()),
+  ).sort((a, b) => b[1] - a[1]);
+
+  const units = unitOptions(allMeetings);
   const perUnit = units.map((u) => ({
     label: u.code,
     value: MEETINGS.filter((m) => m.status !== "Dibatalkan" && m.unitId === u.id && inPeriod(m.date)).length,
@@ -231,11 +269,23 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
             <option value="semua">Semua periode</option>
           </select>
 
-          <select aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
+          <select aria-label="Unit" value={unit} onChange={(e) => { setUnit(e.target.value); setDepartment("all"); }} className={selectClass}>
             <option value="all">Semua Unit</option>
             {units.map((u) => (
               <option key={u.id} value={u.id}>{u.name}</option>
             ))}
+          </select>
+          <select aria-label="Departemen" value={department} onChange={(e) => setDepartment(e.target.value)} disabled={unit === "all" || departments.length === 0} className={selectClass}>
+            <option value="all">{unit === "all" ? "Pilih unit dahulu" : "Semua Departemen"}</option>
+            {departments.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
+          </select>
+          <select aria-label="Jenis rapat" value={type} onChange={(e) => setType(e.target.value)} className={selectClass}>
+            <option value="all">Semua Jenis</option>
+            {typeOptions(allMeetings).map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+          </select>
+          <select aria-label="Pimpinan rapat" value={leader} onChange={(e) => setLeader(e.target.value)} className={selectClass}>
+            <option value="all">Semua Pimpinan</option>
+            {leaders.map((name) => (<option key={name} value={name}>{name}</option>))}
           </select>
         </div>
       </div>
@@ -266,6 +316,48 @@ export function DashboardView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
             module="actions"
           />
         </div>
+      </section>
+
+      <section aria-label="Indikator, departemen, dan kendala" className="grid gap-4 lg:grid-cols-3">
+        <Card data-module="minutes" className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
+            <CardTitle className="text-base">Indikator Kelengkapan</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 p-5 text-sm text-slate-700">
+            <p className="flex justify-between gap-3"><span>Rapat selesai dengan notulen disetujui</span><strong>{minutesComplete === null ? "—" : `${minutesComplete}%`}</strong></p>
+            <p className="flex justify-between gap-3"><span>Keputusan yang sudah punya tindak lanjut ber-PIC</span><strong>{picCoverage === null ? "—" : `${picCoverage}%`}</strong></p>
+            <p className="text-xs text-muted-foreground">Mengikuti saringan dan periode di atas.</p>
+          </CardContent>
+        </Card>
+        <Card data-module="meetings" className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
+            <CardTitle className="text-base">Rapat per Departemen</CardTitle>
+          </CardHeader>
+          <CardContent className="max-h-52 overflow-y-auto p-5 text-sm text-slate-700">
+            {perDepartment.length === 0 ? <p className="text-muted-foreground">Tidak ada rapat pada saringan ini.</p> : (
+              <ul className="space-y-1.5">
+                {perDepartment.map(([label, value]) => (<li key={label} className="flex justify-between gap-3"><span className="min-w-0 break-words">{label}</span><strong>{value}</strong></li>))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+        <Card data-module="minutes" className="border-card-edge shadow-sm">
+          <CardHeader className="border-b bg-card-header">
+            <CardTitle className="text-base">Kendala Terbaru</CardTitle>
+          </CardHeader>
+          <CardContent className="max-h-52 overflow-y-auto p-5 text-sm text-slate-700">
+            {obstacles.length === 0 ? <p className="text-muted-foreground">Tidak ada kendala tercatat.</p> : (
+              <ul className="space-y-2">
+                {obstacles.map(({ meeting, text }) => (
+                  <li key={meeting.id}>
+                    <Link href={`/minutes/${meeting.id}`} className="font-medium hover:underline">{meeting.title}</Link>
+                    <span className="block break-words text-xs text-slate-500">{meetingTypeName(meeting)} · {text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </section>
 
       {/* GRAFIK */}

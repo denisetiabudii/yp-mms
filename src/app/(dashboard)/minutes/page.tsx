@@ -1,3 +1,4 @@
+import { WorkflowSource } from "@/components/auth/workflow-source";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 
 import { NotulenView } from "./minutes-view";
@@ -6,5 +7,9 @@ export default async function MinutesPage() {
   const queries = await getMeetingQueries();
   const meetings = await queries.listVisible();
 
-  return <NotulenView meetings={meetings} />;
+  return (
+    <WorkflowSource>
+      <NotulenView meetings={meetings} />
+    </WorkflowSource>
+  );
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createTestDb, type Query, type TestDb } from "./harness";
+import { claims, createTestDb, type Query, type TestDb } from "./harness";
 
 /**
  * meeting_save and meeting_save_roster (migration 20261120000000): atomic edit + roster, optimistic concurrency,
@@ -41,7 +41,7 @@ describe("meetings: atomic save and roster", () => {
     ).then((r) => r[0].v);
 
   const roster = (q: Query, id: string, version: number, rows: [string, string][]) =>
-    q<{ v: number }>("select public.meeting_save_roster($1::uuid, $2, $3::jsonb) as v", [id, version, JSON.stringify(rows.map(([user_id, attendance_status]) => ({ user_id, attendance_status })))]).then((r) => r[0].v);
+    q<{ v: number }>("select public.meeting_save_roster($1::uuid, $2, $3::jsonb) as v", [id, version, JSON.stringify(rows.map(([user_id, attendance_status]) => ({ user_id, attendance_status, ...(["Izin", "Sakit"].includes(attendance_status as string) ? { absence_note: "Alasan uji" } : {}) })))]).then((r) => r[0].v);
 
   const base = (): [string, string][] => [[u.mgr, "Belum konfirmasi"], [u.notetaker, "Belum konfirmasi"], [u.staff, "Belum konfirmasi"]];
 
@@ -50,7 +50,7 @@ describe("meetings: atomic save and roster", () => {
     await q("reset role");
     if (!who) return;
     await q("select set_config('request.jwt.claim.sub', $1, true)", [who]);
-    await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: who, role: "authenticated", iat: Math.floor(Date.now() / 1000) + 10 })]);
+    await q("select set_config('request.jwt.claims', $1, true)", [claims(who, Math.floor(Date.now() / 1000) + 10)]);
     await q("set local role authenticated");
   };
 
@@ -183,7 +183,7 @@ describe("meetings: atomic save and roster", () => {
       });
     });
 
-    it("validates people, reason and Rahasia self lock-out", async () => {
+    it("validates people and reason; a responsible manager cannot be locked out by an edit", async () => {
       await inTx(async (q) => {
         const id = await create(q);
 
@@ -193,7 +193,9 @@ describe("meetings: atomic save and roster", () => {
         expect(await codeOf(q, () => save(q, id, { ...MOVED, reason: "abc" }))).toBe("22023");
         expect(await codeOf(q, () => save(q, id, { cls: "umum" }))).toBe("22023");
         expect(await codeOf(q, () => save(q, id, { agendas: [] }))).toBe("22023");
-        expect(await codeOf(q, () => save(q, id, { cls: "rahasia", reason: "Menjadi rahasia", leader: u.other, participants: [u.other] , notetaker: null }))).toBe("22023");
+        // Penanggung jawab menjadikan rapat Rahasia dan mengeluarkan dirinya dari peserta: aksesnya tetap ada.
+        expect(await codeOf(q, () => save(q, id, { cls: "rahasia", reason: "Menjadi rahasia", leader: u.other, participants: [u.other] , notetaker: null }))).toBe("ok");
+        expect(await q("select 1 from public.meetings where id = $1", [id])).toHaveLength(1);
       });
     });
   });

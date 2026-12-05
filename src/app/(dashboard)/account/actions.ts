@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { PASSWORD_MAX, validatePassword } from "@/lib/auth/password";
+import { revokeOtherSessions } from "@/lib/auth/sessions";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; success?: string };
@@ -74,7 +75,9 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   }
 
   // Keamanan: akhiri sesi di perangkat lain, pertahankan sesi ini.
-  await supabase.auth.signOut({ scope: "others" });
+  const revoked = await revokeOtherSessions(supabase);
+
+  if (!revoked.ok) return { error: "Kata sandi berhasil diganti, tetapi sesi lain belum diputus. Gunakan Keluar dari perangkat lain." };
 
   return { success: "Kata sandi berhasil diganti. Sesi di perangkat lain telah diakhiri." };
 }
@@ -82,9 +85,9 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
 /** Keluar dari semua perangkat lain (mis. perangkat hilang), tanpa mengganti kata sandi. */
 export async function signOutOthersAction(): Promise<FormState> {
   const supabase = await createClient();
-  const { error } = await supabase.auth.signOut({ scope: "others" });
+  const revoked = await revokeOtherSessions(supabase);
 
-  if (error) return { error: "Gagal mengakhiri sesi lain. Coba lagi." };
+  if (!revoked.ok) return { error: revoked.error };
 
   return { success: "Sesi di perangkat lain telah diakhiri." };
 }

@@ -1,7 +1,10 @@
+import { WorkflowSettings } from "@/components/settings/workflow-settings";
 import { buildOrgTree, computeMemberCounts, type OrgRow } from "@/lib/organization";
 import { createClient } from "@/lib/supabase/server";
+import { reviewSlaDays, type CompletionRule } from "@/lib/workflow-settings";
 
 import { OrganizationView } from "./organization-view";
+import { saveCompletionRuleAction, saveMeetingTypeAction, saveReviewSlaAction } from "./settings-actions";
 
 export default async function OrganizationPage() {
   const supabase = await createClient();
@@ -50,5 +53,34 @@ export default async function OrganizationPage() {
     used: used.get(p.id) ?? 0,
   }));
 
-  return <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} />;
+  const [types, sla, rules] = await Promise.all([
+    supabase.from("meeting_types").select("id, code, name, is_active, sort_order").order("sort_order"),
+    supabase.from("app_settings").select("value").eq("key", "minute_review_sla_days").maybeSingle(),
+    supabase.from("unit_completion_rules").select("org_node_id, rule"),
+  ]);
+  // Tabel aturan penyelesaian belum ada = pengaturan belum diaktifkan; galat lain tetap dilempar.
+  const notEnabled = rules.error?.code === "PGRST205" || rules.error?.code === "42P01";
+  const settingsError = types.error ?? sla.error ?? (notEnabled ? null : rules.error);
+
+  if (settingsError) throw new Error(`Gagal memuat pengaturan: ${settingsError.code ?? settingsError.message}`);
+
+  const ruleOf = new Map(((rules.data ?? []) as { org_node_id: string; rule: CompletionRule }[]).map((r) => [r.org_node_id, r.rule]));
+
+  return (
+    <div className="space-y-8">
+      <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} />
+      {notEnabled ? (
+        <p role="status" className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">Pengaturan rapat dan tindak lanjut belum diaktifkan di database ini.</p>
+      ) : (
+        <WorkflowSettings
+          types={((types.data ?? []) as { id: string; code: string; name: string; is_active: boolean; sort_order: number | null }[]).map((t) => ({ id: t.id, code: t.code, name: t.name, isActive: t.is_active, sortOrder: t.sort_order ?? 0 }))}
+          reviewSlaDays={reviewSlaDays(sla.data?.value)}
+          units={rows.filter((r) => r.kind === "unit" && r.is_active).map((r) => ({ id: r.id, name: r.name, rule: ruleOf.get(r.id) ?? "note_or_evidence" }))}
+          onSaveType={saveMeetingTypeAction}
+          onSaveSla={saveReviewSlaAction}
+          onSaveRule={saveCompletionRuleAction}
+        />
+      )}
+    </div>
+  );
 }

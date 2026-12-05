@@ -21,18 +21,16 @@ import {
 import { countMeetingsInPeriod, periodRange, periodSummaryLabel } from "@/lib/calendar-period";
 import {
   MEETING_STATUSES,
-  MEETING_TYPES,
   classificationStyles,
   formatDate,
   formatTimeRange,
   meetingStatusStyles,
   type Meeting,
   type MeetingStatus,
+  typeOptions,
 } from "@/lib/meetings";
-import { unitNameOf, unitOptions } from "@/lib/meeting-units";
-
-const selectClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+import { departmentOptions, unitNameOf, unitOptions } from "@/lib/meeting-units";
+import { compactFilterClass as selectClass } from "@/components/ui/form-styles";
 
 type View = "bulan" | "minggu" | "agenda";
 
@@ -78,12 +76,14 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
   const [cursor, setCursor] = React.useState(today);
   const [selected, setSelected] = React.useState(today);
   const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
   const [type, setType] = React.useState("all");
   const [status, setStatus] = React.useState("all");
 
   const filtered = MEETINGS.filter(
     (m) =>
       (unit === "all" || m.unitId === unit) &&
+      (department === "all" || m.departmentId === department) &&
       (type === "all" || m.typeId === type) &&
       (status === "all" || m.status === status),
   );
@@ -181,13 +181,17 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
           </p>
 
           <div className="flex flex-wrap gap-3">
-            <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
+            <select aria-label="Saring unit" value={unit} onChange={(e) => { setUnit(e.target.value); setDepartment("all"); }} className={selectClass}>
               <option value="all">Semua Unit</option>
               {unitOptions(MEETINGS).map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
             </select>
+            <select aria-label="Saring departemen" value={department} onChange={(e) => setDepartment(e.target.value)} disabled={unit === "all"} className={selectClass}>
+              <option value="all">{unit === "all" ? "Pilih unit dahulu" : "Semua Departemen"}</option>
+              {departmentOptions(MEETINGS, unit).map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
+            </select>
             <select aria-label="Saring jenis rapat" value={type} onChange={(e) => setType(e.target.value)} className={selectClass}>
               <option value="all">Semua Jenis</option>
-              {MEETING_TYPES.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+              {typeOptions(MEETINGS).map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
             </select>
             <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
               <option value="all">Semua Status</option>

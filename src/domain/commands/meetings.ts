@@ -5,26 +5,17 @@
  */
 
 import { CLASSIFICATION_LABEL, MEETING_MODE_LABEL } from "@/domain/labels";
-import {
-  audit,
-  begin,
-  dateOfIso,
-  fail,
-  forbidden,
-  nextId,
-  nextMeetingNumber,
-  notFound,
-  notify,
-  ok,
-  timeOfIso,
-  toIso,
-} from "@/domain/core";
+import { audit, begin, dateOfIso, fail, forbidden, nextId, nextMeetingNumber, notFound, notify, ok, timeOfIso, toIso, byId } from "@/domain/core";
 import {
   canCreateMeetingAt,
+  canManageAccess,
   canManageMeeting,
   canViewMeeting,
   getProfile,
-  isActiveUser,
+  isWorkflowPerson,
+  isEligibleManager,
+  LAST_MANAGER_MESSAGE,
+  responsibleManagers,
   unitOf,
 } from "@/domain/policy";
 import type {
@@ -66,8 +57,6 @@ export type MeetingInput = {
   reason?: string;
 };
 
-const byId = <T extends { id: string }>(list: readonly T[], id: string) => list.find((item) => item.id === id);
-
 /** Departemen terdekat (leluhur atau dirinya) untuk kode di nomor rapat; null bila rapat setingkat unit. */
 function deptCodeOf(db: DemoDb, nodeId: string): string | null {
   const seen = new Set<string>();
@@ -104,32 +93,32 @@ export function positionLabelFor(db: DemoDb, userId: string): string {
 function checkPeople(db: DemoDb, input: MeetingInput) {
   const leader = getProfile(db, input.leaderId);
 
-  if (!leader || !leader.isActive) return fail("invalid_leader", "Pimpinan rapat harus pengguna aktif.", "leader");
+  if (!leader || !isWorkflowPerson(db, leader.id)) return fail("invalid_leader", "Pimpinan rapat harus pengguna aktif.", "leader");
 
   if (input.notetakerId) {
     const notetaker = getProfile(db, input.notetakerId);
 
-    if (!notetaker || !notetaker.isActive) return fail("invalid_notetaker", "Notulis harus pengguna aktif.", "notetaker");
+    if (!notetaker || !isWorkflowPerson(db, notetaker.id)) return fail("invalid_notetaker", "Notulis harus pengguna aktif.", "notetaker");
   }
 
   for (const userId of input.participantIds) {
-    if (!isActiveUser(db, userId)) return fail("invalid_participant", "Peserta harus pengguna aktif.", "participants");
+    if (!isWorkflowPerson(db, userId)) return fail("invalid_participant", "Peserta harus pengguna aktif (bukan Super Admin).", "participants");
   }
 
   for (const item of input.agenda) {
-    if (item.ownerId && !getProfile(db, item.ownerId)) return fail("invalid_agenda_owner", "Pemilik agenda tidak ditemukan.", "agenda");
+    if (item.ownerId && (!getProfile(db, item.ownerId) || getProfile(db, item.ownerId)!.role === "super_admin")) return fail("invalid_agenda_owner", "Pemilik agenda tidak ditemukan.", "agenda");
   }
 
   if (input.moderatorId) {
     const moderator = getProfile(db, input.moderatorId);
 
-    if (!moderator || !moderator.isActive) return fail("invalid_moderator", "Moderator harus pengguna aktif.", "moderator");
+    if (!moderator || !isWorkflowPerson(db, moderator.id)) return fail("invalid_moderator", "Moderator harus pengguna aktif.", "moderator");
   }
 
   return null;
 }
 
-function checkFields(db: DemoDb, input: MeetingInput, isEdit: boolean, needsReason: boolean) {
+function checkFields(db: DemoDb, input: MeetingInput, isEdit: boolean, needsReason: boolean, currentTypeId?: string) {
   const errors = validateMeetingFields({
     title: input.title,
     orgNodeId: input.orgNodeId,
@@ -156,7 +145,10 @@ function checkFields(db: DemoDb, input: MeetingInput, isEdit: boolean, needsReas
 
   if (first) return fail("invalid", first.message, first.field);
 
-  if (!byId(db.meetingTypes, input.meetingTypeId)) return fail("invalid", "Jenis rapat tidak dikenal.", "typeId");
+  const type = byId(db.meetingTypes, input.meetingTypeId);
+
+  // Jenis nonaktif tidak dapat dipilih baru; rapat yang sudah memakainya tetap dapat diubah (sama dengan database).
+  if (!type || (type.isActive === false && type.id !== currentTypeId)) return fail("invalid", "Jenis rapat tidak dikenal.", "typeId");
 
   return checkPeople(db, input);
 }
@@ -233,11 +225,8 @@ export function createMeeting(db: DemoDb, actor: Actor, input: MeetingInput): Co
       });
     });
 
-  // Pembuat rapat Rahasia yang tidak terlibat tidak akan bisa membukanya lagi; beri izin eksplisit
-  // (tercatat di audit). Ini asumsi demo terhadap keputusan terbuka D10.
-  if (meeting.classification === "rahasia" && !participantIds.includes(actor.id)) {
-    next.accessGrants.push({ id: nextId(next, "acc"), meetingId: id, userId: actor.id, grantedBy: actor.id, note: "Pembuat rapat", createdAt: work.now });
-  }
+  // Pembuat adalah penanggung jawab pertama; tanggung jawab itu juga memberinya akses melihat.
+  next.meetingManagers.push({ meetingId: id, userId: actor.id, assignedBy: actor.id, createdAt: work.now });
 
   audit(work, actor, {
     action: "Buat",
@@ -317,9 +306,11 @@ export function updateMeeting(db: DemoDb, actor: Actor, meetingId: string, input
   if (lock) return fail("locked", lock);
   // Memindahkan rapat ke node lain: pengubah harus berwenang di node tujuan juga.
   if (input.orgNodeId !== meeting.orgNodeId && !canCreateMeetingAt(db, actor, input.orgNodeId)) return forbidden();
+  if (input.classification !== meeting.classification && (input.classification === "rahasia" || meeting.classification === "rahasia") && !canManageAccess(db, actor, meeting)) return forbidden();
+  if (responsibleManagers(db, meeting).length > 0 && responsibleManagers(db, { ...meeting, orgNodeId: input.orgNodeId }).length === 0) return fail("last_manager", LAST_MANAGER_MESSAGE, "unitId");
 
   const diff = meetingChanges(db, meeting, input);
-  const invalid = checkFields(db, input, true, diff.schedule || diff.classification);
+  const invalid = checkFields(db, input, true, diff.schedule || diff.classification, meeting.meetingTypeId);
 
   if (invalid) return invalid;
 
@@ -499,12 +490,33 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
 
   if (!manager && !notetaker && !current.some((p) => p.userId === actor.id)) return forbidden();
 
+  if (meeting.status === "dibatalkan") return fail("locked", "Rapat sudah dibatalkan.");
+
+  // Sama dengan database: setelah rapat dimulai hanya kehadiran yang diisi; keanggotaan tidak berubah.
+  const membershipChanged = rows.some((r) => !current.some((p) => p.userId === r.userId)) || current.some((p) => !rows.some((r) => r.userId === p.userId));
+
   const statuses = db.settings.attendanceStatuses;
+  // Aturan kehadiran yang sama dengan database (20261207000000), diperiksa pada baris yang berubah.
+  const approved = db.minutes.some((m) => m.meetingId === meetingId && m.status === "disetujui");
+  const changedRow = (row: RosterRow) => {
+    const existing = current.find((p) => p.userId === row.userId);
+
+    return !existing || existing.attendanceStatus !== row.attendanceStatus || (existing.absenceNote ?? "") !== row.absenceNote.trim();
+  };
+
+  if (approved && (rows.some(changedRow) || current.some((p) => !rows.some((r) => r.userId === p.userId)))) {
+    return fail("locked", "Notulen sudah disetujui sehingga daftar hadir terkunci. Perubahan dilakukan lewat amandemen notulen.");
+  }
+
+  for (const row of rows.filter(changedRow)) {
+    if (row.attendanceStatus === "Terlambat" && meeting.status === "dijadwalkan") return fail("invalid", "Status Terlambat hanya dapat diisi setelah rapat dimulai.", "attendance");
+    if (["Izin", "Sakit"].includes(row.attendanceStatus) && !row.absenceNote.trim()) return fail("invalid", "Alasan wajib diisi untuk status Izin atau Sakit.", "note");
+  }
 
   for (const row of rows) {
     if (!statuses.includes(row.attendanceStatus)) return fail("invalid", `Status kehadiran tidak dikenal: ${row.attendanceStatus}.`, "attendance");
     if (row.absenceNote.length > 500) return fail("invalid", "Catatan ketidakhadiran maksimal 500 karakter.", "note");
-    if (!isActiveUser(db, row.userId) && !current.some((p) => p.userId === row.userId)) return fail("invalid_participant", "Peserta harus pengguna aktif.", "participants");
+    if (!isWorkflowPerson(db, row.userId) && !current.some((p) => p.userId === row.userId)) return fail("invalid_participant", "Peserta harus pengguna aktif.", "participants");
   }
 
   const kept = new Set(rows.map((r) => r.userId));
@@ -525,6 +537,8 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
     if (!sameSet || (!notetaker && othersChanged)) return forbidden();
   }
 
+  if (meeting.status !== "dijadwalkan" && membershipChanged) return fail("locked", "Peserta tidak dapat ditambah atau dihapus setelah rapat dimulai; hanya kehadiran yang dapat diisi.");
+
   const work = begin(db);
   const next = work.db;
   const before = next.participants.filter((p) => p.meetingId === meetingId);
@@ -540,7 +554,7 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
 
   for (const row of rows) {
     const existing = next.participants.find((p) => p.meetingId === meetingId && p.userId === row.userId);
-    const note = row.absenceNote.trim() || null;
+    const note = ["Izin", "Sakit", "Tidak hadir"].includes(row.attendanceStatus) ? row.absenceNote.trim() || null : null;
 
     if (existing) {
       if (existing.attendanceStatus !== row.attendanceStatus) existing.respondedAt = work.now;
@@ -586,7 +600,7 @@ export function assignNotetaker(db: DemoDb, actor: Actor, meetingId: string, not
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
   if (!canManageMeeting(db, actor, meeting)) return forbidden();
   if (meeting.status === "dibatalkan") return fail("locked", "Rapat ini sudah dibatalkan.");
-  if (notetakerId && !isActiveUser(db, notetakerId)) return fail("invalid_notetaker", "Notulis harus pengguna aktif.", "notetaker");
+  if (notetakerId && !isWorkflowPerson(db, notetakerId)) return fail("invalid_notetaker", "Notulis harus pengguna aktif.", "notetaker");
   if ((notetakerId ?? null) === (meeting.notetakerId ?? null)) return fail("invalid", "Notulis tidak berubah.", "notetaker");
 
   const work = begin(db);
@@ -627,8 +641,9 @@ export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, 
   const meeting = byId(db.meetings, meetingId);
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
-  if (!canManageMeeting(db, actor, meeting)) return forbidden();
-  if (!isActiveUser(db, userId)) return fail("invalid", "Pengguna harus aktif.", "user");
+  if (!canManageAccess(db, actor, meeting)) return forbidden();
+  if (!isWorkflowPerson(db, userId)) return fail("invalid", "Pengguna harus aktif (bukan Super Admin).", "user");
+  if (responsibleManagers(db, meeting).includes(userId)) return fail("duplicate", "Penanggung jawab rapat sudah memiliki akses.");
   if (db.accessGrants.some((g) => g.meetingId === meetingId && g.userId === userId)) return fail("duplicate", "Pengguna ini sudah memiliki izin akses.");
   if (note.length > 300) return fail("invalid", "Catatan maksimal 300 karakter.", "note");
 
@@ -652,7 +667,7 @@ export function revokeMeetingAccess(db: DemoDb, actor: Actor, meetingId: string,
   const meeting = byId(db.meetings, meetingId);
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
-  if (!canManageMeeting(db, actor, meeting)) return forbidden();
+  if (!canManageAccess(db, actor, meeting)) return forbidden();
   if (!db.accessGrants.some((g) => g.meetingId === meetingId && g.userId === userId)) return notFound("Izin akses");
 
   const work = begin(db);
@@ -669,3 +684,48 @@ export function revokeMeetingAccess(db: DemoDb, actor: Actor, meetingId: string,
 
   return ok(work.db, { meetingId });
 }
+
+/* ---------------------------- Penanggung jawab ---------------------------- */
+
+type ManagerChange = { add?: string; remove?: string };
+
+/** Satu jalur untuk menambah, mencabut, dan mengalihkan: perubahan terjadi sekaligus atau tidak sama sekali. */
+function changeManagers(db: DemoDb, actor: Actor, meetingId: string, change: ManagerChange): CommandResult<{ meetingId: string }> {
+  const meeting = byId(db.meetings, meetingId);
+
+  if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
+  if (!canManageAccess(db, actor, meeting)) return forbidden();
+
+  const listed = (userId: string) => db.meetingManagers.some((m) => m.meetingId === meetingId && m.userId === userId);
+
+  if (change.add !== undefined) {
+    if (!isEligibleManager(db, change.add, meeting)) return fail("invalid", "Penanggung jawab harus pengelola aktif yang cakupannya meliputi rapat.", "user");
+    if (listed(change.add)) return fail("duplicate", "Pengguna ini sudah menjadi penanggung jawab.");
+  }
+  if (change.remove !== undefined && !listed(change.remove)) return notFound("Penanggung jawab");
+
+  const work = begin(db);
+
+  if (change.add !== undefined) work.db.meetingManagers.push({ meetingId, userId: change.add, assignedBy: actor.id, createdAt: work.now });
+  if (change.remove !== undefined) work.db.meetingManagers = work.db.meetingManagers.filter((m) => !(m.meetingId === meetingId && m.userId === change.remove));
+  if (responsibleManagers(work.db, meeting).length === 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
+
+  const nameOf = (id?: string) => (id ? (getProfile(work.db, id)?.fullName ?? id) : null);
+  const action = change.add !== undefined && change.remove !== undefined ? "Alihkan penanggung jawab" : change.add !== undefined ? "Tetapkan penanggung jawab" : "Cabut penanggung jawab";
+
+  audit(work, actor, {
+    action,
+    objectType: "Rapat",
+    objectId: meetingId,
+    objectLabel: meeting.title,
+    summary: `${action}.`,
+    changes: [{ field: "Penanggung jawab", before: nameOf(change.remove), after: nameOf(change.add) }],
+  });
+  if (change.add !== undefined) notify(work, [change.add], { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda ditetapkan sebagai penanggung jawab rapat "${meeting.title}".` }, actor.id);
+
+  return ok(work.db, { meetingId });
+}
+
+export const addMeetingManager = (db: DemoDb, actor: Actor, meetingId: string, userId: string) => changeManagers(db, actor, meetingId, { add: userId });
+export const removeMeetingManager = (db: DemoDb, actor: Actor, meetingId: string, userId: string) => changeManagers(db, actor, meetingId, { remove: userId });
+export const transferMeetingManager = (db: DemoDb, actor: Actor, meetingId: string, fromId: string, toId: string) => changeManagers(db, actor, meetingId, { add: toId, remove: fromId });

@@ -7,6 +7,8 @@ import {
   AUDIT_ACTIONS,
   auditTerm,
   AUDIT_COLUMNS,
+  AUDIT_COLUMNS_FULL,
+  MISSING_COLUMN,
   AUDIT_OBJECTS,
   AUDIT_PAGE_SIZE,
   AUDIT_SINCE_OPTIONS,
@@ -18,6 +20,7 @@ import {
   parseAuditFilters,
   type AuditRow,
 } from "@/lib/audit";
+import { APP_ROLES, ROLE_LABELS, isAppRole } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,26 +53,36 @@ type Props = {
 export default async function AuditLogPage({ searchParams }: Props) {
   const filters = parseAuditFilters(await searchParams);
   const range = auditRange(filters);
-  const hasFilter = !!(filters.q || filters.action || filters.object || filters.from || filters.to || filters.since);
+  const hasFilter = !!(filters.q || filters.action || filters.object || filters.role || filters.from || filters.to || filters.since);
 
   const supabase = await createClient();
   const dayAgo = hoursAgoIso(24);
   const offset = (filters.page - 1) * AUDIT_PAGE_SIZE;
 
+  const page = (columns: string, f: typeof filters) =>
+    applyAuditFilters(
+      supabase
+        .from("audit_logs")
+        .select(columns, { count: "exact" })
+        .order("at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + AUDIT_PAGE_SIZE - 1),
+      f,
+      range,
+    );
+
+  // Kolom metadata belum ada di database lama: tampilkan tanpa metadata (saringan peran diabaikan), bukan galat.
+  const load = async () => {
+    const result = await page(AUDIT_COLUMNS_FULL, filters);
+
+    if (result.error?.code !== MISSING_COLUMN) return { ...result, metadata: true };
+
+    return { ...(await page(AUDIT_COLUMNS, { ...filters, role: "" })), metadata: false };
+  };
+
   // Rentang tanggal terbalik: tidak ada kueri hasil, hanya peringatan.
   const [list, all, recent] = await Promise.all([
-    range.invalid
-      ? Promise.resolve({ data: [] as AuditRow[], count: 0, error: null })
-      : applyAuditFilters(
-          supabase
-            .from("audit_logs")
-            .select(AUDIT_COLUMNS, { count: "exact" })
-            .order("at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(offset, offset + AUDIT_PAGE_SIZE - 1),
-          filters,
-          range,
-        ),
+    range.invalid ? Promise.resolve({ data: [] as AuditRow[], count: 0, error: null, metadata: true }) : load(),
     supabase.from("audit_logs").select("id", { count: "exact", head: true }),
     supabase.from("audit_logs").select("id", { count: "exact", head: true }).gte("at", dayAgo),
   ]);
@@ -159,6 +172,14 @@ export default async function AuditLogPage({ searchParams }: Props) {
             </label>
 
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+              Peran pelaku
+              <select name="role" defaultValue={filters.role} className={`${inputClass} font-normal`}>
+                <option value="">Semua</option>
+                {APP_ROLES.map((r) => (<option key={r} value={r}>{ROLE_LABELS[r]}</option>))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               Rentang waktu
               <select name="rentang" defaultValue={filters.since} className={`${inputClass} font-normal`}>
                 <option value="">Semua Waktu</option>
@@ -217,7 +238,10 @@ export default async function AuditLogPage({ searchParams }: Props) {
                   return (
                     <tr key={row.id} className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                       <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-600">{formatDateTime(row.at)}</td>
-                      <td className="px-5 py-4 font-medium text-slate-800">{row.actor_name}</td>
+                      <td className="px-5 py-4 font-medium text-slate-800">
+                        {row.actor_name}
+                        {isAppRole(row.actor_role) && <span className="block text-xs font-normal text-muted-foreground">{ROLE_LABELS[row.actor_role]}</span>}
+                      </td>
                       <td className="px-5 py-4">
                         <Badge variant="outline" className={actionStyles[row.action] ?? "border-slate-200 bg-slate-100 text-slate-600"}>
                           {auditTerm(row.action)}
@@ -229,6 +253,14 @@ export default async function AuditLogPage({ searchParams }: Props) {
                       </td>
                       <td className="px-5 py-4 text-slate-600">
                         <p className="break-words">{row.summary}</p>
+                        {row.reason && <p className="mt-1 break-words text-xs text-slate-500">Alasan: {row.reason}</p>}
+                        {(row.entity_id || row.source?.agent) && (
+                          <details className="mt-1 text-xs text-slate-500">
+                            <summary className="cursor-pointer font-medium text-blue-600 hover:underline">Metadata</summary>
+                            {row.entity_id && <p className="break-all">ID objek: {row.entity_id}</p>}
+                            {row.source?.agent && <p className="break-words">Peramban: {row.source.agent}</p>}
+                          </details>
+                        )}
 
                         {changes.length > 0 && (
                           <details className="mt-2">
@@ -310,8 +342,8 @@ export default async function AuditLogPage({ searchParams }: Props) {
 
       <p className="text-xs text-muted-foreground">
         Audit log bersifat hanya-tambah: tidak dapat diubah atau dihapus oleh siapa pun, termasuk dari aplikasi. Kata sandi dan
-        token tidak pernah dicatat. Pengunduhan CSV juga tercatat di sini. Alamat IP belum dicatat. Pengelompokan per peran belum tersedia di sini karena
-        audit_logs belum menyimpan peran pelaku saat aksi (hanya nama); lihat laporan implementasi untuk usulan perubahan.
+        token tidak pernah dicatat. Pengunduhan CSV juga tercatat di sini. Alamat IP tidak dicatat. Peran pelaku adalah
+        peran saat aksi dicatat; entri lama tidak memilikinya.{!list.metadata && " Metadata tambahan belum diaktifkan di database ini."}
       </p>
     </div>
   );

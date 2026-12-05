@@ -4,14 +4,28 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 
 import { AccountBlocked } from "@/components/auth/account-blocked";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { AppHeader } from "@/components/layout/app-header";
+import { ProductionHeader } from "@/components/layout/production-header";
 import { ModuleScope } from "@/components/layout/module-scope";
 import { ToastProvider } from "@/components/feedback/toast-provider";
 import { ViewerProvider } from "@/components/auth/viewer-provider";
 import { getSessionState } from "@/lib/auth/session";
+import { getFeatureAccess } from "@/lib/auth/workflow-access";
+import { ProductionPermissionsProvider } from "@/components/auth/data-source";
+import { unreadCount } from "@/lib/notification-data/model";
+import { loadNotificationFeed } from "@/lib/notification-data/server";
 
-// TODO: ganti dengan jumlah notifikasi belum dibaca dari database.
-const unreadNotifications = 3;
+/** Angka lonceng dari database. Modul belum ada atau gagal dibaca: tanpa angka (halaman lain tetap berjalan). */
+async function countUnread(userId: string) {
+  try {
+    const feed = await loadNotificationFeed(userId);
+
+    return feed ? unreadCount(feed) : 0;
+  } catch (error) {
+    console.error("[notifikasi] gagal menghitung:", error instanceof Error ? error.message : "?");
+
+    return 0;
+  }
+}
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // Lapisan kedua setelah proxy.ts: verifikasi sesi + status akun di server.
@@ -26,19 +40,22 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // berakhir ia tidak bisa masuk lagi (tidak punya kata sandi) dan akunnya tampak "terdaftar" semu.
   if (!user.passwordSet) redirect("/reset-password");
 
+  const access = await getFeatureAccess();
+
   return (
-    <ToastProvider>
+    <ToastProvider variant="modal">
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
     <SidebarProvider className="flex min-h-svh flex-col">
       {/* NAVBAR: berada di bagian paling atas */}
-      <AppHeader
+      <ProductionHeader
         user={{ name: user.fullName, role: user.roleLabel }}
-        unreadCount={unreadNotifications}
+        unreadCount={await countUnread(user.id)}
+        workflowHidden={!access.workflow}
       />
 
       {/* DASHBOARD BODY: sidebar dan konten */}
       <div className="flex min-h-0 flex-1">
-        <AppSidebar role={user.role} />
+        <AppSidebar role={user.role} workflowHidden={!access.workflow} />
 
         <SidebarInset className="min-h-0 min-w-0">
           {/*
@@ -46,7 +63,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
             mobile + jarak konten. Halaman TIDAK perlu lagi memberi pt-20.
           */}
           <main className="min-w-0 flex-1 overflow-auto p-6 pt-[6.5rem]">
-            <ModuleScope>{children}</ModuleScope>
+            <ProductionPermissionsProvider createMeeting={access.createMeeting}>
+              <ModuleScope>{children}</ModuleScope>
+            </ProductionPermissionsProvider>
           </main>
         </SidebarInset>
       </div>

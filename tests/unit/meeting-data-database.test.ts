@@ -28,7 +28,7 @@ describe("production directory (organization, types, people by stable ID)", () =
     expect(d.units[0]!.sub.map((s) => `${s.kind}:${s.name}`)).toEqual(["departemen:Program", "divisi:Divisi Lapangan"]); // divisi under a departemen still belongs to the unit
     expect(d.units[1]!.sub).toEqual([]);
     expect(d.types).toEqual([{ code: "rutin", name: "Rapat Rutin" }]);
-    expect(d.people).toEqual([{ id: U(10), name: "Budi", position: "Manager Program" }, { id: U(11), name: "Citra", position: "" }]);
+    expect(d.people).toEqual([{ id: U(10), name: "Budi", position: "Manager Program", orgNodeIds: [] }, { id: U(11), name: "Citra", position: "", orgNodeIds: [] }]);
   });
 
   it("identity is the ID: duplicate names are distinguished by position in the label only", () => {

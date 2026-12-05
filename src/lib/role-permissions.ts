@@ -27,79 +27,32 @@ const only = (roles: readonly AppRole[], note?: string): Capability["grants"] =>
   return Object.fromEntries(all.map((r) => [r, roles.includes(r) ? { grant: "ya" as Grant, note } : { grant: "tidak" as Grant }])) as Capability["grants"];
 };
 
+const ALL: readonly AppRole[] = ["super_admin", "ceo", "direktur_unit", "manager", "kepala_divisi", "notulis", "pimpinan_rapat", "staff"];
+/** Semua role alur kerja: Super Admin selalu di luar rapat, notulen, dan tindak lanjut. */
+const WORKFLOW: readonly AppRole[] = ALL.filter((r) => r !== "super_admin");
+const conditional = (roles: readonly AppRole[], note: string): Capability["grants"] =>
+  Object.fromEntries(ALL.map((r) => [r, roles.includes(r) ? { grant: "bersyarat" as Grant, note } : { grant: "tidak" as Grant }])) as Capability["grants"];
+
+const ENFORCED = "Ditegakkan database (RLS dan fungsi) dan diperiksa ulang di server; Mode Demo memakai aturan yang sama.";
+
 export const CAPABILITIES: readonly Capability[] = [
-  {
-    id: "admin",
-    label: "Mengelola organisasi, pengguna, peran, dan penugasan",
-    source: "PRD 5 (Super Admin Grup: seluruh master data, pengguna, peran)",
-    enforcement: "Ditegakkan: Server Action (super_admin), fungsi database admin_*, RLS.",
-    grants: only(["super_admin"]),
-  },
-  {
-    id: "audit",
-    label: "Melihat dan mengekspor Log Aktivitas (audit)",
-    source: "PRD 5 dan 15; PRD 5 (audit termasuk kewenangan Super Admin)",
-    enforcement: "Ditegakkan: RoleGate, route ekspor, RLS audit_logs.",
-    grants: only(["super_admin"]),
-  },
-  {
-    id: "meeting-manage",
-    label: "Membuat dan mengelola rapat pada cakupannya",
-    source: "PRD 5 (Direktur/Mudir Unit, Manager, Kepala Divisi mengelola rapat); CEO dan Super Admin tidak termasuk",
-    enforcement: "Demo: perintah domain. Produksi: belum ditegakkan (menunggu keputusan bisnis; lihat laporan).",
-    grants: only(["direktur_unit", "manager", "kepala_divisi"], "pada unit/departemen yang menjadi cakupannya"),
-  },
-  {
-    id: "meeting-view",
-    label: "Melihat rapat",
-    source: "PRD 5.1 (hanya rapat sesuai unit, departemen, undangan, atau izin eksplisit)",
-    enforcement: "Ditegakkan: can_view_meeting() di RLS; Demo meniru aturan yang sama (diuji).",
-    grants: Object.fromEntries(
-      (["super_admin", "ceo", "direktur_unit", "manager", "kepala_divisi", "notulis", "pimpinan_rapat", "staff"] as AppRole[]).map((r) => [r, { grant: "bersyarat" as Grant, note: "sesuai cakupan, undangan, atau izin eksplisit" }]),
-    ) as Capability["grants"],
-  },
-  {
-    id: "meeting-secret",
-    label: "Membuka isi rapat Rahasia secara otomatis",
-    source: "PRD 5.1 (Rahasia hanya untuk yang diberi izin eksplisit; CEO tidak otomatis)",
-    enforcement: "Ditegakkan: can_view_meeting() di RLS.",
-    grants: only([]),
-  },
-  {
-    id: "dashboard-group",
-    label: "Dasbor lintas unit dan laporan grup",
-    source: "PRD 5 (CEO Grup)",
-    enforcement: "Cakupan data per peran diterapkan di server melalui RLS (catatan di dasbor).",
-    grants: only(["ceo"]),
-  },
-  {
-    id: "minute-draft",
-    label: "Menyusun dan mengirim draf notulen",
-    source: "PRD 5 (Notulis: rapat yang ditugaskan)",
-    enforcement: "Demo: perintah domain. Produksi: menunggu integrasi database notulen.",
-    grants: only(["notulis"], "untuk rapat yang ditugaskan kepadanya"),
-  },
-  {
-    id: "minute-approve",
-    label: "Meninjau, menyetujui, atau meminta revisi notulen",
-    source: "PRD 5 (Pimpinan Rapat; Direktur/Mudir Unit sesuai alur)",
-    enforcement: "Demo: hanya pimpinan rapat tiap rapat. Alur persetujuan resmi belum diputuskan (PRD 20.2).",
-    grants: only(["pimpinan_rapat", "direktur_unit"], "sesuai alur dan kewenangan rapat"),
-  },
-  {
-    id: "action-progress",
-    label: "Memperbarui progres tindak lanjut yang ditugaskan, mengisi kehadiran",
-    source: "PRD 5 (Staff/Karyawan) dan PRD 10 (PIC memperbarui progres tugasnya)",
-    enforcement: "Demo: perintah domain. Produksi: menunggu integrasi.",
-    grants: only(["staff"], "tugas dan rapat miliknya"),
-  },
-  {
-    id: "action-monitor",
-    label: "Memantau tindak lanjut pada departemen/divisi",
-    source: "PRD 5 (Manager: tindak lanjut departemen/unit; Kepala Divisi: tindak lanjut divisi)",
-    enforcement: "Demo: perintah domain. Produksi: menunggu integrasi.",
-    grants: only(["manager", "kepala_divisi"], "pada departemen/divisi tanggung jawabnya"),
-  },
+  { id: "admin", label: "Mengelola organisasi, pengguna, peran, penugasan, jenis rapat, dan pengaturan", source: "PRD 5 dan 13", enforcement: "Ditegakkan: Server Action dan fungsi database admin_* (hanya Super Admin).", grants: only(["super_admin"]) },
+  { id: "audit", label: "Melihat dan mengekspor Log Aktivitas", source: "PRD 5 dan 15", enforcement: "Ditegakkan: RLS audit_logs dan rute ekspor.", grants: only(["super_admin"]) },
+  { id: "recovery", label: "Menonaktifkan penanggung jawab tunggal rapat Rahasia dengan pengganti", source: "Keputusan pemilik proyek", enforcement: "Ditegakkan database; tanpa akses ke isi atau judul rapat.", grants: only(["super_admin"]) },
+  { id: "meeting-manage", label: "Membuat rapat dan mengelola rapat Umum/Internal pada cakupannya", source: "PRD 5", enforcement: ENFORCED, grants: only(["direktur_unit", "manager", "kepala_divisi"], "pada unit/departemen cakupannya") },
+  { id: "meeting-view", label: "Melihat rapat", source: "PRD 5.1 dan 15.1", enforcement: ENFORCED, grants: conditional(WORKFLOW, "terlibat, diberi izin, atau (Umum/Internal) sesuai unit dan cakupan") },
+  { id: "meeting-secret", label: "Membuka rapat Rahasia hanya karena perannya", source: "PRD 5.1", enforcement: ENFORCED, grants: only([]) },
+  { id: "access-manage", label: "Mengatur izin akses dan penanggung jawab rapat", source: "Keputusan pemilik proyek", enforcement: ENFORCED, grants: conditional(["direktur_unit", "manager", "kepala_divisi"], "hanya sebagai penanggung jawab rapat itu") },
+  { id: "meeting-run", label: "Memulai dan menyelesaikan rapat", source: "Alur Mode Demo", enforcement: ENFORCED, grants: conditional(WORKFLOW, "pimpinan rapat itu, atau pengelolanya") },
+  { id: "attendance", label: "Mengisi kehadiran", source: "PRD 5 dan 7", enforcement: ENFORCED, grants: conditional(WORKFLOW, "baris sendiri; notulis semua peserta; pengelola juga anggota. Terkunci setelah notulen disetujui") },
+  { id: "minute-draft", label: "Menyusun dan mengajukan notulen", source: "PRD 5 dan 10", enforcement: ENFORCED, grants: conditional(WORKFLOW, "hanya notulis yang ditugaskan pada rapat itu, apa pun perannya") },
+  { id: "minute-approve", label: "Menyetujui, meminta revisi, atau menolak notulen", source: "PRD 7 dan FR-011", enforcement: ENFORCED, grants: conditional(WORKFLOW, "hanya pimpinan rapat itu, apa pun perannya (satu langkah)") },
+  { id: "action-direct", label: "Memberi instruksi langsung (tanpa rapat)", source: "PRD 8.2", enforcement: ENFORCED, grants: only(["ceo", "direktur_unit"], "PIC dalam cakupan organisasinya") },
+  { id: "action-meeting", label: "Membuat tindak lanjut dari rapat", source: "PRD 7 dan FR-009", enforcement: ENFORCED, grants: conditional(WORKFLOW, "pimpinan, notulis, atau pengelola rapat itu") },
+  { id: "action-progress", label: "Memperbarui progres", source: "PRD 10", enforcement: ENFORCED, grants: conditional(WORKFLOW, "PIC, atau pengelola tugas") },
+  { id: "action-monitor", label: "Mengubah PIC/batas waktu atau membatalkan tugas", source: "PRD 10", enforcement: ENFORCED, grants: conditional(WORKFLOW, "verifikator, pengelola rapat asal, atau CEO/Direktur untuk instruksi langsung dalam cakupan") },
+  { id: "action-verify", label: "Memverifikasi penyelesaian", source: "PRD 7", enforcement: ENFORCED, grants: conditional(WORKFLOW, "hanya verifikator tugas itu, bukan PIC") },
+  { id: "reports", label: "Membuka Laporan", source: "PRD 13 (pimpinan sesuai scope)", enforcement: "Menu dan halaman dibatasi; datanya dibatasi RLS.", grants: only(["ceo", "direktur_unit", "manager", "kepala_divisi"], "sesuai cakupan") },
 ];
 
 /** Jumlah izin yang berlaku (ya atau bersyarat) untuk sebuah role. */

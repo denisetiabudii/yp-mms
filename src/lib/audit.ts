@@ -3,6 +3,8 @@
  * Data sumbernya tabel public.audit_logs (hanya-tambah, ditulis oleh fungsi database).
  */
 
+import { isAppRole } from "@/lib/auth/roles";
+
 export const AUDIT_ACTIONS = [
   "Masuk",
   "Masuk gagal",
@@ -19,6 +21,13 @@ export const AUDIT_ACTIONS = [
   "Nonaktifkan",
   "Hapus",
   "Ekspor",
+  "Batalkan",
+  "Beri akses rapat",
+  "Cabut akses rapat",
+  "Tetapkan penanggung jawab",
+  "Cabut penanggung jawab",
+  "Pemulihan penanggung jawab",
+  "Cabut sesi",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -31,6 +40,12 @@ export const AUDIT_OBJECTS = [
   "Keputusan",
   "Action item",
   "Audit log",
+  "Peserta Rapat",
+  "Kehadiran Rapat",
+  "Akses Rapat",
+  "Catatan tindak lanjut",
+  "Jenis Rapat",
+  "Pengaturan",
 ] as const;
 export type AuditObject = (typeof AUDIT_OBJECTS)[number];
 
@@ -46,9 +61,17 @@ export type AuditRow = {
   object_label: string;
   summary: string;
   changes: unknown;
+  actor_role?: string | null;
+  entity_id?: string | null;
+  source?: { agent?: string } | null;
+  reason?: string | null;
 };
 
 export const AUDIT_COLUMNS = "id, at, actor_name, action, object_type, object_label, summary, changes";
+/** Dengan metadata PRD 15.3 (migrasi 20261208000000). Pemanggil kembali ke AUDIT_COLUMNS bila kolomnya belum ada. */
+export const AUDIT_COLUMNS_FULL = `${AUDIT_COLUMNS}, actor_role, entity_id, source, reason`;
+/** Galat Postgres "kolom tidak ada". */
+export const MISSING_COLUMN = "42703";
 export const AUDIT_PAGE_SIZE = 25;
 /** Batas baris per ekspor CSV; lebih dari ini diminta mempersempit filter. */
 export const AUDIT_EXPORT_CAP = 10_000;
@@ -58,6 +81,8 @@ export type AuditFilters = {
   q: string;
   action: string;
   object: string;
+  /** Peran pelaku saat aksi dicatat. */
+  role: string;
   from: string;
   to: string;
   /** Rentang relatif dalam jam ("24", "72", "168", "720", "2160"); kosong = semua waktu. */
@@ -101,6 +126,7 @@ export function parseAuditFilters(params: Params): AuditFilters {
     q: first(params.q).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100),
     action: (AUDIT_ACTIONS as readonly string[]).includes(action) ? action : "",
     object: (AUDIT_OBJECTS as readonly string[]).includes(object) ? object : "",
+    role: isAppRole(first(params.role)) ? first(params.role) : "",
     from: validDate(first(params.from)),
     to: validDate(first(params.to)),
     since: AUDIT_SINCE_OPTIONS.some((o) => o.value === first(params.rentang)) ? first(params.rentang) : "",
@@ -159,6 +185,7 @@ export function applyAuditFilters(query: any, f: AuditFilters, range: ReturnType
 
   if (f.action) next = next.eq("action", f.action);
   if (f.object) next = next.eq("object_type", f.object);
+  if (f.role) next = next.eq("actor_role", f.role);
   if (range.from) next = next.gte("at", range.from);
   if (range.to) next = next.lte("at", range.to);
 
@@ -177,6 +204,7 @@ export function auditQueryString(f: AuditFilters, override: Partial<AuditFilters
   if (merged.q) params.set("q", merged.q);
   if (merged.action) params.set("action", merged.action);
   if (merged.object) params.set("object", merged.object);
+  if (merged.role) params.set("role", merged.role);
   if (merged.from) params.set("from", merged.from);
   if (merged.to) params.set("to", merged.to);
   if (merged.since) params.set("rentang", merged.since);
@@ -191,6 +219,7 @@ export function auditFiltersSummary(f: AuditFilters) {
     f.q && `kata kunci="${f.q}"`,
     f.action && `aksi=${f.action}`,
     f.object && `objek=${f.object}`,
+    f.role && `peran=${f.role}`,
     f.from && `dari=${f.from}`,
     f.to && `sampai=${f.to}`,
   ].filter(Boolean);

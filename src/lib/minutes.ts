@@ -11,7 +11,20 @@ import type { Meeting, MinuteStatus } from "@/lib/meetings";
 export type AgendaNote = {
   agendaOrder: number;
   discussion: string;
+  keyPoints?: string;
+  facts?: string;
+  inputs?: string;
+  issues?: string;
 };
+
+/** Rincian opsional per agenda (PRD FR-007, 8.1). Ringkasan (`discussion`) tetap satu-satunya yang wajib. */
+export const NOTE_DETAILS = [
+  ["keyPoints", "Poin penting"],
+  ["facts", "Fakta dan data"],
+  ["inputs", "Masukan peserta"],
+  ["issues", "Isu"],
+] as const;
+export type NoteDetailKey = (typeof NOTE_DETAILS)[number][0];
 
 export type MinuteDecision = {
   id: string;
@@ -23,6 +36,8 @@ export type MinuteDecision = {
   category?: string | null;
   /** Penanggung jawab keputusan (PRD 8.1): id pengguna. Berbeda dari PIC tindak lanjut. */
   ownerId?: string | null;
+  /** Hanya untuk tampilan; diisi sumber data, tidak disimpan. */
+  ownerName?: string;
 };
 
 export type MinuteContent = {

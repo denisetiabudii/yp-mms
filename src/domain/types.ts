@@ -74,7 +74,7 @@ export type Assignment = {
   positionLabel?: string;
 };
 
-export type MeetingType = { id: string; name: string };
+export type MeetingType = { id: string; name: string; isActive?: boolean; sortOrder?: number };
 
 export type MeetingRec = {
   id: string;
@@ -158,7 +158,7 @@ export type DecisionRec = {
 };
 
 export type MinuteContentRec = {
-  agendaNotes: { agendaOrder: number; discussion: string }[];
+  agendaNotes: { agendaOrder: number; discussion: string; keyPoints?: string; facts?: string; inputs?: string; issues?: string }[];
   conclusion: string;
   obstacles: string;
   recommendations: string;
@@ -230,19 +230,8 @@ export type ActionUpdateRec = {
   evidence: string | null;
 };
 
-/** Jenis notifikasi; sama dengan yang sudah dipakai UI (src/lib/notifications.ts). */
-export type NotificationKind =
-  | "undangan"
-  | "pengingat"
-  | "dibatalkan"
-  | "notulen-review"
-  | "notulen-revisi"
-  | "notulen-disetujui"
-  | "tugas-baru"
-  | "deadline"
-  | "terlambat"
-  | "verifikasi"
-  | "tugas-selesai";
+/** Jenis notifikasi tersimpan: sama dengan yang dipakai UI, tanpa "keamanan" (diturunkan oleh simulator insiden). */
+export type NotificationKind = Exclude<import("@/lib/notifications").NotificationKind, "keamanan">;
 
 export type NotificationRec = {
   id: string;
@@ -305,6 +294,8 @@ export type AuditRec = {
   outcome: "berhasil";
 };
 
+export type ResponsibleRec = { meetingId: string; userId: string; assignedBy: string | null; createdAt: Iso };
+
 export type DemoDb = {
   profiles: Profile[];
   accounts: DemoAccount[];
@@ -316,6 +307,8 @@ export type DemoDb = {
   participants: ParticipantRec[];
   agendas: AgendaRec[];
   accessGrants: AccessRec[];
+  /** Penanggung jawab rapat (satu-satunya sumber wewenang atas izin akses). Padanan public.meeting_managers. */
+  meetingManagers: ResponsibleRec[];
   meetingChanges: MeetingChangeRec[];
   minutes: MinuteRec[];
   minuteVersions: MinuteVersionRec[];
@@ -338,7 +331,7 @@ export type DemoDb = {
   /** Pencacah deterministik untuk ID baru, nomor rapat, dan jam simulasi. */
   counters: Record<string, number>;
   /** Pengaturan yang dipakai aturan bisnis. */
-  settings: { attendanceStatuses: string[]; referenceDate: DateOnly };
+  settings: { attendanceStatuses: string[]; referenceDate: DateOnly; reviewSlaDays?: number; completionRules?: Record<string, "note_or_evidence" | "evidence_required"> };
 };
 
 /** Pelaku sebuah perintah. Identitas = id pengguna, bukan nama. */

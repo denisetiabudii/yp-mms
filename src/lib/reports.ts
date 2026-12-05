@@ -14,23 +14,25 @@ import {
   onTimeRate,
   type ActionItem,
 } from "@/lib/actions";
+import { diffDays } from "@/lib/dates";
 import { MINUTES, type Minute } from "@/lib/minutes";
+import { dateOf } from "@/lib/notifications";
+import { reviewSlaDays } from "@/lib/workflow-settings";
 import {
   MEETINGS,
-  UNITS,
   formatDate,
-  getDepartment,
   getMeeting,
-  getMeetingType,
-  getUnit,
+  meetingTypeName,
   type Meeting,
 } from "@/lib/meetings";
+import { departmentNameOf, unitNameOf, unitOptions } from "@/lib/meeting-units";
 
 export const REPORT_TYPES = [
   { id: "kinerja", name: "Kinerja per Unit", description: "Perbandingan efektivitas rapat antarunit: rapat, notulen, keputusan, penyelesaian, dan ketepatan waktu." },
   { id: "rapat", name: "Rekap Rapat", description: "Daftar rapat per periode, unit, departemen, jenis, dan status beserta kehadiran." },
   { id: "keputusan", name: "Rekap Keputusan", description: "Keputusan rapat dan status tindak lanjutnya." },
   { id: "action", name: "Rekap Tindak Lanjut", description: "Tugas per PIC dan status, termasuk ketepatan waktu penyelesaian." },
+  { id: "sla", name: "SLA Tinjauan Notulen", description: "Lama tinjauan setiap notulen yang diajukan dibandingkan batas hari pada pengaturan." },
 ] as const;
 
 export type ReportType = (typeof REPORT_TYPES)[number]["id"];
@@ -64,7 +66,7 @@ export type Report = { columns: string[]; rows: string[][]; summary: string };
  * Sumber data laporan. Mode Demo mengirim data yang SUDAH disaring sesuai hak akses pengguna (satu sumber yang
  * sama dengan halaman lain); tanpa ini laporan memakai data prototipe lama dan penyaring prototipe (produksi).
  */
-export type ReportData = { meetings: Meeting[]; actions: ActionItem[]; minutes: Minute[] };
+export type ReportData = { meetings: Meeting[]; actions: ActionItem[]; minutes: Minute[]; slaDays?: number };
 
 type Ctx = {
   meetings: Meeting[];
@@ -147,9 +149,9 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
         m.number,
         m.title,
         formatDate(m.date),
-        getUnit(m.unitId)?.name ?? "",
-        getDepartment(m.departmentId)?.name ?? "—",
-        getMeetingType(m.typeId)?.name ?? "",
+        unitNameOf(m) ?? "",
+        departmentNameOf(m) ?? "—",
+        meetingTypeName(m),
         m.leader,
         m.status,
         m.minuteStatus,
@@ -208,10 +210,49 @@ export function buildReport(type: ReportType, f: ReportFilters, viewer: Viewer, 
     };
   }
 
+  if (type === "sla") {
+    const limit = reviewSlaDays(data?.slaDays);
+    const list = ctx.meetings
+      .filter((m) => meetingMatches(m, f, ctx))
+      .flatMap((meeting) => {
+        const minute = ctx.minutes.find((n) => n.meetingId === meeting.id);
+        // Pengajuan terakhir: setiap pengajuan ulang memulai hitungan tinjauan baru.
+        const submitted = minute?.events.filter((e) => e.action === "Diajukan untuk tinjauan").map((e) => e.at).sort().at(-1);
+
+        if (!minute || !submitted) return [];
+
+        const waiting = minute.status === "Menunggu Tinjauan";
+        const decided = waiting
+          ? undefined
+          : (minute.approvedAt ?? minute.events.filter((e) => e.at > submitted).map((e) => e.at).sort()[0]);
+        const days = decided || waiting ? diffDays(dateOf(submitted), decided ? dateOf(decided) : today) : null;
+
+        return [{ meeting, minute, submitted, decided, days }];
+      })
+      .sort((a, b) => b.submitted.localeCompare(a.submitted));
+    const late = list.filter((r) => r.days !== null && r.days > limit).length;
+
+    return {
+      columns: ["Nomor Rapat", "Rapat", "Unit", "Pimpinan", "Diajukan", "Diputuskan", "Lama (hari)", "Status Notulen", `Batas ${limit} Hari`],
+      rows: list.map((r) => [
+        r.meeting.number,
+        r.meeting.title,
+        unitNameOf(r.meeting) ?? "",
+        r.meeting.leader,
+        formatDate(dateOf(r.submitted)),
+        r.decided ? formatDate(dateOf(r.decided)) : "—",
+        r.days === null ? "—" : String(r.days),
+        r.minute.status,
+        r.days === null ? "—" : r.days > limit ? "Lewat batas" : "Dalam batas",
+      ]),
+      summary: `${list.length} notulen diajukan, ${late} lewat batas ${limit} hari`,
+    };
+  }
+
   // kinerja per unit
   type Stats = { held: number; cancelled: number; approved: number; decisions: number; actions: ActionItem[] };
   const empty = (): Stats => ({ held: 0, cancelled: 0, approved: 0, decisions: 0, actions: [] });
-  const units = UNITS.filter((u) => f.unit === "all" || u.id === f.unit);
+  const units = unitOptions(ctx.meetings).filter((u) => f.unit === "all" || u.id === f.unit);
 
   const stats = new Map<string, Stats>(units.map((u) => [u.id, empty()]));
 

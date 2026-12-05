@@ -68,6 +68,8 @@ export type ActionItem = {
   /** Waktu selesai untuk metrik on-time: ISO (data baru) atau YYYY-MM-DD (data lama; dianggap akhir hari). */
   completedAt?: string;
   updates: ActionUpdate[];
+  /** Versi tersimpan (hanya sumber database): mencegah menimpa perubahan yang lebih baru. */
+  version?: number;
 };
 
 /* ------------------------------ Data dummy ------------------------------ */
@@ -263,6 +265,7 @@ export type DecisionRow = {
   /** Kategori dan penanggung jawab keputusan (PRD FR-008, 8.1). */
   category?: string;
   ownerId?: string;
+  ownerName?: string;
   minuteStatus: MinuteStatus;
   actions: ActionItem[];
   status: DecisionStatus;
@@ -296,6 +299,7 @@ export function buildDecisionRows(items: ActionItem[] = ACTION_ITEMS, minutes: M
         needsAction: decision.needsAction,
         category: decision.category || undefined,
         ownerId: decision.ownerId || undefined,
+        ownerName: decision.ownerName,
         minuteStatus: minute.status,
         actions,
         status,

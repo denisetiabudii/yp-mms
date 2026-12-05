@@ -1,0 +1,55 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { getSessionState } from "@/lib/auth/session";
+import { UUID_PATTERN } from "@/lib/org-validation";
+import { createClient } from "@/lib/supabase/server";
+import type { CompletionRule } from "@/lib/workflow-settings";
+
+/**
+ * Pengaturan alur kerja Produksi. Setiap tulis diotorisasi (Super Admin) dan diaudit oleh fungsi database
+ * (migrasi 20261210000000); pemeriksaan di sini hanya lapisan pertama.
+ */
+
+const fail = (error: string): SettingsResult => ({ ok: false, error });
+
+async function save(fn: string, args: Record<string, unknown>): Promise<SettingsResult> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok" || session.user.role !== "super_admin") return fail("Anda tidak berwenang melakukan ini.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fn, args);
+
+  if (error) {
+    if (error.code === "22023" || error.code === "P0002") return fail(error.message);
+    if (error.code === "23505") return fail("Jenis rapat dengan nama atau kode ini sudah ada.");
+    if (error.code === "42501") return fail("Anda tidak berwenang melakukan ini.");
+
+    console.error("[pengaturan] gagal menyimpan:", error.code ?? "tanpa kode");
+
+    return fail("Pengaturan belum tersimpan. Coba lagi.");
+  }
+
+  revalidatePath("/organization");
+
+  return { ok: true };
+}
+
+export async function saveMeetingTypeAction(type: { id: string | null; code: string; name: string; isActive: boolean; sortOrder: number }): Promise<SettingsResult> {
+  if (type.id !== null && !UUID_PATTERN.test(type.id)) return fail("Data tidak valid.");
+
+  return save("admin_save_meeting_type", { p_id: type.id, p_code: type.code, p_name: type.name, p_active: type.isActive, p_sort: type.sortOrder });
+}
+
+export async function saveReviewSlaAction(days: number): Promise<SettingsResult> {
+  return save("admin_set_review_sla", { p_days: days });
+}
+
+export async function saveCompletionRuleAction(unitId: string, rule: CompletionRule): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(unitId)) return fail("Data tidak valid.");
+
+  return save("admin_set_completion_rule", { p_unit: unitId, p_rule: rule });
+}

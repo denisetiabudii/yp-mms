@@ -3,6 +3,8 @@
 import * as React from "react";
 import Link from "@/components/app-link";
 import { usePeople } from "@/components/auth/data-source";
+import { useVisibleActions } from "@/components/auth/viewer-provider";
+import { MinutePrintSections } from "@/components/minutes/minute-print";
 import { useToast } from "@/components/feedback/toast-provider";
 import {
   ArrowLeft,
@@ -26,10 +28,10 @@ import {
   classificationStyles,
   formatDate,
   formatTimeRange,
-  getMeetingType,
   minuteStatusStyles,
   type Meeting,
   type MinuteStatus,
+  meetingTypeName,
 } from "@/lib/meetings";
 import { unitNameOf } from "@/lib/meeting-units";
 import {
@@ -39,18 +41,17 @@ import {
   type MinuteDecision,
   type MinuteEvent,
   type MinuteVersion,
+  NOTE_DETAILS,
+  type NoteDetailKey,
 } from "@/lib/minutes";
+import { actionButton as btn, actionPrimaryButton as btnPrimary, actionSuccessButton as btnSuccess } from "@/components/ui/form-styles";
 
 /* ----------------------------- Gaya bersama ----------------------------- */
 
 const textareaClass =
   "min-h-24 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 read-only:bg-slate-50 read-only:text-slate-700 aria-[invalid=true]:border-red-400";
 
-const btn =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50";
-const btnPrimary = `${btn} bg-blue-600 text-white hover:bg-blue-700`;
 const btnSecondary = `${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`;
-const btnSuccess = `${btn} bg-emerald-600 text-white hover:bg-emerald-700`;
 const btnWarning = `${btn} bg-amber-500 text-white hover:bg-amber-600`;
 const btnDanger = `${btn} bg-red-600 text-white hover:bg-red-700`;
 
@@ -75,6 +76,25 @@ export type MinuteDemoBinding = {
   onAmend: (reason: string) => DemoOutcome;
 };
 
+/**
+ * Rapat database (produksi). `workflow` ada bila database mendukung pengajuan, tinjauan, dan amandemen; tanpanya hanya
+ * draf yang tersimpan dan tombol alur tidak ditampilkan. Berhasil hanya dinyatakan setelah database mengonfirmasi.
+ */
+export type MinuteDatabaseBinding = {
+  canEdit: boolean;
+  /** Versi tersimpan (0 = belum ada) yang sesuai dengan isi awal editor. */
+  version: number;
+  people: readonly { id: string; name: string }[];
+  onSave: (content: MinuteContent, expectedVersion: number) => Promise<{ ok: true; version: number } | { ok: false; message: string }>;
+  workflow?: {
+    canReview: boolean;
+    canAmend: boolean;
+    onSubmit: (content: MinuteContent, expectedVersion: number) => Promise<DemoOutcome>;
+    onReview: (decision: "approve" | "revise" | "reject", note: string, expectedVersion: number) => Promise<DemoOutcome>;
+    onAmend: (reason: string, expectedVersion: number) => Promise<DemoOutcome>;
+  };
+};
+
 type SubmitErrors = {
   agenda?: string;
   conclusion?: string;
@@ -85,13 +105,20 @@ export function MinuteEditor({
   meeting,
   initialMinute,
   demo,
+  database,
 }: {
   meeting: Meeting;
   initialMinute: Minute;
   demo?: MinuteDemoBinding;
+  database?: MinuteDatabaseBinding;
 }) {
   const toast = useToast();
-  const people = usePeople();
+  const listedPeople = usePeople();
+  const people: readonly { id: string; name: string }[] = database?.people ?? listedPeople;
+  const [savedVersion, setSavedVersion] = React.useState(database?.version ?? 0);
+  const [saving, setSaving] = React.useState(false);
+  const meetingActions = useVisibleActions().filter((a) => a.meetingId === meeting.id);
+  const [saveError, setSaveError] = React.useState("");
   /*
     SIMULASI PERAN: sampai autentikasi Supabase tersedia, peran dipilih
     manual. Ganti dengan peran/hak akses dari sesi pengguna, dan tegakkan
@@ -102,7 +129,8 @@ export function MinuteEditor({
   const [status, setStatus] = React.useState<MinuteStatus>(initialMinute.status);
   const [content, setContent] = React.useState<MinuteContent>(initialMinute.content);
   const [versions, setVersions] = React.useState<MinuteVersion[]>(initialMinute.versions);
-  const [events, setEvents] = React.useState<MinuteEvent[]>(initialMinute.events);
+  const [localEvents, setEvents] = React.useState<MinuteEvent[]>(initialMinute.events);
+  const events = database ? initialMinute.events : localEvents;
   const [approvedBy, setApprovedBy] = React.useState(initialMinute.approvedBy);
   const [approvedAt, setApprovedAt] = React.useState(initialMinute.approvedAt);
 
@@ -123,10 +151,11 @@ export function MinuteEditor({
     : undefined;
   const shown = snapshot ? snapshot.content : content;
 
-  const canEdit = (demo ? demo.canEdit : role === "notulis") && EDITABLE.includes(status) && !snapshot;
+  const canEdit = (database ? database.canEdit : demo ? demo.canEdit : role === "notulis") && EDITABLE.includes(status) && !snapshot;
   const canSubmit = canEdit;
-  const canReview = (demo ? demo.canReview : role === "pimpinan") && status === "Menunggu Tinjauan" && !snapshot;
-  const canAmend = (demo ? demo.canAmend : true) && status === "Disetujui" && !snapshot;
+  const workflow = database?.workflow;
+  const canReview = (database ? !!workflow?.canReview : demo ? demo.canReview : role === "pimpinan") && status === "Menunggu Tinjauan" && !snapshot;
+  const canAmend = (database ? !!workflow?.canAmend : demo ? demo.canAmend : true) && status === "Disetujui" && !snapshot;
 
   const latestVersion = versions.length;
   const draftVersion = latestVersion + 1;
@@ -157,18 +186,19 @@ export function MinuteEditor({
     clearFeedback();
   }
 
-  function updateNote(order: number, value: string) {
+  function updateNote(order: number, value: string, field: "discussion" | NoteDetailKey = "discussion") {
     setContent((current) => ({
       ...current,
       agendaNotes: current.agendaNotes.map((item) =>
-        item.agendaOrder === order ? { ...item, discussion: value } : item,
+        item.agendaOrder === order ? { ...item, [field]: value } : item,
       ),
     }));
     clearFeedback();
   }
 
   function addDecision() {
-    const id = `d${decisionKey.current++}`;
+    // Database: ID unik antarsimpanan (nomor urut lokal akan bentrok setelah halaman dimuat ulang).
+    const id = database ? crypto.randomUUID() : `d${decisionKey.current++}`;
 
     setContent((current) => ({
       ...current,
@@ -200,7 +230,63 @@ export function MinuteEditor({
 
   /* ----------------------------- Alur kerja ----------------------------- */
 
+  async function saveToDatabase(binding: MinuteDatabaseBinding) {
+    setSaving(true);
+    setSaveError("");
+
+    try {
+      const outcome = await binding.onSave(content, savedVersion);
+
+      if (!outcome.ok) {
+        setSaveError(outcome.message);
+        toast.error(outcome.message);
+        return;
+      }
+
+      setSavedVersion(outcome.version);
+      setStatus((current) => (current === "Belum dibuat" ? "Draf" : current));
+      toast.success("Draf notulen tersimpan.");
+    } catch {
+      const message = "Draf belum tersimpan. Periksa koneksi lalu coba lagi.";
+
+      setSaveError(message);
+      toast.error(message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Satu perintah alur pada satu waktu; hasil dinyatakan hanya setelah database menjawab. */
+  async function runWorkflow(command: () => Promise<DemoOutcome>, onOk: (outcome: Extract<DemoOutcome, { ok: true }>) => void, onFail?: (message: string) => void) {
+    if (saving) return;
+
+    setSaving(true);
+    setSaveError("");
+
+    try {
+      const outcome = await command();
+
+      if (!outcome.ok) {
+        onFail?.(outcome.message);
+        toast.error(outcome.message);
+        return;
+      }
+
+      onOk(outcome);
+    } catch {
+      toast.error("Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function saveDraft() {
+    if (database) {
+      setErrors({});
+      void saveToDatabase(database);
+      return;
+    }
+
     if (demo) {
       const outcome = demo.onSaveDraft(content);
 
@@ -242,6 +328,11 @@ export function MinuteEditor({
     setNotice("");
 
     if (Object.keys(next).length > 0) return;
+
+    if (workflow) {
+      void runWorkflow(() => workflow.onSubmit(content, savedVersion), (o) => toast.success(`Versi ${o.version ?? draftVersion} diajukan dan menunggu tinjauan pimpinan rapat.`));
+      return;
+    }
 
     if (demo) {
       const outcome = demo.onSubmit(content);
@@ -294,6 +385,19 @@ export function MinuteEditor({
 
     setReviewError("");
 
+    if (workflow) {
+      void runWorkflow(
+        () => workflow.onReview(decision, reviewNote, savedVersion),
+        (o) => {
+          setReviewNote("");
+          if (o.notice) toast.info(o.notice);
+          toast.success(decision === "approve" ? "Notulen disetujui." : decision === "revise" ? "Revisi diminta; notulis diberi tahu." : "Notulen ditolak; notulis diberi tahu.");
+        },
+        setReviewError,
+      );
+      return;
+    }
+
     if (demo) {
       const outcome = demo.onReview(decision, reviewNote);
 
@@ -337,6 +441,19 @@ export function MinuteEditor({
     }
 
     setAmendError("");
+
+    if (workflow) {
+      void runWorkflow(
+        () => workflow.onAmend(amendReason, savedVersion),
+        () => {
+          setAmendReason("");
+          setAmendOpen(false);
+          toast.success("Amandemen dimulai. Versi yang disetujui tetap tersimpan di riwayat.");
+        },
+        setAmendError,
+      );
+      return;
+    }
 
     if (demo) {
       const outcome = demo.onAmend(amendReason);
@@ -385,7 +502,7 @@ export function MinuteEditor({
               Notulen: {meeting.title}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {getMeetingType(meeting.typeId)?.name} · {unitNameOf(meeting)} ·{" "}
+              {meetingTypeName(meeting)} · {unitNameOf(meeting)} ·{" "}
               {formatDate(meeting.date)}, {formatTimeRange(meeting.startTime, meeting.endTime)}
             </p>
           </div>
@@ -406,7 +523,7 @@ export function MinuteEditor({
         </div>
 
         {/* SIMULASI PERAN (hanya prototipe produksi; Mode Demo memakai identitas akun demo) */}
-        {!demo && (
+        {!demo && !database && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-2.5 text-sm print:hidden">
           <span className="font-medium text-amber-800">Simulasi peran:</span>
           <div className="inline-flex rounded-lg border border-amber-200 bg-white p-0.5">
@@ -472,6 +589,18 @@ export function MinuteEditor({
         </div>
       )}
 
+      {database && !database.canEdit && (
+        <p role="note" className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 print:hidden">
+          Hanya baca. Hanya notulis rapat yang sedang ditugaskan yang dapat menyusun draf notulen.
+        </p>
+      )}
+
+      {saveError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 print:hidden">
+          {saveError}
+        </p>
+      )}
+
       {notice && (
         <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 print:hidden">
           {notice}
@@ -481,6 +610,8 @@ export function MinuteEditor({
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* ============================ ISI ============================ */}
         <div className="space-y-6">
+          <MinutePrintSections part="header" meeting={meeting} actions={meetingActions} />
+
           {/* PEMBAHASAN PER AGENDA */}
           <Card className="border-card-edge shadow-sm">
             <CardHeader className="border-b bg-card-header">
@@ -517,6 +648,24 @@ export function MinuteEditor({
                       placeholder="Ringkasan diskusi, data yang dibahas, dan masukan peserta."
                       className={textareaClass}
                     />
+                    <details open={NOTE_DETAILS.some(([key]) => !!note?.[key]) || undefined} className={NOTE_DETAILS.some(([key]) => !!note?.[key]) ? "" : "print:hidden"}>
+                      <summary className="cursor-pointer text-xs font-medium text-blue-700 print:hidden">Rincian pembahasan (opsional)</summary>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2 print:grid-cols-1">
+                        {NOTE_DETAILS.map(([key, label]) => (
+                          <label key={key} className={`space-y-1 text-xs font-medium text-slate-600 ${note?.[key] ? "" : "print:hidden"}`}>
+                            {label}
+                            <textarea
+                              value={note?.[key] ?? ""}
+                              readOnly={!canEdit}
+                              maxLength={5000}
+                              aria-label={`${label} agenda ${agenda.order}`}
+                              onChange={(e) => updateNote(agenda.order, e.target.value, key)}
+                              className={textareaClass}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </details>
                   </div>
                 );
               })}
@@ -677,16 +826,21 @@ export function MinuteEditor({
             </CardContent>
           </Card>
 
+          <MinutePrintSections part="actions" meeting={meeting} actions={meetingActions} />
+
           {/* AKSI NOTULIS */}
           {canSubmit && (
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end print:hidden">
-              <button type="button" onClick={saveDraft} className={`${btnSecondary} btn-primary`}>
+              {database && (saving || !workflow) && <p role="status" className="self-center text-xs text-muted-foreground">{saving ? "Menyimpan…" : "Pengajuan untuk tinjauan belum tersedia."}</p>}
+              <button type="button" onClick={saveDraft} disabled={saving} className={`${btnSecondary} btn-primary`}>
                 Simpan draf
               </button>
-              <button type="button" onClick={submitForReview} className={`${btnPrimary} btn-primary`}>
-                <Send className="size-4" />
-                Kirim untuk tinjauan (v{draftVersion})
-              </button>
+              {(!database || workflow) && (
+                <button type="button" onClick={submitForReview} disabled={saving} className={`${btnPrimary} btn-primary`}>
+                  <Send className="size-4" />
+                  Kirim untuk tinjauan (v{draftVersion})
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -736,7 +890,7 @@ export function MinuteEditor({
             </Card>
           )}
 
-          {role === "pimpinan" && status === "Menunggu Tinjauan" && snapshot && (
+          {!database && role === "pimpinan" && status === "Menunggu Tinjauan" && snapshot && (
             <p className="text-xs text-muted-foreground print:hidden">
               Kembali ke versi aktif untuk melakukan tinjauan.
             </p>

@@ -8,7 +8,12 @@ import { todayJakarta, ACTION_STATUSES } from "@/lib/actions";
 import type { Viewer } from "@/lib/prototype-access";
 import { csvCell } from "@/lib/audit";
 import { buildPrintHtml } from "@/lib/print-document";
-import { DEPARTMENTS, MEETING_STATUSES, MEETING_TYPES, UNITS, formatDate } from "@/lib/meetings";
+import {
+  MEETING_STATUSES,
+  formatDate,
+  typeOptions,
+} from "@/lib/meetings";
+import { departmentOptions, unitOptions } from "@/lib/meeting-units";
 import {
   EMPTY_FILTERS,
   REPORT_TYPES,
@@ -18,9 +23,8 @@ import {
   type ReportType,
   type ReportData,
 } from "@/lib/reports";
+import { disablableFilterClass as selectClass } from "@/components/ui/form-styles";
 
-const selectClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
 const exportButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -53,7 +57,8 @@ export function ReportsView({ viewer, data }: { viewer: Viewer; data?: ReportDat
   const report = buildReport(type, filters, viewer, today, data);
   const invalidRange = !!filters.from && !!filters.to && filters.from > filters.to;
   const pics = visiblePics(viewer, data);
-  const departments = DEPARTMENTS.filter((d) => filters.unit === "all" || d.unitId === filters.unit);
+  const units = unitOptions(data?.meetings ?? []);
+  const departments = departmentOptions(data?.meetings ?? [], filters.unit);
 
   const set = <K extends keyof ReportFilters>(key: K, value: ReportFilters[K]) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -135,7 +140,7 @@ export function ReportsView({ viewer, data }: { viewer: Viewer; data?: ReportDat
 
             <select aria-label="Unit" value={filters.unit} onChange={(e) => { set("unit", e.target.value); set("department", "all"); }} className={selectClass}>
               <option value="all">Semua Unit</option>
-              {UNITS.map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
+              {units.map((u) => (<option key={u.id} value={u.id}>{u.name}</option>))}
             </select>
 
             {type !== "kinerja" && (
@@ -154,7 +159,7 @@ export function ReportsView({ viewer, data }: { viewer: Viewer; data?: ReportDat
             {showMeetingFilters && (
               <select aria-label="Jenis rapat" value={filters.type} onChange={(e) => set("type", e.target.value)} className={selectClass}>
                 <option value="all">Semua Jenis Rapat</option>
-                {MEETING_TYPES.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+                {typeOptions(data?.meetings ?? []).map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
               </select>
             )}
 

@@ -10,19 +10,17 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   CLASSIFICATIONS,
-  MEETING_TYPES,
   classificationStyles,
   formatDate,
-  getMeetingType,
   meetingStatusStyles,
   minuteStatusStyles,
   type Meeting,
+  typeOptions,
+  meetingTypeName,
 } from "@/lib/meetings";
 import { departmentNameOf, departmentOptions, unitNameOf, unitOptions } from "@/lib/meeting-units";
 import type { Minute } from "@/lib/minutes";
-
-const selectClass =
-  "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
+import { disablableFilterClass as selectClass } from "@/components/ui/form-styles";
 
 const PAGE_SIZE = 10;
 const ARCHIVED_STATUSES: Meeting["status"][] = ["Selesai", "Dibatalkan"];
@@ -36,7 +34,7 @@ function minuteText(minutes: Minute[], meetingId: string) {
   if (!content) return "";
 
   return [
-    ...content.agendaNotes.map((n) => n.discussion),
+    ...content.agendaNotes.flatMap((n) => [n.discussion, n.keyPoints, n.facts, n.inputs, n.issues]),
     content.conclusion,
     content.obstacles,
     content.recommendations,
@@ -85,6 +83,8 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
   const [type, setType] = React.useState("all");
   const [classification, setClassification] = React.useState("all");
   const [minuteStatus, setMinuteStatus] = React.useState("all");
+  const [meetingStatus, setMeetingStatus] = React.useState("all");
+  const [participant, setParticipant] = React.useState("all");
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
   const [newestFirst, setNewestFirst] = React.useState(true);
@@ -95,6 +95,8 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
 
   const years = Array.from(new Set(archive.map((m) => m.date.slice(0, 4)))).sort().reverse();
   const departments = departmentOptions(meetings, unit);
+  // Pilihan peserta diambil dari rapat terarsip yang boleh dilihat saja (FR-012).
+  const participantNames = Array.from(new Set(archive.flatMap((m) => m.participants.map((p) => p.name)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "id"));
   const keyword = search.trim().toLowerCase();
   const invalidRange = !!from && !!to && from > to;
 
@@ -112,6 +114,8 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
         (type === "all" || m.typeId === type) &&
         (classification === "all" || m.classification === classification) &&
         (minuteStatus === "all" || m.minuteStatus === minuteStatus) &&
+        (meetingStatus === "all" || m.status === meetingStatus) &&
+        (participant === "all" || m.participants.some((p) => p.name === participant)) &&
         (!from || m.date >= from) &&
         (!to || m.date <= to)
       );
@@ -130,11 +134,11 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
 
   const hasFilter =
     !!keyword || year !== "all" || unit !== "all" || department !== "all" || type !== "all" ||
-    classification !== "all" || minuteStatus !== "all" || !!from || !!to;
+    classification !== "all" || minuteStatus !== "all" || meetingStatus !== "all" || participant !== "all" || !!from || !!to;
 
   function reset() {
     setSearch(""); setYear("all"); setUnit("all"); setDepartment("all"); setType("all");
-    setClassification("all"); setMinuteStatus("all"); setFrom(""); setTo(""); setVisible(PAGE_SIZE);
+    setClassification("all"); setMinuteStatus("all"); setMeetingStatus("all"); setParticipant("all"); setFrom(""); setTo(""); setVisible(PAGE_SIZE);
   }
 
   /** Bungkus setter agar tiap perubahan filter mengembalikan ke halaman pertama. */
@@ -210,7 +214,7 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
 
             <select aria-label="Jenis rapat" value={type} onChange={onFilter(setType)} className={selectClass}>
               <option value="all">Semua Jenis</option>
-              {MEETING_TYPES.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+              {typeOptions(meetings).map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
             </select>
 
             <select aria-label="Klasifikasi" value={classification} onChange={onFilter(setClassification)} className={selectClass}>
@@ -218,9 +222,19 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
               {CLASSIFICATIONS.map((c) => (<option key={c} value={c}>{c}</option>))}
             </select>
 
+            <select aria-label="Status rapat" value={meetingStatus} onChange={onFilter(setMeetingStatus)} className={selectClass}>
+              <option value="all">Semua Status Rapat</option>
+              {ARCHIVED_STATUSES.map((s) => (<option key={s} value={s}>{s}</option>))}
+            </select>
+
             <select aria-label="Status notulen" value={minuteStatus} onChange={onFilter(setMinuteStatus)} className={selectClass}>
               <option value="all">Semua Status Notulen</option>
               {["Belum dibuat", "Draf", "Menunggu Tinjauan", "Revisi", "Disetujui", "Ditolak"].map((s) => (<option key={s} value={s}>{s}</option>))}
+            </select>
+
+            <select aria-label="Peserta" value={participant} onChange={onFilter(setParticipant)} className={selectClass}>
+              <option value="all">Semua Peserta</option>
+              {participantNames.map((name) => (<option key={name} value={name}>{name}</option>))}
             </select>
 
             <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -278,7 +292,7 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                       <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />{formatDate(meeting.date)}</span>
                       <span>{unitNameOf(meeting)}{departmentNameOf(meeting) ? ` · ${departmentNameOf(meeting)}` : ""}</span>
-                      <span>{getMeetingType(meeting.typeId)?.name}</span>
+                      <span>{meetingTypeName(meeting)}</span>
                       <span>Pimpinan: {meeting.leader}</span>
                     </p>
 

@@ -14,7 +14,7 @@
 import { ACTION_ITEMS } from "@/lib/actions";
 import { ATTENDANCE_STATUSES, DEPARTMENTS, MEETING_TYPES, MEETINGS, PEOPLE, UNITS } from "@/lib/meetings";
 import { MINUTES } from "@/lib/minutes";
-import { buildRichRecords, RICH_ORG, richAssignments, richProfiles } from "@/data/demo/seed-rich";
+import { buildRichRecords, positionId, RICH_ORG, richAssignments, richProfiles } from "@/data/demo/seed-rich";
 import {
   ACTION_STATUS_FROM_LABEL,
   CLASSIFICATION_FROM_LABEL,
@@ -37,10 +37,11 @@ import type {
   ParticipantRec,
   Profile,
 } from "@/domain/types";
+import { isEligibleManager } from "@/domain/policy";
 
 export const DEMO_DATASET_ID = "yp-mms-demo";
 /** Naikkan saat bentuk atau isi seed berubah; data tersimpan dengan versi lama tidak dihapus otomatis. */
-export const DEMO_DATASET_VERSION = 2;
+export const DEMO_DATASET_VERSION = 3;
 export const DEMO_DATASET_NAME = "Data Demo YP-MMS";
 export const DEMO_DATASET_DESCRIPTION =
   "Lingkungan uji lokal: organisasi, 8 akun peran, rapat, notulen, keputusan, dan tindak lanjut. Tersimpan di browser ini saja.";
@@ -52,7 +53,6 @@ const GROUP_ID = "grup";
 const SEED_TIME = "2026-11-01T08:00:00+07:00";
 
 const POSITIONS = ["CEO", "Direktur", "Kepala Divisi", "Koordinator", "Manager", "Mudir", "Notulis", "Staff"] as const;
-const positionId = (name: string) => `pos-${name.toLowerCase().replace(/\s+/g, "-")}`;
 
 /* ------------------------------ Akun sintetis ------------------------------ */
 
@@ -233,7 +233,7 @@ export function buildSeed(): DemoDb {
 
   for (const m of demoMeetings) {
     meetings.push(m);
-    demoRoster[m.id].forEach((r, index) => participants.push({ id: `mtp-${m.id}-${index + 1}`, meetingId: m.id, userId: r.userId, attendanceStatus: r.status, absenceNote: r.status === "Izin" ? "Dinas luar kota" : null, respondedAt: r.status === "Belum konfirmasi" ? null : SEED_TIME, positionLabel: labelOf(r.userId) }));
+    demoRoster[m.id].forEach((r, index) => participants.push({ id: `mtp-${m.id}-${index + 1}`, meetingId: m.id, userId: r.userId, attendanceStatus: r.status, absenceNote: r.status === "Izin" ? "Dinas luar kota" : r.status === "Sakit" ? "Sakit, istirahat di rumah" : null, respondedAt: r.status === "Belum konfirmasi" ? null : SEED_TIME, positionLabel: labelOf(r.userId) }));
   }
 
   agendas.push(
@@ -317,7 +317,7 @@ export function buildSeed(): DemoDb {
     }
   }
 
-  return {
+  const db: DemoDb = {
     profiles,
     accounts: structuredClone(DEMO_ACCOUNTS),
     orgNodes,
@@ -328,6 +328,7 @@ export function buildSeed(): DemoDb {
     participants,
     agendas,
     accessGrants,
+    meetingManagers: [],
     meetingChanges: rich.meetingChanges,
     minutes,
     minuteVersions,
@@ -340,4 +341,14 @@ export function buildSeed(): DemoDb {
     counters,
     settings: { attendanceStatuses: [...ATTENDANCE_STATUSES], referenceDate: DEMO_REFERENCE_DATE },
   };
+
+  // Penanggung jawab: pembuat bila layak, selain itu pimpinan bila layak. Rapat Rahasia contoh yang keduanya tidak layak
+  // diberi pengelola layak pertama (data fiktif; migrasi produksi tidak pernah memilih sembarang pengguna).
+  for (const m of db.meetings) {
+    const candidate = [m.createdBy, m.leaderId].find((id) => isEligibleManager(db, id, m)) ?? (m.classification === "rahasia" ? db.profiles.find((p) => isEligibleManager(db, p.id, m))?.id : undefined);
+
+    if (candidate) db.meetingManagers.push({ meetingId: m.id, userId: candidate, assignedBy: null, createdAt: SEED_TIME });
+  }
+
+  return db;
 }

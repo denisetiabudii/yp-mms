@@ -11,3 +11,7 @@
 | Batas | pemilik tabel dapat mematikan trigger; tidak tahan-ubah secara kriptografis |
 
 **Urutan migrasi:** `20261114000000_audit_password_delete` → `20261115000000_audit_org_export`. **Verifikasi:** `verify.sql`; `verify.editor.2b-*.sql` dan `verify.editor.2c-*.sql` = skrip perilaku lama untuk Editor SQL. **Persyaratan:** FR-016, PRD §15.3. **Keputusan terbuka:** retensi audit (PRD §20.2 no.7), SM-1..SM-10.
+
+## 2026-12-05: remediation migrations (applied to the preview, each approved by the owner)
+
+`20261208000000_audit_metadata_and_sessions`: audit columns `actor_role`, `entity_id`, `source` (browser only), `reason`; `audit_session` for the signed-in user; `audit_sign_in_failed` for the server only.

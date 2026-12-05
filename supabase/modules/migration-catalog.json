@@ -1,0 +1,347 @@
+{
+  "stages": [
+    {
+      "id": "01",
+      "title": "Foundation: accounts, sign-in protection",
+      "why": "Everything else identifies the caller through profiles and the session helpers created here.",
+      "versions": [
+        "20261111000000",
+        "20261111000100",
+        "20261111000200"
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Organisation structure",
+      "why": "Scope (units, departments, assignments) is needed by every later permission rule.",
+      "versions": [
+        "20261112000000"
+      ]
+    },
+    {
+      "id": "03",
+      "title": "User administration",
+      "why": "Administrative functions work on profiles and assignments.",
+      "versions": [
+        "20261113000000"
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Audit log",
+      "why": "Provides write_audit, which every later business function calls.",
+      "versions": [
+        "20261114000000",
+        "20261115000000"
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Meetings core",
+      "why": "Meetings, participants, visibility and the write functions.",
+      "versions": [
+        "20261116000000",
+        "20261117000000",
+        "20261118000000",
+        "20261119000000",
+        "20261120000000",
+        "20261121000000",
+        "20261122000000",
+        "20261123000000"
+      ]
+    },
+    {
+      "id": "06",
+      "title": "In-app notifications",
+      "why": "Replaces meeting functions so they also notify; needs all of stage 05.",
+      "versions": [
+        "20261124000000"
+      ]
+    },
+    {
+      "id": "07",
+      "title": "Minute drafts",
+      "why": "Minutes belong to meetings and are audited.",
+      "versions": [
+        "20261125000000"
+      ]
+    },
+    {
+      "id": "08",
+      "title": "Meeting access grants",
+      "why": "Grant and revoke on top of meetings and notifications.",
+      "versions": [
+        "20261126000000"
+      ]
+    },
+    {
+      "id": "09",
+      "title": "Security: inactive accounts and sessions",
+      "why": "Tightens policies and the session check used by everything before it.",
+      "versions": [
+        "20261127000000",
+        "20261128000000"
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Security: meeting responsibility",
+      "why": "Responsible managers and the rule that a confidential meeting always has one.",
+      "versions": [
+        "20261129000000",
+        "20261130000000"
+      ]
+    },
+    {
+      "id": "11",
+      "title": "Minute approval workflow",
+      "why": "Submission, review, versions and amendment on top of drafts and notifications.",
+      "versions": [
+        "20261201000000"
+      ]
+    },
+    {
+      "id": "12",
+      "title": "Decisions and action items",
+      "why": "Tasks refer to meetings and to decisions stored in minutes; extends notifications.",
+      "versions": [
+        "20261202000000"
+      ]
+    },
+    {
+      "id": "13",
+      "title": "Meeting numbers, assignment history, absence notes",
+      "why": "Independent additions on meetings and organisation.",
+      "versions": [
+        "20261203000000",
+        "20261204000000",
+        "20261205000000"
+      ]
+    },
+    {
+      "id": "14",
+      "title": "Authority boundaries and attendance rules",
+      "why": "Super Admin separation, direct-instruction scope and database-level attendance rules on top of tasks and minutes.",
+      "versions": [
+        "20261206000000",
+        "20261207000000"
+      ]
+    },
+    {
+      "id": "15",
+      "title": "Audit metadata and sign-in events",
+      "why": "Extends the audit log used by every earlier stage.",
+      "versions": [
+        "20261208000000"
+      ]
+    },
+    {
+      "id": "16",
+      "title": "Parity and requirement completion",
+      "why": "Open-ended meetings, numbering, structured minutes, administration and completion rules.",
+      "versions": [
+        "20261209000000",
+        "20261210000000"
+      ]
+    }
+  ],
+  "migrations": {
+    "20261111000000": {
+      "purpose": "Profiles, application roles, session validity helper",
+      "needs": []
+    },
+    "20261111000100": {
+      "purpose": "Sign-in attempt throttling",
+      "needs": [
+        "20261111000000"
+      ]
+    },
+    "20261111000200": {
+      "purpose": "Password-set state and account security",
+      "needs": [
+        "20261111000100"
+      ]
+    },
+    "20261112000000": {
+      "purpose": "Organisation nodes, positions, assignments, settings",
+      "needs": [
+        "20261111000200"
+      ]
+    },
+    "20261113000000": {
+      "purpose": "Super Admin user functions (first version)",
+      "needs": [
+        "20261112000000"
+      ]
+    },
+    "20261114000000": {
+      "purpose": "Audit log; audited user functions; account deletion",
+      "needs": [
+        "20261113000000"
+      ]
+    },
+    "20261115000000": {
+      "purpose": "Audit of organisation changes and export",
+      "needs": [
+        "20261114000000"
+      ]
+    },
+    "20261116000000": {
+      "purpose": "Meeting tables and visibility rules",
+      "needs": [
+        "20261115000000"
+      ]
+    },
+    "20261117000000": {
+      "purpose": "Create, change, cancel meetings; roster and attendance",
+      "needs": [
+        "20261116000000"
+      ]
+    },
+    "20261118000000": {
+      "purpose": "People directory for meeting forms",
+      "needs": [
+        "20261117000000"
+      ]
+    },
+    "20261119000000": {
+      "purpose": "Neutral audit label for access changes",
+      "needs": [
+        "20261118000000"
+      ]
+    },
+    "20261120000000": {
+      "purpose": "Atomic meeting edit and roster save",
+      "needs": [
+        "20261119000000"
+      ]
+    },
+    "20261121000000": {
+      "purpose": "Non-retried conflict code",
+      "needs": [
+        "20261120000000"
+      ]
+    },
+    "20261122000000": {
+      "purpose": "Start and finish a meeting",
+      "needs": [
+        "20261121000000"
+      ]
+    },
+    "20261123000000": {
+      "purpose": "Assign or change the notulis",
+      "needs": [
+        "20261122000000"
+      ]
+    },
+    "20261124000000": {
+      "purpose": "Notifications and read state",
+      "needs": [
+        "20261123000000"
+      ]
+    },
+    "20261125000000": {
+      "purpose": "Saved minute drafts and their history",
+      "needs": [
+        "20261124000000"
+      ]
+    },
+    "20261126000000": {
+      "purpose": "Grant and revoke access to a meeting",
+      "needs": [
+        "20261125000000"
+      ]
+    },
+    "20261127000000": {
+      "purpose": "Deactivated accounts lose remaining reads",
+      "needs": [
+        "20261126000000"
+      ]
+    },
+    "20261128000000": {
+      "purpose": "Immediate session revocation",
+      "needs": [
+        "20261127000000"
+      ]
+    },
+    "20261129000000": {
+      "purpose": "Responsible managers; grant is view only",
+      "needs": [
+        "20261128000000"
+      ]
+    },
+    "20261130000000": {
+      "purpose": "Confidential meetings always have a responsible manager",
+      "needs": [
+        "20261129000000"
+      ]
+    },
+    "20261201000000": {
+      "purpose": "Minute submission, review, versions, amendment",
+      "needs": [
+        "20261130000000"
+      ]
+    },
+    "20261202000000": {
+      "purpose": "Action items, notes, task notifications",
+      "needs": [
+        "20261201000000"
+      ]
+    },
+    "20261203000000": {
+      "purpose": "Meeting numbers for new meetings",
+      "needs": [
+        "20261130000000"
+      ]
+    },
+    "20261204000000": {
+      "purpose": "Assignment history",
+      "needs": [
+        "20261128000000"
+      ]
+    },
+    "20261205000000": {
+      "purpose": "Save absence notes with the roster",
+      "needs": [
+        "20261130000000"
+      ]
+    },
+    "20261206000000": {
+      "purpose": "Super Admin outside workflows; direct-instruction scope; progress notifications",
+      "needs": [
+        "20261205000000",
+        "20261202000000",
+        "20261204000000"
+      ]
+    },
+    "20261207000000": {
+      "purpose": "Attendance rules and approved-minute roster lock",
+      "needs": [
+        "20261205000000",
+        "20261201000000"
+      ]
+    },
+    "20261208000000": {
+      "purpose": "Audit metadata; sign-in, sign-out and failed sign-in events",
+      "needs": [
+        "20261128000000",
+        "20261130000000"
+      ]
+    },
+    "20261209000000": {
+      "purpose": "Open-ended meetings; numbers for older meetings; grouped people list",
+      "needs": [
+        "20261208000000",
+        "20261203000000"
+      ]
+    },
+    "20261210000000": {
+      "purpose": "Structured minute fields; meeting types and SLA settings; per-unit completion rule",
+      "needs": [
+        "20261208000000",
+        "20261201000000",
+        "20261206000000"
+      ]
+    }
+  }
+}

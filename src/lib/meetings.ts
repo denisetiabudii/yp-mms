@@ -251,6 +251,20 @@ export function getMeetingType(id: string) {
   return MEETING_TYPES.find((type) => type.id === id);
 }
 
+/** Nama jenis rapat: dari sumber data bila ada (jenis tambahan), selain itu dari daftar bawaan. */
+export function meetingTypeName(meeting: { typeId: string; typeName?: string }): string {
+  return meeting.typeName ?? getMeetingType(meeting.typeId)?.name ?? "";
+}
+
+/** Pilihan saringan jenis: bawaan ditambah jenis lain yang dipakai rapat yang terlihat. */
+export function typeOptions(meetings: readonly { typeId: string; typeName?: string }[]): { id: string; name: string }[] {
+  const names = new Map<string, string>(MEETING_TYPES.map((t) => [t.id, t.name]));
+
+  for (const m of meetings) if (m.typeId) names.set(m.typeId, meetingTypeName(m));
+
+  return [...names].map(([id, name]) => ({ id, name }));
+}
+
 /** Format tanggal Indonesia, dikunci ke Asia/Jakarta (aturan bisnis PRD). */
 export function formatDate(
   date: string,
@@ -376,7 +390,7 @@ export type MeetingDraft = {
  * - scheduleChanged: tanggal/waktu/tempat/tautan berubah → peserta harus diberi tahu dan alasan wajib.
  * - classificationChanged: perubahan klasifikasi sensitif → alasan wajib dan masuk audit.
  */
-export function describeMeetingChanges(original: Meeting, draft: MeetingDraft) {
+export function describeMeetingChanges(original: Meeting, draft: MeetingDraft, typeName: (id: string) => string = (id) => getMeetingType(id)?.name ?? "") {
   const changes: string[] = [];
   const add = (label: string, before: string, after: string) => {
     if (before !== after) changes.push(`${label}: ${before || "—"} → ${after || "—"}`);
@@ -384,7 +398,7 @@ export function describeMeetingChanges(original: Meeting, draft: MeetingDraft) {
 
   add("Judul", original.title, draft.title.trim());
   add("Tujuan", original.purpose, draft.purpose.trim());
-  add("Jenis", getMeetingType(original.typeId)?.name ?? "", getMeetingType(draft.typeId)?.name ?? "");
+  add("Jenis", typeName(original.typeId), typeName(draft.typeId));
   add("Tanggal", formatDate(original.date), draft.date ? formatDate(draft.date) : "");
   add("Waktu", formatTimeRange(original.startTime, original.endTime), formatTimeRange(draft.startTime, draft.endMode === "open" ? "" : draft.endTime));
   add("Pelaksanaan", original.mode, draft.mode);

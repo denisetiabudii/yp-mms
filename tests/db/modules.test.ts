@@ -49,17 +49,21 @@ describe("canonical migration sources and assembly", () => {
 
     expect(all.map((m: { version: string }) => m.version)).toEqual([...all.map((m: { version: string }) => m.version)].sort());
     expect(new Set(all.map((m: { version: string }) => m.version)).size).toBe(all.length);
-    expect(all).toHaveLength(15);
+    expect(all).toHaveLength(32);
 
     const byModule: Record<string, string[]> = {};
 
     for (const m of all) (byModule[m.module] ??= []).push(m.name);
     expect(byModule).toEqual({
-      "01-auth-session": ["auth_profiles", "login_attempts", "account_security"],
-      "02-organization": ["org_structure"],
+      "01-auth-session": ["auth_profiles", "login_attempts", "account_security", "session_revocation"],
+      "02-organization": ["org_structure", "inactive_account_reads", "assignment_history"],
       "03-user-management": ["user_admin_functions"],
-      "04-audit-security": ["audit_password_delete", "audit_org_export"],
-      "05-meetings": ["meeting_core_schema", "meeting_mutations", "meeting_directory", "meeting_access_audit_neutral_label", "meeting_edit_roster", "meeting_conflict_code", "meeting_lifecycle", "meeting_notetaker"],
+      "04-audit-security": ["audit_password_delete", "audit_org_export", "audit_metadata_and_sessions"],
+      "05-meetings": ["meeting_core_schema", "meeting_mutations", "meeting_directory", "meeting_access_audit_neutral_label", "meeting_edit_roster", "meeting_conflict_code", "meeting_lifecycle", "meeting_notetaker", "meeting_access", "meeting_managers", "meeting_manager_invariant", "meeting_numbering", "attendance_note", "attendance_rules", "meeting_parity"],
+      "06-minutes-approval": ["minute_drafts", "minute_workflow"],
+      "07-decisions-actions": ["action_items", "authority_boundaries"],
+      "08-notifications": ["notifications"],
+      "10-reporting-dashboards": ["requirements_completion"],
     });
   });
 
@@ -80,7 +84,7 @@ describe("migration runner: planning and safety", () => {
   const all = listMigrations() as { version: string; checksum: string; file: string }[];
 
   it("plans everything on an empty database, nothing when everything is applied", () => {
-    expect(planMigrations([]).pending).toHaveLength(15);
+    expect(planMigrations([]).pending).toHaveLength(32);
     expect(planMigrations(all.map((m) => ({ version: m.version, checksum: m.checksum }))).pending).toHaveLength(0);
   });
 
@@ -92,16 +96,16 @@ describe("migration runner: planning and safety", () => {
 });
 
 describe("fresh PostgreSQL installation from the repository", () => {
-  it("applies the platform contract and all 15 migrations with one runner and nothing else", async () => {
+  it("applies the platform contract and all 32 migrations with one runner and nothing else", async () => {
     const { db, result } = await freshDb();
 
-    expect(result.applied).toHaveLength(15);
+    expect(result.applied).toHaveLength(32);
     expect(result.baselined).toEqual([]);
     expect(result.pending).toEqual([]);
 
     const tracked = (await db.query("select version from yp_meta.migrations order by version")).rows as { version: string }[];
 
-    expect(tracked).toHaveLength(15);
+    expect(tracked).toHaveLength(32);
 
     // idempotent: a second run applies nothing
     const again = await migrate(executorOf(db));
@@ -120,9 +124,9 @@ describe("fresh PostgreSQL installation from the repository", () => {
       "03-user-management": "PASS",
       "04-audit-security": "PARTIAL",
       "05-meetings": "PASS",
-      "06-minutes-approval": "NOT VERIFIED",
-      "07-decisions-actions": "NOT VERIFIED",
-      "08-notifications": "NOT VERIFIED",
+      "06-minutes-approval": "PASS",
+      "07-decisions-actions": "PARTIAL",
+      "08-notifications": "PASS",
       "09-archive-retention": "NOT VERIFIED",
       "10-reporting-dashboards": "NOT VERIFIED",
     };
@@ -147,7 +151,7 @@ describe("fresh PostgreSQL installation from the repository", () => {
 
     expect(summary.map((s) => s.module)).toEqual((loadModules() as { id: string }[]).map((m) => m.id));
     expect(summary.filter((s) => s.module_status === "FAIL")).toEqual([]);
-    expect(Object.fromEntries(summary.map((s) => [s.module, s.module_status]))).toMatchObject({ "00-platform": "PASS", "01-auth-session": "PASS", "05-meetings": "PASS", "04-audit-security": "PARTIAL", "08-notifications": "NOT VERIFIED" });
+    expect(Object.fromEntries(summary.map((s) => [s.module, s.module_status]))).toMatchObject({ "00-platform": "PASS", "01-auth-session": "PASS", "05-meetings": "PASS", "04-audit-security": "PARTIAL", "06-minutes-approval": "PASS", "08-notifications": "PASS", "07-decisions-actions": "PARTIAL" });
     expect(Number(summary.find((s) => s.module === "05-meetings")!.behavioral_checks)).toBeGreaterThanOrEqual(25);
 
     // verification leaves no residue
@@ -171,7 +175,7 @@ describe("fresh PostgreSQL installation from the repository", () => {
 });
 
 describe("controlled upgrade of an existing database", () => {
-  it("baselines the already-applied migrations (1-7) without executing them, applies 8-15, keeps all data, and leaves old objects byte-identical", async () => {
+  it("baselines the already-applied migrations (1-7) without executing them, applies 8-32, keeps all data, and leaves other old objects byte-identical", async () => {
     const db = new PGlite();
 
     await db.exec(readFileSync(join(MODULES, "00-platform", "shim.sql"), "utf8"));
@@ -188,13 +192,17 @@ describe("controlled upgrade of an existing database", () => {
     await db.exec("update public.org_nodes set name = 'LAZ Yuk Peduli (diubah)' where code = 'LAZ'");
     await db.exec("select public.write_audit('Uji', 'Uji', 'Data Lama', 'Baris audit sebelum upgrade')");
 
+    // Migrasi 19 sengaja memperketat tepat lima kebijakan lama ini; semua kebijakan lain harus tetap identik.
+    const tightened = "'org_nodes_select','positions_select','settings_select','assignments_select_own','profiles_update_own'";
+    // Migrasi 20 sengaja mengganti empat fungsi sesi lama; migrasi 20-22 menambah fungsi dan pemicu baru.
+    const changedSince = "'is_session_valid','is_active_user','my_role','my_org_scope','session_started_at','session_claim_id','session_revoke_others','session_end_current','user_org_scope','is_eligible_manager','has_eligible_manager','can_manage_access','lock_meeting_responsibility','admin_responsibility_blockers','admin_deactivate_with_replacement','assert_confidential_meetings_managed','profiles_keep_meeting_manager','assignments_keep_meeting_manager','org_nodes_keep_meeting_manager','minute_clean_content','minute_submit','minute_review','minute_amend','minute_awaiting_follow_up','notify_minute','notify_action','action_updates_immutable','can_view_action','can_create_action','can_manage_action','action_number','action_wib','action_status_label','action_is_confidential','action_audit','action_name','action_lock','action_check_decision','action_create','action_progress','action_verify','action_reassign','action_cancel','action_add_note','action_people','action_visible_people','user_assignments_history','attendance_note_supported','is_workflow_user','in_my_scope','assert_not_super_admin','workflow_people_guard','direct_action_scope_guard','action_progress_notify','can_view_action','assignable_people_nodes','audit_logs_enrich','audit_remember_entity','audit_remember_cancel_reason','audit_session','audit_sign_in_failed','admin_save_meeting_type','admin_set_review_sla','admin_set_completion_rule','action_unit','action_completion_guard'";
     const fingerprint = async () =>
       (
         await db.query(`
           select
-            (select md5(string_agg(p.proname || pg_get_functiondef(p.oid), '|' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'meeting%' and p.proname not in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids','meetings_guard','meetings_bump_version','meetings_moderator_guard','assignable_people','visible_people','person_position_label')) funcs,
-            (select md5(string_agg(tablename || policyname || cmd || coalesce(qual, '') || coalesce(with_check, ''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'public' and tablename in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs')) policies,
-            (select md5(string_agg(table_name || column_name || data_type || is_nullable, '|' order by table_name, ordinal_position)) from information_schema.columns where table_schema = 'public' and table_name in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs')) columns,
+            (select md5(string_agg(p.proname || pg_get_functiondef(p.oid), '|' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'meeting%' and p.proname not in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids','meetings_guard','meetings_bump_version','meetings_moderator_guard','assignable_people','visible_people','person_position_label','notify_meeting','notifications_set_read','minute_events_immutable','minute_text','minute_save_draft') and p.proname not in (${changedSince})) funcs,
+            (select md5(string_agg(tablename || policyname || cmd || coalesce(qual, '') || coalesce(with_check, ''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'public' and tablename in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs') and policyname not in (${tightened})) policies,
+            (select md5(string_agg(table_name || column_name || data_type || is_nullable, '|' order by table_name, ordinal_position)) from information_schema.columns where table_schema = 'public' and table_name in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs') and column_name not in ('actor_role','entity_id','source','reason')) columns,
             (select md5(string_agg(c.relname || c.relrowsecurity::text, '|' order by c.relname)) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('profiles','login_attempts','org_nodes','positions','user_assignments','app_settings','audit_logs') and c.relkind = 'r') rls,
             (select md5(string_agg(id::text || full_name || role::text || coalesce(employee_no, ''), '|' order by id)) from public.profiles) profiles,
             (select md5(string_agg(id::text || name || coalesce(code, '') || is_active::text, '|' order by id)) from public.org_nodes) org,
@@ -206,9 +214,12 @@ describe("controlled upgrade of an existing database", () => {
     const result = await migrate(executorOf(db), { baselineThrough: "20261115000000" });
 
     expect(result.baselined).toHaveLength(7);
-    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql"]);
+    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql", "notifications.sql", "minute_drafts.sql", "meeting_access.sql", "inactive_account_reads.sql", "session_revocation.sql", "meeting_managers.sql", "meeting_manager_invariant.sql", "minute_workflow.sql", "action_items.sql", "meeting_numbering.sql", "assignment_history.sql", "attendance_note.sql", "authority_boundaries.sql", "attendance_rules.sql", "audit_metadata_and_sessions.sql", "meeting_parity.sql", "requirements_completion.sql"]);
     expect(result.pending).toEqual([]);
     expect(await fingerprint()).toEqual(before); // old functions, policies, columns, RLS flags, data: untouched
+    const guarded = await db.query(`select count(*)::int n from pg_policies where schemaname = 'public' and policyname in (${tightened}) and qual like '%is_session_valid%'`);
+
+    expect((guarded.rows[0] as { n: number }).n).toBe(5);
 
     // new capability present, behaviour verified, old data intact (the name edit made by "real use" survives)
     const rows = (await runVerify(db, join(MODULES, "verify-all.sql"), "module_status")) as unknown as { module: string; module_status: string }[];

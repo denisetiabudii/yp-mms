@@ -69,11 +69,24 @@ export function actorName(db: DemoDb, userId: string) {
 }
 
 /** Catat satu peristiwa audit (satu per aksi bisnis). Tidak pernah memuat kata sandi atau rahasia. */
+export const CONFIDENTIAL_LABEL = "Rapat Rahasia";
+
+/** Objek audit berupa rapat Rahasia (atau notulennya), atau tindak lanjut yang berasal darinya. */
+function isConfidentialObject(db: DemoDb, objectId: string | null | undefined): boolean {
+  if (!objectId) return false;
+
+  const meetingId = db.actions.find((a) => a.id === objectId)?.meetingId ?? objectId;
+
+  return db.meetings.some((m) => m.id === meetingId && m.classification === "rahasia");
+}
+
 export function audit(
   work: Work,
   actor: Actor,
   entry: { action: string; objectType: string; objectId?: string | null; objectLabel: string; summary: string; changes?: AuditChange[] | null },
 ) {
+  const secret = isConfidentialObject(work.db, entry.objectId);
+
   work.db.audit.push({
     id: nextId(work.db, "aud"),
     at: work.now,
@@ -83,9 +96,10 @@ export function audit(
     action: entry.action,
     objectType: entry.objectType,
     objectId: entry.objectId ?? null,
-    objectLabel: entry.objectLabel,
-    summary: entry.summary,
-    changes: entry.changes ?? null,
+    // Sama dengan database (`meeting_label`): rapat Rahasia tanpa judul, alasan, atau isi perubahan di audit (PRD 5.1).
+    objectLabel: secret ? CONFIDENTIAL_LABEL : entry.objectLabel,
+    summary: secret ? entry.summary.split(/\.?\s*Alasan:/)[0].replace(/\.?$/, ".") : entry.summary,
+    changes: secret ? null : (entry.changes ?? null),
     outcome: "berhasil",
   });
 }
@@ -125,6 +139,9 @@ export function timeOfIso(iso: Iso): string {
   return iso.slice(11, 16);
 }
 
+/** Cari menurut id; id kosong menghasilkan undefined. */
+export const byId = <T extends { id: string }>(list: readonly T[], id: string | null | undefined) => (id ? list.find((item) => item.id === id) : undefined);
+
 /** Waktu ISO WIB dari tanggal dan jam form. */
 export function toIso(date: string, time: string): Iso {
   return `${date}T${time}:00+07:00`;
@@ -133,7 +150,7 @@ export function toIso(date: string, time: string): Iso {
 // Tenggat berwaktu (PRD 8.2): fungsi murni bersama berada di lib/deadline.ts, dipakai juga oleh layar bersama.
 export { LEGACY_DEADLINE_TIME, completionMoment, deadlineMoment, isValidClockTime } from "@/lib/deadline";
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+export const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 /**
  * Nomor rapat: YP/{unit}/{departemen atau UMUM}/{urut 3 digit}/{bulan romawi}/{tahun}.

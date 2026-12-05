@@ -6,7 +6,9 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { addOrgNode, renameOrgNode, setOrgNodeActive } from "@/domain/commands/admin";
+import { addOrgNode, renameOrgNode, saveMeetingType, setCompletionRule, setOrgNodeActive, setReviewSla } from "@/domain/commands/admin";
+import { WorkflowSettings, type SettingsResult } from "@/components/settings/workflow-settings";
+import { reviewSlaDays } from "@/lib/workflow-settings";
 import type { CommandResult, DemoDb, OrgKind, OrgNode } from "@/domain/types";
 
 type Run = (cmd: (d: DemoDb, a: { id: string; role: never }) => CommandResult<unknown>, success: string, key: string) => boolean;
@@ -102,6 +104,11 @@ export default function DemoOrganizationPage() {
   if (!db) return null;
 
   const root = db.orgNodes.find((n) => n.parentId === null);
+  const save = (command: (d: DemoDb, a: { id: string; role: never }) => CommandResult<unknown>): SettingsResult => {
+    const result = act((d, a) => command(d, a as never), { success: "Pengaturan berhasil disimpan." });
+
+    return result.ok ? { ok: true } : { ok: false, error: result.error.message };
+  };
 
   return (
     <DemoAdminOnly>
@@ -117,6 +124,15 @@ export default function DemoOrganizationPage() {
           <h2 className="mb-2 text-sm font-semibold text-slate-700">Jabatan</h2>
           <div className="flex flex-wrap gap-2">{db.positions.map((p) => <span key={p.id} className="rounded-full border border-card-edge bg-card-body px-3 py-1 text-xs text-slate-700">{p.name}</span>)}</div>
         </section>
+
+        <WorkflowSettings
+          types={db.meetingTypes.map((t, index) => ({ id: t.id, code: t.id, name: t.name, isActive: t.isActive !== false, sortOrder: t.sortOrder ?? index + 1 }))}
+          reviewSlaDays={reviewSlaDays(db.settings.reviewSlaDays)}
+          units={db.orgNodes.filter((n) => n.kind === "unit" && n.isActive).map((n) => ({ id: n.id, name: n.name, rule: db.settings.completionRules?.[n.id] ?? "note_or_evidence" }))}
+          onSaveType={(type) => save((d, a) => saveMeetingType(d, a, type))}
+          onSaveSla={(days) => save((d, a) => setReviewSla(d, a, days))}
+          onSaveRule={(unitId, rule) => save((d, a) => setCompletionRule(d, a, unitId, rule))}
+        />
       </div>
       {confirm.dialog}
     </DemoAdminOnly>

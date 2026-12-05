@@ -41,7 +41,6 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const isAuthenticated = !!data?.claims;
   const userId = data?.claims?.sub;
-  const issuedAt = data?.claims?.iat;
   const { pathname, search } = request.nextUrl;
 
   /** Redirect yang tetap membawa cookie sesi terbaru dan header cache. */
@@ -69,7 +68,7 @@ export async function updateSession(request: NextRequest) {
 
   // Sesi diakhiri pada request berikutnya (bukan hanya saat login, FR-001) jika:
   //  - akun dinonaktifkan atau profilnya tidak ada          -> "inactive"
-  //  - admin mengubah profil pengguna setelah sesi terbit   -> "session-revoked"
+  //  - sesi dicabut (keluar, keluar dari perangkat lain, atau profil diubah admin) -> "session-revoked"
   //  - status akun tidak bisa diperiksa (layanan terganggu) -> "service-error"
   // Token yang sudah terbit tetap valid sampai kedaluwarsa, jadi pemeriksaan ke
   // database di sini yang sebenarnya menutup aksesnya. Aturan akun sama dengan
@@ -78,7 +77,7 @@ export async function updateSession(request: NextRequest) {
     const loadProfile = () =>
       supabase
         .from("profiles")
-        .select("is_active, session_revoked_at")
+        .select("is_active")
         .eq("id", userId)
         .maybeSingle();
 
@@ -98,14 +97,16 @@ export async function updateSession(request: NextRequest) {
     } else if (!profile || !profile.is_active) {
       reason = "inactive";
       scope = "global";
-    } else if (
-      profile.session_revoked_at &&
-      (issuedAt === undefined ||
-        issuedAt < Math.floor(Date.parse(profile.session_revoked_at) / 1000))
-    ) {
-      // Token ini terbit sebelum admin mengubah profil. Masuk lagi menerbitkan
-      // token baru yang lolos pemeriksaan ini.
-      reason = "session-revoked";
+    } else {
+      // Satu aturan untuk seluruh aplikasi: database yang menentukan sesi ini masih berlaku (is_session_valid).
+      const session = await supabase.rpc("is_session_valid");
+
+      if (session.error) {
+        console.error("[proxy] Gagal memeriksa sesi:", session.error.message);
+        reason = "service-error";
+      } else if (session.data !== true) {
+        reason = "session-revoked";
+      }
     }
 
     if (reason) {

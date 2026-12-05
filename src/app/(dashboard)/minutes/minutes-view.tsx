@@ -20,6 +20,7 @@ import { useMinutesList } from "@/components/auth/data-source";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
 import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   MINUTE_STATUSES,
@@ -111,6 +112,8 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
   ];
 
   const tabCount = (t: Tab) => (t === "Semua" ? rows.length : count(t));
+
+  const page = useLoadMore(filtered, JSON.stringify([keyword, tab]));
 
   return (
     <div className="space-y-6">
@@ -212,7 +215,7 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
               </thead>
 
               <tbody>
-                {filtered.map(({ meeting, status, version }) => (
+                {page.shown.map(({ meeting, status, version }) => (
                   <tr
                     key={meeting.id}
                     className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)"
@@ -277,9 +280,11 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
             </table>
           </div>
 
+          <LoadMoreButton remaining={page.remaining} onClick={page.more} />
+
           <div className="border-t bg-slate-50/70 px-5 py-3">
             <p className="text-xs text-muted-foreground">
-              Menampilkan {filtered.length} dari {rows.length} notulen
+              Menampilkan {page.shown.length} dari {rows.length} notulen
             </p>
           </div>
         </CardContent>

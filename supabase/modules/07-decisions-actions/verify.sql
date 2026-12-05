@@ -65,7 +65,10 @@ end $$;
 create or replace function pg_temp.bt_become(p_key text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', pg_temp.bt_id(p_key)::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600)::text, true);
+  -- Seperti token Supabase: session_id (UUID) dan amr; tanpa keduanya sesi ditolak (migrasi 20261128000000).
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.bt_id(p_key), 'role', 'authenticated', 'iat', extract(epoch from now())::bigint + 600,
+    'session_id', md5('sesi' || p_key)::uuid,
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint + 600)))::text, true);
   set local role authenticated;
 end $$;
 
@@ -130,7 +133,18 @@ begin
 end $$;
 -- <<< PREAMBLE
 
-select pg_temp.nv('07-decisions-actions', 'structure', 'modul belum diimplementasikan di basis data', 'Tidak ada migrasi; lihat README modul untuk persyaratan, ketergantungan, dan keputusan yang menghambat.');
+select pg_temp.chk('07-decisions-actions', 'structure', 'tabel tindak lanjut ada dengan RLS aktif',
+  (select count(*) = 4 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('action_items', 'action_supporters', 'action_updates', 'action_notes') and c.relrowsecurity), '');
+select pg_temp.chk('07-decisions-actions', 'structure', 'klien tidak dapat menulis tabel tindak lanjut langsung',
+  not exists (select 1 from information_schema.role_table_grants g where g.table_schema = 'public' and g.table_name like 'action_%' and g.grantee in ('anon', 'authenticated') and g.privilege_type <> 'SELECT'), '');
+select pg_temp.chk('07-decisions-actions', 'structure', 'fungsi perintah hanya untuk pengguna masuk',
+  (select count(*) = 8 and bool_and(has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+     from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('action_create', 'action_progress', 'action_verify', 'action_reassign', 'action_cancel', 'action_add_note', 'action_people', 'action_visible_people')), '');
+select pg_temp.chk('07-decisions-actions', 'structure', 'pembantu internal tidak dapat dipanggil klien',
+  (select count(*) = 3 and not bool_or(has_function_privilege('authenticated', p.oid, 'execute'))
+     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('notify_action', 'action_audit', 'action_lock')), '');
+select pg_temp.nv('07-decisions-actions', 'behavior', 'alur tugas', 'Diuji di tests/db/workflow.test.ts; belum ada suite perilaku di berkas ini.');
 
 -- @module-report-begin
 select module, kind, name, status, detail from verify_results where module = '07-decisions-actions' order by n;

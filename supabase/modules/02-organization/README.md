@@ -13,3 +13,11 @@
 
 **Urutan migrasi:** `20261112000000_org_structure`. **Verifikasi:** `verify.sql` (struktur + data awal + perilaku: hierarki, nonaktif berjenjang, cakupan akses, hak tulis). `verify.editor.sql` = skrip perilaku lama untuk Editor SQL (butuh Super Admin yang sudah ada).
 **Persyaratan:** PRD §6 (struktur), §5 (cakupan akses). **Keputusan terbuka:** PD-10 (batas unit peserta) — tidak diputuskan di sini.
+
+## Migrasi 20261127000000_inactive_account_reads
+
+Baca struktur organisasi, jabatan, pengaturan, dan penugasan sendiri, serta ubah nama profil sendiri, kini mensyaratkan `is_session_valid()`. Profil sendiri tetap dapat dibaca (disengaja). Diuji di `tests/db/inactive-account.test.ts`. **Diterapkan di Supabase pratinjau pada 2026-12-05** (permintaan XUCRAG) dan diverifikasi.
+
+## Migrasi 20261204000000_assignment_history
+
+Riwayat penugasan (PRD 19) lewat pemicu; hanya Super Admin yang membaca. **Diterapkan di Supabase pratinjau pada 2026-12-05** (persetujuan HDDQEK) dan diverifikasi dengan akun uji nyata.

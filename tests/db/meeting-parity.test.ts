@@ -75,7 +75,7 @@ describe("parity: demo meeting edit and roster == database", () => {
     }
 
     expect(meeting, "seed has a suitable meeting").toBeTruthy();
-    who.addable = demo.profiles.find((p) => p.isActive && !members(meeting).includes(p.id) && p.id !== who.manager)!.id;
+    who.addable = demo.profiles.find((p) => p.isActive && p.role !== "super_admin" && !members(meeting).includes(p.id) && p.id !== who.manager)!.id;
     who.outsider = demo.profiles.find((p) => p.isActive && p.role === "staff" && !members(meeting).includes(p.id) && p.id !== who.addable)!.id;
     who.inactive = demo.profiles.find((p) => !p.isActive)!.id;
 
@@ -242,7 +242,7 @@ describe("parity: demo meeting edit and roster == database", () => {
     return both(
       who_,
       (db) => saveRoster(db, actor(who_), meeting.id, rows),
-      (q) => q("select public.meeting_save_roster($1::uuid, $2, $3::jsonb)", [meetingUuid, versionQuery[0].v, JSON.stringify(rows.map((r) => ({ user_id: userIds[r.userId], attendance_status: r.attendanceStatus })))]),
+      (q) => q("select public.meeting_save_roster($1::uuid, $2, $3::jsonb)", [meetingUuid, versionQuery[0].v, JSON.stringify(rows.map((r) => ({ user_id: userIds[r.userId], attendance_status: r.attendanceStatus, absence_note: r.absenceNote })))]),
     );
   };
   const other = (rows: RosterRow[]) => (rows.find((r) => r.userId === who.member)!.attendanceStatus === "Hadir" ? "Online" : "Hadir");

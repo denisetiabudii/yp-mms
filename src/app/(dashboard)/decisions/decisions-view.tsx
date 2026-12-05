@@ -17,6 +17,7 @@ import type { Meeting } from "@/lib/meeting-data/model";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
 import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   DECISION_STATUSES,
@@ -26,9 +27,7 @@ import {
 } from "@/lib/actions";
 import { formatDate, minuteStatusStyles } from "@/lib/meetings";
 import { unitNameOf } from "@/lib/meeting-units";
-
-const selectClass =
-  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:w-auto";
+import { listFilterClass as selectClass } from "@/components/ui/form-styles";
 
 export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meetings: Meeting[]; initialQuery?: string }) {
   const ACTION_ITEMS = useVisibleActions();
@@ -53,6 +52,16 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
     return (!keyword || haystack.includes(keyword)) && (status === "all" || row.status === status);
   });
 
+  const page = useLoadMore(filtered, `${keyword}|${status}`);
+  // Rincian satu keputusan (PRD FR-008) dibuka di bawah barisnya.
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
+
+  const ownerName = (row: { ownerId?: string; ownerName?: string }) => row.ownerName ?? people.find((p) => p.id === row.ownerId)?.name ?? "—";
+  const approval = (meetingId: string) => {
+    const minute = MINUTES_LIST.find((m) => m.meetingId === meetingId);
+
+    return minute?.approvedAt ? `${formatDate(minute.approvedAt.slice(0, 10))} oleh ${minute.approvedBy ?? "—"}` : "Belum disetujui";
+  };
   const needAction = rows.filter((row) => row.needsAction);
   const missing = rows.filter((row) => row.status === "Belum ada tindak lanjut");
   // PRD 14.3: keputusan terbuka = aktif dan masih punya tindak lanjut belum selesai.
@@ -151,19 +160,23 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
               </thead>
 
               <tbody>
-                {filtered.map((row) => {
+                {page.shown.map((row) => {
                   const meeting = getMeeting(row.meetingId);
                   const finished = row.actions.filter((a) => a.status === "Selesai").length;
 
                   return (
-                    <tr key={row.key} className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
+                    <React.Fragment key={row.key}>
+                    <tr className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                       <td className="max-w-sm px-5 py-4">
                         <p className="font-semibold text-slate-800">{row.text}</p>
+                        <button type="button" aria-expanded={openKey === row.key} onClick={() => setOpenKey(openKey === row.key ? null : row.key)} className="mt-1 text-xs font-medium text-blue-700 hover:underline">
+                          {openKey === row.key ? "Tutup rincian" : "Rincian keputusan"}
+                        </button>
                         {(row.category || row.ownerId) && (
                           <p className="mt-1 text-xs text-muted-foreground">
                             {row.category ? `Kategori: ${row.category}` : ""}
                             {row.category && row.ownerId ? " · " : ""}
-                            {row.ownerId ? `Penanggung jawab: ${people.find((p) => p.id === row.ownerId)?.name ?? "—"}` : ""}
+                            {row.ownerId ? `Penanggung jawab: ${ownerName(row)}` : ""}
                           </p>
                         )}
                         {row.basis && (
@@ -227,6 +240,36 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
                         )}
                       </td>
                     </tr>
+                    {openKey === row.key && (
+                      <tr className="bg-slate-50">
+                        <td colSpan={5} className="px-5 py-4">
+                          <dl aria-label={`Rincian keputusan ${row.text}`} className="grid gap-3 text-sm sm:grid-cols-3">
+                            {[
+                              ["Nomor rapat", meeting?.number || "—"],
+                              ["Pimpinan rapat", meeting?.leader || "—"],
+                              ["Perlu tindak lanjut", row.needsAction ? "Ya" : "Tidak"],
+                              ["Kategori", row.category || "—"],
+                              ["Penanggung jawab", row.ownerId ? ownerName(row) : "—"],
+                              ["Dasar keputusan", row.basis || "—"],
+                              ["Disetujui", approval(row.meetingId)],
+                            ].map(([label, value]) => (
+                              <div key={label}>
+                                <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                                <dd className="break-words text-slate-800">{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          {row.actions.length > 0 && (
+                            <ul className="mt-3 space-y-1 text-xs text-slate-700">
+                              {row.actions.map((a) => (
+                                <li key={a.id} className="break-words">{a.number} · {a.title} · PIC {a.pic} · batas {formatDate(a.deadline)} · progres {a.progress}%</li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   );
                 })}
 
@@ -241,9 +284,11 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
             </table>
           </div>
 
+          <LoadMoreButton remaining={page.remaining} onClick={page.more} />
+
           <div className="border-t bg-slate-50/70 px-5 py-3">
             <p className="text-xs text-muted-foreground">
-              Menampilkan {filtered.length} dari {rows.length} keputusan
+              Menampilkan {page.shown.length} dari {rows.length} keputusan
             </p>
           </div>
         </CardContent>

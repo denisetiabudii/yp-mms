@@ -32,3 +32,30 @@
 ## Migrasi 20261123000000_meeting_notetaker
 
 `meeting_set_notetaker`: pengelola menetapkan, mengganti, atau menghapus notulis selama rapat belum dibatalkan (juga saat berlangsung/selesai); notulis baru menjadi peserta; versi yang diharapkan; audit tanpa nama. Acuan: Mode Demo `assignNotetaker`. Diuji di `tests/db/meeting-notetaker.test.ts`. **Diterapkan di Supabase pratinjau pada 2026-12-03** (sidik jari fungsi sama dengan sumber).
+
+## Migrasi 20261126000000_meeting_access
+
+`meeting_grant_access` / `meeting_revoke_access` (pengelola; penerima diberi tahu), kebijakan baca izin untuk pengelola, izin otomatis untuk pembuat rapat Rahasia yang tidak terlibat (Demo), dan audit pembatalan tanpa alasan. Diuji di `tests/db/meeting-access.test.ts`. **Diterapkan di Supabase pratinjau pada 2026-12-05** (permintaan B8TGUQ, konfirmasi Supabase 2TFCTY) dan diverifikasi.
+
+Catatan rollback di akhir berkas migrasi **tidak lengkap**: rollback penuh juga harus mengembalikan kebijakan lama:
+
+```sql
+alter policy "meeting_access_select" on public.meeting_access
+  using ((user_id = (select auth.uid())) or public.is_meeting_leader(meeting_id));
+```
+
+Baris `meeting_access` yang dibuat sesudah migrasi tetap memberi akses setelah rollback.
+
+**Risiko kebijakan terbuka (sama dengan Mode Demo, belum diputuskan):** (1) pengelola dalam cakupan yang hanya diberi izin dapat memberi izin kepada orang lain dan mencabut izin siapa pun, termasuk izin pembuat; (2) rapat Rahasia dapat kehilangan semua pengelola sehingga tidak ada yang dapat mengubah, membatalkan, atau memberi izin; pemulihannya memerlukan perubahan database.
+
+## Migrasi 20261129000000_meeting_managers dan 20261130000000_meeting_manager_invariant
+
+Penanggung jawab rapat (`meeting_managers`): hanya mereka yang mengatur izin akses; rapat Rahasia hanya dikelola mereka; setiap rapat Rahasia selalu punya penanggung jawab yang sah. Diuji di `tests/db/ownership.test.ts` dengan skenario yang sama dengan Mode Demo, dan serempak pada PostgreSQL 17 (`npm run test:concurrency`). Versi pertama migrasi 21 ditolak pemilik (WPCWVE). **Migrasi 21 diterapkan di Supabase pratinjau pada 2026-12-05** (7F3BC9, konfirmasi AW4643) dan diverifikasi; **Migrasi 22 diterapkan pada 2026-12-05** (RFJBRS, konfirmasi TYP3BN) dan diverifikasi. Risiko kebijakan terbuka (1) dan (2) pada bagian migrasi 20261126000000 ditutup oleh kedua migrasi ini.
+
+## Migrasi 20261203000000_meeting_numbering dan 20261205000000_attendance_note
+
+Nomor rapat format Mode Demo untuk rapat baru saja (format resmi: keputusan terbuka PRD 20.2 no.4). Catatan ketidakhadiran disimpan bersama daftar peserta; terlihat oleh siapa pun yang boleh melihat rapat (keputusan terbuka N10). **Diterapkan di Supabase pratinjau pada 2026-12-05** (nomor rapat VGFY4V; catatan hadir T3CNCD, konfirmasi PQDJXS) dan diverifikasi dengan akun uji nyata.
+
+## 2026-12-05: remediation migrations (applied to the preview, each approved by the owner)
+
+`20261207000000_attendance_rules` and `20261209000000_meeting_parity` are applied. Attendance rules and the approved-minute roster lock are enforced by a trigger; `meeting_set_attendance` takes an optional reason; end time is optional; every meeting is numbered; `assignable_people_nodes`.

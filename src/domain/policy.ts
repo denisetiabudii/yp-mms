@@ -11,20 +11,20 @@
  */
 
 import type { ActionRec, Actor, AppRole, DemoDb, MeetingRec, MinuteRec, OrgNode } from "@/domain/types";
+import { byId } from "@/domain/core";
+import { MEETING_MANAGER_ROLES } from "@/lib/auth/capabilities";
 
 /** Role yang menjadi "pemegang kewenangan" pada cakupan organisasi (sama dengan cabang 'internal' di database). */
 export const SCOPE_ROLES: readonly AppRole[] = ["ceo", "direktur_unit", "manager", "kepala_divisi"];
 
 /** PRD bagian 5: role yang "mengelola rapat" pada cakupannya. CEO dan Super Admin tidak termasuk. */
-export const MEETING_MANAGER_ROLES: readonly AppRole[] = ["direktur_unit", "manager", "kepala_divisi"];
+// Satu daftar dengan Produksi; penegakannya tetap terpisah (di sini untuk Demo, di database untuk Produksi).
+export { MEETING_MANAGER_ROLES };
 
 /** Instruksi langsung tanpa rapat (PRD bagian 7 "instruksi pimpinan"); sama dengan aturan prototipe yang ada. */
 export const DIRECT_INSTRUCTION_ROLES: readonly AppRole[] = ["ceo", "direktur_unit"];
 
 export const ADMIN_ROLES: readonly AppRole[] = ["super_admin"];
-
-const byId = <T extends { id: string }>(list: readonly T[], id: string | null | undefined) =>
-  id ? list.find((item) => item.id === id) : undefined;
 
 export function getProfile(db: DemoDb, userId: string) {
   return byId(db.profiles, userId);
@@ -33,6 +33,20 @@ export function getProfile(db: DemoDb, userId: string) {
 /** Akun valid = aktif. Padanan is_session_valid() (tanpa token). */
 export function isActiveUser(db: DemoDb, userId: string) {
   return !!getProfile(db, userId)?.isActive;
+}
+
+/** Boleh terlibat dalam alur kerja: aktif dan bukan Super Admin (peran administrasi murni; keputusan pemilik proyek). */
+export function isWorkflowPerson(db: DemoDb, userId: string) {
+  const profile = getProfile(db, userId);
+
+  return !!profile?.isActive && profile.role !== "super_admin";
+}
+
+/** Penugasan orang tersebut menyentuh cakupan organisasi pelaku. Padanan in_my_scope(). */
+export function inScopeOf(db: DemoDb, actorId: string, userId: string) {
+  const scope = orgScope(db, actorId);
+
+  return db.assignments.some((a) => a.userId === userId && scope.has(a.orgNodeId));
 }
 
 /** Node + seluruh turunannya (padanan rekursi my_org_scope()). Aman terhadap siklus. */
@@ -93,20 +107,23 @@ export function myUnitIds(db: DemoDb, userId: string): Set<string> {
 /**
  * Padanan can_view_meeting(): satu-satunya sumber keterlihatan rapat di demo.
  *  0. Sesi valid (akun aktif) dan rapat tidak dihapus lunak.
- *  1. Terlibat: pimpinan, notulis, peserta, atau pemegang izin eksplisit (SATU-SATUNYA jalur ke Rahasia).
+ *  1. Terlibat (pimpinan, notulis, peserta), pemegang izin eksplisit, atau penanggung jawab rapat yang masih layak
+ *     (SATU-SATUNYA jalur ke Rahasia).
  *  2. Umum: unit rapat termasuk unit pengguna.
  *  3. Internal: role pemegang kewenangan dan node rapat dalam cakupan.
  * Super Admin dan CEO TIDAK otomatis melihat isi Rahasia (interim D1).
  */
 export function canViewMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
   if (meeting.deletedAt) return false;
-  if (!isActiveUser(db, actor.id)) return false;
+  // Super Admin tidak pernah masuk alur kerja, walau tercatat terlibat atau diberi izin.
+  if (!isWorkflowPerson(db, actor.id)) return false;
 
   const profile = getProfile(db, actor.id)!;
 
   if (meeting.leaderId === actor.id || meeting.notetakerId === actor.id) return true;
   if (db.participants.some((p) => p.meetingId === meeting.id && p.userId === actor.id)) return true;
   if (db.accessGrants.some((g) => g.meetingId === meeting.id && g.userId === actor.id)) return true;
+  if (isResponsibleManager(db, actor.id, meeting)) return true;
 
   if (meeting.classification === "umum") {
     const unit = unitOf(db, meeting.orgNodeId);
@@ -139,14 +156,58 @@ export function canCreateMeetingAt(db: DemoDb, actor: Actor, orgNodeId: string):
   return MEETING_MANAGER_ROLES.includes(role) && orgScope(db, actor.id).has(orgNodeId);
 }
 
-/** Boleh mengelola rapat (ubah, batalkan, peserta, agenda, izin akses): pengelola dengan cakupan yang meliputinya. */
-export function canManageMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
-  const role = roleOf(db, actor);
+/* ---------------------------- Penanggung jawab ---------------------------- */
 
-  if (!role || !canViewMeeting(db, actor, meeting)) return false;
+/** Layak menjadi penanggung jawab: aktif, role pengelola, dan node rapat dalam cakupan. Padanan is_eligible_manager(). */
+export function isEligibleManager(db: DemoDb, userId: string, meeting: Pick<MeetingRec, "orgNodeId">): boolean {
+  const profile = getProfile(db, userId);
 
-  return MEETING_MANAGER_ROLES.includes(role) && orgScope(db, actor.id).has(meeting.orgNodeId);
+  return !!profile?.isActive && MEETING_MANAGER_ROLES.includes(profile.role) && orgScope(db, userId).has(meeting.orgNodeId);
 }
+
+/** Terdaftar sebagai penanggung jawab dan masih layak. */
+export function isResponsibleManager(db: DemoDb, userId: string, meeting: MeetingRec): boolean {
+  return (db.meetingManagers ?? []).some((m) => m.meetingId === meeting.id && m.userId === userId) && isEligibleManager(db, userId, meeting);
+}
+
+/** Penanggung jawab yang masih layak untuk satu rapat. */
+export function responsibleManagers(db: DemoDb, meeting: MeetingRec): string[] {
+  return (db.meetingManagers ?? []).filter((m) => m.meetingId === meeting.id && isEligibleManager(db, m.userId, meeting)).map((m) => m.userId);
+}
+
+/** Memberi/mencabut izin akses dan mengatur penanggung jawab: HANYA penanggung jawab. Izin akses saja tidak pernah cukup. */
+export function canManageAccess(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
+  return !meeting.deletedAt && isResponsibleManager(db, actor.id, meeting);
+}
+
+/**
+ * Boleh mengelola rapat (ubah, batalkan, peserta, agenda, notulis). Penanggung jawab selalu boleh. Selain itu hanya rapat
+ * Umum dan Internal: pengelola yang cakupannya meliputi rapat. Rapat Rahasia hanya penanggung jawab, karena mengubah
+ * daftar pesertanya sama dengan memberi akses.
+ */
+export function canManageMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
+  if (canManageAccess(db, actor, meeting)) return true;
+
+  return !meeting.deletedAt && meeting.classification !== "rahasia" && isEligibleManager(db, actor.id, meeting);
+}
+
+/** Rapat Rahasia yang kehilangan penanggung jawab terakhirnya pada perubahan dari `before` ke `after`. */
+export function newlyUnmanaged(before: DemoDb, after: DemoDb): MeetingRec[] {
+  return after.meetings.filter((m) => {
+    if (m.deletedAt || m.classification !== "rahasia" || responsibleManagers(after, m).length > 0) return false;
+
+    const old = before.meetings.find((x) => x.id === m.id);
+
+    return !!old && responsibleManagers(before, old).length > 0;
+  });
+}
+
+/** Rapat Rahasia yang akan tanpa penanggung jawab bila pengguna ini dinonaktifkan. */
+export function responsibilityBlockers(db: DemoDb, userId: string): MeetingRec[] {
+  return db.meetings.filter((m) => !m.deletedAt && m.classification === "rahasia" && responsibleManagers(db, m).length === 1 && responsibleManagers(db, m)[0] === userId);
+}
+
+export const LAST_MANAGER_MESSAGE = "Rapat Rahasia harus selalu memiliki penanggung jawab aktif. Alihkan tanggung jawab lebih dahulu.";
 
 /** Notulen: hanya notulis rapat tersebut yang menyusun draft dan mengajukannya (PRD 5, 10). */
 export function canEditMinute(db: DemoDb, actor: Actor, meeting: MeetingRec, minute: MinuteRec | undefined): boolean {
@@ -169,7 +230,7 @@ export function isInvolvedInAction(action: ActionRec, userId: string) {
 
 /** Melihat tugas: pihak terlibat, atau pengguna yang boleh melihat rapat asalnya, atau role instruksi langsung (tanpa rapat). */
 export function canViewAction(db: DemoDb, actor: Actor, action: ActionRec): boolean {
-  if (!isActiveUser(db, actor.id)) return false;
+  if (!isWorkflowPerson(db, actor.id)) return false;
   if (isInvolvedInAction(action, actor.id)) return true;
 
   if (action.meetingId) {
@@ -180,14 +241,15 @@ export function canViewAction(db: DemoDb, actor: Actor, action: ActionRec): bool
 
   const role = roleOf(db, actor);
 
-  return !!role && DIRECT_INSTRUCTION_ROLES.includes(role);
+  // Instruksi langsung mengikuti cakupan organisasi PIC.
+  return !!role && DIRECT_INSTRUCTION_ROLES.includes(role) && inScopeOf(db, actor.id, action.picId);
 }
 
 /** Membuat tugas dari rapat: pimpinan, notulis, atau pengelola rapat. Tanpa rapat: role instruksi langsung. */
 export function canCreateAction(db: DemoDb, actor: Actor, meeting: MeetingRec | null): boolean {
   const role = roleOf(db, actor);
 
-  if (!role || !isActiveUser(db, actor.id)) return false;
+  if (!role || !isWorkflowPerson(db, actor.id)) return false;
   if (!meeting) return DIRECT_INSTRUCTION_ROLES.includes(role);
 
   return (
@@ -198,7 +260,7 @@ export function canCreateAction(db: DemoDb, actor: Actor, meeting: MeetingRec | 
 
 /** Pengelola tugas (ubah PIC/deadline, batalkan): verifikator, atau pengelola rapat asal. */
 export function canManageAction(db: DemoDb, actor: Actor, action: ActionRec): boolean {
-  if (!isActiveUser(db, actor.id)) return false;
+  if (!isWorkflowPerson(db, actor.id)) return false;
   if (action.verifierId === actor.id) return true;
 
   const meeting = action.meetingId ? byId(db.meetings, action.meetingId) : undefined;
@@ -207,17 +269,17 @@ export function canManageAction(db: DemoDb, actor: Actor, action: ActionRec): bo
 
   const role = roleOf(db, actor);
 
-  return !action.meetingId && !!role && DIRECT_INSTRUCTION_ROLES.includes(role);
+  return !action.meetingId && !!role && DIRECT_INSTRUCTION_ROLES.includes(role) && inScopeOf(db, actor.id, action.picId);
 }
 
 /** Memperbarui progres: PIC, atau pengelola dalam cakupan (PRD 10). */
 export function canUpdateActionProgress(db: DemoDb, actor: Actor, action: ActionRec): boolean {
-  return isActiveUser(db, actor.id) && (action.picId === actor.id || canManageAction(db, actor, action));
+  return isWorkflowPerson(db, actor.id) && (action.picId === actor.id || canManageAction(db, actor, action));
 }
 
 /** Memverifikasi: hanya verifikator yang ditetapkan, dan tidak pernah PIC-nya sendiri (PRD 7, 10). */
 export function canVerifyAction(db: DemoDb, actor: Actor, action: ActionRec): boolean {
-  return isActiveUser(db, actor.id) && action.verifierId === actor.id && action.picId !== actor.id && action.status === "menunggu_verifikasi";
+  return isWorkflowPerson(db, actor.id) && action.verifierId === actor.id && action.picId !== actor.id && action.status === "menunggu_verifikasi";
 }
 
 export function isAdmin(db: DemoDb, actor: Actor): boolean {

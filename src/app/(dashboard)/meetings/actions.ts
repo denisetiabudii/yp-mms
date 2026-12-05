@@ -153,6 +153,41 @@ export async function setNotetakerAction(meetingId: string, expectedVersion: num
   return { ok: true, data: { version: Number(data) } };
 }
 
+const ACCESS_OFF = "Izin akses belum diaktifkan di lingkungan ini.";
+
+/** Beri izin akses eksplisit (`meeting_grant_access`, migrasi 20261126000000). Satu-satunya jalur selain keterlibatan untuk Rahasia. */
+export async function grantAccessAction(meetingId: string, userId: string, note: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || !UUID_PATTERN.test(userId ?? "") || typeof note !== "string" || note.length > 300) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_grant_access", { p_meeting: meetingId, p_user: userId, p_note: note.trim() || null });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? ACCESS_OFF : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true };
+}
+
+export async function revokeAccessAction(meetingId: string, userId: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || !UUID_PATTERN.test(userId ?? "")) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_revoke_access", { p_meeting: meetingId, p_user: userId });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? ACCESS_OFF : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true };
+}
+
 export async function setRosterAction(meetingId: string, expectedVersion: number, rows: RosterWriteRow[]): Promise<MeetingActionResult<{ version: number }>> {
   const ctx = await context();
 
@@ -175,17 +210,69 @@ export async function setRosterAction(meetingId: string, expectedVersion: number
   return { ok: true, data: { version: Number(data) } };
 }
 
-export async function setAttendanceAction(meetingId: string, userId: string, status: string): Promise<MeetingActionResult> {
+export async function setAttendanceAction(meetingId: string, userId: string, status: string, note?: string): Promise<MeetingActionResult> {
   const ctx = await context();
 
   if (!ctx) return fail(NOT_ALLOWED);
   if (!UUID_PATTERN.test(meetingId ?? "") || !UUID_PATTERN.test(userId ?? "") || typeof status !== "string" || status.length < 1 || status.length > 40) return fail("Data tidak valid.");
+  if (note !== undefined && (typeof note !== "string" || note.length > 500)) return fail("Catatan ketidakhadiran maksimal 500 karakter.");
 
-  const { error } = await ctx.supabase.rpc("meeting_set_attendance", { p_meeting: meetingId, p_user: userId, p_status: status });
+  const { error } = await ctx.supabase.rpc("meeting_set_attendance", { p_meeting: meetingId, p_user: userId, p_status: status, ...(note === undefined ? {} : { p_note: note }) });
 
   if (error) return fail(mapMeetingDbError(error));
 
   refresh();
+
+  return { ok: true };
+}
+
+const MANAGERS_OFF = "Penanggung jawab rapat belum diaktifkan di lingkungan ini.";
+
+/** Penanggung jawab rapat (migrasi 20261129000000). Wewenang dan aturan ditegakkan fungsi database. */
+export async function addManagerAction(meetingId: string, userId: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (![meetingId, userId].every((id) => UUID_PATTERN.test(id ?? ""))) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_add_manager", { p_meeting: meetingId, p_user: userId });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? MANAGERS_OFF : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true };
+}
+
+export async function removeManagerAction(meetingId: string, userId: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (![meetingId, userId].every((id) => UUID_PATTERN.test(id ?? ""))) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_remove_manager", { p_meeting: meetingId, p_user: userId });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? MANAGERS_OFF : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true };
+}
+
+export async function transferManagerAction(meetingId: string, fromId: string, toId: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (![meetingId, fromId, toId].every((id) => UUID_PATTERN.test(id ?? ""))) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_transfer_manager", { p_meeting: meetingId, p_from: fromId, p_to: toId });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? MANAGERS_OFF : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
 
   return { ok: true };
 }
