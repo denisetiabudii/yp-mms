@@ -6,6 +6,8 @@ import { loadNotificationFeed } from "@/lib/notification-data/server";
 import { DatabaseNotifications } from "./database-notifications";
 import { NotificationsView } from "./notifications-view";
 
+export const metadata = { title: "Notifikasi | YP-MMS" };
+
 export default async function NotificationsPage() {
   const session = await getSessionState();
 

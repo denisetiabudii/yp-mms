@@ -36,7 +36,7 @@ describe("role-based visibility", () => {
 
   it("hidden UI is backed by server route protection (direct URL stays protected)", () => {
     for (const dir of ["users", "organization", "audit-log"]) {
-      expect(read(`src/app/(dashboard)/${dir}/layout.tsx`)).toContain('<RoleGate roles={["super_admin"]}>');
+      expect(read(`src/app/(dashboard)/${dir}/layout.tsx`)).toContain('<RoleGate roles={ADMIN_ROLES}>');
     }
   });
 

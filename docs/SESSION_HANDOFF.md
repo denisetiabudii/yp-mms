@@ -1698,3 +1698,62 @@ Menggantikan entri "SEDANG BERJALAN" 2026-12-05. **Tidak ada commit, push, atau 
 ## 2026-12-06 (WIB) — Commit dan push ke `origin/main` (CLI)
 
 Pemilik mengizinkan commit dan push pekerjaan di atas ke GitHub; **tanpa deploy**, tanpa perubahan Supabase. Dikecualikan: `.mcp.json`, `.env*`, `.local/`, `.claude/`, keluaran build. Hash commit: lihat `git log`. Catatan "belum ada commit/push" pada entri sebelumnya berlaku saat entri itu ditulis.
+
+
+## 2026-12-06 — Item 1–12 + F (CLI, belum di-commit)
+
+Status: kode selesai dan lulus `vitest` (821/821), `tsc`, `eslint`, `db:check`. **Tidak ada commit/push/deploy.**
+
+- Akses: peta rute tunggal (`lib/auth/route-access.ts`), guard di setiap halaman, proxy 403 → `/akses-ditolak`; isolasi lintas-unit tidak dapat direproduksi di DB/server/HTML (bukti di sesi); pertahanan berlapis ditambahkan.
+- Pencarian: `SuggestSearch`/`GlobalSearch` seragam (mobile membuka panel, tidak langsung navigasi; hasil difilter per peran; arsip termasuk).
+- Form rapat: validasi, fokus ke field pertama yang salah, pemetaan galat server, nilai dipertahankan.
+- Cetak/PDF: kop Yuk Peduli, A4, nomor halaman, isian dicetak sebagai teks mengalir (`lib/print-mirror.ts`); perbaikan akhir: bingkai kartu tidak dicetak, opsi kosong dicetak "—", `beforeprint` ganda tidak lagi meninggalkan salinan. Halaman laporan (`buildPrintHtml`) belum memakai logo. Halaman 6 PDF uji panjang belum diperiksa visual ulang.
+- Hapus jabatan: dialog konfirmasi; kontras "Belum Konfirmasi"; performa (baseline vs sesudah tercatat; sisa: biaya RLS select rapat, belum ada paginasi server).
+- Audit: **Migrasi 20261211000000 (konteks klien) dan 20261212000000 (model aktor) BELUM DITERAPKAN ke preview** — butuh persetujuan lewat approval bridge (login browser + `APPROVE <kode>`). Setelah itu verifikasi md5/hak akses dan uji langsung.
+- Notifikasi: label aksi per tipe/izin; alur sandi (undangan/reset) berakhir di login dengan pesan sukses.
+- **Belum dikerjakan (butuh keputusan)**: 12B — toast realtime perubahan akun, penyimpanan pekerjaan belum selesai + lanjutkan setelah login, akses sementara (cakupan/durasi/persetujuan/kedaluwarsa).
+- Belum dijalankan: build Demo ON/OFF final, verifikasi browser 8 peran untuk matriks notifikasi, laporan UI/UX (item 10), dokumen teknis lengkap.
+- Fixture `[UJI-ISO]` sudah di-teardown; instance port 3124 dihentikan. Saran: tambahkan `.mcp.json` ke `.gitignore`.
+
+**Lanjutan 2026-12-06:** ditambahkan `docs/production/ACCESS_SEARCH_PRINT_AUDIT_2026-12-06.md` dan `UIUX_RECOMMENDATIONS_2026-12-06.md`. Tetap belum ada commit/push/deploy; M33/M34 menunggu persetujuan bridge.
+
+**Verifikasi tambahan 2026-12-06:** build produksi Demo OFF dan Demo ON (salinan terverifikasi hash) sukses; rute `/demo/*` ada pada build Demo ON. `npm run test:concurrency` TIDAK dapat dijalankan ulang karena Docker Desktop tidak aktif (terakhir lulus 76/76 pada kode sebelumnya); jalankan ulang setelah Docker menyala.
+
+## 2026-12-06 (WIB) — Migrasi M33–M35 diterapkan; item 12B diimplementasikan (CLI, belum di-commit)
+
+- **Diterapkan lewat approval bridge dan diverifikasi langsung di preview:** `20261211000000_audit_client_context`, `20261212000000_audit_actor_model`, `20261213000000_recoverable_work_and_account_notices` (35 migrasi total; `applied-preview.json` diperbarui). Masing-masing: md5 semua fungsi cocok dengan repositori, hak akses/RLS diperiksa, data lama tidak berubah (389 baris audit, 26 rapat, 10 profil).
+- **Insiden proses M35:** pekerja pertama menunggu konfirmasi destruktif milik Supabase (karena `drop function`); saya salah mengiranya macet dan menghentikannya, sehingga tidak ada yang diterapkan. Kondisi basis data diperiksa read-only, dicatat lewat endpoint reconcile broker, lalu permintaan baru disetujui pemilik (persetujuan + konfirmasi Supabase terpisah). Sambungan bridge sudah dihentikan, MCP `supabase-bridge` di-logout dan dihapus.
+- **12B:** `work_drafts` (draf server-side milik pengguna), `account_notices` (Realtime), `temp_access` (akses baca satu rapat, persetujuan Super Admin, kedaluwarsa, audit); perbaikan `admin_set_user_assignments` yang tidak memutus sesi. Kode: `src/lib/work-drafts/*`, `src/app/(dashboard)/work-drafts/actions.ts`, `src/components/work/*`, `meetings/new/resume-choice.tsx`, `users/access-requests/*`, perubahan `production-meeting-form.tsx` dan halaman new/edit. Detail dan batas: `docs/production/ACCESS_SEARCH_PRINT_AUDIT_2026-12-06.md` bagian 5.
+- **Verifikasi:** `vitest` 834/834, `tsc`, `eslint`, `db:check` bersih; build Demo OFF dan ON sukses; uji peramban draf/akses; uji real-time (perubahan peran akun uji `staff` lalu dikembalikan persis ke `staff`, aktif) → dialog 0,8–1,2 detik. Uji langsung membuat beberapa baris `work_drafts` berstatus dibuang (isi kosong) dan baris audit "Ubah role" untuk akun uji tersebut.
+- **Belum/terbatas:** `npm run test:concurrency` tidak dapat dijalankan (Docker tidak aktif); `source` audit (lokasi/perangkat) tetap null di lingkungan tanpa `SUPABASE_SECRET_KEY`; halaman PDF 6 laporan panjang belum diperiksa visual; item 10 sudah berupa laporan (`UIUX_RECOMMENDATIONS_2026-12-06.md`) tanpa desain ulang besar. Tidak ada commit/push/deploy.
+
+## 2026-12-06 (WIB) — Tindak lanjut laporan: concurrency, kunci audit, notifikasi Super Admin, kedaluwarsa otomatis, cetak (CLI, belum di-commit)
+
+- **M36 `20261214000000_access_request_alerts_and_auto_expiry` diterapkan** lewat approval bridge (persetujuan pemilik `CZTFUN`; tidak ada konfirmasi destruktif Supabase) dan diverifikasi langsung: md5 kedua fungsi cocok, hak akses (anon tidak, authenticated hanya `temp_access_pending`, service_role `yp_maintenance_sweep`), `temp_access` di publikasi Realtime, `pg_cron` 1.6.4 terpasang, job `yp-maintenance-sweep` aktif `* * * * *` dan run pertama `succeeded`. 36 migrasi tercatat di `applied-preview.json`. Bridge dihentikan, MCP `supabase-bridge` di-logout dan dihapus.
+- **1. Concurrency:** Docker Desktop dinyalakan (terpasang tetapi tidak berjalan). `npm run test:concurrency`: **82/82 lulus** pada PostgreSQL 17 asli, termasuk 6 kasus baru G3 untuk akses sementara. (Container `supabase_*_yp-mms` yang berjalan milik pemilik; tidak disentuh.)
+- **2. `SUPABASE_SECRET_KEY`:** dipakai server untuk membaca kunci HMAC (`audit_context_secret`, hanya service_role). Terverifikasi dengan konfigurasi `.env.local` proyek tanpa membaca berkas (server dev port 3125 dijalankan lalu dihentikan): login uji menghasilkan `source` bertanda tangan (device/OS/browser, lokasi "unknown" karena geolokasi hanya dipercaya bila `VERCEL=1`); API langsung dan header palsu menghasilkan `source = null`. Belum diverifikasi di Vercel (tidak ada akses): pastikan variabel terpasang di environment Production/Preview, lalu cek baris "Masuk" terbaru. Langkah rinci: `docs/production/ACCESS_SEARCH_PRINT_AUDIT_2026-12-06.md` §5c.
+- **3. Tulis dengan akses sementara:** analisis diberikan ke pemilik; **keputusan belum diambil** (tidak ada kode untuk ini).
+- **4. Notifikasi Super Admin real-time:** `AccessRequestAlert` + `AccessRequestWatcher` di layout; terverifikasi di peramban (banner ±3,8 dtk setelah permintaan, hilang setelah keputusan, pengguna lain melihat 0 permintaan).
+- **5. Kedaluwarsa otomatis:** dijadwalkan pg_cron; akses berhenti tepat pada `expires_at`. Uji langsung end-to-end: permintaan → persetujuan → baca → cabut → akses berhenti. Satu hibah 1 jam sengaja dibiarkan kedaluwarsa alami (berakhir 2026-12-06T09:53:57Z); pengamat latar belakang mencatat kapan penjadwal menutup dan mengauditnya. **Hasilnya dicatat di entri berikutnya bila sudah selesai.** Data uji tersisa: rapat `[UJI-TA] akses sementara` (dibuat manajer, peserta staf dihapus), draf `meeting_edit` milik staf, dua baris `temp_access`.
+- **6. Cetak:** akar masalah halaman 6 kosong ditemukan dan diperbaiki (aturan `break-inside: avoid` pada kotak berbingkai di kartu fleks); PDF panjang kini 9 halaman penuh (diverifikasi dengan merender ke gambar memakai PyMuPDF di venv scratchpad, bukan di proyek). Jalur cetak laporan kini memakai kop surat dan logo resmi; terverifikasi (A4 lanskap, logo, kepala tabel dan nomor halaman di 4 halaman).
+- **Verifikasi akhir:** `vitest` 840/840, `tsc`, `eslint`, `db:check` bersih sebelum M36 diterapkan; build Demo OFF sukses pada kode akhir. Tidak ada commit/push/deploy.
+
+## 2026-12-06 (WIB) — Keputusan item 3 dilaksanakan: penyerahan draf ke pengelola rapat (M37) (CLI, belum di-commit)
+
+- Pemilik memilih **Manager hand-off**. **M37 `20261215000000_draft_handoff` diterapkan** lewat bridge (persetujuan `TQ6KMV`, tanpa konfirmasi destruktif) dan diverifikasi langsung: 8 fungsi cocok md5 dengan repositori, RLS aktif dengan satu kebijakan, `authenticated` hanya select, `anon` tidak ada akses, job cron tetap aktif. 37 migrasi di `applied-preview.json`. Bridge dihentikan, MCP di-logout dan dihapus.
+- Rancangan dan alasan keamanan: `docs/production/ACCESS_SEARCH_PRINT_AUDIT_2026-12-06.md` §5d (tidak ada hak tulis baru; Super Admin tidak terlibat; aplikasi tidak menerapkan isi draf).
+- Verifikasi: `vitest` 851/851, `tsc`, `eslint`, `db:check` bersih; `test:concurrency` 85/85 (3 kasus hand-off baru); uji peramban end-to-end di preview lulus (lihat §5d).
+- Data uji tersisa di preview: rapat `[UJI-TA] akses sementara`, draf `meeting_edit` milik staf (aktif), dua baris `temp_access`, satu baris `draft_handoffs` berstatus diterima/ditarik; salinan draf pengelola sudah dibuang.
+- Pengamat kedaluwarsa alami akses sementara masih berjalan (berakhir 09:53:57Z); hasilnya akan dicatat setelah selesai. Tidak ada commit/push/deploy.
+
+## 2026-12-06 (WIB) — Kepatuhan PRD v1.0: implementasi (CLI, belum di-commit)
+
+Pemilik meminta implementasi penuh sesuai audit `docs/audit/PRD_COMPLIANCE_AUDIT_2026-12-06.md`. **Tidak ada commit/push/deploy.**
+
+- **Migrasi diterapkan lewat approval bridge (masing-masing disetujui pemilik, diverifikasi langsung di database, lalu bridge ditutup):** M38 `attachments` (RKYART kedaluwarsa tanpa efek karena balasan terlambat; EAMPEY diterapkan), M39 `indexed_search` (GA3SJ6 + konfirmasi Supabase QBGVD9), M40 `templates_and_prd_entities` (GPWZV6), M41 `scheduled_notifications` (QRZS3Y), M42 `system_health` (TE757H), M43 `scalable_visibility` (XC9P6C). Total 43 migrasi di `applied-preview.json`. Hash fungsi cocok untuk semuanya.
+- **Temuan penting dari uji volume:** kebijakan RLS rapat tidak skalabel (40–90 dtk pada 10.000 rapat). Diperbaiki di M43 tanpa mengubah aturan akses (bukti kesetaraan: uji 624 pasangan + 88 perbandingan live 0 selisih). Sisa: kebijakan tugas/notifikasi.
+- **Fitur:** lampiran notulen dan bukti tugas (bucket privat), arsip server terindeks dengan halaman, template notulen per jenis (+penyunting Super Admin), notifikasi terjadwal real-time, rentang tanggal dan "notulen lengkap" di dasbor, tab "Tugas unit", KPI adopsi, riwayat versi di cetak, kamus role (`/users/roles`), `/organization/health`, Recharts, Zod, React Hook Form (satu formulir), penghapusan fallback dummy (`/modul-belum-tersedia`), `.env.local.example`, `.mcp.json` di `.gitignore`, CI `.github/workflows/ci.yml`, judul halaman unik, sasaran sentuh, perbaikan kontras.
+- **Hitungan akhir (≈164 baris):** FI 137, PI 15, NI 8, UV 4 (dari 107/35/17/5). Rincian: `docs/audit/PRD_COMPLIANCE_AUDIT_2026-12-06.md` bagian 0.
+- **Verifikasi:** `vitest` 891/891, `tsc`, `eslint`, `db:check` bersih; build Demo ON dan OFF sukses; alur Demo lulus; pemindaian axe dan sapuan responsif (63 kombinasi) bersih dari luapan/label hilang; uji live lampiran (Storage nyata), notifikasi terjadwal real-time, health. Concurrency 85/85 setelah M43; axe-core: 0 pelanggaran pada build akhir (17 halaman x 2 lebar layar).
+- **Terbuka/tidak bisa diselesaikan lewat kode:** keputusan §20.2, hosting/domain/Vercel, backup + uji pemulihan, e-mail/Calendar/WhatsApp/AI, tim/komite (PD-9), peran auditor (PD-13), waktu penegakan aturan 10.6 (PD-1; dipantau tidak dihalangi), commit/CI, verifikasi variabel Vercel (gunakan `/organization/health`). Batas lampiran (10 MB, jenis berkas) adalah asumsi.
+- **Data uji tersisa di preview:** rapat `[UJI-LAMPIRAN]` dan `[UJI-TA]`, berkas `uji-*.txt` di bucket (dihapus lunak/terdaftar), tugas `[UJI-NOTIF]`, hibah akses sementara, beberapa draf/penyerahan. Server dev milik pemilik (port 3000) tidak disentuh.

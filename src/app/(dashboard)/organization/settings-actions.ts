@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { getSessionState } from "@/lib/auth/session";
 import { UUID_PATTERN } from "@/lib/org-validation";
+import { attachmentLimitsInput, invalid, minuteTemplateInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import type { CompletionRule } from "@/lib/workflow-settings";
 
@@ -52,4 +53,23 @@ export async function saveCompletionRuleAction(unitId: string, rule: CompletionR
   if (!UUID_PATTERN.test(unitId)) return fail("Data tidak valid.");
 
   return save("admin_set_completion_rule", { p_unit: unitId, p_rule: rule });
+}
+
+/** Batas lampiran (PRD §9, §15.2): ukuran maksimum dan jenis berkas yang diizinkan. */
+export async function saveAttachmentLimitsAction(maxMb: number, types: string[]): Promise<SettingsResult> {
+  if (invalid(attachmentLimitsInput.safeParse({ maxMb, types }))) return fail("Data tidak valid.");
+
+  return save("admin_set_attachment_limits", { p_max_mb: maxMb, p_types: types.map((t) => t.trim().toLowerCase().replace(/^\./, "")).filter(Boolean) });
+}
+
+/** Template notulen per jenis rapat (FR-019): petunjuk dan kerangka pembahasan. */
+export async function saveMinuteTemplateAction(typeId: string, hint: string, outline: string): Promise<SettingsResult> {
+  if (invalid(minuteTemplateInput.safeParse({ typeId, hint, outline }))) return fail("Data tidak valid.");
+
+  const template: Record<string, unknown> = {};
+
+  if (hint.trim()) template.hint = hint.trim();
+  if (outline.trim()) template.outline = { discussion: outline.replace(/\r\n/g, "\n") };
+
+  return save("admin_set_minute_template", { p_type: typeId, p_template: template });
 }

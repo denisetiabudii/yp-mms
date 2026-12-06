@@ -26,7 +26,7 @@ describe("database meetings never use a prototype save", () => {
   it("the form reports success only after the server confirms, and never claims participants were notified", () => {
     expect(form).toContain("updateMeetingAction(meeting.id, loadedVersion,");
     expect(form).toContain("const [loadedVersion] = React.useState(meeting?.version ?? 0);");
-    expect(form).toContain("if (updated.ok) setSaved(true);");
+    expect(form).toMatch(/if \(updated\.ok\) \{\s+finishDraft\(\);\s+setSaved\(true\);/); // success only after the server confirmed; the saved draft is closed first
     expect(form.match(/setSaved\(true\)/g)).toHaveLength(1);
     expect(form).not.toMatch(/diberi tahu|belum diberi tahu/); // pemberitahuan ditulis database; layar tidak mengklaim pengiriman
   });

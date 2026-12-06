@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { requireWorkflow } from "@/lib/auth/guards";
 import { WorkflowSource } from "@/components/auth/workflow-source";
 import { loadActionPeople, loadActionRows } from "@/lib/action-data/server";
 import { ACTION_ITEMS, isOpen } from "@/lib/actions";
@@ -13,12 +14,15 @@ import { DatabaseMeetingDetail } from "./database-meeting-detail";
 import { DatabaseActionNotes } from "./database-action-notes";
 import { MeetingDetailView } from "./meeting-detail-view";
 
+export const metadata = { title: "Detail Rapat | YP-MMS" };
+
 type Props = {
   // Next.js 15+: params berupa Promise.
   params: Promise<{ id: string }>;
 };
 
 export default async function MeetingDetailPage({ params }: Props) {
+  await requireWorkflow();
   const { id } = await params;
   const queries = await getMeetingQueries();
   const detail = await queries.getById(id);

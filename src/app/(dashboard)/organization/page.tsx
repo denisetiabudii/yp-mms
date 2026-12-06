@@ -1,12 +1,20 @@
+import { ContentSettings } from "@/components/settings/content-settings";
 import { WorkflowSettings } from "@/components/settings/workflow-settings";
+import { parseTemplate } from "@/lib/minute-template";
+import { loadAttachmentLimits } from "@/lib/attachments/server";
+import { ADMIN_ROLES } from "@/lib/auth/capabilities";
+import { requireRole } from "@/lib/auth/guards";
 import { buildOrgTree, computeMemberCounts, type OrgRow } from "@/lib/organization";
 import { createClient } from "@/lib/supabase/server";
 import { reviewSlaDays, type CompletionRule } from "@/lib/workflow-settings";
 
 import { OrganizationView } from "./organization-view";
-import { saveCompletionRuleAction, saveMeetingTypeAction, saveReviewSlaAction } from "./settings-actions";
+import { saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveReviewSlaAction } from "./settings-actions";
+
+export const metadata = { title: "Organisasi | YP-MMS" };
 
 export default async function OrganizationPage() {
+  await requireRole(ADMIN_ROLES);
   const supabase = await createClient();
 
   // RLS: semua pengguna login boleh membaca struktur; halaman ini dibatasi Super Admin oleh layout.tsx.
@@ -53,10 +61,12 @@ export default async function OrganizationPage() {
     used: used.get(p.id) ?? 0,
   }));
 
-  const [types, sla, rules] = await Promise.all([
+  const [types, sla, rules, templateRows, limits] = await Promise.all([
     supabase.from("meeting_types").select("id, code, name, is_active, sort_order").order("sort_order"),
     supabase.from("app_settings").select("value").eq("key", "minute_review_sla_days").maybeSingle(),
     supabase.from("unit_completion_rules").select("org_node_id, rule"),
+    supabase.from("meeting_types").select("id, code, name, minute_template").eq("is_active", true).order("sort_order"),
+    loadAttachmentLimits(),
   ]);
   // Tabel aturan penyelesaian belum ada = pengaturan belum diaktifkan; galat lain tetap dilempar.
   const notEnabled = rules.error?.code === "PGRST205" || rules.error?.code === "42P01";
@@ -68,7 +78,15 @@ export default async function OrganizationPage() {
 
   return (
     <div className="space-y-8">
+      <p className="text-right text-sm"><a href="/organization/health" className="font-medium text-blue-700 hover:underline">Kesehatan Sistem</a></p>
       <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} />
+      <ContentSettings
+        maxMb={limits.maxMb}
+        allowed={limits.allowed}
+        templates={((templateRows.data ?? []) as { id: string; code: string; name: string; minute_template: unknown }[]).map((t) => { const p = parseTemplate(t.minute_template); return { id: t.id, code: t.code, name: t.name, hint: p.hint ?? "", outline: p.outline?.discussion ?? "" }; })}
+        onSaveLimits={saveAttachmentLimitsAction}
+        onSaveTemplate={saveMinuteTemplateAction}
+      />
       {notEnabled ? (
         <p role="status" className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">Pengaturan rapat dan tindak lanjut belum diaktifkan di database ini.</p>
       ) : (

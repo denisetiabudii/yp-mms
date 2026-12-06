@@ -6,7 +6,11 @@ const NOTICES: Record<string, LoginNotice> = {
   logout: { tone: "success", text: "Anda telah keluar dari sistem." },
   "reset-success": {
     tone: "success",
-    text: "Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.",
+    text: "Kata sandi berhasil diatur ulang. Silakan masuk dengan kata sandi baru Anda.",
+  },
+  "password-created": {
+    tone: "success",
+    text: "Kata sandi akun Anda sudah dibuat. Silakan masuk dengan email dan kata sandi tersebut.",
   },
   "link-invalid": {
     tone: "error",

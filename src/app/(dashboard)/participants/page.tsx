@@ -1,28 +1,29 @@
 import { redirect } from "next/navigation";
 
+import { requireWorkflow } from "@/lib/auth/guards";
 import { uniqueLabels } from "@/lib/action-data/model";
 import { getSessionState } from "@/lib/auth/session";
 import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availability";
 import { loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
-import { getMeetingQueries } from "@/lib/meeting-data/server";
+import { getMeetingQueries, MODULE_UNAVAILABLE_PATH } from "@/lib/meeting-data/server";
 import { createClient } from "@/lib/supabase/server";
 
 import { DatabaseRoster } from "./database-roster";
-import { ParticipantsPageView } from "./participants-view";
+
+export const metadata = { title: "Manajemen Peserta Rapat | YP-MMS" };
 
 type Props = {
   searchParams: Promise<{ meeting?: string | string[] }>;
 };
 
 export default async function ParticipantsPage({ searchParams }: Props) {
+  await requireWorkflow();
   const queries = await getMeetingQueries();
   const meetings = await queries.listVisible();
   const supabase = await createClient();
 
-  // Modul rapat database belum diterapkan: tampilan prototipe yang ada tidak berubah.
-  if ((await detectMeetingModule(supabase as unknown as ProbeClient)) === "not_enabled") {
-    return <ParticipantsPageView meetings={meetings} />;
-  }
+  // Modul rapat database belum diterapkan: dinyatakan terang-terangan, tidak pernah memakai tampilan prototipe.
+  if ((await detectMeetingModule(supabase as unknown as ProbeClient)) === "not_enabled") redirect(MODULE_UNAVAILABLE_PATH);
 
   const session = await getSessionState();
 

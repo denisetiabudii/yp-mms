@@ -143,6 +143,87 @@
         "20261209000000",
         "20261210000000"
       ]
+    },
+    {
+      "id": "17",
+      "title": "Trusted audit context and actor model",
+      "why": "Replaces the server's own user-agent in audit metadata with a signed description of the user's browser and approximate location.",
+      "versions": [
+        "20261211000000",
+        "20261212000000"
+      ]
+    },
+    {
+      "id": "18",
+      "title": "Recoverable work, account notices and temporary access",
+      "why": "Server-side drafts, real-time account-change notices and exact-item temporary access; replaces can_view_meeting and admin_set_user_assignments.",
+      "versions": [
+        "20261213000000"
+      ]
+    },
+    {
+      "id": "19",
+      "title": "Access-request alerts and automatic expiry",
+      "why": "Real-time alerts for the Super Admin and scheduled expiry of temporary access with audit.",
+      "versions": [
+        "20261214000000"
+      ]
+    },
+    {
+      "id": "20",
+      "title": "Manager hand-off of unfinished drafts",
+      "why": "A user who lost write authority hands a copy of the draft to the meeting's responsible manager instead of receiving new privileges.",
+      "versions": [
+        "20261215000000"
+      ]
+    },
+    {
+      "id": "21",
+      "title": "Attachments and private storage",
+      "why": "Minute attachments and completion evidence in a private bucket with signed URLs.",
+      "versions": [
+        "20261216000000"
+      ]
+    },
+    {
+      "id": "22",
+      "title": "Indexed search and server pagination",
+      "why": "Trigger-maintained search documents and a paginated, RLS-respecting search function.",
+      "versions": [
+        "20261217000000"
+      ]
+    },
+    {
+      "id": "23",
+      "title": "Minute templates and PRD entities",
+      "why": "Per-type minute templates, PRD entity views and a read-only role/permission dictionary.",
+      "versions": [
+        "20261218000000"
+      ]
+    },
+    {
+      "id": "24",
+      "title": "Scheduled notifications",
+      "why": "Reminders, near-deadline, overdue and decision-follow-up notices written by the scheduler and delivered in real time.",
+      "versions": [
+        "20261219000000"
+      ]
+    },
+    {
+      "id": "25",
+      "title": "System health",
+      "why": "Read-only health report for the Super Admin.",
+      "versions": [
+        "20261220000000"
+      ]
+    },
+    {
+      "id": "26",
+      "title": "Scalable visibility",
+      "why": "Per-statement visibility context for meetings and child tables; same rules, far lower cost.",
+      "versions": [
+        "20261221000000"
+      ]
     }
   ],
   "migrations": {
@@ -341,6 +422,74 @@
         "20261208000000",
         "20261201000000",
         "20261206000000"
+      ]
+    },
+    "20261211000000": {
+      "purpose": "Signed device, browser and approximate-location context in audit records",
+      "needs": [
+        "20261208000000"
+      ]
+    },
+    "20261212000000": {
+      "purpose": "Audit actor, target and initiator separated from role; security events with safe reason categories",
+      "needs": [
+        "20261211000000"
+      ]
+    },
+    "20261213000000": {
+      "purpose": "Server-side unfinished work, account-change notices with real session revocation for assignments, and exact-item temporary read access",
+      "needs": [
+        "20261212000000",
+        "20261206000000",
+        "20261125000000"
+      ]
+    },
+    "20261214000000": {
+      "purpose": "Real-time access-request alerts and scheduled automatic expiry of temporary access",
+      "needs": [
+        "20261213000000"
+      ]
+    },
+    "20261215000000": {
+      "purpose": "Hand-off of a user's draft to the responsible manager, who accepts it as their own draft",
+      "needs": [
+        "20261214000000"
+      ]
+    },
+    "20261216000000": {
+      "purpose": "Private attachments for minutes and completion evidence, with limits, audit and authority checks",
+      "needs": [
+        "20261215000000"
+      ]
+    },
+    "20261217000000": {
+      "purpose": "Indexed archive search with server-side pagination and filters",
+      "needs": [
+        "20261216000000"
+      ]
+    },
+    "20261218000000": {
+      "purpose": "Per-type minute templates, PRD entity views and role/permission reference tables",
+      "needs": [
+        "20261217000000"
+      ]
+    },
+    "20261219000000": {
+      "purpose": "Scheduled in-app notifications written once per recipient and object",
+      "needs": [
+        "20261218000000"
+      ]
+    },
+    "20261220000000": {
+      "purpose": "Read-only system health report (scheduler, RLS, realtime, storage, search index)",
+      "needs": [
+        "20261219000000"
+      ]
+    },
+    "20261221000000": {
+      "purpose": "Scalable meeting visibility: same access rules computed once per statement",
+      "needs": [
+        "20261220000000"
       ]
     }
   }

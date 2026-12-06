@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { amendMinuteAction, reviewMinuteAction, saveMinuteDraftAction, submitMinuteAction } from "@/app/(dashboard)/minutes/actions";
 import { MinuteEditor } from "@/components/minutes/minute-editor";
 import type { Meeting } from "@/lib/meeting-data/model";
+import type { MinuteTemplate } from "@/lib/minute-template";
 import type { Minute } from "@/lib/minutes";
 
 /**
@@ -20,6 +21,7 @@ export function DatabaseMinute({
   canAmend,
   workflow,
   people,
+  template,
 }: {
   meeting: Meeting;
   minute: Minute;
@@ -30,6 +32,7 @@ export function DatabaseMinute({
   /** Database mendukung pengajuan, tinjauan, dan amandemen. */
   workflow: boolean;
   people: { id: string; name: string }[];
+  template?: MinuteTemplate;
 }) {
   const router = useRouter();
   const done = (result: { ok: true; value: number } | { ok: false; error: string }) => {
@@ -45,6 +48,7 @@ export function DatabaseMinute({
       // Dibuat ulang bila status atau jumlah versi berubah; penyimpanan draf biasa tidak menghapus ketikan.
       key={`${meeting.id}:${minute.status}:${minute.versions.length}`}
       meeting={meeting}
+      template={template}
       initialMinute={minute}
       database={{
         canEdit,

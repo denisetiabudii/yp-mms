@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -305,6 +306,7 @@ export function OrganizationView({
   const [error, setError] = React.useState("");
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
   const toast = useToast();
+  const confirm = useConfirmDialog();
   /** Hasil aksi tampil sebagai toast di layar (bukan banner di atas halaman yang bisa terlewat saat menggulir). */
   const setNotice = (n: { tone: "success" | "error"; text: string }) => (n.tone === "error" ? toast.error(n.text) : toast.success(n.text));
 
@@ -414,6 +416,30 @@ export function OrganizationView({
     );
   }
 
+  /** Hapus jabatan hanya setelah dikonfirmasi; jabatan yang masih dipakai tidak dapat dihapus dan alasannya dijelaskan. */
+  function askRemovePosition(position: PositionRow) {
+    if (position.used > 0) {
+      confirm.ask({
+        title: "Jabatan tidak dapat dihapus",
+        itemLabel: position.name,
+        warning: `Jabatan ini masih dipakai ${position.used} penugasan pengguna. Pindahkan atau hapus penugasan tersebut di halaman Pengguna terlebih dahulu; penugasan tidak dihapus otomatis.`,
+        confirmLabel: "",
+        blocked: true,
+        execute: () => undefined,
+      });
+
+      return;
+    }
+
+    confirm.ask({
+      title: "Hapus jabatan ini?",
+      itemLabel: position.name,
+      warning: "Jabatan tidak dipakai penugasan mana pun. Penghapusan bersifat permanen dan tidak dapat dibatalkan; jabatan dapat ditambahkan lagi dari daftar.",
+      confirmLabel: "Ya, hapus jabatan",
+      execute: () => removePosition(position),
+    });
+  }
+
   function removePosition(position: PositionRow) {
     run(
       () => removePositionAction(position.id),
@@ -513,8 +539,8 @@ export function OrganizationView({
                     <span className="text-xs text-slate-500">{position.used} penugasan</span>
                     <button
                       type="button"
-                      onClick={() => removePosition(position)}
-                      disabled={position.used > 0 || pending}
+                      onClick={() => askRemovePosition(position)}
+                      disabled={pending}
                       aria-label={`Hapus jabatan ${position.name}`}
                       title={position.used > 0 ? "Masih dipakai penugasan pengguna" : "Hapus"}
                       className={`${iconButton} hover:bg-red-50 hover:text-red-600 btn-danger`}
@@ -549,6 +575,7 @@ export function OrganizationView({
           </CardContent>
         </Card>
       </div>
+      {confirm.dialog}
     </div>
   );
 }

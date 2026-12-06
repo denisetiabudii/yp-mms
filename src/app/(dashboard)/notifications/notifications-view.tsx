@@ -48,6 +48,7 @@ const icons: Record<NotificationKind, { icon: React.ComponentType<{ className?: 
   terlambat: { icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
   verifikasi: { icon: CheckCircle2, color: "text-amber-600", bg: "bg-amber-50" },
   "tugas-selesai": { icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+  "tindak-lanjut-kosong": { icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
   keamanan: { icon: ShieldAlert, color: "text-rose-600", bg: "bg-rose-50" },
 };
 
@@ -130,7 +131,7 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
   const toggle = (id: string) => setReadIds(isRead(id) ? readIds.filter((x) => x !== id) : [...readIds, id]);
   const markAll = () => setReadIds(list.map((n) => n.id), { all: true });
 
-  // Berpindah halaman HANYA setelah pengguna menekan "Lakukan Tindakan", dan akses diperiksa ulang saat itu.
+  // Berpindah halaman HANYA setelah pengguna menekan tombol tindakan (atau "Lihat ..."), dan akses diperiksa ulang saat itu.
   function perform(n: Notification) {
     const target = resolveTarget(n.href);
 
@@ -277,6 +278,7 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
                         notification={n}
                         read={!unreadItem}
                         target={resolveTarget(n.href)}
+                        action={n.action}
                         onCollapse={() => collapse(n.id)}
                         onToggleRead={() => toggle(n.id)}
                         onAct={() => perform(n)}

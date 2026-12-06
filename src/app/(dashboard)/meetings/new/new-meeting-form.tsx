@@ -9,7 +9,8 @@ import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { groupAllPeopleByOrg, type OrgGroup } from "@/domain/org-selection";
-import { validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
+import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
+import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
 import {
   CLASSIFICATIONS,
   DEPARTMENTS,
@@ -215,8 +216,10 @@ export function NewMeetingForm({
 
     if (Object.keys(result).length > 0) {
       // Fokuskan kolom pertama yang salah agar mudah diperbaiki.
-      const firstId = Object.keys(result)[0];
-      document.getElementById(`field-${firstId}`)?.focus();
+      const first = firstInvalid(MEETING_FIELD_ORDER, result);
+
+      if (first) requestAnimationFrame(() => focusField(`field-${first}`));
+
       return;
     }
 
@@ -227,8 +230,15 @@ export function NewMeetingForm({
       const outcome = onSave({ title, purpose, typeId, unitId, departmentId, date, startTime, endTime: effectiveEndTime, endMode, mode, location, link, leader, notetaker, moderator, classification, participantIds, agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })), reason });
 
       if (!outcome.ok) {
-        if (outcome.field && ["title", "unitId", "date", "startTime", "endTime", "location", "leader", "agenda", "link", "reason"].includes(outcome.field)) {
-          setErrors({ [outcome.field]: outcome.message } as FormErrors);
+        const field = (outcome.field as string | undefined) ?? meetingErrorField(outcome.message);
+
+        if (field && (MEETING_FIELD_ORDER as readonly string[]).includes(field)) {
+          // Galat milik satu isian: tampil di isian itu dan fokus ke sana; tanpa pesan umum yang menyesatkan.
+          setErrors({ [field]: outcome.message } as FormErrors);
+          setSubmitError("");
+          requestAnimationFrame(() => focusField(`field-${field}`));
+
+          return;
         }
 
         setSubmitError(outcome.message);

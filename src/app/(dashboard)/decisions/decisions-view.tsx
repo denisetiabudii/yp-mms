@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Plus,
-  Search,
   Vote,
 } from "lucide-react";
 
@@ -16,9 +15,9 @@ import { useVisibleActions } from "@/components/auth/viewer-provider";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions } from "@/lib/suggest";
 import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
-import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   DECISION_STATUSES,
   actionStatusStyles,
@@ -67,6 +66,8 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
   // PRD 14.3: keputusan terbuka = aktif dan masih punya tindak lanjut belum selesai.
   const open = rows.filter((row) => row.status === "Dalam tindak lanjut");
   const done = rows.filter((row) => row.status === "Selesai");
+
+  const suggest = (q: string) => rankSuggestions(rows, q, (row) => ({ key: row.key, title: row.text, subtitle: getMeeting(row.meetingId)?.title, status: row.status, value: row.text, text: row.basis }));
 
   const summary = [
     { label: "Total Keputusan", value: rows.length, icon: Vote, color: "text-purple-600", bg: "bg-purple-50" },
@@ -124,18 +125,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                list="sg-decisions"
-                aria-label="Cari keputusan"
-                placeholder="Cari keputusan..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full border-slate-200 pl-9 sm:w-64"
-              />
-              <SuggestDatalist id="sg-decisions" values={rows.flatMap((r) => [r.text, getMeeting(r.meetingId)?.title])} />
-            </div>
+            <SuggestSearch id="search-decisions" label="Cari keputusan" placeholder="Cari keputusan..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
 
             <select aria-label="Saring status keputusan" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
               <option value="all">Semua Status</option>
@@ -147,7 +137,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
         </div>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[950px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>

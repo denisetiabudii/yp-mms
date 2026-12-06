@@ -48,13 +48,15 @@ describe("Kartu notifikasi (semua peran)", () => {
         notification: { id: "x", kind: "tugas-baru", category: "Tugas", title: "Judul", body: "Isi rincian notifikasi", at: "2026-11-10T09:00:00+07:00", href: "/action-items/a1", urgent: true },
         read: false,
         target: { ok: true, href: "/action-items/a1", typeLabel: "Tindak Lanjut", label: "ACT-1 — Uji", context: "Batas waktu 2026-11-12" },
+        action: "Perbarui Tugas",
         onCollapse: () => {},
         onToggleRead: () => {},
         onAct: () => {},
       }),
     );
 
-    for (const part of ["Isi rincian notifikasi", "Tugas", "Penting", "Belum dibaca", "Tindak Lanjut: ACT-1 — Uji", "Batas waktu 2026-11-12", "Ciutkan", "Tandai Sudah Dibaca", "Lakukan Tindakan"]) expect(html, part).toContain(part);
+    for (const part of ["Isi rincian notifikasi", "Tugas", "Penting", "Belum dibaca", "Tindak Lanjut: ACT-1 — Uji", "Batas waktu 2026-11-12", "Ciutkan", "Tandai Sudah Dibaca", "Perbarui Tugas"]) expect(html, part).toContain(part);
+    expect(html).not.toContain("Lakukan Tindakan"); // label generik tidak dipakai lagi
     expect(html).toContain('role="region"');
     expect(html).not.toContain("aria-modal");
   });

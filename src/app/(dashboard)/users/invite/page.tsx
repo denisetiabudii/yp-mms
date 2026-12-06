@@ -1,11 +1,16 @@
 import type { OrgRow } from "@/lib/organization";
+import { ADMIN_ROLES } from "@/lib/auth/capabilities";
+import { requireRole } from "@/lib/auth/guards";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { buildNodeOptions } from "@/lib/users-db";
 
 import { InviteForm } from "./invite-form";
 
+export const metadata = { title: "Undang Pengguna | YP-MMS" };
+
 export default async function InviteUserPage() {
+  await requireRole(ADMIN_ROLES);
   const supabase = await createClient();
 
   const [nodes, positions] = await Promise.all([

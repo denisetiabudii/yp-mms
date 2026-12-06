@@ -8,8 +8,8 @@ import type { NotificationTarget } from "@/lib/notification-target";
 /**
  * Rincian satu notifikasi, ditampilkan SEJAJAR di dalam kartunya saat kartu dibuka (bukan dialog modal).
  * Membuka atau menutup rincian TIDAK menandai dibaca dan TIDAK berpindah halaman (juga tidak mengubah status insiden
- * keamanan apa pun): pengguna memilih sendiri "Tandai Sudah Dibaca"/"Tandai Belum Dibaca", "Lakukan Tindakan" (hanya bila
- * tujuan sah dan berwenang), atau "Ciutkan".
+ * keamanan apa pun): pengguna memilih sendiri "Tandai Sudah Dibaca"/"Tandai Belum Dibaca", tombol tindakan bernama (hanya bila
+ * penerima memang dapat melakukannya sekarang; notifikasi informasi tidak punya tombol), atau "Ciutkan".
  */
 export function NotificationDetail({
   id,
@@ -17,6 +17,7 @@ export function NotificationDetail({
   notification,
   read,
   target,
+  action,
   onCollapse,
   onToggleRead,
   onAct,
@@ -26,6 +27,8 @@ export function NotificationDetail({
   notification: Notification;
   read: boolean;
   target: NotificationTarget;
+  /** Label tindakan spesifik; kosong = notifikasi informasi (tanpa tombol tindakan). */
+  action?: string | null;
   onCollapse: () => void;
   onToggleRead: () => void;
   onAct: () => void;
@@ -60,12 +63,18 @@ export function NotificationDetail({
         <button type="button" onClick={onToggleRead} className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium btn-info">
           {read ? "Tandai Belum Dibaca" : "Tandai Sudah Dibaca"}
         </button>
-        {target.ok && (
+        {target.ok && action && (
           <button type="button" onClick={onAct} className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium btn-primary">
-            Lakukan Tindakan
+            {action}
           </button>
         )}
       </div>
+      {target.ok && !action && (
+        <p className="mt-3 text-right text-xs text-slate-600">
+          Notifikasi ini hanya informasi; tidak ada tindakan yang diminta dari Anda.{" "}
+          <button type="button" onClick={onAct} className="font-medium text-blue-700 underline-offset-2 hover:underline">Lihat {target.typeLabel}</button>
+        </p>
+      )}
     </div>
   );
 }

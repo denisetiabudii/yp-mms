@@ -5,12 +5,16 @@ import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
 
 import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meetings/actions";
+import { closeWorkDraftAction, saveWorkDraftAction } from "@/app/(dashboard)/work-drafts/actions";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { groupAllPeopleByOrg, type OrgNodeLite } from "@/domain/org-selection";
+import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
+import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
 import { describeMeetingChanges } from "@/lib/meetings";
+import { DRAFT_AUTOSAVE_MS, isBlankDraft, type MeetingDraftPayload } from "@/lib/work-drafts/model";
 import { toWibIso, validateMeetingWrite, type DbClassification, type DbMode, type MeetingWrite } from "@/lib/meeting-data/write";
 
 /**
@@ -29,7 +33,12 @@ const primary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg px
 const secondary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
 
 type Agenda = { key: number; topic: string; ownerId: string; duration: string };
-type FieldErrors = Partial<Record<"title" | "unit" | "date" | "time" | "location" | "link" | "leader" | "agenda" | "reason", string>>;
+type FieldErrors = MeetingFieldErrors & Partial<Record<"notetaker" | "moderator" | "participants" | "purpose" | "typeId", string>>;
+
+/** Urutan logis formulir: galat pertama menurut urutan ini yang difokuskan. */
+const FIELD_ORDER = [...MEETING_FIELD_ORDER.filter((k) => k !== "reason"), "typeId", "notetaker", "moderator", "participants", "purpose", "reason"] as const;
+const FIELD_ID: Record<string, string> = { title: "field-title", typeId: "field-type", unitId: "field-unit", date: "field-date", startTime: "field-time", endTime: "field-endtime", location: "field-location", link: "field-link", leader: "field-leader", notetaker: "field-notetaker", moderator: "field-moderator", participants: "field-participants", agenda: "field-agenda", purpose: "field-purpose", reason: "field-reason" };
+
 
 /** Nilai awal formulir dari rapat database; semua orang dirujuk dengan ID. */
 function initialValues(meeting: Meeting | undefined, directory: MeetingDirectory, initialDate: string) {
@@ -68,14 +77,50 @@ function Field({ id, label, required, error, children }: { id: string; label: st
         {label}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
-      {children}
-      {error && <p id={`${id}-error`} role="alert" className="text-xs text-red-600">{error}</p>}
+      {React.isValidElement(children) && error ? React.cloneElement(children as React.ReactElement<Record<string, unknown>>, { "aria-describedby": `${id}-error`, "aria-invalid": true }) : children}
+      {error && <p id={`${id}-error`} role="alert" className="text-xs font-medium text-red-700">{error}</p>}
     </div>
   );
 }
 
-export function ProductionMeetingForm({ directory, initialDate, meeting }: { directory: MeetingDirectory; initialDate: string; meeting?: Meeting }) {
-  const [init] = React.useState(() => initialValues(meeting, directory, initialDate));
+/** Draf yang dipulihkan menimpa nilai awal; orang dan unit yang tidak ada lagi di direktori dikosongkan, bukan dipercaya. */
+function applyDraft(base: ReturnType<typeof initialValues>, draft: MeetingDraftPayload, directory: MeetingDirectory, initialDate: string) {
+  const knownPeople = new Set(directory.people.map((p) => p.id));
+  const person = (id: string) => (knownPeople.has(id) ? id : "");
+  const unit = directory.units.find((u) => u.id === draft.unitId) ? draft.unitId : "";
+  const sub = unit && directory.units.find((u) => u.id === unit)?.sub.some((x) => x.id === draft.subId) ? draft.subId : "";
+
+  return {
+    ...(base ?? { unknownUnit: "" }),
+    title: draft.title,
+    purpose: draft.purpose,
+    typeCode: directory.types.some((t) => t.code === draft.typeCode) ? draft.typeCode : (directory.types[0]?.code ?? ""),
+    unitId: unit,
+    subId: sub,
+    classification: (["umum", "internal", "rahasia"].includes(draft.classification) ? draft.classification : "internal") as DbClassification,
+    mode: (["luring", "daring", "hybrid"].includes(draft.mode) ? draft.mode : "luring") as DbMode,
+    location: draft.location,
+    link: draft.link,
+    date: draft.date || initialDate,
+    start: draft.start || "09:00",
+    end: draft.end,
+    endMode: draft.endMode,
+    leaderId: person(draft.leaderId),
+    notetakerId: person(draft.notetakerId),
+    moderatorId: person(draft.moderatorId),
+    participantIds: draft.participantIds.filter((id) => knownPeople.has(id)),
+    agenda: draft.agenda.length ? draft.agenda.map((a, i) => ({ key: i + 1, topic: a.topic, ownerId: person(a.ownerId), duration: a.duration })) : [{ key: 1, topic: "", ownerId: "", duration: "" }],
+  } as NonNullable<ReturnType<typeof initialValues>>;
+}
+
+type RestoredDraft = { id: string; version: number; payload: MeetingDraftPayload };
+
+export function ProductionMeetingForm({ directory, initialDate, meeting, draft }: { directory: MeetingDirectory; initialDate: string; meeting?: Meeting; draft?: RestoredDraft }) {
+  const [init] = React.useState(() => {
+    const base = initialValues(meeting, directory, initialDate);
+
+    return draft ? applyDraft(base, draft.payload, directory, initialDate) : base;
+  });
   // Versi yang sama dengan isi formulir. Bila halaman dirender ulang dengan data lebih baru, penyimpanan tetap ditolak database.
   const [loadedVersion] = React.useState(meeting?.version ?? 0);
   const people = React.useMemo(() => labelPeople(directory.people), [directory.people]);
@@ -106,6 +151,64 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
   const [serverError, setServerError] = React.useState("");
   const [created, setCreated] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
+
+  // Simpan otomatis ke server (pekerjaan belum selesai). Hanya setelah ada isian; dua tab tidak saling menimpa (versi).
+  const draftPayload: MeetingDraftPayload = {
+    title, purpose, typeCode, unitId, subId, classification, mode, location, link, date, start, end, endMode, leaderId, notetakerId, moderatorId, participantIds, reason,
+    agenda: agenda.map((a) => ({ topic: a.topic, ownerId: a.ownerId, duration: a.duration })),
+  };
+  const snapshot = JSON.stringify(draftPayload);
+  const auto = React.useRef<{ id: string | null; version: number | null; last: string | null; busy: boolean; stopped: boolean }>({ id: draft?.id ?? null, version: draft?.version ?? null, last: null, busy: false, stopped: false });
+  const [autoTick, setAutoTick] = React.useState(0);
+  const [draftNote, setDraftNote] = React.useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+
+  React.useEffect(() => {
+    const state = auto.current;
+
+    // Nilai pertama (formulir baru dibuka, belum diubah) adalah acuan; hanya perubahan sesudahnya yang disimpan.
+    if (state.last === null) {
+      state.last = draft ? JSON.stringify(draft.payload) : snapshot;
+
+      return;
+    }
+    if (saved || created || state.stopped || snapshot === state.last) return;
+
+    const timer = setTimeout(async () => {
+      if (state.busy) return;
+      if (!state.id && isBlankDraft(JSON.parse(snapshot) as MeetingDraftPayload)) return;
+
+      state.busy = true;
+
+      const result = await saveWorkDraftAction({ id: state.id, kind: meeting ? "meeting_edit" : "meeting_new", subjectId: meeting?.id ?? null, version: state.version, payload: JSON.parse(snapshot) as Record<string, unknown> });
+
+      state.busy = false;
+
+      if (result.ok) {
+        state.id = result.id;
+        state.version = result.version;
+        state.last = snapshot;
+        setDraftNote({ tone: "ok", text: `Draf tersimpan otomatis di server (${new Intl.DateTimeFormat("id-ID", { timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date())} WIB).` });
+      } else if (result.conflict || result.ended) {
+        state.stopped = true;
+        setDraftNote({ tone: "warn", text: result.ended ? "Sesi atau hak akses Anda berubah: perubahan terakhir mungkin belum tersimpan. Draf yang sudah tersimpan dapat dilanjutkan setelah masuk kembali." : result.error });
+      } else {
+        setDraftNote({ tone: "warn", text: result.error });
+      }
+
+      setAutoTick((n) => n + 1);
+    }, DRAFT_AUTOSAVE_MS);
+
+    return () => clearTimeout(timer);
+  }, [snapshot, saved, created, autoTick, draft, meeting]);
+
+  /** Setelah rapat benar-benar tersimpan: draf ditutup (isinya dikosongkan di server). */
+  function finishDraft() {
+    const id = auto.current.id;
+
+    auto.current.id = null;
+    auto.current.version = null;
+    if (id) void closeWorkDraftAction(id, "resumed");
+  }
 
   const unit = directory.units.find((u) => u.id === unitId);
   const [filter, setFilter] = React.useState("");
@@ -150,31 +253,62 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
     !!init &&
     (date !== init.date || start !== init.start || effectiveEnd !== init.end || mode !== init.mode || location.trim() !== init.location || link.trim() !== init.link || classification !== init.classification);
 
+  /** Aturan yang sama dengan formulir Demo (`validateMeetingFields`), ditambah alasan perubahan. */
   function validateFields(): FieldErrors {
-    const e: FieldErrors = {};
+    const e: FieldErrors = validateMeetingFields({
+      title,
+      orgNodeId: unitId,
+      date,
+      startTime: start,
+      endTime: effectiveEnd,
+      endMode,
+      mode,
+      location,
+      link,
+      leaderId,
+      agendaTopics: agenda.map((a) => a.topic),
+    });
 
-    if (title.trim().length < 3) e.title = "Judul rapat minimal 3 karakter.";
-    if (!unitId) e.unit = "Pilih unit penyelenggara.";
-    if (!date) e.date = "Tanggal rapat wajib diisi.";
-    if (!start || (endMode === "fixed" && !end)) e.time = endMode === "open" ? "Waktu mulai wajib diisi." : "Waktu mulai dan selesai wajib diisi, atau pilih Sampai Selesai.";
-    else if (endMode === "fixed" && end <= start) e.time = "Waktu selesai harus setelah waktu mulai.";
-    if (mode !== "daring" && !location.trim()) e.location = "Lokasi wajib diisi untuk rapat luring/hibrida.";
-    if (mode !== "luring" && !link.trim()) e.link = "Tautan rapat wajib diisi untuk rapat daring/hibrida.";
-    if (!leaderId) e.leader = "Pimpinan rapat wajib dipilih.";
-    if (!agenda.some((a) => a.topic.trim())) e.agenda = "Minimal satu agenda harus diisi.";
     if (needsReason && reason.trim().length < 5) e.reason = "Alasan perubahan wajib diisi (minimal 5 karakter).";
 
     return e;
+  }
+
+  /** Tampilkan galat di isiannya dan fokuskan yang pertama menurut urutan formulir. Mengembalikan true bila ada galat. */
+  function showErrors(next: FieldErrors): boolean {
+    setErrors(next);
+
+    const first = firstInvalid(FIELD_ORDER, next);
+
+    if (!first) return false;
+
+    // Setelah render: isian yang baru ditandai tidak valid sudah ada di DOM.
+    requestAnimationFrame(() => focusField(FIELD_ID[first]));
+
+    return true;
+  }
+
+  /** Galat dari server atau basis data: tempel pada isian yang dimaksud bila dikenali, selain itu pesan umum. */
+  function showServerError(message: string) {
+    const field = meetingErrorField(message);
+
+    if (field) {
+      showErrors({ [field]: message });
+      setServerError("");
+
+      return;
+    }
+
+    setServerError(message);
+    requestAnimationFrame(() => focusField("form-error"));
   }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setServerError("");
 
-    const fieldErrors = validateFields();
-
-    setErrors(fieldErrors);
-    if (Object.keys(fieldErrors).length > 0) return;
+    if (showErrors(validateFields())) return;
+    setServerError("");
 
     const input: MeetingWrite = {
       title,
@@ -196,7 +330,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
     const invalid = validateMeetingWrite(input);
 
     if (invalid) {
-      setServerError(invalid);
+      showServerError(invalid);
 
       return;
     }
@@ -206,8 +340,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         const updated = await updateMeetingAction(meeting.id, loadedVersion, needsReason ? reason : null, input);
 
         // Sukses hanya ditampilkan setelah database mengonfirmasi penyimpanan.
-        if (updated.ok) setSaved(true);
-        else setServerError(updated.error);
+        if (updated.ok) {
+          finishDraft();
+          setSaved(true);
+        } else showServerError(updated.error);
 
         return;
       }
@@ -215,10 +351,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
       const result = await createMeetingAction(requestId.current, input);
 
       if (result.ok) {
+        finishDraft();
         setCreated(result.data.meetingId);
         requestId.current = crypto.randomUUID(); // pengiriman berikutnya adalah rapat baru
       } else {
-        setServerError(result.error);
+        showServerError(result.error);
       }
     });
   }
@@ -241,7 +378,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         <div className="flex flex-wrap gap-2">
           <Link href={`/meetings/${created}`} className={primary}>Buka rapat</Link>
           <Link href="/meetings" className={secondary}>Kembali ke daftar</Link>
-          <button type="button" className={secondary} onClick={() => { setCreated(null); setTitle(""); setPurpose(""); setParticipantIds([]); setAgenda([{ key: 1, topic: "", ownerId: "", duration: "" }]); }}>Buat rapat lain</button>
+          <button type="button" className={secondary} onClick={() => { auto.current.last = null; setCreated(null); setTitle(""); setPurpose(""); setParticipantIds([]); setAgenda([{ key: 1, topic: "", ownerId: "", duration: "" }]); }}>Buat rapat lain</button>
         </div>
       </div>
     );
@@ -266,7 +403,9 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         </div>
       </div>
 
-      {serverError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{serverError}</p>}
+      {draftNote && <p role="status" className={`text-xs ${draftNote.tone === "ok" ? "text-slate-500" : "rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900"}`}>{draftNote.text}</p>}
+
+      {serverError && <p id="form-error" tabIndex={-1} role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-900 outline-none focus:ring-2 focus:ring-red-400">{serverError}</p>}
 
       <Card className="border-card-edge shadow-sm">
         <CardHeader className="border-b bg-card-header">
@@ -279,11 +418,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
           </Field>
         </div>
         <div className="sm:col-span-2">
-          <Field id="field-purpose" label="Tujuan">
+          <Field id="field-purpose" label="Tujuan" error={errors.purpose}>
             <textarea id="field-purpose" className={area} value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={2000} />
           </Field>
         </div>
-        <Field id="field-type" label="Jenis rapat" required>
+        <Field id="field-type" label="Jenis rapat" required error={errors.typeId}>
           <select id="field-type" className={control} value={typeCode} onChange={(e) => setTypeCode(e.target.value)}>
             {directory.types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
           </select>
@@ -295,8 +434,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
             <option value="rahasia">Rahasia</option>
           </select>
         </Field>
-        <Field id="field-unit" label="Unit penyelenggara" required error={errors.unit}>
-          <select id="field-unit" className={control} value={unitId} onChange={(e) => { setUnitId(e.target.value); setSubId(""); }} aria-invalid={!!errors.unit}>
+        <Field id="field-unit" label="Unit penyelenggara" required error={errors.unitId}>
+          <select id="field-unit" className={control} value={unitId} onChange={(e) => { setUnitId(e.target.value); setSubId(""); }} aria-invalid={!!errors.unitId} aria-describedby={errors.unitId ? "field-unit-error" : undefined}>
             <option value="">Pilih unit…</option>
             {directory.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             {init?.unknownUnit ? <option value={init.unknownUnit}>Unit saat ini (tidak aktif)</option> : null}
@@ -324,8 +463,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         <Field id="field-date" label="Tanggal (WIB)" required error={errors.date}>
           <input id="field-date" type="date" className={control} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date} />
         </Field>
-        <Field id="field-time" label="Waktu mulai (WIB)" required error={errors.time}>
-          <input id="field-time" type="time" aria-label="Waktu mulai" className={control} value={start} onChange={(e) => setStart(e.target.value)} aria-invalid={!!errors.time} />
+        <Field id="field-time" label="Waktu mulai (WIB)" required error={errors.startTime}>
+          <input id="field-time" type="time" aria-label="Waktu mulai" className={control} value={start} onChange={(e) => setStart(e.target.value)} aria-invalid={!!errors.startTime} />
         </Field>
         <fieldset className="min-w-0 space-y-1.5">
           <legend className="text-sm font-medium text-slate-700">Jam selesai</legend>
@@ -338,10 +477,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
             ))}
           </div>
           {endMode === "fixed" ? (
-            <input type="time" aria-label="Waktu selesai" className={control} value={end} onChange={(e) => setEnd(e.target.value)} aria-invalid={!!errors.time} />
+            <input id="field-endtime" type="time" aria-label="Waktu selesai" className={control} value={end} onChange={(e) => setEnd(e.target.value)} aria-invalid={!!errors.endTime} aria-describedby={errors.endTime ? "field-endtime-error" : undefined} />
           ) : (
             <p className="text-xs text-slate-500">Tidak ada jam selesai terjadwal; sistem tidak memperkirakannya.</p>
           )}
+          {errors.endTime && <p id="field-endtime-error" role="alert" className="text-xs font-medium text-red-700">{errors.endTime}</p>}
         </fieldset>
         <Field id="field-mode" label="Pelaksanaan" required>
           <select id="field-mode" className={control} value={mode} onChange={(e) => setMode(e.target.value as DbMode)}>
@@ -375,13 +515,13 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
             {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </Field>
-        <Field id="field-notetaker" label="Notulis">
+        <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
           <select id="field-notetaker" className={control} value={notetakerId} onChange={(e) => setNotetakerId(e.target.value)}>
             <option value="">Belum ditetapkan</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </Field>
-        <Field id="field-moderator" label="Moderator (opsional)">
+        <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
           <select id="field-moderator" className={control} value={moderatorId} onChange={(e) => setModeratorId(e.target.value)}>
             <option value="">Tanpa moderator</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -396,7 +536,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
           <p className="text-sm text-slate-500">Belum ada pengguna aktif yang dapat dipilih.</p>
         ) : (
           <>
-            <input aria-label="Cari peserta" type="search" className={control} placeholder="Cari nama…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <input id="field-participants" aria-label="Cari peserta" type="search" className={control} placeholder="Cari nama…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            {errors.participants && <p id="field-participants-error" role="alert" className="text-xs font-medium text-red-700">{errors.participants}</p>}
             <OrgPeoplePicker
               groups={groups}
               selectedIds={participantIds}
@@ -417,10 +558,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting }: { dir
         <CardContent className="p-5">
       <fieldset className="min-w-0 space-y-2">
         <legend className="sr-only">Agenda</legend>
-        {errors.agenda && <p role="alert" className="text-xs text-red-600">{errors.agenda}</p>}
+        {errors.agenda && <p id="field-agenda-error" role="alert" className="text-xs font-medium text-red-700">{errors.agenda}</p>}
         {agenda.map((a, index) => (
           <div key={a.key} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_12rem_6rem_auto]">
-            <input aria-label={`Topik agenda ${index + 1}`} className={control} placeholder="Topik" value={a.topic} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, topic: e.target.value } : x)))} maxLength={200} />
+            <input id={index === 0 ? "field-agenda" : undefined} aria-invalid={index === 0 && !!errors.agenda} aria-describedby={index === 0 && errors.agenda ? "field-agenda-error" : undefined} aria-label={`Topik agenda ${index + 1}`} className={control} placeholder="Topik" value={a.topic} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, topic: e.target.value } : x)))} maxLength={200} />
             <select aria-label={`Pemilik agenda ${index + 1}`} className={control} value={a.ownerId} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, ownerId: e.target.value } : x)))}>
               <option value="">Tanpa pemilik</option>
               {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}

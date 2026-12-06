@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "@/components/app-link";
 import { usePeople } from "@/components/auth/data-source";
 import { useVisibleActions } from "@/components/auth/viewer-provider";
-import { MinutePrintSections } from "@/components/minutes/minute-print";
+import { MinuteLetterhead, MinutePrintSections } from "@/components/minutes/minute-print";
+import { mirrorControlsForPrint } from "@/lib/print-mirror";
 import { useToast } from "@/components/feedback/toast-provider";
 import {
   ArrowLeft,
@@ -44,6 +45,7 @@ import {
   NOTE_DETAILS,
   type NoteDetailKey,
 } from "@/lib/minutes";
+import type { MinuteTemplate } from "@/lib/minute-template";
 import { actionButton as btn, actionPrimaryButton as btnPrimary, actionSuccessButton as btnSuccess } from "@/components/ui/form-styles";
 
 /* ----------------------------- Gaya bersama ----------------------------- */
@@ -106,11 +108,14 @@ export function MinuteEditor({
   initialMinute,
   demo,
   database,
+  template,
 }: {
   meeting: Meeting;
   initialMinute: Minute;
   demo?: MinuteDemoBinding;
   database?: MinuteDatabaseBinding;
+  /** Template per jenis rapat (FR-019): petunjuk dan teks isian; tidak pernah mengubah isi notulen. */
+  template?: MinuteTemplate;
 }) {
   const toast = useToast();
   const listedPeople = usePeople();
@@ -481,10 +486,36 @@ export function MinuteEditor({
     );
   }
 
+  // Cetak/PDF: isian diganti teks yang mengalir antarhalaman (tidak terpotong); dipulihkan setelah cetak.
+  const printRoot = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    let restore: (() => void) | null = null;
+    const before = () => {
+      // beforeprint dapat terpicu dua kali; pulihkan dulu agar salinan sebelumnya tidak tertinggal.
+      restore?.();
+      restore = printRoot.current ? mirrorControlsForPrint(printRoot.current) : null;
+    };
+    const after = () => {
+      restore?.();
+      restore = null;
+    };
+
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+      after();
+    };
+  }, []);
+
   /* ------------------------------- Tampilan ------------------------------- */
 
   return (
-    <div className="space-y-6">
+    <div ref={printRoot} className="space-y-6">
+      <MinuteLetterhead />
       {/* HEADER */}
       <div className="space-y-3 print:space-y-1">
         <Link
@@ -616,6 +647,7 @@ export function MinuteEditor({
           <Card className="border-card-edge shadow-sm">
             <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Pembahasan per Agenda</CardTitle>
+              {template?.hint && <p className="text-xs text-muted-foreground print:hidden">{template.hint}</p>}
               {errors.agenda && (
                 <p role="alert" className="text-xs text-red-600">{errors.agenda}</p>
               )}
@@ -645,7 +677,7 @@ export function MinuteEditor({
                       readOnly={!canEdit}
                       aria-invalid={missing}
                       onChange={(e) => updateNote(agenda.order, e.target.value)}
-                      placeholder="Ringkasan diskusi, data yang dibahas, dan masukan peserta."
+                      placeholder={template?.placeholders?.discussion ?? "Ringkasan diskusi, data yang dibahas, dan masukan peserta."}
                       className={textareaClass}
                     />
                     <details open={NOTE_DETAILS.some(([key]) => !!note?.[key]) || undefined} className={NOTE_DETAILS.some(([key]) => !!note?.[key]) ? "" : "print:hidden"}>
@@ -658,6 +690,7 @@ export function MinuteEditor({
                               value={note?.[key] ?? ""}
                               readOnly={!canEdit}
                               maxLength={5000}
+                              placeholder={template?.placeholders?.[key]}
                               aria-label={`${label} agenda ${agenda.order}`}
                               onChange={(e) => updateNote(agenda.order, e.target.value, key)}
                               className={textareaClass}
@@ -688,7 +721,7 @@ export function MinuteEditor({
                   readOnly={!canEdit}
                   aria-invalid={!!errors.conclusion}
                   onChange={(e) => updateField("conclusion", e.target.value)}
-                  placeholder="Hasil pembahasan yang disepakati."
+                  placeholder={template?.placeholders?.conclusion ?? "Hasil pembahasan yang disepakati."}
                   className={textareaClass}
                 />
                 {errors.conclusion && (
@@ -704,6 +737,7 @@ export function MinuteEditor({
                   id="obstacles"
                   value={shown.obstacles}
                   readOnly={!canEdit}
+                  placeholder={template?.placeholders?.obstacles}
                   onChange={(e) => updateField("obstacles", e.target.value)}
                   className={`${textareaClass} min-h-20`}
                 />
@@ -717,6 +751,7 @@ export function MinuteEditor({
                   id="recommendations"
                   value={shown.recommendations}
                   readOnly={!canEdit}
+                  placeholder={template?.placeholders?.recommendations}
                   onChange={(e) => updateField("recommendations", e.target.value)}
                   className={`${textareaClass} min-h-20`}
                 />
@@ -826,7 +861,7 @@ export function MinuteEditor({
             </CardContent>
           </Card>
 
-          <MinutePrintSections part="actions" meeting={meeting} actions={meetingActions} />
+          <MinutePrintSections part="actions" meeting={meeting} actions={meetingActions} versions={versions} />
 
           {/* AKSI NOTULIS */}
           {canSubmit && (

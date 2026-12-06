@@ -4,27 +4,37 @@ import * as React from "react";
 
 import { loadSearchIndexAction } from "@/app/(dashboard)/search-actions";
 import { AppHeader } from "@/components/layout/app-header";
+import type { AppRole } from "@/lib/auth/roles";
 import { searchIndex, type SearchEntry } from "@/lib/global-search";
 
-/** Masa pakai indeks; sesudahnya fokus berikutnya memuat ulang. */
+/** Masa pakai indeks; sesudahnya pembukaan pencarian berikutnya memuat ulang (hak akses dapat berubah). */
 const FRESH_MS = 60_000;
 
-/** Header produksi: indeks pencarian lintas modul dimuat saat kolom cari pertama dipakai. */
-export function ProductionHeader({ user, unreadCount, workflowHidden }: { user: { name: string; role: string }; unreadCount: number; workflowHidden: boolean }) {
+/** Header produksi: indeks pencarian dimuat dari server saat pencarian pertama dibuka dan tidak pernah dibuat di klien. */
+export function ProductionHeader({ user, role, unreadCount, workflowHidden }: { user: { name: string; role: string }; role: AppRole; unreadCount: number; workflowHidden: boolean }) {
   const [index, setIndex] = React.useState<SearchEntry[] | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  const [requested, setRequested] = React.useState(false);
   const loadedAt = React.useRef(0);
 
   const load = React.useCallback(() => {
-    // Akun administrasi mencari pengguna lewat halaman Pengguna, bukan data rapat.
-    if (workflowHidden || Date.now() - loadedAt.current < FRESH_MS) return;
+    if (Date.now() - loadedAt.current < FRESH_MS) return;
 
     loadedAt.current = Date.now();
-    loadSearchIndexAction().then(setIndex, () => {
-      loadedAt.current = 0;
-    });
-  }, [workflowHidden]);
+    setRequested(true);
+    loadSearchIndexAction().then(
+      (entries) => {
+        setIndex(entries ?? []);
+        setFailed(false);
+      },
+      () => {
+        loadedAt.current = 0;
+        setFailed(true);
+      },
+    );
+  }, []);
 
-  const suggest = React.useMemo(() => (index ? (query: string) => searchIndex(index, query).map((entry) => ({ ...entry, score: 0 })) : undefined), [index]);
+  const records = React.useCallback((query: string) => (index ? searchIndex(index, query).map((entry) => ({ ...entry, score: 0 })) : []), [index]);
 
-  return <AppHeader user={user} unreadCount={unreadCount} workflowHidden={workflowHidden} searchSuggest={suggest} onSearchFocus={load} />;
+  return <AppHeader user={user} role={role} unreadCount={unreadCount} workflowHidden={workflowHidden} searchSuggest={records} searchLoading={requested && index === null && !failed} searchFailed={failed} onSearchFocus={load} />;
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { PASSWORD_MAX, validatePassword } from "@/lib/auth/password";
+import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { revokeOtherSessions } from "@/lib/auth/sessions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,6 +74,8 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
     console.error("[account] gagal mengganti kata sandi:", error.code ?? error.message);
     return { error: "Gagal mengganti kata sandi. Coba lagi." };
   }
+
+  await recordSecurityEvent(supabase, "Sandi diubah", data.claims.sub);
 
   // Keamanan: akhiri sesi di perangkat lain, pertahankan sesi ini.
   const revoked = await revokeOtherSessions(supabase);

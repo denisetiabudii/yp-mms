@@ -10,6 +10,8 @@ export type ConfirmSpec = {
   confirmLabel: string;
   /** Dijalankan hanya setelah konfirmasi. */
   execute: () => void;
+  /** Aksi tidak dapat dilakukan: dialog hanya menjelaskan alasannya (tombol "Mengerti"), `execute` tidak pernah dijalankan. */
+  blocked?: boolean;
 };
 
 export type ConfirmFlow = {
@@ -32,6 +34,12 @@ export function createConfirmFlow(onChange: () => void = () => undefined): Confi
       const spec = current;
 
       if (!spec) return false; // tidak ada permintaan: tidak ada yang dijalankan (juga mencegah konfirmasi ganda)
+      if (spec.blocked) {
+        current = null;
+        onChange();
+
+        return false;
+      }
 
       current = null;
       onChange();

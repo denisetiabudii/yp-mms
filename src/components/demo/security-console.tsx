@@ -272,7 +272,7 @@ function ScenariosTab({ onRun, onOpen }: { onRun: (id: string, env: SimEnv) => u
                         <Dt k="Audit bisnis terpengaruh" v={s.businessAudit ? "Ya (jalur sah tercatat)" : "Tidak"} />
                         <Dt k="Batasan" v={s.limitations} />
                       </dl>
-                      <div className="overflow-x-auto">
+                      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
                         <table className="w-full text-left text-xs">
                           <thead><tr className="border-b"><th className="py-1 pr-2">Lapisan</th><th className="pr-2">Dapat mengamati</th><th className="pr-2">Pencegahan (produksi)</th><th className="pr-2">Deteksi/pencatatan (produksi)</th><th>Sinyal dan batasan</th></tr></thead>
                           <tbody>
@@ -367,7 +367,7 @@ function CampaignTab({ onRun, onOpen }: { onRun: () => unknown; onOpen: (id: str
 
 function LayerTable({ results }: { results: Record<string, LayerResult> }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
       <table className="w-full text-left text-xs">
         <thead><tr className="border-b"><th className="py-1 pr-2">Lapisan</th><th className="pr-2">Hasil</th><th className="pr-2">Dasar</th><th className="pr-2">Merekam</th><th>Catatan</th></tr></thead>
         <tbody>

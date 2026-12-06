@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { requireWorkflow } from "@/lib/auth/guards";
 import { DatabaseNewActionItem } from "@/app/(dashboard)/action-items/database-action-views";
 import { WorkflowSource } from "@/components/auth/workflow-source";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
@@ -7,7 +8,10 @@ import { loadWorkflowData } from "@/lib/workflow-data/server";
 
 import { NewActionItemView } from "./new-action-item-view";
 
+export const metadata = { title: "Tindak Lanjut Baru | YP-MMS" };
+
 export default async function NewActionItemPage() {
+  await requireWorkflow();
   const data = await loadWorkflowData();
 
   if (data?.actionsEnabled) {

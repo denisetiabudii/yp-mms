@@ -20,6 +20,7 @@ export interface ReaderClient {
     select(columns: string): PromiseLike<Res<unknown[]>> & {
       order(column: string, options?: { ascending?: boolean }): PromiseLike<Res<unknown[]>>;
       eq(column: string, value: string): { maybeSingle(): PromiseLike<Res<unknown>> };
+      in(column: string, values: string[]): PromiseLike<Res<unknown[]>>;
     };
   };
   rpc(fn: string, args?: Record<string, unknown>): PromiseLike<Res<unknown>>;
@@ -170,6 +171,18 @@ export function createDatabaseMeetingQueries(client: ReaderClient): MeetingQueri
       const rows = must(await client.from("meetings").select(MEETING_SELECT).order("starts_at", { ascending: false }), "rapat") as MeetingRow[] | null;
 
       return hydrate(rows ?? []);
+    },
+
+    async listByIds(ids) {
+      const clean = ids.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+
+      if (clean.length === 0) return [];
+
+      const rows = (must(await client.from("meetings").select(MEETING_SELECT).in("id", clean), "rapat") as MeetingRow[] | null) ?? [];
+      const meetings = await hydrate(rows);
+      const order = new Map(clean.map((id, i) => [id, i]));
+
+      return meetings.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     },
 
     async getById(id): Promise<MeetingDetail | null> {

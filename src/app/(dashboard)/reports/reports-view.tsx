@@ -38,10 +38,29 @@ function openPrintWindow(title: string, subtitle: string, columns: string[], row
   if (!popup) return false;
 
   popup.opener = null;
-  popup.document.write(buildPrintHtml({ title, subtitle, columns, rows, printedOn: formatDate(todayJakarta()) }));
+  popup.document.write(buildPrintHtml({ title, subtitle, columns, rows, printedOn: formatDate(todayJakarta()), logoUrl: `${window.location.origin}/yuk-peduli-logo.png` }));
   popup.document.close();
   popup.focus();
-  setTimeout(() => popup.print(), 300);
+
+  // Cetak setelah logo termuat (atau gagal dimuat), bukan dengan menebak waktu.
+  const pending = Array.from(popup.document.images).filter((img) => !img.complete);
+  let printed = false;
+  const go = () => {
+    if (printed) return;
+    printed = true;
+    popup.print();
+  };
+
+  if (!pending.length) setTimeout(go, 300);
+  else {
+    let left = pending.length;
+
+    pending.forEach((img) => {
+      img.addEventListener("load", () => --left === 0 && go());
+      img.addEventListener("error", () => --left === 0 && go());
+    });
+    setTimeout(go, 3000);
+  }
 
   return true;
 }
@@ -218,7 +237,7 @@ export function ReportsView({ viewer, data }: { viewer: Viewer; data?: ReportDat
             <div role="status" className="border-b bg-emerald-50 px-5 py-2.5 text-sm text-emerald-800">{notice}</div>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>

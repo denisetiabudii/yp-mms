@@ -32,6 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.local.example
+
+# local MCP client configuration (may contain server URLs and project references)
+.mcp.json
 
 # vercel
 .vercel

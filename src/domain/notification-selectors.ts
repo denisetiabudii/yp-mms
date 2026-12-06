@@ -11,6 +11,8 @@ import { selectSecurityNotifications } from "@/domain/security/notifications";
 import { canViewAction, canViewMeeting, getProfile } from "@/domain/policy";
 import type { Actor, DemoDb } from "@/domain/types";
 import { addDays, diffDays } from "@/lib/dates";
+import { actionLabel, type ActionFlags } from "@/lib/notification-actions";
+import { parseNotificationHref } from "@/lib/notification-target";
 import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type NotificationKind as UiKind } from "@/lib/notifications";
 
 export type DemoNotification = Notification & { read: boolean };
@@ -109,6 +111,31 @@ export function selectNotifications(db: DemoDb, actor: Actor, today: string): De
 
   // Insiden keamanan (simulasi): hanya Super Admin; status baca memakai mekanisme yang sama, terpisah dari status insiden.
   list.push(...selectSecurityNotifications(db, actor));
+
+  // Tombol tindakan menurut jenis DAN keadaan terkini penerima (sama dengan Produksi).
+  for (const item of list) {
+    const parsed = parseNotificationHref(item.href);
+    const flags: ActionFlags = {};
+
+    if (parsed?.type === "meeting") {
+      const m = db.meetings.find((x) => x.id === parsed.id);
+
+      flags.confirmNow = !!m && m.status === "dijadwalkan" && db.participants.some((p) => p.meetingId === m.id && p.userId === actor.id);
+    } else if (parsed?.type === "minute") {
+      const m = db.meetings.find((x) => x.id === parsed.id);
+      const minute = db.minutes.find((x) => x.meetingId === parsed.id);
+
+      flags.reviewNow = minute?.status === "menunggu_review" && m?.leaderId === actor.id;
+      flags.reviseNow = (minute?.status === "revisi" || minute?.status === "ditolak") && m?.notetakerId === actor.id;
+    } else if (parsed?.type === "action") {
+      const a = db.actions.find((x) => x.id === parsed.id);
+
+      flags.verifyNow = a?.status === "menunggu_verifikasi" && a.verifierId === actor.id;
+      flags.updateTaskNow = (a?.status === "belum_dimulai" || a?.status === "berjalan") && a.picId === actor.id;
+    }
+
+    item.action = actionLabel(item.kind, flags);
+  }
 
   return list.sort((a, b) => b.at.localeCompare(a.at));
 }

@@ -83,7 +83,7 @@ describe("meeting-data boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("server.ts is server-only, takes identity from the session, and is the single place that picks the dummy source", () => {
+  it("server.ts is server-only, takes identity from the session, and NO production file imports the dummy source (no silent prototype fallback)", () => {
     const server = read("src/lib/meeting-data/server.ts");
 
     expect(server).toMatch(/^import "server-only";/m);
@@ -95,7 +95,8 @@ describe("meeting-data boundary", () => {
       .filter((f) => specifiers(f.text).includes("@/lib/meeting-data/dummy"))
       .map((f) => f.rel);
 
-    expect(importers).toEqual(["src/lib/meeting-data/server.ts"]);
+    expect(importers).toEqual([]);
+    expect(server).toContain("MODULE_UNAVAILABLE_PATH"); // a missing module is stated openly, never served with sample data
   });
 
   it("useVisibleMeetings has no remaining consumers (every meeting list comes from the server now)", () => {

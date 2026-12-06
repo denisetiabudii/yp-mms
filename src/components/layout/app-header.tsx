@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Search, UserRound, LogOut, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, UserRound, LogOut } from "lucide-react";
 
 import { useAppHref, useAppPathname } from "@/components/app-path";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
-import { SearchSuggestionList, useDebouncedValue } from "@/components/layout/search-suggestions";
+import { GlobalSearch } from "@/components/layout/global-search";
+import type { AppRole } from "@/lib/auth/roles";
 import type { SearchSuggestion } from "@/domain/global-search";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
@@ -45,6 +45,13 @@ type AppHeaderProps = {
   workflowHidden?: boolean;
   /** Dipanggil saat kolom cari difokuskan (produksi memuat indeks pencariannya di sini). */
   onSearchFocus?: () => void;
+  /** Peran pengguna: menentukan halaman yang disarankan (sama dengan menu sidebar). */
+  role: AppRole;
+  /** Mode Demo (menampilkan menu khusus Demo pada saran halaman). */
+  demo?: boolean;
+  /** Indeks saran rekaman sedang dimuat / gagal dimuat. */
+  searchLoading?: boolean;
+  searchFailed?: boolean;
 };
 
 function getInitials(name: string) {
@@ -63,8 +70,11 @@ export function AppHeader({
   searchSuggest,
   workflowHidden = false,
   onSearchFocus,
+  role,
+  demo = false,
+  searchLoading = false,
+  searchFailed = false,
 }: AppHeaderProps) {
-  const router = useRouter();
   const pathname = useAppPathname();
   const href = useAppHref();
   const searchRoute = workflowHidden ? "/users" : SEARCH_ROUTE;
@@ -83,37 +93,6 @@ export function AppHeader({
 
   const profileRef = useRef<HTMLDivElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
-  const searchBoxRef = useRef<HTMLFormElement>(null);
-  const [suggestOpen, setSuggestOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  const debounced = useDebouncedValue(query, 150);
-  // Saran pencarian global (Mode Demo): sudah disaring menurut peran dan cakupan oleh penyedia. Tanpa penyedia (produksi) perilaku lama dipakai.
-  const suggestions = useMemo(() => (searchSuggest ? searchSuggest(debounced) : []), [searchSuggest, debounced]);
-  const listId = "global-search-list";
-
-  function openSuggestion(index: number) {
-    const item = suggestions[index];
-
-    if (!item) return;
-
-    setSuggestOpen(false);
-    setActive(-1);
-    searchRef.current?.blur();
-    router.push(href(item.href));
-  }
-
-  useEffect(() => {
-    function outside(event: MouseEvent) {
-      if (!searchBoxRef.current?.contains(event.target as Node)) setSuggestOpen(false);
-    }
-
-    document.addEventListener("mousedown", outside);
-
-    return () => document.removeEventListener("mousedown", outside);
-  }, []);
-
   const initials = getInitials(user.name);
 
   const isNotificationsActive = pathname.startsWith("/notifications");
@@ -145,45 +124,6 @@ export function AppHeader({
     };
   }, [isProfileOpen]);
 
-  // Ctrl/Cmd + K: fokus ke kolom cari (desktop) atau buka halaman cari (mobile)
-  useEffect(() => {
-    function handleShortcut(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-
-        if (window.matchMedia("(min-width: 1024px)").matches) {
-          searchRef.current?.focus();
-          searchRef.current?.select();
-        } else {
-          router.push(href(searchRoute));
-        }
-      }
-    }
-
-    document.addEventListener("keydown", handleShortcut);
-
-    return () => document.removeEventListener("keydown", handleShortcut);
-  }, [router, href, searchRoute]);
-
-  function handleSearch(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const trimmed = query.trim();
-
-    if (searchSuggest && trimmed && suggestions.length > 0) {
-      openSuggestion(active >= 0 ? active : 0);
-      return;
-    }
-
-    if (!trimmed) {
-      searchRef.current?.focus();
-      return;
-    }
-
-    router.push(href(`${searchRoute}?q=${encodeURIComponent(trimmed)}`));
-    searchRef.current?.blur();
-  }
-
   return (
     <>
       {/* HEADER UTAMA */}
@@ -204,7 +144,6 @@ export function AppHeader({
           {/* BRAND: logo + identitas aplikasi, mengarah ke dashboard */}
           <Link
             href={href(workflowHidden ? "/organization" : "/dashboard")}
-            aria-label="Ke halaman dasbor YP-MMS"
             className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3"
           >
             <BrandLogo className="h-9 sm:h-10" />
@@ -228,77 +167,8 @@ export function AppHeader({
 
         {/* RIGHT SECTION */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          {/* SEARCH - DESKTOP */}
-          <form
-            ref={searchBoxRef}
-            role="search"
-            onSubmit={handleSearch}
-            className="relative hidden h-9 w-72 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-slate-600 shadow-sm transition-all hover:border-blue-400 focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/25 lg:flex"
-          >
-            <Search className="h-4 w-4 shrink-0" />
-
-            <input
-              ref={searchRef}
-              type="text"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setSuggestOpen(true);
-                setActive(-1);
-              }}
-              onFocus={() => {
-                setSuggestOpen(true);
-                onSearchFocus?.();
-              }}
-              role={searchSuggest ? "combobox" : undefined}
-              aria-expanded={searchSuggest ? suggestOpen && debounced.trim().length >= 2 : undefined}
-              aria-controls={searchSuggest ? listId : undefined}
-              aria-activedescendant={searchSuggest && active >= 0 ? `${listId}-${active}` : undefined}
-              aria-autocomplete={searchSuggest ? "list" : undefined}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  if (suggestOpen && suggestions.length > 0) setSuggestOpen(false);
-                  else event.currentTarget.blur();
-                } else if (event.key === "ArrowDown" && suggestions.length > 0) {
-                  event.preventDefault();
-                  setSuggestOpen(true);
-                  setActive((i) => (i + 1) % suggestions.length);
-                } else if (event.key === "ArrowUp" && suggestions.length > 0) {
-                  event.preventDefault();
-                  setActive((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
-                }
-              }}
-              placeholder={`${searchLabel}...`}
-              aria-label={searchLabel}
-              enterKeyHint="search"
-              maxLength={100}
-              autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
-            />
-
-            {query && (
-              <button type="button" aria-label="Hapus pencarian" title="Hapus pencarian" onClick={() => { setQuery(""); setActive(-1); searchRef.current?.focus(); }} className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600">
-                <X className="size-3.5" />
-              </button>
-            )}
-
-            <kbd className="shrink-0 rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-              Ctrl K
-            </kbd>
-
-            {searchSuggest && suggestOpen && debounced.trim().length >= 2 && (
-              <SearchSuggestionList id={listId} query={debounced} items={suggestions} active={active} onHover={setActive} onPick={openSuggestion} />
-            )}
-          </form>
-
-          {/* SEARCH - MOBILE & TABLET */}
-          <Link
-            href={href(searchRoute)}
-            aria-label={searchLabel}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:h-10 sm:w-10 lg:hidden"
-          >
-            <Search className="h-5 w-5" />
-          </Link>
+          {/* PENCARIAN: satu komponen untuk Desktop (kolom) dan ponsel/tablet (lembar pencarian) */}
+          <GlobalSearch role={role} workflowHidden={workflowHidden} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} fallbackRoute={searchRoute} label={searchLabel} />
 
           {/* NOTIFICATION */}
           <Link
@@ -365,9 +235,9 @@ export function AppHeader({
             <button
               ref={profileButtonRef}
               type="button"
-              aria-label={`Menu akun ${user.name}`}
               aria-expanded={isProfileOpen}
               aria-controls="profile-menu"
+              aria-haspopup="menu"
               onClick={toggleProfile}
               className={`flex items-center gap-2 rounded-xl border px-1.5 py-1.5 transition-all hover:border-card-edge hover:bg-[#EFF6FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:px-2 ${
                 isProfileOpen
@@ -375,10 +245,11 @@ export function AppHeader({
                   : "border-transparent"
               }`}
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#075bea] to-[#168af2] text-xs font-bold text-white shadow-sm shadow-blue-600/20 sm:h-9 sm:w-9 sm:text-sm">
+              <div aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#075bea] to-[#168af2] text-xs font-bold text-white shadow-sm shadow-blue-600/20 sm:h-9 sm:w-9 sm:text-sm">
                 {initials}
               </div>
 
+              <span className="sr-only">Menu akun {user.name}</span>
               <div className="hidden text-left sm:block">
                 <p className="max-w-[140px] truncate text-xs font-semibold leading-none text-[#101b3a]">
                   {user.name}

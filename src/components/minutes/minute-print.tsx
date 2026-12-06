@@ -1,12 +1,30 @@
+import { BrandLogo } from "@/components/brand-logo";
 import type { ActionItem } from "@/lib/actions";
+import { formatDateTime, type MinuteVersion } from "@/lib/minutes";
 import { formatDate, formatTimeRange, type Meeting } from "@/lib/meetings";
 
 /**
  * Bagian yang hanya muncul saat dicetak/disimpan PDF: identitas, daftar hadir, dan tindak lanjut (PRD 18). Isi
  * pembahasan, kesimpulan, dan keputusan sudah ada di editor. Hanya memuat data yang boleh dilihat pengguna.
  */
+/**
+ * Kop surat dokumen cetak: logo Yuk Peduli yang sudah ada (tanpa mengganti atau membuat logo baru), identitas organisasi,
+ * dan jenis dokumen. Hanya tampil saat dicetak/PDF.
+ */
+export function MinuteLetterhead() {
+  return (
+    <header data-print-letterhead className="hidden print:flex">
+      <BrandLogo className="h-14" />
+      <div>
+        <p className="print-org">Yuk Peduli Grup</p>
+        <p className="print-doc">Notulen Rapat</p>
+      </div>
+    </header>
+  );
+}
+
 /** `part` mengikuti urutan dokumen: "header" sebelum pembahasan, "actions" sesudah keputusan. */
-export function MinutePrintSections({ meeting, actions, part }: { meeting: Meeting; actions: ActionItem[]; part: "header" | "actions" }) {
+export function MinutePrintSections({ meeting, actions, part, versions = [] }: { meeting: Meeting; actions: ActionItem[]; part: "header" | "actions"; versions?: MinuteVersion[] }) {
   const identity: [string, string][] = [
     ["Nomor rapat", meeting.number || "—"],
     ["Waktu", `${formatDate(meeting.date)}, ${formatTimeRange(meeting.startTime, meeting.endTime)}`],
@@ -79,6 +97,26 @@ export function MinutePrintSections({ meeting, actions, part }: { meeting: Meeti
           </table>
         )}
       </section>
+      )}
+      {part === "actions" && versions.length > 0 && (
+        <section>
+          <h2 className="mb-1 text-sm font-bold">Riwayat Versi dan Revisi ({versions.length})</h2>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>{["Versi", "Waktu", "Disimpan oleh", "Keterangan"].map((h) => <th key={h} className={cell}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {versions.map((v) => (
+                <tr key={v.version}>
+                  <td className={cell}>{v.version}</td>
+                  <td className={cell}>{formatDateTime(v.savedAt)}</td>
+                  <td className={cell}>{v.savedBy}</td>
+                  <td className={cell}>{v.reason || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
     </div>
   );

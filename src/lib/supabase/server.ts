@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+import { getAuditContextHeader } from "@/lib/audit-context";
+
 import { getSupabaseEnv } from "./env";
 
 /**
@@ -10,8 +12,11 @@ import { getSupabaseEnv } from "./env";
 export async function createClient() {
   const cookieStore = await cookies();
   const { url, key } = getSupabaseEnv();
+  // Konteks perangkat/lokasi yang ditandatangani server, dibaca basis data untuk audit log (lihat lib/audit-context).
+  const context = await getAuditContextHeader();
 
   return createServerClient(url, key, {
+    global: context ? { headers: { "x-yp-context": context } } : undefined,
     cookies: {
       getAll() {
         return cookieStore.getAll();

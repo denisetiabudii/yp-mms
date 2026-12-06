@@ -16,6 +16,7 @@ export function ConfirmDialog({
   itemLabel,
   warning,
   confirmLabel,
+  blocked = false,
   onConfirm,
   onCancel,
 }: {
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   itemLabel: string;
   warning: string;
   confirmLabel: string;
+  /** Hanya penjelasan: satu tombol "Mengerti", tanpa tombol aksi. */
+  blocked?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -90,11 +93,13 @@ export function ConfirmDialog({
 
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button ref={cancelRef} type="button" onClick={onCancel} className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium btn-neutral">
-            Batal
+            {blocked ? "Mengerti" : "Batal"}
           </button>
-          <button type="button" onClick={onConfirm} className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium btn-danger">
-            {confirmLabel}
-          </button>
+          {!blocked && (
+            <button type="button" onClick={onConfirm} className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium btn-danger">
+              {confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -128,6 +133,7 @@ export function useConfirmDialog() {
       itemLabel={spec?.itemLabel ?? ""}
       warning={spec?.warning ?? ""}
       confirmLabel={spec?.confirmLabel ?? ""}
+      blocked={spec?.blocked ?? false}
       onCancel={store.flow.cancel}
       onConfirm={store.flow.confirm}
     />

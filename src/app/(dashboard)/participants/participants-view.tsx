@@ -370,7 +370,7 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
             </CardHeader>
 
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
                 <table className="w-full min-w-[820px] text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500">
                     <tr>
@@ -531,7 +531,7 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
           </CardHeader>
 
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500">
                   <tr>

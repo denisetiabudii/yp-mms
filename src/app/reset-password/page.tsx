@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,16 @@ import { updatePasswordAction, type ResetState } from "./actions";
 const initialState: ResetState = {};
 
 export default function ResetPasswordPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <ResetPasswordForm />
+    </React.Suspense>
+  );
+}
+
+function ResetPasswordForm() {
+  // "invite" = akun baru membuat kata sandi pertamanya; selain itu pemulihan. Hanya menentukan pesan dan catatan audit.
+  const flow = useSearchParams().get("flow") === "invite" ? "invite" : "recovery";
   const [state, formAction, pending] = React.useActionState(updatePasswordAction, initialState);
   const [show, setShow] = React.useState(false);
 
@@ -22,13 +33,14 @@ export default function ResetPasswordPage() {
             <ShieldCheck className="h-7 w-7" />
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Buat Kata Sandi Baru</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{flow === "invite" ? "Buat Kata Sandi" : "Buat Kata Sandi Baru"}</h1>
           <p className="mt-2 text-sm leading-6 text-slate-500">
             Gunakan minimal 10 karakter dengan kombinasi huruf dan angka.
           </p>
         </div>
 
         <form action={formAction} className="space-y-5" noValidate>
+          <input type="hidden" name="flow" value={flow} />
           <div className="space-y-2">
             <label htmlFor="new-password" className="text-sm font-medium text-slate-700">
               Kata sandi baru

@@ -151,9 +151,9 @@ describe("notification expandable-card workflow", () => {
   it("offers the specified Indonesian actions; no redundant mark-as-read for read items; related action only for valid targets", () => {
     expect(detail).toContain("Tandai Sudah Dibaca");
     expect(detail).toContain("Tandai Belum Dibaca");
-    expect(detail).toContain("Lakukan Tindakan");
+    expect(detail).not.toContain("Lakukan Tindakan"); // tindakan memakai label spesifik dari matriks (lib/notification-actions)
     expect(detail).toMatch(/read \? "Tandai Belum Dibaca" : "Tandai Sudah Dibaca"/);
-    expect(detail).toMatch(/\{target\.ok && \(\s*<button[\s\S]*?Lakukan Tindakan/);
+    expect(detail).toMatch(/\{target\.ok && action && \(\s*<button[\s\S]*?\{action\}/); // tombol hanya bila ada tindakan bermakna dan tujuan sah
     expect(detail).toContain("Ciutkan");
     expect(detail).not.toContain('aria-modal'); // inline, not a modal
     expect(view).toContain("Escape");
@@ -281,7 +281,9 @@ describe("print / PDF output", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("Laporan &lt;b&gt;X&lt;/b&gt;");
     expect(html).toContain("Dicetak pada 10 Nov 2026");
-    expect(html).not.toMatch(/<header|<nav|sidebar|Yuk Peduli/i); // no application chrome / logo in the document
+    expect(html).not.toMatch(/<header|<nav|sidebar/i); // no application chrome; the official letterhead is a div, not the app header
+    expect(html).toContain("Yuk Peduli Grup");
+    expect(html).not.toContain("<img"); // no logo URL was given: text-only letterhead
     expect(escapeHtml(`"'&<>`)).toBe("&quot;&#39;&amp;&lt;&gt;");
     expect(read("src/app/(dashboard)/reports/reports-view.tsx")).toContain("buildPrintHtml(");
   });
@@ -349,5 +351,36 @@ describe("Bahasa Indonesia consistency of user-facing text", () => {
     expect(read("src/lib/auth/session.ts")).toContain("full_name, role, is_active"); // database columns
     expect(read("src/domain/commands/actions.ts")).toContain('objectType: "Action item"'); // stored audit object type
     expect(read("src/lib/users-db.ts")).toContain("Dashboard Supabase"); // third-party product name
+  });
+});
+
+describe("report print document letterhead", () => {
+  const input = { title: "Laporan", subtitle: "Periode", columns: ["A"], rows: [["1"]] };
+
+  it("shows the official logo, cropped like the application logo, only for an http(s) URL", () => {
+    const html = buildPrintHtml({ ...input, logoUrl: "https://app.example/yuk-peduli-logo.png" });
+
+    expect(html).toContain('<img src="https://app.example/yuk-peduli-logo.png"');
+    expect(html).toContain("aspect-ratio: 174 / 100");
+    expect(html).toContain("left:-22.413793103448278%");
+    for (const bad of ["javascript:alert(1)", 'https://x/"><script>1</script>', "data:image/png;base64,AAAA", "//evil.example/x.png", "/relative.png"]) expect(buildPrintHtml({ ...input, logoUrl: bad }), bad).not.toContain("<img");
+  });
+
+  it("the report window waits for the logo before printing", () => {
+    const view = readFileSync(join(process.cwd(), "src/app/(dashboard)/reports/reports-view.tsx"), "utf8");
+
+    expect(view).toContain("logoUrl: `${window.location.origin}/yuk-peduli-logo.png`");
+    expect(view).toMatch(/addEventListener\("load"/);
+  });
+});
+
+describe("print stylesheet never forces framed boxes to stay whole", () => {
+  it("has no break-inside: avoid on bordered boxes or marked blocks (measured: it left a near-blank page in a long minute)", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    const printBlock = css.slice(css.indexOf("@media print"));
+
+    expect(printBlock).not.toMatch(/\.rounded-lg\.border[^{]*\{[^}]*break-inside:\s*avoid/);
+    expect(printBlock).not.toMatch(/\[data-print-block\][^{]*\{[^}]*break-inside:\s*avoid/);
+    expect(printBlock).toMatch(/tr,\s*img,\s*figure\s*\{[^}]*break-inside:\s*avoid/); // table rows and images are still kept whole
   });
 });

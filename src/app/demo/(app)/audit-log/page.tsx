@@ -5,12 +5,10 @@ import { Download } from "lucide-react";
 
 import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useDemoDb } from "@/components/demo/use-demo";
-import { RoleBadge } from "@/components/ui/role-badge";
-import { RoleSection, useOpenSections } from "@/components/ui/role-section";
 import { clockIso } from "@/domain/core";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { AUDIT_SINCE_OPTIONS, auditTerm, csvCell } from "@/lib/audit";
-import { groupByActorRole, hoursOfRange, withinLastHours } from "@/lib/audit-groups";
+import { hoursOfRange, withinLastHours } from "@/lib/audit-groups";
 import { ROLE_DISPLAY_ORDER } from "@/lib/role-identity";
 import { formatDate } from "@/lib/meetings";
 
@@ -34,7 +32,6 @@ export default function DemoAuditLogPage() {
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [actor, setActor] = React.useState("all");
   const [shown, setShown] = React.useState<Record<string, number>>({});
-  const sections = useOpenSections(() => true);
 
   const rows = React.useMemo(() => {
     const keyword = q.trim().toLowerCase();
@@ -50,7 +47,6 @@ export default function DemoAuditLogPage() {
       .filter((e) => !to || e.at.slice(0, 10) <= to)
       .filter((e) => !keyword || [e.actorName, e.objectLabel, e.summary, e.action].join(" ").toLowerCase().includes(keyword));
   }, [db, q, action, object, from, to, since, roleFilter, actor]);
-  const groups = React.useMemo(() => groupByActorRole(rows), [rows]);
 
   if (!db) return null;
 
@@ -106,47 +102,51 @@ export default function DemoAuditLogPage() {
         </div>
 
         <p className="text-sm text-slate-600" role="status">
-          {rows.length} aktivitas ditampilkan dalam {groups.length} kelompok peran. Peran adalah peran pelaku <strong>saat aksi dicatat</strong> (snapshot).
+          {rows.length} aktivitas ditampilkan, urut waktu terbaru. Setiap baris menyebut pengguna yang melakukannya (nama dan email); peran adalah peran pelaku <strong>saat aksi dicatat</strong> (snapshot), bukan pengganti identitas.
         </p>
 
-        {groups.length === 0 && <p className="rounded-xl border border-dashed border-card-edge bg-card-body py-12 text-center text-muted-foreground">Tidak ada aktivitas yang sesuai.</p>}
+        {rows.length === 0 && <p className="rounded-xl border border-dashed border-card-edge bg-card-body py-12 text-center text-muted-foreground">Tidak ada aktivitas yang sesuai.</p>}
 
-        <div className="space-y-3">
-          {groups.map((g) => {
-            const limit = shown[g.role] ?? PAGE;
+        {rows.length > 0 && (
+          <div className="overflow-hidden rounded-xl border border-card-edge bg-card-body">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[900px] text-sm">
+                <thead className="bg-white/60 text-xs text-slate-600">
+                  <tr>{["Waktu", "Pelaku", "Aksi", "Objek dan target", "Ringkasan", "Hasil"].map((h) => <th key={h} className="px-3 py-2 text-left font-semibold">{h}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {rows.slice(0, shown.all ?? PAGE).map((e) => {
+                    const system = e.actorId === "sistem";
+                    const email = db.accounts.find((a) => a.userId === e.actorId)?.email;
+                    const targetsAccount = ["Pengguna", "Akun"].includes(e.objectType) && e.objectId && e.objectId !== e.actorId;
 
-            return (
-              <RoleSection key={g.role} id={`audit-role-${g.role}`} role={g.role} count={g.entries.length} countLabel="aktivitas" open={sections.isOpen(g.role)} onToggle={() => sections.toggle(g.role)}>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[820px] text-sm">
-                    <thead className="bg-white/60 text-xs text-slate-500">
-                      <tr>{["Waktu", "Pelaku", "Aksi", "Objek", "Ringkasan", "Hasil"].map((h) => <th key={h} className="px-3 py-2 text-left font-semibold">{h}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                      {g.entries.slice(0, limit).map((e) => (
-                        <tr key={e.id} className="border-t border-slate-100 align-top">
-                          <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600">{stamp(e.at)}</td>
-                          <td className="px-3 py-3"><p className="font-medium text-slate-800">{e.actorName}</p><RoleBadge role={e.actorRole} /></td>
-                          <td className="px-3 py-3">{auditTerm(e.action)}</td>
-                          <td className="px-3 py-3"><p>{auditTerm(e.objectType)}</p><p className="text-xs text-slate-500">{e.objectLabel}</p></td>
-                          <td className="px-3 py-3 text-slate-700"><p>{e.summary}</p>{e.changes && e.changes.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-slate-500">{e.changes.map((c, i) => <li key={i}>{c.field}: {c.before ?? "—"} → {c.after ?? "—"}</li>)}</ul>}</td>
-                          <td className="px-3 py-3 text-xs text-emerald-700">{e.outcome}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {g.entries.length > limit && (
-                  <div className="border-t border-slate-100 p-3">
-                    <button type="button" onClick={() => setShown((s) => ({ ...s, [g.role]: limit + PAGE }))} className="inline-flex h-8 items-center rounded-lg px-3 text-xs btn-neutral">
-                      Tampilkan lebih banyak ({g.entries.length - limit})
-                    </button>
-                  </div>
-                )}
-              </RoleSection>
-            );
-          })}
-        </div>
+                    return (
+                      <tr key={e.id} className="border-t border-slate-100 align-top">
+                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-700">{stamp(e.at)}</td>
+                        <td className="px-3 py-3">
+                          <p className="font-medium text-slate-900">{e.actorName}{system && <span className="ml-2 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-800">Sistem</span>}</p>
+                          {email && <p className="break-all text-xs text-slate-600">{email}</p>}
+                          <p className="text-xs text-slate-600">{e.actorRole ? `Peran saat itu: ${ROLE_LABELS[e.actorRole]}` : system ? "Proses otomatis" : "Peran saat itu tidak tercatat"}</p>
+                        </td>
+                        <td className="px-3 py-3">{auditTerm(e.action)}</td>
+                        <td className="px-3 py-3"><p>{auditTerm(e.objectType)}</p><p className="text-xs text-slate-600">{e.objectLabel}</p>{targetsAccount && <p className="text-xs text-slate-600">Target: akun {e.objectLabel}</p>}</td>
+                        <td className="px-3 py-3 text-slate-800"><p>{e.summary}</p>{e.changes && e.changes.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{e.changes.map((c, i) => <li key={i}>{c.field}: {c.before ?? "—"} → {c.after ?? "—"}</li>)}</ul>}</td>
+                        <td className="px-3 py-3 text-xs text-emerald-800">{e.outcome}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {rows.length > (shown.all ?? PAGE) && (
+              <div className="border-t border-slate-100 p-3">
+                <button type="button" onClick={() => setShown((s) => ({ ...s, all: (s.all ?? PAGE) + PAGE }))} className="inline-flex h-8 items-center rounded-lg px-3 text-xs btn-neutral">
+                  Tampilkan lebih banyak ({rows.length - (shown.all ?? PAGE)})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </DemoAdminOnly>
   );

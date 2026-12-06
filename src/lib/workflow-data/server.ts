@@ -38,15 +38,15 @@ export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => 
 
   if ((await detectMeetingModule(supabase as unknown as ProbeClient)) !== "enabled") return null;
 
-  const meetings: Meeting[] = await (await getMeetingQueries()).listVisible();
-
-  const [minutes, actionRows, visiblePeople, selectable, access] = await Promise.all([
-    loadMinutes(meetings),
+  // Daftar rapat, tugas, dan daftar orang tidak saling bergantung: dibaca bersamaan; notulen menyusul karena memerlukan id rapat.
+  const [meetings, actionRows, visiblePeople, selectable, access] = await Promise.all([
+    getMeetingQueries().then((queries): Promise<Meeting[]> => queries.listVisible()),
     loadActionRows(),
     loadActionPeople(),
     loadSelectablePeople(),
     getFeatureAccess(),
   ]);
+  const minutes = await loadMinutes(meetings);
   const org = await supabase.from("org_nodes").select("id, parent_id, kind, name, is_active");
 
   const people = new Map<string, PersonRow>();

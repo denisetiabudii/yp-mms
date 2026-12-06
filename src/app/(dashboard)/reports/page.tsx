@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { requireWorkflow } from "@/lib/auth/guards";
 import { canViewReports } from "@/lib/auth/capabilities";
 import { getSessionState } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +9,10 @@ import { reviewSlaDays } from "@/lib/workflow-settings";
 
 import { ReportsView } from "./reports-view";
 
+export const metadata = { title: "Laporan | YP-MMS" };
+
 export default async function ReportsPage() {
+  await requireWorkflow();
   const session = await getSessionState();
 
   if (session.status !== "ok") redirect("/login");

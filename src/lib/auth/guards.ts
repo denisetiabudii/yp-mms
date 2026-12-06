@@ -1,0 +1,34 @@
+import "server-only";
+
+import { forbidden, redirect } from "next/navigation";
+
+import type { AppRole } from "@/lib/auth/roles";
+import { getSessionState } from "@/lib/auth/session";
+import { getFeatureAccess } from "@/lib/auth/workflow-access";
+
+/**
+ * Pemeriksaan akses sisi server yang dipanggil di AWAL setiap halaman terlindungi, sebelum data apa pun dibaca.
+ * Layout tidak dirender ulang pada navigasi antarhalaman di dalamnya, jadi pemeriksaan hanya di layout tidak cukup.
+ * Hasil penolakan adalah HTTP 403 (halaman `forbidden.tsx`), tanpa isi halaman dan tanpa data. Basis data (RLS dan fungsi)
+ * tetap penegak akhir; ini mencegah pembacaan data yang pasti ditolak.
+ */
+
+/** Hanya role yang disebut. Tanpa sesi: ke halaman masuk. */
+export async function requireRole(roles: readonly AppRole[]) {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") redirect("/login");
+  if (!roles.includes(session.user.role)) forbidden();
+
+  return session.user;
+}
+
+/** Semua role dengan alur kerja rapat (bukan Super Admin, yang murni administrasi dan keamanan). */
+export async function requireWorkflow() {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") redirect("/login");
+  if (!(await getFeatureAccess()).workflow) forbidden();
+
+  return session.user;
+}

@@ -13,6 +13,7 @@ export function RoleHeader({
   open,
   onToggle,
   id,
+  controls = true,
 }: {
   role: unknown;
   count: number;
@@ -20,6 +21,8 @@ export function RoleHeader({
   open: boolean;
   onToggle: () => void;
   id: string;
+  /** false bila tidak ada panel dengan id `${id}-panel` (mis. di baris tabel): aria-controls ke id yang tidak ada tidak valid. */
+  controls?: boolean;
 }) {
   return (
     <button
@@ -27,13 +30,13 @@ export function RoleHeader({
       id={id}
       data-role={roleKey(role)}
       aria-expanded={open}
-      aria-controls={`${id}-panel`}
+      aria-controls={controls ? `${id}-panel` : undefined}
       onClick={onToggle}
       className="flex w-full items-center gap-2 bg-(--role) px-4 py-2.5 text-left text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
     >
       <ChevronDown className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{roleLabel(role)}</span>
-      <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium">
+      <span className="shrink-0 rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-medium">
         {count} {countLabel}
       </span>
     </button>

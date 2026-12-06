@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 
 import { AccountView } from "./account-view";
 
+export const metadata = { title: "Akun Saya | YP-MMS" };
+
 export default async function AccountPage() {
   const session = await getSessionState();
 

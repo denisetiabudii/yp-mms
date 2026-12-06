@@ -1,5 +1,6 @@
 "use server";
 
+import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { revalidatePath } from "next/cache";
 
 import { isAppRole } from "@/lib/auth/roles";
@@ -34,6 +35,14 @@ async function adminContext() {
   return { supabase: await createClient(), selfId: session.user.id };
 }
 
+/**
+ * Mengubah peran, penugasan, atau status akun memutus sesi akun itu di database (session_revoked_at). Peristiwanya dicatat
+ * dengan Super Admin sebagai pelaku, akun terdampak sebagai target, dan kategori alasan yang sebenarnya.
+ */
+async function revoked(ctx: { supabase: Awaited<ReturnType<typeof createClient>> }, userId: string, reason: "perubahan_peran" | "penugasan_diubah" | "akun_dinonaktifkan") {
+  await recordSecurityEvent(ctx.supabase, "Sesi dicabut", userId, { reason });
+}
+
 function refresh() {
   revalidatePath("/users");
   revalidatePath("/organization"); // jumlah anggota per unit ikut berubah
@@ -51,7 +60,7 @@ export async function updateUserRoleAction(userId: string, role: string): Promis
 
   if (error) return fail(mapUserDbError(error));
 
-  // TODO: catat ke audit_logs (aktor, aksi "Ubah role", sebelum → sesudah) saat tabel audit tersedia.
+  await revoked(ctx, userId, "perubahan_peran");
   refresh();
 
   return { ok: true };
@@ -70,6 +79,7 @@ export async function setUserActiveAction(userId: string, active: boolean): Prom
 
   const blocked = await setSignInBlock(userId, active);
 
+  if (!active) await revoked(ctx, userId, "akun_dinonaktifkan");
   refresh();
 
   if (!blocked) {
@@ -122,6 +132,7 @@ export async function deactivateWithReplacementAction(userId: string, replacemen
 
   const blocked = await setSignInBlock(userId, false);
 
+  await revoked(ctx, userId, "akun_dinonaktifkan");
   refresh();
 
   return blocked ? { ok: true } : fail("Akun dinonaktifkan dan tanggung jawab dialihkan, tetapi blokir di layanan masuk belum terpasang. Hubungi administrator.");
@@ -163,10 +174,12 @@ export async function setUserAssignmentsAction(userId: string, items: Assignment
 
   // Hanya dua field yang diteruskan (bukan objek mentah dari klien).
   const clean = items.map((item) => ({ org_node_id: item.org_node_id, position_id: item.position_id }));
-  const { error } = await ctx.supabase.rpc("admin_set_user_assignments", { p_user: userId, p_items: clean });
+  const { data: changed, error } = await ctx.supabase.rpc("admin_set_user_assignments", { p_user: userId, p_items: clean });
 
   if (error) return fail(mapUserDbError(error));
 
+  // Database mengakhiri sesi HANYA bila penugasan benar-benar berubah; audit mengikuti kenyataan itu.
+  if (changed === true) await revoked(ctx, userId, "penugasan_diubah");
   refresh();
 
   return { ok: true };

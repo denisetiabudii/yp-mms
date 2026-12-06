@@ -37,8 +37,8 @@ type View = "bulan" | "minggu" | "agenda";
 const chipStyles: Record<MeetingStatus, string> = {
   Dijadwalkan: "bg-blue-100 text-blue-800 hover:bg-blue-200",
   Berlangsung: "bg-emerald-100 text-emerald-800 hover:bg-emerald-200",
-  Selesai: "bg-slate-100 text-slate-600 hover:bg-slate-200",
-  Dibatalkan: "bg-red-50 text-red-500 line-through hover:bg-red-100",
+  Selesai: "bg-slate-100 text-slate-700 hover:bg-slate-200",
+  Dibatalkan: "bg-red-50 text-red-700 line-through hover:bg-red-100",
 };
 
 function MeetingRow({ meeting }: { meeting: Meeting }) {
@@ -204,7 +204,7 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
           {/* ============ BULANAN ============ */}
           {view === "bulan" && (
             <div className="grid xl:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
                 <div className="min-w-[640px]">
                   <div className="grid grid-cols-7 border-b bg-slate-50 text-center text-xs font-semibold text-slate-500">
                     {DAY_SHORT.map((d) => (<div key={d} className="py-2.5">{d}</div>))}
@@ -229,7 +229,7 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
                               aria-label={formatDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                               aria-pressed={isSelected}
                               className={`mb-1 flex size-7 items-center justify-center rounded-full text-xs font-semibold transition ${
-                                isToday ? "bg-blue-600 text-white" : inMonth ? "text-slate-700 hover:bg-blue-50" : "text-slate-400 hover:bg-slate-100"
+                                isToday ? "bg-blue-600 text-white" : inMonth ? "text-slate-700 hover:bg-blue-50" : "text-slate-500 hover:bg-slate-100"
                               }`}
                             >
                               {parseISO(date).day}
@@ -241,13 +241,13 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
                                   key={m.id}
                                   href={`/meetings/${m.id}`}
                                   title={`${m.startTime} ${m.title}`}
-                                  className={`block truncate rounded px-1.5 py-0.5 text-[11px] font-medium transition ${chipStyles[m.status]}`}
+                                  className={`block min-h-6 truncate rounded px-1.5 py-1 text-[11px] font-medium leading-4 transition ${chipStyles[m.status]}`}
                                 >
                                   {m.startTime} {m.title}
                                 </Link>
                               ))}
                               {items.length > 3 && (
-                                <button type="button" onClick={() => setSelected(date)} className="px-1 text-[11px] font-medium text-blue-600 hover:underline">
+                                <button type="button" onClick={() => setSelected(date)} className="min-h-6 px-1 text-[11px] font-medium text-blue-700 hover:underline">
                                   +{items.length - 3} lagi
                                 </button>
                               )}
@@ -280,7 +280,7 @@ export function CalendarView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
           {/* ============ MINGGUAN ============ */}
           {view === "minggu" && (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
               <div className="grid min-w-[840px] grid-cols-7 divide-x divide-slate-100">
                 {weekDays.map((date, index) => {
                   const items = byDate(date);

@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { isAppRole, type AppRole } from "@/lib/auth/roles";
+import { routeAccess } from "@/lib/auth/route-access";
+
 import { getSupabaseEnv } from "./env";
 
 /**
@@ -11,6 +14,23 @@ const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+/** Catatan audit "Sesi berakhir" oleh sistem. Dicoba satu kali dengan batas waktu pendek; tidak pernah melempar. */
+async function recordSessionEnd(userId: string, reason: "akun_nonaktif" | "sesi_dicabut") {
+  try {
+    const { createAdminClient } = await import("./admin");
+    const admin = createAdminClient();
+
+    if (!admin) return;
+
+    await Promise.race([
+      admin.rpc("audit_security_event", { p_event: "Sesi berakhir", p_target: userId, p_outcome: "berhasil", p_reason: reason }),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
+  } catch {
+    // Pencatatan audit tidak boleh menggagalkan pengakhiran sesi.
+  }
 }
 
 /**
@@ -42,6 +62,8 @@ export async function updateSession(request: NextRequest) {
   const isAuthenticated = !!data?.claims;
   const userId = data?.claims?.sub;
   const { pathname, search } = request.nextUrl;
+  /** Role dari pembacaan profil di bawah (untuk keputusan akses rute); null bila tidak diketahui. */
+  let forbiddenRole: AppRole | null = null;
 
   /** Redirect yang tetap membawa cookie sesi terbaru dan header cache. */
   function redirectTo(target: URL, status?: number) {
@@ -77,15 +99,19 @@ export async function updateSession(request: NextRequest) {
     const loadProfile = () =>
       supabase
         .from("profiles")
-        .select("is_active")
+        .select("is_active, role")
         .eq("id", userId)
         .maybeSingle();
 
+    // Dua pemeriksaan ini tidak saling bergantung: dijalankan bersamaan (satu putaran jaringan, bukan dua). Urutan keputusan
+    // di bawah tidak berubah: galat dulu, lalu akun tidak aktif, lalu sesi tidak sah.
+    const [first, sessionCheck] = await Promise.all([loadProfile(), supabase.rpc("is_session_valid")]);
     // Satu kali ulang agar galat sesaat (mis. timeout) tidak langsung mengeluarkan pengguna.
-    let result = await loadProfile();
-    if (result.error) result = await loadProfile();
+    const result = first.error ? await loadProfile() : first;
 
     const { data: profile, error } = result;
+
+    forbiddenRole = profile && isAppRole(profile.role) ? profile.role : null;
 
     let reason: "inactive" | "session-revoked" | "service-error" | null = null;
     // "global" mencabut sesi di semua perangkat; hanya untuk akun nonaktif.
@@ -99,7 +125,7 @@ export async function updateSession(request: NextRequest) {
       scope = "global";
     } else {
       // Satu aturan untuk seluruh aplikasi: database yang menentukan sesi ini masih berlaku (is_session_valid).
-      const session = await supabase.rpc("is_session_valid");
+      const session = sessionCheck;
 
       if (session.error) {
         console.error("[proxy] Gagal memeriksa sesi:", session.error.message);
@@ -110,6 +136,10 @@ export async function updateSession(request: NextRequest) {
     }
 
     if (reason) {
+      // Berakhirnya sesi karena akun dinonaktifkan atau sesi dicabut dicatat di audit (sistem sebagai pemrakarsa, akun sebagai
+      // target). Server memakai kunci layanan karena sesi ini sudah tidak sah; kegagalan tidak menahan pengalihan ke login.
+      if (reason !== "service-error") await recordSessionEnd(userId, reason === "inactive" ? "akun_nonaktif" : "sesi_dicabut");
+
       const { error: signOutError } = await supabase.auth.signOut({ scope });
 
       if (signOutError) {
@@ -132,6 +162,16 @@ export async function updateSession(request: NextRequest) {
       // 303 agar request POST (server action) dialihkan sebagai GET.
       return redirectTo(loginUrl, 303);
     }
+  }
+
+  // Halaman yang tidak boleh dibuka role ini dijawab HTTP 403 di sini, sebelum kode halaman berjalan dan sebelum data apa pun dibaca.
+  if (isAuthenticated && userId && !isPublic(pathname) && forbiddenRole !== null && routeAccess(pathname, forbiddenRole) === "forbidden") {
+    const denied = NextResponse.rewrite(new URL("/akses-ditolak", request.url), { status: 403 });
+
+    supabaseResponse.cookies.getAll().forEach((cookie) => denied.cookies.set(cookie));
+    denied.headers.set("Cache-Control", "private, no-store");
+
+    return denied;
   }
 
   // Pengguna yang sudah login tidak perlu melihat halaman login lagi.

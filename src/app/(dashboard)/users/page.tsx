@@ -1,4 +1,6 @@
 import { hoursAgoIso } from "@/lib/audit";
+import { ADMIN_ROLES } from "@/lib/auth/capabilities";
+import { requireRole } from "@/lib/auth/guards";
 import { isAppRole, type AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { wibDateTime } from "@/lib/meeting-data/database";
@@ -8,7 +10,10 @@ import { buildNodeOptions, deriveUserStatus, type UserRow } from "@/lib/users-db
 
 import { UsersView, type UserVM } from "./users-view";
 
+export const metadata = { title: "Pengguna dan Hak Akses | YP-MMS" };
+
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  await requireRole(ADMIN_ROLES);
   const { q } = await searchParams;
   const initialSearch = typeof q === "string" ? q.slice(0, 100) : "";
   const session = await getSessionState();

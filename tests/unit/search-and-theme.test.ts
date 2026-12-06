@@ -113,14 +113,18 @@ describe("search: highlighting and separation from page-level search", () => {
     expect(read("src/domain/global-search.ts")).not.toMatch(/supabase|fetch\(|XMLHttpRequest/);
   });
 
-  it("page-level suggestions come only from each page's own (already authorized) data, via a native datalist", () => {
-    expect(read("src/components/ui/suggest-datalist.tsx")).toContain("<datalist");
+  it("page-level suggestions come only from each page's own (already authorized) data, through one shared component", () => {
+    const shared = read("src/components/ui/suggest-search.tsx");
 
-    for (const [file, list] of [["src/app/(dashboard)/meetings/meetings-view.tsx", "sg-meetings"], ["src/app/(dashboard)/minutes/minutes-view.tsx", "sg-minutes"], ["src/app/(dashboard)/decisions/decisions-view.tsx", "sg-decisions"], ["src/app/(dashboard)/action-items/action-items-view.tsx", "sg-actions"], ["src/app/(dashboard)/users/users-view.tsx", "sg-users"]] as const) {
-      const text = read(file);
+    expect(shared).toContain('role="combobox"');
+    expect(shared).not.toMatch(/supabase|fetch\(|searchDemo|global-search/);
 
-      expect(text, file).toContain(`list="${list}"`);
-      expect(text, file).not.toMatch(/searchDemo|global-search/); // page search never becomes global search
+    for (const [file, id] of [["meetings/meetings-view", "search-meetings"], ["minutes/minutes-view", "search-minutes"], ["approvals/approvals-view", "search-approvals"], ["decisions/decisions-view", "search-decisions"], ["action-items/action-items-view", "search-actions"], ["archive/archive-view", "search-archive"], ["users/users-view", "search-users"]] as const) {
+      const text = read(`src/app/(dashboard)/${file}.tsx`);
+
+      expect(text, file).toContain(`<SuggestSearch id="${id}"`);
+      expect(text, file).toContain("rankSuggestions(");
+      expect(text, file).not.toMatch(/searchDemo|global-search|<datalist|list="sg-/); // page search never becomes global search, no second implementation
     }
   });
 });

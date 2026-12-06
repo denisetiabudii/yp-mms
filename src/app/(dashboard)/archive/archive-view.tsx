@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "@/components/app-link";
-import { Archive, CalendarDays, CheckCircle2, ClipboardList, FileText, Lock, Search, Vote } from "lucide-react";
+import { Archive, CalendarDays, CheckCircle2, ClipboardList, FileText, Lock, Vote } from "lucide-react";
 
 import { useMinutesList } from "@/components/auth/data-source";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions, normalizeText } from "@/lib/suggest";
 import {
   CLASSIFICATIONS,
   classificationStyles,
@@ -147,6 +148,8 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
     setVisible(PAGE_SIZE);
   };
 
+  const suggest = (q: string) => rankSuggestions(archive.flatMap((meeting) => { const match = matchOf(meeting, normalizeText(q).trim(), minutes); return match ? [{ meeting, match }] : []; }), q, ({ meeting, match }) => ({ key: meeting.id, title: meeting.title, subtitle: `${meeting.number || "Tanpa nomor"} · ${formatDate(meeting.date)}${match === "judul" ? "" : ` · ${matchLabel[match]}`}`, status: meeting.status, href: `/meetings/${meeting.id}` }));
+
   const summary = [
     { label: "Rapat Terarsip", value: archive.length, icon: Archive, color: "text-blue-600", bg: "bg-blue-50" },
     { label: "Notulen Disetujui", value: approved, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
@@ -180,16 +183,7 @@ export function ArchiveView({ meetings }: { meetings: Meeting[] }) {
 
       <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-3 border-b bg-card-toolbar p-5">
-          <div className="relative max-w-xl">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Cari arsip"
-              placeholder="Cari judul, nomor, peserta, atau isi notulen..."
-              value={search}
-              onChange={onFilter(setSearch)}
-              className="w-full border-slate-200 pl-9"
-            />
-          </div>
+          <SuggestSearch id="search-archive" label="Cari arsip" placeholder="Cari judul, nomor, peserta, atau isi notulen..." value={search} onSubmit={(q) => { setSearch(q); setVisible(PAGE_SIZE); }} suggest={suggest} className="relative max-w-xl" />
 
           <div className="flex flex-wrap items-end gap-3">
             <select aria-label="Tahun" value={year} onChange={onFilter(setYear)} className={selectClass}>

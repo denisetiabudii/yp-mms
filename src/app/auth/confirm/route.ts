@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
 
-    if (!error) redirect("/reset-password");
+    // Jenis tautan (undangan atau pemulihan) menentukan pesan sesudah kata sandi disimpan; token tetap sekali pakai dan diperiksa Supabase.
+    if (!error) redirect(`/reset-password?flow=${type}`);
   }
 
   redirect("/login?reason=link-invalid");

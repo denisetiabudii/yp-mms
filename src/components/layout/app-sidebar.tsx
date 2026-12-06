@@ -32,7 +32,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useAppHref, useAppPathname } from "@/components/app-path";
-import { REPORT_ROLES } from "@/lib/auth/capabilities";
+import { ADMIN_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 import { moduleOf } from "@/lib/module-identity";
 
@@ -49,7 +49,7 @@ export type NavItem = {
   demoOnly?: boolean;
 };
 
-const ADMIN_ONLY: readonly AppRole[] = ["super_admin"];
+const ADMIN_ONLY: readonly AppRole[] = ADMIN_ROLES;
 
 // MENU RUANG KERJA
 export const workspaceItems: NavItem[] = [

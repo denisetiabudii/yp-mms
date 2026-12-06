@@ -42,4 +42,7 @@ export interface MeetingQueries {
    * kasus sengaja tidak dapat dibedakan (mencegah penebakan id).
    */
   getById(id: string): Promise<MeetingDetail | null>;
+
+  /** Rapat yang boleh dilihat pengguna dari daftar id (urutan mengikuti id). Hanya sumber database. */
+  listByIds?(ids: string[]): Promise<Meeting[]>;
 }

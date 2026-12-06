@@ -109,9 +109,16 @@ describe("absence notes", () => {
 
 describe("Production wiring", () => {
   it("every workflow screen reads the database source, never Demo state", () => {
-    for (const route of ["dashboard", "meetings", "calendar", "minutes", "decisions", "approvals", "archive", "action-items"]) {
+    for (const route of ["dashboard", "meetings", "calendar", "minutes", "decisions", "approvals", "action-items"]) {
       expect(read(`src/app/(dashboard)/${route}/page.tsx`), route).toContain("<WorkflowSource");
     }
+
+    // The Production archive searches and pages in the database (indexed, RLS of the caller), not over a client-side list.
+    const archive = read("src/app/(dashboard)/archive/page.tsx");
+
+    expect(archive).toContain("searchArchive(");
+    expect(archive).toContain("listByIds");
+    expect(archive).not.toMatch(/@\/data\/demo|zustand|localStorage/);
 
     expect(read("src/app/(dashboard)/reports/page.tsx")).toContain("loadWorkflowData()");
 
@@ -128,6 +135,7 @@ describe("Production wiring", () => {
 
   it("calendar filters by department and archive by participant (FR-004, FR-012)", () => {
     expect(read("src/app/(dashboard)/calendar/calendar-view.tsx")).toContain('aria-label="Saring departemen"');
-    expect(read("src/app/(dashboard)/archive/archive-view.tsx")).toContain('aria-label="Peserta"');
+    expect(read("src/app/(dashboard)/archive/archive-view.tsx")).toContain('aria-label="Peserta"'); // Demo
+    expect(read("src/app/(dashboard)/archive/archive-server.tsx")).toContain('name="participant"'); // Production
   });
 });

@@ -114,6 +114,8 @@ function DemoShell({ children }: { children: React.ReactNode }) {
                 user={{ name: profile.fullName, role: ROLE_LABELS[profile.role] }}
                 unreadCount={unread}
                 searchSuggest={searchSuggest}
+                role={profile.role}
+                demo
                 workflowHidden={workflowHidden}
                 onSignOut={() => {
                   logout();

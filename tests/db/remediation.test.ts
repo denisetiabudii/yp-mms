@@ -214,7 +214,12 @@ describe("remediation rules", () => {
         const rows = await q<{ action: string; n: number }>("select action, count(*)::int as n from public.audit_logs where object_type = 'Akun' and action in ('Masuk', 'Keluar', 'Masuk gagal') group by action order by action");
 
         expect(rows).toEqual([{ action: "Keluar", n: 1 }, { action: "Masuk", n: 1 }, { action: "Masuk gagal", n: 1 }]);
-        expect(JSON.stringify(await q("select * from public.audit_logs where action like 'Masuk%'"))).not.toMatch(/tidak-ada|@contoh/);
+        const rows2 = await q<{ action: string; actor_email: string | null }>("select action, actor_email from public.audit_logs where action like 'Masuk%'");
+
+        // The address TYPED on the sign-in form is never stored (neither a known nor an unknown one). Only a signed-in actor's own
+        // email is recorded, as a snapshot of the actor (20261212000000); the failed attempt has no actor and so no email.
+        expect(JSON.stringify(await q("select * from public.audit_logs where action like 'Masuk%'"))).not.toMatch(/tidak-ada/);
+        expect(rows2.filter((r) => r.action === 'Masuk gagal').every((r) => r.actor_email === null)).toBe(true);
       });
     });
   });

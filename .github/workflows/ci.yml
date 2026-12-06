@@ -1,0 +1,33 @@
+# Continuous integration: every push and pull request must pass tests, types, lint and migration consistency before it can be
+# deployed. No secrets are needed (database tests run in-memory). Database concurrency tests need Docker and are run on demand.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run db:check
+      - run: npm test
+      - name: Production build (Demo off)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_DEMO_MODE_ENABLED: "false"
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder
+      - name: Build with Demo on
+        run: npm run build
+        env:
+          NEXT_PUBLIC_DEMO_MODE_ENABLED: "true"
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder

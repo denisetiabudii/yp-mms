@@ -1,18 +1,24 @@
 import Link from "next/link";
+import { requireWorkflow } from "@/lib/auth/guards";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
 
 import { DIRECTORY_FAILURE_MESSAGE, loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { meetingLock } from "@/lib/meetings";
+import { UUID_PATTERN } from "@/lib/org-validation";
 import { createClient } from "@/lib/supabase/server";
+import { listMyDrafts, loadMyDraft } from "@/lib/work-drafts/server";
 
 import { NewMeetingForm } from "../../new/new-meeting-form";
 import { ProductionMeetingForm } from "../../new/production-meeting-form";
 
+export const metadata = { title: "Ubah Rapat | YP-MMS" };
+
 type Props = {
   // Next.js 15+: params berupa Promise.
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ draft?: string | string[] }>;
 };
 
 function Blocked({ id, title, text }: { id: string; title: string; text: string }) {
@@ -33,8 +39,10 @@ function Blocked({ id, title, text }: { id: string; title: string; text: string 
   );
 }
 
-export default async function EditMeetingPage({ params }: Props) {
+export default async function EditMeetingPage({ params, searchParams }: Props) {
+  await requireWorkflow();
   const { id } = await params;
+  const { draft: draftParam } = await searchParams;
   const queries = await getMeetingQueries();
   const detail = await queries.getById(id);
 
@@ -67,7 +75,13 @@ export default async function EditMeetingPage({ params }: Props) {
     if (!result.ok) return <Blocked id={id} title="Formulir tidak dapat dimuat" text={DIRECTORY_FAILURE_MESSAGE[result.reason]} />;
 
     // key tanpa versi: menyimpan menaikkan versi, dan membuat ulang formulir akan menghapus konfirmasi berhasil.
-    return <ProductionMeetingForm key={meeting.id} initialDate="" meeting={meeting} directory={result.directory} />;
+    // Draf perubahan rapat ini yang masih aktif dipulihkan otomatis (satu draf per rapat); ?draft= hanya menegaskannya.
+    const existingId = (await listMyDrafts()).find((d) => d.kind === "meeting_edit" && d.subjectId === meeting.id)?.id;
+    const wanted = typeof draftParam === "string" && UUID_PATTERN.test(draftParam) ? draftParam : existingId;
+    const requested = wanted ? await loadMyDraft(wanted) : null;
+    const draft = requested && requested.summary.kind === "meeting_edit" && requested.summary.subjectId === meeting.id ? { id: requested.summary.id, version: requested.summary.version, payload: requested.payload } : undefined;
+
+    return <ProductionMeetingForm key={meeting.id} initialDate="" meeting={meeting} directory={result.directory} draft={draft} />;
   }
 
   // key: formulir dibuat ulang bila membuka rapat lain.

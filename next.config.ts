@@ -8,6 +8,8 @@ const demoEnabled = process.env.NEXT_PUBLIC_DEMO_MODE_ENABLED === "true";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // Halaman terlarang menjawab HTTP 403 lewat forbidden() (lihat lib/auth/guards dan app/(dashboard)/forbidden.tsx).
+  experimental: { authInterrupts: true },
   turbopack: {
     rules: {
       "*.css": {

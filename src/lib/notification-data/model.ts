@@ -7,7 +7,8 @@
 import { addDays, diffDays } from "@/lib/dates";
 import { deadlineMoment } from "@/lib/deadline";
 import { wibDateTime } from "@/lib/meeting-data/database";
-import { TARGET_TYPE_LABEL, targetFailure, type NotificationTarget } from "@/lib/notification-target";
+import { TARGET_TYPE_LABEL, parseNotificationHref, targetFailure, type NotificationTarget } from "@/lib/notification-target";
+import { actionLabel, type ActionFlags } from "@/lib/notification-actions";
 import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type NotificationKind } from "@/lib/notifications";
 
 export type StoredNotificationRow = {
@@ -145,6 +146,32 @@ export function buildNotificationFeed(
     }
 
     if (a.verifier_id === userId && a.status === "menunggu_verifikasi") add("verifikasi", "action", a.id, `Menunggu verifikasi Anda: ${a.title}`, `${a.number} — diajukan ${a.picName}.`, a.updated_at);
+  }
+
+  // Tombol tindakan menurut jenis DAN keadaan terkini (bukan keadaan saat notifikasi dibuat).
+  const minutes = new Map((pending?.minutes ?? []).map((m) => [m.meeting_id, m]));
+
+  for (const item of items) {
+    const parsed = parseNotificationHref(item.href);
+    const flags: ActionFlags = {};
+
+    if (parsed?.type === "meeting") {
+      const meeting = byId.get(parsed.id);
+
+      flags.confirmNow = !!meeting && meeting.status === "dijadwalkan" && !!meeting.meeting_participants?.some((p) => p.user_id === userId);
+    } else if (parsed?.type === "minute") {
+      const m = minutes.get(parsed.id);
+
+      flags.reviewNow = m?.status === "menunggu_review" && m.meetings?.leader_id === userId;
+      flags.reviseNow = (m?.status === "revisi" || m?.status === "ditolak") && m.meetings?.notetaker_id === userId;
+    } else if (parsed?.type === "action") {
+      const a = actions.get(parsed.id);
+
+      flags.verifyNow = a?.status === "menunggu_verifikasi" && a.verifier_id === userId;
+      flags.updateTaskNow = (a?.status === "belum_dimulai" || a?.status === "berjalan") && a.pic_id === userId;
+    }
+
+    item.action = actionLabel(item.kind, flags);
   }
 
   items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

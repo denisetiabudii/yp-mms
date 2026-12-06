@@ -25,20 +25,25 @@ export async function loadMinutes(meetings: readonly Meeting[]): Promise<LoadedM
 
   if (ids.length === 0) return { workflow: true, list: [] };
 
+  // Tiga pembacaan ini tidak saling bergantung: dijalankan bersamaan (satu putaran jaringan, bukan tiga berurutan).
   // Tabel versi ada hanya sesudah alur persetujuan diterapkan; kolom persetujuan ikut migrasi yang sama.
-  const versions = await supabase.from("minute_versions").select("meeting_id, version, saved_at, saved_by, reason, content").in("meeting_id", ids);
+  const APPROVAL = "meeting_id, status, content, row_version, approved_by, approved_at";
+  const [versions, firstRows, events] = await Promise.all([
+    supabase.from("minute_versions").select("meeting_id, version, saved_at, saved_by, reason, content").in("meeting_id", ids),
+    supabase.from("meeting_minutes").select(APPROVAL).in("meeting_id", ids),
+    supabase.from("minute_events").select("id, meeting_id, at, actor_id, action, note").in("meeting_id", ids),
+  ]);
   const workflow = !versions.error;
 
   if (versions.error && classifyDirectoryError(versions.error) !== "not_enabled") throw new Error(`Gagal membaca versi notulen: ${versions.error.code ?? "?"}`);
 
-  const rows = await supabase.from("meeting_minutes").select(workflow ? "meeting_id, status, content, row_version, approved_by, approved_at" : "meeting_id, status, content, row_version").in("meeting_id", ids);
+  // Kolom persetujuan belum ada (42703) = alur persetujuan belum diterapkan: baca tanpa kolom itu, seperti sebelumnya.
+  const rows = firstRows.error?.code === "42703" ? await supabase.from("meeting_minutes").select("meeting_id, status, content, row_version").in("meeting_id", ids) : firstRows;
 
   if (rows.error) {
     if (classifyDirectoryError(rows.error) === "not_enabled") return null;
     throw new Error(`Gagal membaca notulen: ${rows.error.code ?? "?"}`);
   }
-
-  const events = await supabase.from("minute_events").select("id, meeting_id, at, actor_id, action, note").in("meeting_id", ids);
 
   if (events.error) throw new Error(`Gagal membaca riwayat notulen: ${events.error.code ?? "?"}`);
 
@@ -125,6 +130,9 @@ export function withMinuteStatus(queries: MeetingQueries, supabase: Client): Mee
   return {
     async listVisible() {
       return apply(await queries.listVisible());
+    },
+    async listByIds(ids) {
+      return apply((await queries.listByIds?.(ids)) ?? []);
     },
     async getById(id) {
       const detail = await queries.getById(id);

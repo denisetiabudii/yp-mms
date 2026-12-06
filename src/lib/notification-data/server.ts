@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { actionNumber } from "@/lib/action-data/model";
 import { loadActionPeople } from "@/lib/action-data/server";
 import { nowJakartaIso, todayJakarta } from "@/lib/actions";
@@ -48,7 +50,7 @@ async function loadPending(supabase: Client, userId: string): Promise<PendingSta
  * Notifikasi pengguna yang sedang masuk (RLS membatasi barisnya). `null` = modul notifikasi belum diterapkan di database.
  * Galat lain dilempar; tidak pernah diganti data contoh.
  */
-export async function loadNotificationFeed(userId: string): Promise<NotificationFeed | null> {
+export const loadNotificationFeed = cache(async (userId: string): Promise<NotificationFeed | null> => {
   const supabase = await createClient();
   const select = (columns: string) => supabase.from("notifications").select(columns).order("created_at", { ascending: false }).limit(LIMIT);
   let stored: Res = await select(`${BASE_COLUMNS}, action_id`);
@@ -75,4 +77,4 @@ export async function loadNotificationFeed(userId: string): Promise<Notification
   for (const m of [...rows<NotificationMeetingRow>(referenced, "rapat"), ...rows<NotificationMeetingRow>(upcoming, "rapat")]) meetings.set(m.id, m);
 
   return buildNotificationFeed(userId, list, [...meetings.values()], rows<{ key: string }>(reads, "status baca").map((r) => r.key), today, pending);
-}
+});

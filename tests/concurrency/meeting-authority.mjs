@@ -331,12 +331,66 @@ async function attendanceCases() {
   await pair("Terlambat waits for the meeting to start, then is accepted", await world(), SQL.advance(), attend("Terlambat"), (r, w) => r.b === "committed" && stored(w) === "Terlambat");
 }
 
+/** G3: akses sementara: keputusan, pencabutan, dan penyapuan kedaluwarsa pada permintaan yang sama dari koneksi berbeda. */
+async function accessCases() {
+  const ACCESS = "00000000-0000-4000-a000-000000000001";
+  const row = (status, expires) => `insert into public.meeting_minutes (meeting_id, status, content, created_by, updated_by) values ('${MEETING}', 'draft', '{}'::jsonb, '${PEOPLE.R}', '${PEOPLE.R}') on conflict do nothing; insert into public.temp_access (id, requester_id, meeting_id, reason, status, decided_by, decided_at, expires_at) values ('${ACCESS}', '${PEOPLE.R}', '${MEETING}', 'uji bersamaan', '${status}', ${status === "requested" ? "null" : `'${PEOPLE.admin}'`}, ${status === "requested" ? "null" : "now()"}, ${expires});`;
+  const decide = (approve) => `select public.temp_access_decide('${ACCESS}', ${approve}, 4);`;
+  const revoke = `select public.temp_access_revoke('${ACCESS}');`;
+  const sweep = "select public.temp_access_sweep();";
+  const status = (w) => psqlOnce(w.name, `select status from public.temp_access where id = '${ACCESS}';`);
+  const endedAudits = (w) => Number(psqlOnce(w.name, "select count(*) from public.audit_logs where action = 'Akses sementara berakhir';"));
+  const visible = (w) => psqlOnce(w.name, `${begin("R")} select count(*) from public.meetings where id = '${MEETING}'; rollback;`).split("\n").pop();
+
+  const pair = async (name, setup, first, second, check) => {
+    const w = await world();
+    psqlOnce(w.name, setup);
+    const firstOut = await w.a.send(`${begin("admin")} ${first}`);
+    const pending = w.b.send(`${begin("admin")} ${second} commit;`);
+    await sleep(900);
+    const blocked = w.waiting() > 0;
+    const aOut = await w.a.send("commit;");
+    const bOut = await pending;
+    const r = { blocked, a: errorCode(firstOut) ?? errorCode(aOut) ?? "committed", b: errorCode(bOut) ?? "committed", orphans: 0, managers: [] };
+    record("G3", name, r, check(r, w, blocked));
+    w.close();
+  };
+
+  await pair("two decisions at once: the second is refused", row("requested", "null"), decide(true), decide(false), (r, w, blocked) => blocked && r.a === "committed" && r.b === "YP001" && status(w) === "approved" && visible(w) === "1");
+  await pair("approve, then a revoke that waits for it, takes effect", row("requested", "null"), decide(true), revoke, (r, w, blocked) => blocked && r.a === "committed" && r.b === "committed" && status(w) === "revoked" && visible(w) === "0");
+  await pair("sweep and a revoke of an expired grant: revoke is refused, one audit", row("approved", "now() - interval '1 minute'"), sweep, revoke, (r, w, blocked) => blocked && r.a === "committed" && r.b === "YP001" && status(w) === "expired" && endedAudits(w) === 1 && visible(w) === "0");
+  await pair("two sweeps at once: no waiting, exactly one audit", row("approved", "now() - interval '1 minute'"), sweep, sweep, (r, w, blocked) => !blocked && r.a === "committed" && r.b === "committed" && status(w) === "expired" && endedAudits(w) === 1);
+  await pair("an expired grant gives no access even before it is swept", row("approved", "now() - interval '1 minute'"), "select 1;", "select 1;", (r, w) => status(w) === "approved" && visible(w) === "0");
+  await pair("a live grant gives read access until it ends", row("approved", "now() + interval '1 hour'"), "select 1;", "select 1;", (r, w) => status(w) === "approved" && visible(w) === "1");
+
+  // Penyerahan draf: dua pengelola menerima bersamaan, dan penerimaan melawan penarikan oleh pengirim.
+  const HANDOFF = "00000000-0000-4000-a000-0000000000b1";
+  const handoffRace = async (name, firstWho, firstSql, secondWho, secondSql, check) => {
+    const w = await world(["T"]);
+    psqlOnce(w.name, `insert into public.draft_handoffs (id, sender_id, meeting_id, payload) values ('${HANDOFF}', '${PEOPLE.R}', '${MEETING}', '{"title":"x"}');`);
+    const firstOut = await w.a.send(`${begin(firstWho)} ${firstSql}`);
+    const pending = w.b.send(`${begin(secondWho)} ${secondSql} commit;`);
+    await sleep(900);
+    const blocked = w.waiting() > 0;
+    const aOut = await w.a.send("commit;");
+    const bOut = await pending;
+    const r = { blocked, a: errorCode(firstOut) ?? errorCode(aOut) ?? "committed", b: errorCode(bOut) ?? "committed", orphans: 0, managers: [] };
+    const state = () => psqlOnce(w.name, `select status || '|' || (select count(*) from public.work_drafts where kind = 'meeting_edit' and subject_id = '${MEETING}') || '|' || payload::text from public.draft_handoffs where id = '${HANDOFF}';`);
+    record("G3", name, r, check(r, state(), blocked));
+    w.close();
+  };
+  await handoffRace("two managers accept at once: one wins, one draft", "F", `select public.handoff_accept('${HANDOFF}');`, "T", `select public.handoff_accept('${HANDOFF}');`, (r, st, blocked) => blocked && r.a === "committed" && r.b === "YP001" && st === "accepted|1|{}");
+  await handoffRace("accept waits for the sender's withdrawal, then is refused", "R", `select public.handoff_withdraw('${HANDOFF}');`, "F", `select public.handoff_accept('${HANDOFF}');`, (r, st, blocked) => blocked && r.a === "committed" && r.b === "YP001" && st === "withdrawn|0|{}");
+  await handoffRace("withdrawal waits for an accept, then is refused", "F", `select public.handoff_accept('${HANDOFF}');`, "R", `select public.handoff_withdraw('${HANDOFF}');`, (r, st, blocked) => blocked && r.a === "committed" && r.b === "YP001" && st === "accepted|1|{}");
+}
+
 try {
   await start();
   console.log(`server ${psqlOnce("postgres", "show server_version;")} | isolation ${psqlOnce("postgres", "show default_transaction_isolation;")} | variant ${variant ?? "current migrations"}`);
   await authorityCases();
   await invariantCases();
   await attendanceCases();
+  await accessCases();
   const failed = results.filter((x) => !x.ok);
   const codes = results.flatMap((x) => [x.r.a, x.r.b]).reduce((m, c) => ((m[c] = (m[c] ?? 0) + 1), m), {});
   console.log(`\nTOTAL ${results.length} cases: ${results.length - failed.length} passed, ${failed.length} failed | outcomes ${JSON.stringify(codes)}`);

@@ -11,15 +11,14 @@ import {
   Eye,
   MapPin,
   Plus,
-  Search,
   XCircle,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions } from "@/lib/suggest";
 import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
-import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   CLASSIFICATIONS,
   MEETING_STATUSES,
@@ -81,6 +80,8 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
   const count = (s: (typeof MEETING_STATUSES)[number]) =>
     MEETINGS.filter((meeting) => meeting.status === s).length;
+
+  const suggest = (q: string) => rankSuggestions(MEETINGS, q, (m) => ({ key: m.id, title: m.title, subtitle: `${m.number || "Tanpa nomor"} · ${formatDate(m.date)} · ${m.leader}`, status: m.status, href: `/meetings/${m.id}`, text: `${m.notetaker} ${m.purpose}` }));
 
   const summary = [
     {
@@ -177,18 +178,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
           </div>
 
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-            <div className="relative lg:w-72">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                list="sg-meetings"
-                aria-label="Cari rapat"
-                placeholder="Cari judul, nomor, pimpinan..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="w-full border-slate-200 pl-9"
-              />
-              <SuggestDatalist id="sg-meetings" values={MEETINGS.flatMap((m) => [m.title, m.number, m.leader, m.notetaker])} />
-            </div>
+            <SuggestSearch id="search-meetings" label="Cari rapat" placeholder="Cari judul, nomor, pimpinan..." value={search} onSubmit={setSearch} suggest={suggest} className="relative lg:w-72" />
 
             <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
               <option value="all">Semua Unit</option>
@@ -231,7 +221,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
         </div>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[1000px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>

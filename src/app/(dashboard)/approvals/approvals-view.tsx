@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock3,
   RotateCcw,
-  Search,
   UserRound,
 } from "lucide-react";
 
@@ -16,7 +15,8 @@ import { useMinutesList } from "@/components/auth/data-source";
 import { usePrototypeViewer } from "@/components/auth/viewer-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions } from "@/lib/suggest";
 import { todayJakarta } from "@/lib/actions";
 import { diffDays } from "@/lib/dates";
 import {
@@ -109,6 +109,8 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
             ? count("Revisi") + count("Ditolak")
             : count("Disetujui");
 
+  const suggest = (q: string) => rankSuggestions(rows, q, ({ meeting, status }) => ({ key: meeting.id, title: meeting.title, subtitle: `${meeting.number || "Tanpa nomor"} · Pimpinan ${meeting.leader}`, status, href: `/minutes/${meeting.id}`, text: meeting.notetaker }));
+
   const summary = [
     { label: "Menunggu Tinjauan", value: count("Menunggu Tinjauan"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
     { label: `Lewat ${slaDays} Hari`, value: late, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
@@ -160,21 +162,12 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
               ))}
             </div>
 
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label="Cari notulen"
-                placeholder="Cari notulen, pimpinan, notulis..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full border-slate-200 pl-9 lg:w-72"
-              />
-            </div>
+            <SuggestSearch id="search-approvals" label="Cari notulen" placeholder="Cari notulen, pimpinan, notulis..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
           </div>
         </div>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[1000px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>

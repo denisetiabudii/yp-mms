@@ -369,7 +369,9 @@ input[type="password"]::-ms-clear {
 /* Kartu: header gelap, badan terang (token di atas). Header menjangkau tepi atas kartu (lihat card.tsx). */
 /* Teks sekunder, ikon, dan tanda wajib di dalam header gelap harus tetap terbaca (kontras terhadap --card-header). */
 [data-slot="card-header"] {
-  :is([data-slot="card-description"], .text-muted-foreground, .text-slate-500, .text-slate-600) {
+  /* Lencana (status kehadiran, klasifikasi, dsb.) punya latar terang sendiri: tidak ikut diubah menjadi teks terang,
+     karena teks putih 85% di atas latar terang nyaris tak terbaca (mis. "Belum konfirmasi", "Terlambat"). */
+  :is([data-slot="card-description"], .text-muted-foreground, .text-slate-500, .text-slate-600):not([data-slot="badge"]) {
     color: color-mix(in srgb, currentColor 85%, transparent);
   }
 
@@ -381,7 +383,7 @@ input[type="password"]::-ms-clear {
     color: #fecaca;
   }
 
-  .text-amber-700 {
+  .text-amber-700:not([data-slot="badge"]) {
     color: #fde68a;
   }
 }
@@ -1135,7 +1137,8 @@ textarea:disabled {
   .sticky { position: static !important; }
 
   /* Kartu menjadi blok dokumen: tanpa bayangan, bingkai tipis. */
-  [data-slot="card"] { box-shadow: none !important; background: #fff !important; border: 1px solid #cbd5e1 !important; border-radius: 4px !important; break-inside: auto; }
+  /* Bingkai kartu tidak dicetak: bingkai yang terbelah antarhalaman meninggalkan kotak kosong. Judul bagian (pita) tetap menjadi penanda. */
+  [data-slot="card"] { box-shadow: none !important; background: #fff !important; border: 0 !important; border-radius: 0 !important; break-inside: auto; }
   [data-slot="card-header"] { break-after: avoid; background: #f1f5f9 !important; border-bottom: 1px solid #cbd5e1 !important; color: #0f172a !important; }
 
   /* Tipografi dan alur halaman. */
@@ -1158,8 +1161,43 @@ textarea:disabled {
   textarea, input:not([type="checkbox"]):not([type="radio"]), select { field-sizing: content; height: auto !important; min-height: 0 !important; resize: none !important; overflow: visible !important; background: #fff !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; border-radius: 3px !important; box-shadow: none !important; outline: none !important; padding: 3px 6px !important; -webkit-appearance: none; appearance: none; }
   textarea { width: 100% !important; white-space: pre-wrap; overflow-wrap: anywhere; }
   label, legend { break-after: avoid; }
+  /* Isian yang diganti salinan teks (lihat lib/print-mirror): salinan mengalir dan terbagi antarhalaman, isian aslinya disembunyikan. */
+  [data-print-hidden] { display: none !important; }
+  .print-mirror { display: block; width: 100%; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #0f172a; font-size: 10.5pt; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Kop surat: logo Yuk Peduli, identitas, garis pemisah. Hanya satu kali di awal dokumen. */
+  [data-print-letterhead] { display: flex !important; align-items: center; gap: 12px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 2px solid #0f172a; break-after: avoid; }
+  [data-print-letterhead] .print-org { margin: 0; font-size: 15pt; font-weight: 800; letter-spacing: 0.02em; color: #0f172a; }
+  [data-print-letterhead] .print-doc { margin: 2px 0 0; font-size: 11pt; font-weight: 600; color: #334155; }
+
+  /* Hierarki dokumen: judul rapat, bagian, lalu isi; judul bagian tidak terpisah dari isinya, blok kecil tidak terbelah. */
+  h1 { font-size: 18pt !important; line-height: 1.25 !important; overflow-wrap: anywhere; }
+  [data-slot="card-title"] { font-size: 12pt !important; }
+  /* Tidak ada aturan "jangan pecah" untuk kotak berbingkai: di dalam kartu fleks, Chrome mendorong kotak yang cukup muat ke halaman berikutnya
+     dan meninggalkan halaman nyaris kosong (terukur pada notulen panjang: 10 halaman dengan halaman 6 kosong, vs 9 halaman penuh tanpa aturan ini).
+     Baris tabel, gambar, dan judul tetap dijaga di atas. */
+  label, legend { font-weight: 600; }
+  ul, ol { padding-left: 1.2em; }
   nextjs-portal { display: none !important; } /* indikator pengembangan Next.js (tidak ada di produksi) */
 }
 
 /* Dipasang sesaat saat mencetak (lihat ThemeSync): tanpa transisi/animasi agar hasil cetak langsung terang. */
 html.is-printing, html.is-printing *, html.is-printing *::before, html.is-printing *::after { transition: none !important; animation: none !important; }
+
+/* WCAG 2.2 SC 2.5.8 (sasaran sentuh): kontrol interaktif di layar sempit tidak lebih kecil dari 24 x 24 px. Tautan di dalam teks dikecualikan. */
+@media (max-width: 768px) {
+  button, [role="button"], [role="tab"], [role="option"], select, summary,
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]) { min-height: 24px; }
+  button, [role="button"], [role="tab"] { min-width: 24px; }
+  input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
+}
+
+/* WCAG 1.4.1: tautan di dalam teks berjalan tidak boleh dibedakan hanya lewat warna. */
+main p a:not([class*="btn"]):not([role="button"]), main li > p a:not([class*="btn"]) { text-decoration: underline; text-underline-offset: 2px; }
+
+/* WCAG 1.4.3: teks sekunder pada latar kartu berwarna lembut harus minimal 4,5:1 (terukur dengan axe). Hanya mode terang; mode gelap tidak berubah. */
+html:not(.dark) .text-slate-500 { color: #53607a; }
+html:not(.dark) .text-slate-400 { color: #596579; }
+html:not(.dark) .text-muted-foreground { color: #535e6d; }
+html:not(.dark) .text-amber-700 { color: #a34400; }
+html:not(.dark) .text-blue-600 { color: #1d4ed8; }

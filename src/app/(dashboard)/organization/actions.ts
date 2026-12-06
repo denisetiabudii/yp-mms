@@ -160,6 +160,8 @@ export async function removePositionAction(id: string): Promise<ActionResult> {
 
   const { data, error } = await supabase.from("positions").delete().eq("id", id).select("id");
 
+  // Basis data menolak (restrict) bila jabatan masih dipakai; penugasan tidak pernah ikut terhapus.
+  if (error?.code === "23503") return fail("Jabatan masih dipakai penugasan pengguna sehingga tidak dapat dihapus. Pindahkan penugasannya terlebih dahulu.");
   if (error) return fail(mapOrgDbError(error));
   if (!data || data.length === 0) return fail(NOT_FOUND);
 

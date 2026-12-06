@@ -146,3 +146,84 @@ Open-ended meetings, numbering, structured minutes, administration and completio
 |---|---|---|---|---|
 | 31 | [20261209000000_meeting_parity.sql](05-meetings/migrations/20261209000000_meeting_parity.sql) | 05-meetings | Open-ended meetings; numbers for older meetings; grouped people list | 20261208000000, 20261203000000 |
 | 32 | [20261210000000_requirements_completion.sql](10-reporting-dashboards/migrations/20261210000000_requirements_completion.sql) | 10-reporting-dashboards | Structured minute fields; meeting types and SLA settings; per-unit completion rule | 20261208000000, 20261201000000, 20261206000000 |
+
+## Stage 17: Trusted audit context and actor model
+
+Replaces the server's own user-agent in audit metadata with a signed description of the user's browser and approximate location.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 33 | [20261211000000_audit_client_context.sql](04-audit-security/migrations/20261211000000_audit_client_context.sql) | 04-audit-security | Signed device, browser and approximate-location context in audit records | 20261208000000 |
+| 34 | [20261212000000_audit_actor_model.sql](04-audit-security/migrations/20261212000000_audit_actor_model.sql) | 04-audit-security | Audit actor, target and initiator separated from role; security events with safe reason categories | 20261211000000 |
+
+## Stage 18: Recoverable work, account notices and temporary access
+
+Server-side drafts, real-time account-change notices and exact-item temporary access; replaces can_view_meeting and admin_set_user_assignments.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 35 | [20261213000000_recoverable_work_and_account_notices.sql](01-auth-session/migrations/20261213000000_recoverable_work_and_account_notices.sql) | 01-auth-session | Server-side unfinished work, account-change notices with real session revocation for assignments, and exact-item temporary read access | 20261212000000, 20261206000000, 20261125000000 |
+
+## Stage 19: Access-request alerts and automatic expiry
+
+Real-time alerts for the Super Admin and scheduled expiry of temporary access with audit.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 36 | [20261214000000_access_request_alerts_and_auto_expiry.sql](01-auth-session/migrations/20261214000000_access_request_alerts_and_auto_expiry.sql) | 01-auth-session | Real-time access-request alerts and scheduled automatic expiry of temporary access | 20261213000000 |
+
+## Stage 20: Manager hand-off of unfinished drafts
+
+A user who lost write authority hands a copy of the draft to the meeting's responsible manager instead of receiving new privileges.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 37 | [20261215000000_draft_handoff.sql](01-auth-session/migrations/20261215000000_draft_handoff.sql) | 01-auth-session | Hand-off of a user's draft to the responsible manager, who accepts it as their own draft | 20261214000000 |
+
+## Stage 21: Attachments and private storage
+
+Minute attachments and completion evidence in a private bucket with signed URLs.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 38 | [20261216000000_attachments.sql](05-meetings/migrations/20261216000000_attachments.sql) | 05-meetings | Private attachments for minutes and completion evidence, with limits, audit and authority checks | 20261215000000 |
+
+## Stage 22: Indexed search and server pagination
+
+Trigger-maintained search documents and a paginated, RLS-respecting search function.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 39 | [20261217000000_indexed_search.sql](05-meetings/migrations/20261217000000_indexed_search.sql) | 05-meetings | Indexed archive search with server-side pagination and filters | 20261216000000 |
+
+## Stage 23: Minute templates and PRD entities
+
+Per-type minute templates, PRD entity views and a read-only role/permission dictionary.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 40 | [20261218000000_templates_and_prd_entities.sql](06-minutes-approval/migrations/20261218000000_templates_and_prd_entities.sql) | 06-minutes-approval | Per-type minute templates, PRD entity views and role/permission reference tables | 20261217000000 |
+
+## Stage 24: Scheduled notifications
+
+Reminders, near-deadline, overdue and decision-follow-up notices written by the scheduler and delivered in real time.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 41 | [20261219000000_scheduled_notifications.sql](08-notifications/migrations/20261219000000_scheduled_notifications.sql) | 08-notifications | Scheduled in-app notifications written once per recipient and object | 20261218000000 |
+
+## Stage 25: System health
+
+Read-only health report for the Super Admin.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 42 | [20261220000000_system_health.sql](01-auth-session/migrations/20261220000000_system_health.sql) | 01-auth-session | Read-only system health report (scheduler, RLS, realtime, storage, search index) | 20261219000000 |
+
+## Stage 26: Scalable visibility
+
+Per-statement visibility context for meetings and child tables; same rules, far lower cost.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 43 | [20261221000000_scalable_visibility.sql](05-meetings/migrations/20261221000000_scalable_visibility.sql) | 05-meetings | Scalable meeting visibility: same access rules computed once per statement | 20261220000000 |

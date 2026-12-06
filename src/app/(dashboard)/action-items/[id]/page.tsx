@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
+import { requireWorkflow } from "@/lib/auth/guards";
+import { AttachmentSection } from "@/components/attachments/attachment-section";
 import { DatabaseActionDetail } from "@/app/(dashboard)/action-items/database-action-views";
 import { ActionDetail } from "@/components/actions/action-detail";
 import { WorkflowSource } from "@/components/auth/workflow-source";
@@ -11,12 +13,15 @@ import { prototypeCanViewAction } from "@/lib/prototype-access";
 import { createClient } from "@/lib/supabase/server";
 import { loadWorkflowData } from "@/lib/workflow-data/server";
 
+export const metadata = { title: "Detail Tindak Lanjut | YP-MMS" };
+
 type Props = {
   // Next.js 15+: params berupa Promise.
   params: Promise<{ id: string }>;
 };
 
 export default async function ActionItemDetailPage({ params }: Props) {
+  await requireWorkflow();
   const { id } = await params;
   const session = await getSessionState();
 
@@ -45,6 +50,9 @@ export default async function ActionItemDetailPage({ params }: Props) {
             canManage: manage,
           }}
         />
+        <div className="mx-auto mt-6 max-w-4xl">
+          <AttachmentSection kind="action" targetId={item.id} title="Bukti penyelesaian (berkas)" />
+        </div>
       </WorkflowSource>
     );
   }

@@ -1,5 +1,6 @@
 "use server";
 
+import { getAuditContextHeader } from "@/lib/audit-context";
 import { createHash } from "node:crypto";
 
 import { createClient as createServiceClient } from "@supabase/supabase-js";
@@ -47,7 +48,7 @@ function throttleKey(email: string) {
   return createHash("sha256").update(email).digest("hex");
 }
 
-function createThrottleClient() {
+function createThrottleClient(extraHeaders?: Record<string, string>) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   // Nama variabel mengikuti .env proyek (SUPABASE_SECRET_KEY); nama lama tetap diterima.
   const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -58,6 +59,7 @@ function createThrottleClient() {
 
   return createServiceClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: extraHeaders ? { headers: extraHeaders } : undefined,
   });
 }
 
@@ -114,9 +116,21 @@ async function auditSignIn(supabase: Awaited<ReturnType<typeof createClient>>) {
 }
 
 /** Hanya email dikirim ke fungsi database (tidak disimpan); kata sandi tidak pernah. */
-async function auditFailedSignIn(email: string) {
+async function auditFailedSignIn(email: string, reason: "kata_sandi_salah" | "akun_nonaktif" | "akun_terkunci" = "kata_sandi_salah") {
   try {
-    const { error } = await createThrottleClient().rpc("audit_sign_in_failed", { p_email: email });
+    // Konteks perangkat/lokasi yang ditandatangani server ikut tercatat pada percobaan masuk yang gagal.
+    const context = await getAuditContextHeader();
+    const client = createThrottleClient(context ? { "x-yp-context": context } : undefined);
+    const { error } = await client.rpc("audit_sign_in_failed", { p_email: email, p_reason: reason });
+
+    // Fungsi dengan kategori alasan belum diterapkan: pakai fungsi lama (tanpa kategori), seperti sebelumnya.
+    if (error && (error.code === "PGRST202" || error.code === "42883")) {
+      const fallback = await client.rpc("audit_sign_in_failed", { p_email: email });
+
+      if (fallback.error) throw fallback.error;
+
+      return;
+    }
 
     if (error) throw error;
   } catch (error) {
@@ -185,6 +199,8 @@ export async function signInAction(
   const lockedFor = await getLockSeconds(key);
 
   if (lockedFor > 0) {
+    await auditFailedSignIn(email, "akun_terkunci");
+
     return { error: lockedMessage(lockedFor), email };
   }
 
@@ -204,7 +220,8 @@ export async function signInAction(
 
     // Salah kredensial: hitung sebagai percobaan gagal.
     const lockSeconds = await recordFailedAttempt(key);
-    await auditFailedSignIn(email);
+    // Kategori alasan yang aman (daftar putih di database); tidak pernah mencatat kata sandi atau teks galat.
+    await auditFailedSignIn(email, error?.code === "user_banned" ? "akun_nonaktif" : lockSeconds > 0 ? "akun_terkunci" : "kata_sandi_salah");
 
     if (lockSeconds > 0) {
       return { error: lockedMessage(lockSeconds), email };

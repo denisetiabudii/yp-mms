@@ -24,6 +24,8 @@ export type NotificationKind =
   | "terlambat"
   | "verifikasi"
   | "tugas-selesai"
+  /** Notulen disetujui dengan keputusan yang memerlukan tindak lanjut tetapi belum punya satu pun (dibuat penjadwal). */
+  | "tindak-lanjut-kosong"
   /** Insiden keamanan simulasi (hanya Super Admin pada Mode Demo). */
   | "keamanan";
 
@@ -40,6 +42,7 @@ export const NOTIFICATION_TITLE: Record<NotificationKind, string> = {
   terlambat: "Tugas terlambat",
   verifikasi: "Menunggu verifikasi Anda",
   "tugas-selesai": "Tugas selesai",
+  "tindak-lanjut-kosong": "Keputusan belum punya tindak lanjut",
   keamanan: "Insiden keamanan",
 };
 
@@ -57,6 +60,7 @@ export const KIND_CATEGORY: Record<NotificationKind, NotificationCategory> = {
   terlambat: "Tugas",
   verifikasi: "Tugas",
   "tugas-selesai": "Tugas",
+  "tindak-lanjut-kosong": "Notulen",
   keamanan: "Keamanan",
 };
 
@@ -71,6 +75,8 @@ export type Notification = {
   at: string;
   href: string;
   urgent?: boolean;
+  /** Label tombol tindakan (lihat notification-actions); kosong = hanya informasi, tanpa tombol. */
+  action?: string | null;
 };
 
 const at = (date: string, time = "09:00") => `${date}T${time}:00+07:00`;

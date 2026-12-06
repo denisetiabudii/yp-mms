@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { validatePassword } from "@/lib/auth/password";
 import { revokeOtherSessions } from "@/lib/auth/sessions";
+import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResetState = { error?: string };
@@ -43,5 +44,17 @@ export async function updatePasswordAction(
   // Kata sandi diatur ulang: sesi lama di perangkat mana pun diputus (kegagalannya dicatat, kata sandi sudah berganti).
   await revokeOtherSessions(supabase);
 
-  redirect("/dashboard");
+  // Akun undangan membuat kata sandi pertamanya; selain itu pemulihan kata sandi. Hanya dua nilai ini yang dikenal.
+  const invited = formData.get("flow") === "invite";
+
+  await recordSecurityEvent(supabase, invited ? "Sandi diatur" : "Sandi direset", data.claims.sub);
+
+  // Sesi sementara dari tautan hanya untuk mengganti kata sandi: diakhiri SEKARANG (di database dan di layanan masuk), jadi
+  // pengguna tidak masuk ke dasbor. Ia masuk sendiri dengan kata sandi barunya.
+  const ended = await supabase.rpc("session_end_current");
+
+  if (ended.error) console.error("[reset-password] sesi sementara tidak tercatat berakhir:", ended.error.code ?? "tanpa kode");
+  await supabase.auth.signOut({ scope: "local" });
+
+  redirect(`/login?reason=${invited ? "password-created" : "reset-success"}`);
 }

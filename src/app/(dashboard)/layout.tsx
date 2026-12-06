@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
@@ -7,7 +8,12 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ProductionHeader } from "@/components/layout/production-header";
 import { ModuleScope } from "@/components/layout/module-scope";
 import { ToastProvider } from "@/components/feedback/toast-provider";
+import { AccountNoticeListener } from "@/components/work/account-notice-listener";
+import { AccessRequestAlert } from "@/components/work/access-request-alert";
+import { NotificationLive } from "@/components/work/notification-live";
+import { createClient } from "@/lib/supabase/server";
 import { ViewerProvider } from "@/components/auth/viewer-provider";
+import type { AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { getFeatureAccess } from "@/lib/auth/workflow-access";
 import { ProductionPermissionsProvider } from "@/components/auth/data-source";
@@ -27,6 +33,29 @@ async function countUnread(userId: string) {
   }
 }
 
+/**
+ * Header dengan angka notifikasi. Angka dihitung dari data basis data dan memerlukan beberapa kueri, jadi header diberi batas
+ * Suspense: isi halaman tidak menunggu angka itu (tampil bersamaan; angka menyusul tanpa menggeser tata letak).
+ */
+async function HeaderWithUnread({ user, role, workflowHidden }: { user: { id: string; fullName: string; roleLabel: string }; role: AppRole; workflowHidden: boolean }) {
+  return <ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={role} unreadCount={await countUnread(user.id)} workflowHidden={workflowHidden} />;
+}
+
+/** Jumlah permintaan akses sementara yang menunggu (hanya dibaca untuk Super Admin; basis data mengembalikan 0 untuk lainnya). */
+async function AccessRequestWatcher({ userId }: { userId: string }) {
+  let pending = 0;
+
+  try {
+    const { data } = await (await createClient()).rpc("temp_access_pending");
+
+    pending = typeof data === "number" ? data : 0;
+  } catch {
+    pending = 0;
+  }
+
+  return <AccessRequestAlert pending={pending} userId={userId} />;
+}
+
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // Lapisan kedua setelah proxy.ts: verifikasi sesi + status akun di server.
   const session = await getSessionState();
@@ -38,20 +67,25 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
 
   // Akun undangan yang baru mengklik tautan harus membuat kata sandi dulu. Tanpa ini, setelah sesi
   // berakhir ia tidak bisa masuk lagi (tidak punya kata sandi) dan akunnya tampak "terdaftar" semu.
-  if (!user.passwordSet) redirect("/reset-password");
+  if (!user.passwordSet) redirect("/reset-password?flow=invite");
 
   const access = await getFeatureAccess();
 
   return (
     <ToastProvider variant="modal">
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
+    <AccountNoticeListener userId={user.id} />
+    {user.role !== "super_admin" && <NotificationLive userId={user.id} />}
+    {user.role === "super_admin" && (
+      <Suspense fallback={null}>
+        <AccessRequestWatcher userId={user.id} />
+      </Suspense>
+    )}
     <SidebarProvider className="flex min-h-svh flex-col">
       {/* NAVBAR: berada di bagian paling atas */}
-      <ProductionHeader
-        user={{ name: user.fullName, role: user.roleLabel }}
-        unreadCount={await countUnread(user.id)}
-        workflowHidden={!access.workflow}
-      />
+      <Suspense fallback={<ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={user.role} unreadCount={0} workflowHidden={!access.workflow} />}>
+        <HeaderWithUnread user={user} role={user.role} workflowHidden={!access.workflow} />
+      </Suspense>
 
       {/* DASHBOARD BODY: sidebar dan konten */}
       <div className="flex min-h-0 flex-1">

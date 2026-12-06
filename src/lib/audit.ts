@@ -61,15 +61,24 @@ export type AuditRow = {
   object_label: string;
   summary: string;
   changes: unknown;
+  actor_id?: string | null;
+  actor_email?: string | null;
+  target_user_id?: string | null;
+  initiator?: "user" | "system" | null;
+  outcome?: "berhasil" | "gagal" | null;
+  session_ref?: string | null;
   actor_role?: string | null;
   entity_id?: string | null;
-  source?: { agent?: string } | null;
+  /** Perangkat, sistem operasi, peramban, dan lokasi perkiraan (v2, ditandatangani server); baris lama {agent} diabaikan. */
+  source?: unknown;
   reason?: string | null;
 };
 
 export const AUDIT_COLUMNS = "id, at, actor_name, action, object_type, object_label, summary, changes";
 /** Dengan metadata PRD 15.3 (migrasi 20261208000000). Pemanggil kembali ke AUDIT_COLUMNS bila kolomnya belum ada. */
 export const AUDIT_COLUMNS_FULL = `${AUDIT_COLUMNS}, actor_role, entity_id, source, reason`;
+/** Model pelaku (20261212000000): email pelaku saat itu, target akun, pemrakarsa, hasil, rujukan sesi. */
+export const AUDIT_COLUMNS_ACTOR = `${AUDIT_COLUMNS_FULL}, actor_id, actor_email, target_user_id, initiator, outcome, session_ref`;
 /** Galat Postgres "kolom tidak ada". */
 export const MISSING_COLUMN = "42703";
 export const AUDIT_PAGE_SIZE = 25;

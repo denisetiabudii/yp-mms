@@ -12,16 +12,15 @@ import {
   FileText,
   Lock,
   RotateCcw,
-  Search,
-} from "lucide-react";
+  } from "lucide-react";
 
 import type { Meeting } from "@/lib/meeting-data/model";
 import { useMinutesList } from "@/components/auth/data-source";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions } from "@/lib/suggest";
 import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
-import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   MINUTE_STATUSES,
   classificationStyles,
@@ -102,6 +101,8 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
   });
 
   const count = (s: MinuteStatus) => rows.filter((row) => row.status === s).length;
+
+  const suggest = (q: string) => rankSuggestions(rows, q, ({ meeting, status }) => ({ key: meeting.id, title: meeting.title, subtitle: `${meeting.number || "Tanpa nomor"} · Notulis ${meeting.notetaker || "belum ditetapkan"}`, status, href: `/minutes/${meeting.id}`, text: meeting.leader }));
 
   const summary = [
     { label: "Total Notulen", value: rows.length, icon: FileText, color: "text-blue-600", bg: "bg-blue-50" },
@@ -185,23 +186,12 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
               ))}
             </div>
 
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                list="sg-minutes"
-                placeholder="Cari notulen..."
-                aria-label="Cari notulen"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full border-slate-200 pl-9 lg:w-72"
-              />
-              <SuggestDatalist id="sg-minutes" values={MEETINGS.flatMap((m) => [m.title, m.notetaker, m.leader])} />
-            </div>
+            <SuggestSearch id="search-minutes" label="Cari notulen" placeholder="Cari notulen..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
           </div>
         </div>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>

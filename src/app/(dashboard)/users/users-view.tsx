@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { MailPlus, Pencil, Plus, Search, ShieldCheck, Trash2, UserCheck, UserX, Users } from "lucide-react";
+import { MailPlus, Pencil, Plus, ShieldCheck, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { PermissionMatrix } from "@/components/users/permission-matrix";
@@ -10,8 +10,9 @@ import { RoleHeader, useOpenSections } from "@/components/ui/role-section";
 import { ROLE_DISPLAY_ORDER, roleKey } from "@/lib/role-identity";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions } from "@/lib/suggest";
 import { Input } from "@/components/ui/input";
-import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import { APP_ROLES, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { normalizeName } from "@/lib/org-validation";
 import { formatDateTime } from "@/lib/dates";
@@ -298,9 +299,12 @@ export function UsersView({
     });
   }
 
+  const suggest = (q: string) => rankSuggestions(users, q, (u) => ({ key: u.id, title: u.name, subtitle: `${u.email}${u.employeeNo ? ` · ${u.employeeNo}` : ""}`, value: u.name }));
+
   const summary = [
     { label: "Total Pengguna", value: users.length, icon: Users, color: "text-blue-600", bg: "bg-blue-50" },
     { label: "Aktif", value: count("Aktif"), icon: UserCheck, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "Adopsi Pengguna (aktif ÷ diundang)", value: count("Aktif") + count("Diundang") ? `${Math.round((count("Aktif") / (count("Aktif") + count("Diundang"))) * 100)}%` : "—", icon: UserCheck, color: "text-teal-600", bg: "bg-teal-50" },
     { label: "Menunggu Undangan", value: count("Diundang"), icon: MailPlus, color: "text-amber-600", bg: "bg-amber-50" },
     { label: "Nonaktif", value: count("Nonaktif"), icon: UserX, color: "text-slate-600", bg: "bg-slate-100" },
     { label: "Masuk 30 Hari Terakhir", value: count("Aktif") ? `${Math.round((recentlyActive / count("Aktif")) * 100)}%` : "—", icon: UserCheck, color: "text-indigo-600", bg: "bg-indigo-50" },
@@ -316,6 +320,13 @@ export function UsersView({
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/users/roles" className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          Role dan Izin
+        </Link>
+        <Link href="/users/access-requests" className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          Permintaan Akses
+        </Link>
         <Link
           href="/users/invite"
           className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create"
@@ -323,6 +334,7 @@ export function UsersView({
           <MailPlus className="size-4" />
           Undang Pengguna
         </Link>
+        </div>
       </div>
 
       {handover && <ResponsibilityHandover userName={handover.user.name} blockers={handover.blockers} pending={pending} onCancel={() => setHandover(null)} onConfirm={(replacements) => recover(handover.user, replacements)} />}
@@ -344,18 +356,7 @@ export function UsersView({
       <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-3 border-b bg-card-toolbar p-5">
           <div className="flex flex-wrap gap-3">
-            <div className="relative sm:w-72">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                list="sg-users"
-                aria-label="Cari pengguna"
-                placeholder="Cari nama, email, NOID..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full border-slate-200 pl-9"
-              />
-              <SuggestDatalist id="sg-users" values={users.flatMap((u) => [u.name, u.email, u.employeeNo])} />
-            </div>
+            <SuggestSearch id="search-users" label="Cari pengguna" placeholder="Cari nama, email, NOID..." value={search} onSubmit={setSearch} suggest={suggest} className="relative sm:w-72" />
 
             <select aria-label="Saring peran" value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
               <option value="all">Semua Peran</option>
@@ -376,7 +377,7 @@ export function UsersView({
         </div>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[860px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>
@@ -393,7 +394,7 @@ export function UsersView({
                   <React.Fragment key={rk}>
                     <tr data-role={rk} className="border-t border-slate-100">
                       <td colSpan={5} className="p-0">
-                        <RoleHeader role={rk} count={membersOf(rk).length} open={sections.isOpen(rk)} onToggle={() => sections.toggle(rk)} id={`users-role-${rk}`} />
+                        <RoleHeader role={rk} count={membersOf(rk).length} open={sections.isOpen(rk)} onToggle={() => sections.toggle(rk)} id={`users-role-${rk}`} controls={false} />
                       </td>
                     </tr>
                     {sections.isOpen(rk) && membersOf(rk).length === 0 && (

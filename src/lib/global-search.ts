@@ -9,7 +9,7 @@ import type { Minute } from "@/lib/minutes";
 
 export type SearchEntry = {
   key: string;
-  kind: "rapat" | "notulen" | "keputusan" | "tindak-lanjut";
+  kind: "rapat" | "notulen" | "keputusan" | "tindak-lanjut" | "pengguna";
   title: string;
   subtitle: string;
   status?: string;
@@ -18,7 +18,7 @@ export type SearchEntry = {
   text: string;
 };
 
-const KINDS: SearchEntry["kind"][] = ["rapat", "notulen", "keputusan", "tindak-lanjut"];
+const KINDS: SearchEntry["kind"][] = ["rapat", "notulen", "keputusan", "tindak-lanjut", "pengguna"];
 const norm = (value: string) => value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 export function buildSearchIndex(data: { meetings: Meeting[]; minutes: Minute[]; actions: ActionItem[] }): SearchEntry[] {

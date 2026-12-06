@@ -242,5 +242,17 @@ export function createBlankMinute(meeting: Meeting): Minute {
   };
 }
 
+/**
+ * PRD 14.3 "Notulen lengkap": notulen yang sudah disimpan dan memenuhi field wajib (aturan yang sama dengan pengajuan untuk tinjauan:
+ * pembahasan setiap agenda, kesimpulan, dan rumusan setiap keputusan terisi). Dipisahkan dari "disetujui".
+ */
+export function isMinuteComplete(minute: Pick<Minute, "status" | "content"> | undefined): boolean {
+  if (!minute || minute.status === "Belum dibuat") return false;
+
+  const { agendaNotes, conclusion, decisions } = minute.content;
+
+  return agendaNotes.length > 0 && agendaNotes.every((n) => n.discussion.trim()) && !!conclusion.trim() && decisions.every((d) => d.text.trim());
+}
+
 // Dipindah ke @/lib/dates agar kode produksi tidak perlu mengimpor modul data dummy ini.
 export { formatDateTime } from "@/lib/dates";

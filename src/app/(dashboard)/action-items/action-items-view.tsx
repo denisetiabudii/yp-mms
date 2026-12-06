@@ -11,17 +11,16 @@ import {
   ListTodo,
   Plus,
   Rows3,
-  Search,
-} from "lucide-react";
+  } from "lucide-react";
 
 import { useMeetingLookup } from "@/components/auth/data-source";
 import { useDemoPermissions } from "@/components/auth/data-source";
 import { usePrototypeViewer, useVisibleActions } from "@/components/auth/viewer-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SuggestSearch } from "@/components/ui/suggest-search";
+import { rankSuggestions } from "@/lib/suggest";
 import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
-import { SuggestDatalist } from "@/components/ui/suggest-datalist";
 import {
   ACTION_STATUSES,
   PRIORITIES,
@@ -37,7 +36,7 @@ import { formatDate } from "@/lib/meetings";
 import { unitOptions } from "@/lib/meeting-units";
 import { listFilterClass as selectClass } from "@/components/ui/form-styles";
 
-const TABS = ["Semua", "Tugas saya", "Terlambat"] as const;
+const TABS = ["Semua", "Tugas saya", "Tugas unit", "Terlambat"] as const;
 type Tab = (typeof TABS)[number];
 
 function ProgressBar({ value }: { value: number }) {
@@ -98,6 +97,8 @@ export default function ActionItemsView() {
     const matchesTab =
       tab === "Semua" ||
       (tab === "Tugas saya" && (item.pic === CURRENT_USER || item.supporters.includes(CURRENT_USER))) ||
+      // PRD 13 "tugas unit": tugas lain dalam cakupan pengguna (data sudah dibatasi RLS), di luar tugasnya sendiri.
+      (tab === "Tugas unit" && item.pic !== CURRENT_USER && !item.supporters.includes(CURRENT_USER)) ||
       (tab === "Terlambat" && isOverdue(item, today));
 
     return (
@@ -116,6 +117,8 @@ export default function ActionItemsView() {
   const completion = completionRate(ACTION_ITEMS);
   const onTime = onTimeRate(ACTION_ITEMS);
 
+  const suggest = (q: string) => rankSuggestions(ACTION_ITEMS, q, (i) => ({ key: i.id, title: i.title, subtitle: `${i.number} · PIC ${i.pic}`, status: i.status, href: `/action-items/${i.id}`, text: `${i.verifier} ${getMeetingTitle(i.meetingId) ?? ""}` }));
+
   const summary = [
     { label: "Total", value: ACTION_ITEMS.length, icon: ListTodo, color: "text-blue-600", bg: "bg-blue-50" },
     { label: "Berjalan", value: count("Berjalan") + count("Belum dimulai"), icon: Clock3, color: "text-indigo-600", bg: "bg-indigo-50" },
@@ -124,7 +127,7 @@ export default function ActionItemsView() {
     { label: "Terlambat", value: overdueCount, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
   ];
 
-  const tabCount = (t: Tab) => (t === "Semua" ? ACTION_ITEMS.length : t === "Tugas saya" ? mineCount : overdueCount);
+  const tabCount = (t: Tab) => (t === "Semua" ? ACTION_ITEMS.length : t === "Tugas saya" ? mineCount : t === "Tugas unit" ? ACTION_ITEMS.length - mineCount : overdueCount);
 
   const page = useLoadMore(filtered, JSON.stringify([keyword, tab, status, priority, unit]));
 
@@ -214,18 +217,7 @@ export default function ActionItemsView() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <div className="relative sm:w-72">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                list="sg-actions"
-                aria-label="Cari tindak lanjut"
-                placeholder="Cari tugas, nomor, PIC..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full border-slate-200 pl-9"
-              />
-              <SuggestDatalist id="sg-actions" values={ACTION_ITEMS.flatMap((i) => [i.title, i.number, i.pic, i.verifier, getMeetingTitle(i.meetingId)])} />
-            </div>
+            <SuggestSearch id="search-actions" label="Cari tindak lanjut" placeholder="Cari tugas, nomor, PIC..." value={search} onSubmit={setSearch} suggest={suggest} className="relative sm:w-72" />
 
             {view === "daftar" && (
               <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
@@ -255,7 +247,7 @@ export default function ActionItemsView() {
 
         <CardContent className="p-0">
           {view === "daftar" ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
               <table className="w-full min-w-[1000px] text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500">
                   <tr>
@@ -306,7 +298,7 @@ export default function ActionItemsView() {
               </table>
             </div>
           ) : (
-            <div className="grid gap-4 overflow-x-auto p-5 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid gap-4 overflow-x-auto p-5 md:grid-cols-2 xl:grid-cols-5" tabIndex={0} role="region" aria-label="Papan kanban (dapat digulir)">
               {ACTION_STATUSES.map((column) => {
                 const items = filtered.filter((item) => item.status === column);
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { isMinuteComplete } from "@/lib/minutes";
 import * as React from "react";
 import Link from "@/components/app-link";
 import {
@@ -39,7 +41,7 @@ import {
 import { departmentOptions, unitNameOf, unitOptions } from "@/lib/meeting-units";
 import { compactFilterClass as selectClass } from "@/components/ui/form-styles";
 
-type Period = "bulan" | "tahun" | "semua";
+type Period = "bulan" | "tahun" | "rentang" | "semua";
 
 /** Kartu ringkasan: header gelap (judul + ikon) dan badan terang, warna mengikuti identitas modul. "danger" = semantik (bukan modul). */
 function Stat({
@@ -83,7 +85,7 @@ function Stat({
   );
 }
 
-/** Batang sederhana berbasis CSS (tanpa library grafik). */
+/** Grafik batang (Recharts, PRD §11). Nilai tetap tersedia sebagai daftar teks untuk pembaca layar. */
 function Bars({
   items,
   suffix = "",
@@ -93,33 +95,21 @@ function Bars({
   suffix?: string;
   max?: number;
 }) {
-  const top = max ?? Math.max(1, ...items.map((item) => item.value ?? 0));
+  const data = items.map((item) => ({ label: item.label, value: item.value ?? 0, raw: item.value }));
+  const text = (item: { label: string; value: number | null }) => `${item.label}: ${item.value === null ? "tidak ada data" : `${item.value}${suffix}`}`;
 
   return (
-    <div className="flex h-40 items-end gap-3" role="list">
-      {items.map((item) => {
-        const height = item.value === null ? 0 : Math.max(4, (item.value / top) * 100);
-
-        return (
-          <div
-            key={item.label}
-            role="listitem"
-            aria-label={`${item.label}: ${item.value === null ? "tidak ada data" : `${item.value}${suffix}`}`}
-            className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-          >
-            <span className="text-xs font-medium text-slate-600">
-              {item.value === null ? "—" : `${item.value}${suffix}`}
-            </span>
-            <div className="flex w-full flex-1 items-end">
-              <div
-                className="w-full rounded-t-md bg-blue-500 transition-all"
-                style={{ height: `${height}%` }}
-              />
-            </div>
-            <span className="text-xs text-slate-500">{item.label}</span>
-          </div>
-        );
-      })}
+    <div className="relative h-40" role="group" aria-label={items.map(text).join("; ")}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <BarChart data={data} margin={{ top: 18, right: 4, bottom: 0, left: 4 }} accessibilityLayer>
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#475569" }} interval={0} />
+          <YAxis hide domain={[0, max ?? "dataMax"]} />
+          <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} minPointSize={2} isAnimationActive={false}>
+            <LabelList dataKey="raw" position="top" fontSize={12} fill="#475569" formatter={(value: unknown) => (value === null || value === undefined ? "—" : `${value}${suffix}`)} />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+      <ul className="sr-only">{items.map((item) => <li key={item.label}>{text(item)}</li>)}</ul>
     </div>
   );
 }
@@ -129,6 +119,8 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
   const getMeeting = useMeetingLookup();
   const MINUTES_LIST = useMinutesList();
   const [period, setPeriod] = React.useState<Period>("bulan");
+  const [rangeFrom, setRangeFrom] = React.useState("");
+  const [rangeTo, setRangeTo] = React.useState("");
   const [unit, setUnit] = React.useState("all");
   const [department, setDepartment] = React.useState("all");
   const [type, setType] = React.useState("all");
@@ -151,7 +143,8 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
 
   const inUnit = (unitId?: string) => unit === "all" || unitId === unit;
   const inPeriod = (date: string) =>
-    period === "semua" || (period === "bulan" ? date.startsWith(monthKey) : date.startsWith(yearKey));
+    period === "semua" ||
+    (period === "rentang" ? (!rangeFrom || date >= rangeFrom) && (!rangeTo || date <= rangeTo) : period === "bulan" ? date.startsWith(monthKey) : date.startsWith(yearKey));
 
   const unitOfAction = (item: ActionItem) => (item.meetingId ? getMeeting(item.meetingId)?.unitId : undefined);
 
@@ -207,6 +200,7 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
   /* Indikator (PRD 3): kelengkapan notulen rapat selesai dan keputusan yang sudah punya tindak lanjut ber-PIC. */
   const finished = heldInPeriod.filter((m) => m.status === "Selesai");
   const minutesComplete = finished.length ? Math.round((finished.filter((m) => m.minuteStatus === "Disetujui").length / finished.length) * 100) : null;
+  const completeMinutes = finished.length ? Math.round((finished.filter((m) => isMinuteComplete(MINUTES_LIST.find((n) => n.meetingId === m.id))).length / finished.length) * 100) : null;
   const picCoverage = needAction ? Math.round((decisions.filter((row) => row.needsAction && row.actions.length > 0).length / needAction) * 100) : null;
 
   /* Kendala yang dicatat pada notulen rapat dalam saringan */
@@ -250,7 +244,7 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
     return { label: MONTH_NAMES[parseISO(first).month - 1].slice(0, 3), value: completionRate(monthActions) };
   });
 
-  const periodLabel = period === "bulan" ? "bulan ini" : period === "tahun" ? "tahun ini" : "seluruh periode";
+  const periodLabel = period === "bulan" ? "bulan ini" : period === "tahun" ? "tahun ini" : period === "rentang" ? `${rangeFrom || "awal"} s.d. ${rangeTo || "kini"}` : "seluruh periode";
 
   return (
     <div className="space-y-6">
@@ -266,8 +260,15 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
           <select aria-label="Periode" value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={selectClass}>
             <option value="bulan">Bulan ini</option>
             <option value="tahun">Tahun ini</option>
+            <option value="rentang">Rentang tanggal</option>
             <option value="semua">Semua periode</option>
           </select>
+          {period === "rentang" && (
+            <>
+              <input type="date" aria-label="Dari tanggal" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} className={selectClass} />
+              <input type="date" aria-label="Sampai tanggal" value={rangeTo} min={rangeFrom || undefined} onChange={(e) => setRangeTo(e.target.value)} className={selectClass} />
+            </>
+          )}
 
           <select aria-label="Unit" value={unit} onChange={(e) => { setUnit(e.target.value); setDepartment("all"); }} className={selectClass}>
             <option value="all">Semua Unit</option>
@@ -324,6 +325,7 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
             <CardTitle className="text-base">Indikator Kelengkapan</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 p-5 text-sm text-slate-700">
+            <p className="flex justify-between gap-3"><span>Rapat selesai dengan notulen lengkap (field wajib terisi)</span><strong>{completeMinutes === null ? "—" : `${completeMinutes}%`}</strong></p>
             <p className="flex justify-between gap-3"><span>Rapat selesai dengan notulen disetujui</span><strong>{minutesComplete === null ? "—" : `${minutesComplete}%`}</strong></p>
             <p className="flex justify-between gap-3"><span>Keputusan yang sudah punya tindak lanjut ber-PIC</span><strong>{picCoverage === null ? "—" : `${picCoverage}%`}</strong></p>
             <p className="text-xs text-muted-foreground">Mengikuti saringan dan periode di atas.</p>

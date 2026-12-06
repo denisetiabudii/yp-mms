@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { requireWorkflow } from "@/lib/auth/guards";
+import { AttachmentSection } from "@/components/attachments/attachment-section";
 import { MinuteEditor } from "@/components/minutes/minute-editor";
 import { WorkflowSource } from "@/components/auth/workflow-source";
 import { loadSelectablePeople } from "@/lib/action-data/server";
@@ -7,8 +9,12 @@ import { getSessionState } from "@/lib/auth/session";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { loadMinute } from "@/lib/minute-data/server";
 import { createBlankMinute, getMinute } from "@/lib/minutes";
+import { applyOutline, parseTemplate } from "@/lib/minute-template";
+import { createClient } from "@/lib/supabase/server";
 
 import { DatabaseMinute } from "./database-minute";
+
+export const metadata = { title: "Notulen | YP-MMS" };
 
 type Props = {
   // Id notulen = id rapat. Next.js 15+: params berupa Promise.
@@ -16,6 +22,7 @@ type Props = {
 };
 
 export default async function MinuteDetailPage({ params }: Props) {
+  await requireWorkflow();
   const { id } = await params;
   const queries = await getMeetingQueries();
   const detail = await queries.getById(id);
@@ -49,11 +56,16 @@ export default async function MinuteDetailPage({ params }: Props) {
       ? selectable.map((p) => ({ id: p.id, name: p.full_name }))
       : (meeting.participantIds ?? []).map((userId, i) => ({ id: userId, name: meeting.participants[i]?.name ?? "" }));
 
+    // Template per jenis rapat (FR-019): kerangka awal hanya untuk notulen yang belum pernah disimpan.
+    const typeRow = await (await createClient()).from("meeting_types").select("minute_template").eq("code", meeting.typeId).maybeSingle();
+    const template = parseTemplate(typeRow.data?.minute_template);
+
     return (
       <WorkflowSource>
         <DatabaseMinute
           meeting={meeting}
-          minute={loaded.minute}
+          template={template}
+          minute={applyOutline(loaded.minute, template)}
           version={loaded.version}
           canEdit={canEdit}
           canReview={isLeader && loaded.minute.status === "Menunggu Tinjauan"}
@@ -61,6 +73,9 @@ export default async function MinuteDetailPage({ params }: Props) {
           workflow={loaded.workflow}
           people={people}
         />
+        <div className="mx-auto mt-6 max-w-4xl">
+          <AttachmentSection kind="meeting" targetId={meeting.id} title="Lampiran" />
+        </div>
       </WorkflowSource>
     );
   }

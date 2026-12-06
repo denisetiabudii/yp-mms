@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ADMIN_ROLES } from "@/lib/auth/capabilities";
+import { requireRole } from "@/lib/auth/guards";
 import { Activity, ChevronLeft, ChevronRight, Download, ScrollText, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +9,7 @@ import {
   AUDIT_ACTIONS,
   auditTerm,
   AUDIT_COLUMNS,
+  AUDIT_COLUMNS_ACTOR,
   AUDIT_COLUMNS_FULL,
   MISSING_COLUMN,
   AUDIT_OBJECTS,
@@ -20,9 +23,13 @@ import {
   parseAuditFilters,
   type AuditRow,
 } from "@/lib/audit";
-import { APP_ROLES, ROLE_LABELS, isAppRole } from "@/lib/auth/roles";
+import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
+import { describeActor } from "@/lib/audit-actor";
+import { describeSource } from "@/lib/audit-context-core";
 import { formatDateTime } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "Audit Log | YP-MMS" };
 
 const inputClass =
   "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
@@ -51,6 +58,7 @@ type Props = {
 };
 
 export default async function AuditLogPage({ searchParams }: Props) {
+  await requireRole(ADMIN_ROLES);
   const filters = parseAuditFilters(await searchParams);
   const range = auditRange(filters);
   const hasFilter = !!(filters.q || filters.action || filters.object || filters.role || filters.from || filters.to || filters.since);
@@ -73,9 +81,14 @@ export default async function AuditLogPage({ searchParams }: Props) {
 
   // Kolom metadata belum ada di database lama: tampilkan tanpa metadata (saringan peran diabaikan), bukan galat.
   const load = async () => {
-    const result = await page(AUDIT_COLUMNS_FULL, filters);
+    // Dari kolom terlengkap ke yang lebih sedikit: database yang belum memuat migrasi terbaru tetap menampilkan audit, bukan galat.
+    const actor = await page(AUDIT_COLUMNS_ACTOR, filters);
 
-    if (result.error?.code !== MISSING_COLUMN) return { ...result, metadata: true };
+    if (actor.error?.code !== MISSING_COLUMN) return { ...actor, metadata: true };
+
+    const full = await page(AUDIT_COLUMNS_FULL, filters);
+
+    if (full.error?.code !== MISSING_COLUMN) return { ...full, metadata: true };
 
     return { ...(await page(AUDIT_COLUMNS, { ...filters, role: "" })), metadata: false };
   };
@@ -219,7 +232,7 @@ export default async function AuditLogPage({ searchParams }: Props) {
         </form>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
             <table className="w-full min-w-[960px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>
@@ -239,8 +252,18 @@ export default async function AuditLogPage({ searchParams }: Props) {
                     <tr key={row.id} className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                       <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-600">{formatDateTime(row.at)}</td>
                       <td className="px-5 py-4 font-medium text-slate-800">
-                        {row.actor_name}
-                        {isAppRole(row.actor_role) && <span className="block text-xs font-normal text-muted-foreground">{ROLE_LABELS[row.actor_role]}</span>}
+                        {(() => {
+                          const who = describeActor(row);
+
+                          return (
+                            <>
+                              <span className="break-words">{who.name}</span>
+                              {who.initiator === "system" && <Badge variant="outline" className="ml-2 border-slate-300 bg-slate-100 text-slate-700">Sistem</Badge>}
+                              {who.email && <span className="block break-all text-xs font-normal text-slate-600">{who.email}</span>}
+                              <span className="block text-xs font-normal text-muted-foreground">{who.role ? `Peran saat itu: ${who.role}` : who.initiator === "system" ? "Proses otomatis" : "Peran saat itu tidak tercatat"}</span>
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="px-5 py-4">
                         <Badge variant="outline" className={actionStyles[row.action] ?? "border-slate-200 bg-slate-100 text-slate-600"}>
@@ -250,15 +273,19 @@ export default async function AuditLogPage({ searchParams }: Props) {
                       <td className="max-w-xs px-5 py-4">
                         <p className="text-xs text-muted-foreground">{auditTerm(row.object_type)}</p>
                         <p className="break-words font-medium text-slate-700">{row.object_label}</p>
+                        {describeActor(row).target && <p className="text-xs text-slate-600">Target: akun {describeActor(row).target}</p>}
+                        {row.outcome === "gagal" && <Badge variant="outline" className="mt-1 border-red-200 bg-red-50 text-red-800">Gagal</Badge>}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
                         <p className="break-words">{row.summary}</p>
                         {row.reason && <p className="mt-1 break-words text-xs text-slate-500">Alasan: {row.reason}</p>}
-                        {(row.entity_id || row.source?.agent) && (
+                        {(row.entity_id || row.actor_id || describeSource(row.source)) && (
                           <details className="mt-1 text-xs text-slate-500">
-                            <summary className="cursor-pointer font-medium text-blue-600 hover:underline">Metadata</summary>
+                            <summary className="cursor-pointer font-medium text-blue-700 hover:underline">Metadata</summary>
                             {row.entity_id && <p className="break-all">ID objek: {row.entity_id}</p>}
-                            {row.source?.agent && <p className="break-words">Peramban: {row.source.agent}</p>}
+                            {row.actor_id && <p className="break-all">ID pelaku: {row.actor_id}</p>}
+                            {row.session_ref && <p>Rujukan sesi: {row.session_ref}</p>}
+                            {describeSource(row.source) && <p className="break-words">Perangkat: {describeSource(row.source)}</p>}
                           </details>
                         )}
 
@@ -342,7 +369,7 @@ export default async function AuditLogPage({ searchParams }: Props) {
 
       <p className="text-xs text-muted-foreground">
         Audit log bersifat hanya-tambah: tidak dapat diubah atau dihapus oleh siapa pun, termasuk dari aplikasi. Kata sandi dan
-        token tidak pernah dicatat. Pengunduhan CSV juga tercatat di sini. Alamat IP tidak dicatat. Peran pelaku adalah
+        token tidak pernah dicatat. Pengunduhan CSV juga tercatat di sini. Alamat IP dan koordinat tidak dicatat; lokasi hanya perkiraan (kota atau wilayah) dan perangkat hanya kategori, sistem, dan peramban. Peran pelaku adalah
         peran saat aksi dicatat; entri lama tidak memilikinya.{!list.metadata && " Metadata tambahan belum diaktifkan di database ini."}
       </p>
     </div>
