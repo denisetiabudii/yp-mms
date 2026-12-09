@@ -1179,6 +1179,33 @@ textarea:disabled {
   label, legend { font-weight: 600; }
   ul, ol { padding-left: 1.2em; }
   nextjs-portal { display: none !important; } /* indikator pengembangan Next.js (tidak ada di produksi) */
+
+  /* Isi dicetak sedikit lebih kecil dari tampilan layar agar tidak terpotong di tepi halaman: kolom dipaksa satu lajur,
+     isi yang lebar (tabel, kisi) dibatasi selebar halaman, dan teks panjang dipatahkan. */
+  main { zoom: 0.92; }
+  /* Logo (BrandLogo, role="img") dikecualikan: gambarnya sengaja lebih lebar dari kotaknya lalu dipotong CSS; batas lebar merusaknya. */
+  main *:not([role="img"], [role="img"] *) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  main .grid, main [class*="grid-cols"] { grid-template-columns: minmax(0, 1fr) !important; }
+  main .flex:not(.flex-col) { flex-wrap: wrap; } /* hanya baris; kolom fleks (kartu) tidak boleh dibungkus: tinggi header membengkak */
+  img:not([role="img"] img), svg, canvas { max-width: 100% !important; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+
+  /* Batas garis yang jelas: setiap bagian dibuka garis tebal dan ditutup garis tipis, kotak isian dan butir berbingkai
+     memakai garis abu tua, pemisah antarbaris tegas. Bingkai penuh kartu tetap tidak dicetak (terbelah antarhalaman). */
+  /* Kartu dibungkus bingkai penuh seperti tampilan layar. Bingkai yang melewati batas halaman terbuka di titik potong (tidak ada
+     kotak kosong), dan judul kartu tidak ditinggal sendirian di dasar halaman. */
+  [data-slot="card"] { border: 1px solid #64748b !important; border-radius: 6px !important; margin-top: 10px !important; padding-bottom: 6px !important; }
+  [data-slot="card-header"] { border-bottom: 1px solid #64748b !important; border-radius: 5px 5px 0 0 !important; }
+  /* Halaman berpindah otomatis bila isi tidak muat; kartu dibiarkan terbagi di batas halaman (tidak dipaksa utuh: terukur menyisakan
+     halaman nyaris kosong pada notulen panjang). Hanya tabel identitas dan peserta yang dijaga utuh karena kecil. */
+  [data-print-sections] section { break-inside: avoid-page; page-break-inside: avoid; }
+  .print-mirror { border: 1px solid #64748b !important; }
+  textarea, input:not([type="checkbox"]):not([type="radio"]), select { border: 1px solid #64748b !important; }
+  .border, .border-slate-200, .border-slate-100, .border-slate-300, .border-card-edge { border-color: #64748b !important; }
+  .rounded-lg.border, .rounded-xl.border { border-width: 1px !important; border-style: solid !important; }
+  hr { border: 0; border-top: 1px solid #64748b; }
+  th, td { border: 1px solid #64748b !important; }
+  th { border-bottom: 2px solid #0f172a !important; }
 }
 
 /* Dipasang sesaat saat mencetak (lihat ThemeSync): tanpa transisi/animasi agar hasil cetak langsung terang. */

@@ -109,6 +109,7 @@ export function MinuteEditor({
   demo,
   database,
   template,
+  below,
 }: {
   meeting: Meeting;
   initialMinute: Minute;
@@ -116,6 +117,8 @@ export function MinuteEditor({
   database?: MinuteDatabaseBinding;
   /** Template per jenis rapat (FR-019): petunjuk dan teks isian; tidak pernah mengubah isi notulen. */
   template?: MinuteTemplate;
+  /** Bagian tambahan (lampiran, asisten AI) di kolom isi, tepat di bawah keputusan: sejajar dan tanpa ruang kosong. */
+  below?: React.ReactNode;
 }) {
   const toast = useToast();
   const listedPeople = usePeople();
@@ -514,7 +517,7 @@ export function MinuteEditor({
   /* ------------------------------- Tampilan ------------------------------- */
 
   return (
-    <div ref={printRoot} className="space-y-6">
+    <div ref={printRoot} className="space-y-6 xl:pr-[364px]">
       <MinuteLetterhead />
       {/* HEADER */}
       <div className="space-y-3 print:space-y-1">
@@ -638,7 +641,7 @@ export function MinuteEditor({
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6">
         {/* ============================ ISI ============================ */}
         <div className="space-y-6">
           <MinutePrintSections part="header" meeting={meeting} actions={meetingActions} />
@@ -878,10 +881,17 @@ export function MinuteEditor({
               )}
             </div>
           )}
+          {below}
         </div>
 
-        {/* ======================== PANEL SAMPING ======================== */}
-        <div className="space-y-6">
+        {/* ======================== PANEL SAMPING ========================
+            Layar lebar (xl): panel tetap di sisi kanan seperti sidebar kiri; tidak ikut bergeser saat halaman digulir (isinya
+            menggulir sendiri bila panjang) dan tombol cetak selalu terlihat di dasarnya. Seluruh isi halaman diberi ruang di kanan
+            (xl:pr-[364px]) agar judul dan banner tidak tertutup. Layar sempit: panel mengalir biasa dan hanya tombol cetak yang melayang.
+            (sticky tidak dipakai: penggulir halaman ini adalah <main>.) */}
+        <div className="space-y-6 xl:contents">
+        <div className="flex flex-col gap-3 xl:fixed xl:bottom-6 xl:right-6 xl:top-[5.5rem] xl:w-[340px]">
+        <div className="min-w-0 space-y-6 xl:flex-1 xl:overflow-y-auto xl:pb-1 xl:pl-1 xl:pr-2">
           {/* REVIEW PIMPINAN */}
           {canReview && (
             <Card className="border-amber-200 shadow-sm print:hidden">
@@ -1063,12 +1073,15 @@ export function MinuteEditor({
             </CardContent>
           </Card>
 
-          <div className="print:hidden">
-            <button type="button" onClick={() => window.print()} className={`${btnSecondary} btn-export`}>
+          </div>
+
+          <div className="print:hidden fixed bottom-20 right-6 z-30 xl:static xl:z-auto xl:shrink-0 xl:self-start">
+            <button type="button" onClick={() => window.print()} className={`${btnSecondary} btn-export shadow-lg xl:shadow-sm`}>
               <Printer className="size-4" />
               Cetak / simpan PDF
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>

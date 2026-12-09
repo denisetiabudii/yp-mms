@@ -29,29 +29,48 @@ const exportButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
- * Cetak/simpan PDF lewat jendela cetak khusus (bebas dari sidebar/header aplikasi); isinya dibentuk oleh `buildPrintHtml`
- * (A4, kepala tabel berulang, nomor halaman, semua teks di-escape).
+ * Cetak/simpan PDF tanpa berpindah halaman dan tanpa tab baru: dokumen cetak (bebas dari sidebar/header aplikasi) dibentuk
+ * oleh `buildPrintHtml` (A4, kepala tabel berulang, nomor halaman, semua teks di-escape) lalu dicetak dari bingkai tersembunyi
+ * di halaman ini. Bingkai dibuang sesudah dialog cetak ditutup.
  */
-function openPrintWindow(title: string, subtitle: string, columns: string[], rows: string[][]) {
-  const popup = window.open("", "_blank");
+function printReport(title: string, subtitle: string, columns: string[], rows: string[][]) {
+  const frame = document.createElement("iframe");
 
-  if (!popup) return false;
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
+  document.body.appendChild(frame);
 
-  popup.opener = null;
-  popup.document.write(buildPrintHtml({ title, subtitle, columns, rows, printedOn: formatDate(todayJakarta()), logoUrl: `${window.location.origin}/yuk-peduli-logo.png` }));
-  popup.document.close();
-  popup.focus();
+  const doc = frame.contentDocument;
+  const win = frame.contentWindow;
+
+  if (!doc || !win) {
+    frame.remove();
+
+    return false;
+  }
+
+  doc.open();
+  doc.write(buildPrintHtml({ title, subtitle, columns, rows, printedOn: formatDate(todayJakarta()), logoUrl: `${window.location.origin}/yuk-peduli-logo.png` }));
+  doc.close();
+
+  const cleanup = () => frame.remove();
+
+  win.addEventListener("afterprint", cleanup, { once: true });
+  // Jaring pengaman bila peramban tidak memicu afterprint.
+  setTimeout(cleanup, 5 * 60 * 1000);
 
   // Cetak setelah logo termuat (atau gagal dimuat), bukan dengan menebak waktu.
-  const pending = Array.from(popup.document.images).filter((img) => !img.complete);
+  const pending = Array.from(doc.images).filter((img) => !img.complete);
   let printed = false;
   const go = () => {
     if (printed) return;
     printed = true;
-    popup.print();
+    win.focus();
+    win.print();
   };
 
-  if (!pending.length) setTimeout(go, 300);
+  if (!pending.length) setTimeout(go, 200);
   else {
     let left = pending.length;
 
@@ -105,12 +124,12 @@ export function ReportsView({ viewer, data }: { viewer: Viewer; data?: ReportDat
   }
 
   function exportPdf() {
-    const opened = openPrintWindow(`Laporan ${definition.name}`, subtitle, report.columns, report.rows);
+    const opened = printReport(`Laporan ${definition.name}`, subtitle, report.columns, report.rows);
 
     setNotice(
       opened
-        ? "Jendela cetak dibuka. Pilih “Simpan sebagai PDF” pada pilihan printer."
-        : "Pop-up diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.",
+        ? "Dialog cetak dibuka. Pilih “Simpan sebagai PDF” pada pilihan printer."
+        : "Dokumen cetak belum dapat disiapkan. Muat ulang halaman lalu coba lagi.",
     );
   }
 

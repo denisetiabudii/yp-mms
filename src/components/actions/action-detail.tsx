@@ -1,5 +1,6 @@
 "use client";
 
+import { SideRail } from "@/components/layout/side-rail";
 import * as React from "react";
 import Link from "@/components/app-link";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -339,7 +340,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 xl:pr-[364px]">
       {/* HEADER */}
       <div className="space-y-3">
         <Link href="/action-items" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-700">
@@ -412,7 +413,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6">
         <div className="space-y-6">
           {/* RINGKASAN */}
           <Card className="border-card-edge shadow-sm">
@@ -599,7 +600,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
         </div>
 
         {/* PANEL SAMPING */}
-        <div className="space-y-6">
+        <SideRail>
           {canVerify && (
             <Card className="border-amber-200 shadow-sm">
               <CardHeader className="border-b bg-amber-700 text-white">
@@ -695,7 +696,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
               </CardContent>
             </Card>
           )}
-        </div>
+        </SideRail>
       </div>
     </div>
   );

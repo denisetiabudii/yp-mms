@@ -1,3 +1,4 @@
+import { SideRail } from "@/components/layout/side-rail";
 import type { ComponentProps, ReactNode } from "react";
 import {
   ArrowLeft,
@@ -68,7 +69,7 @@ export function MeetingDetailView({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 xl:pr-[364px]">
       {/* HEADER */}
       <div className="space-y-3">
         <Link
@@ -108,7 +109,7 @@ export function MeetingDetailView({
       <MeetingActions meeting={meeting} canManage={canManage} openActionItems={openActionItems} onCancel={onCancel} />
       {extra}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6">
         <div className="space-y-6">
           {/* TUJUAN */}
           {meeting.purpose && (
@@ -208,7 +209,7 @@ export function MeetingDetailView({
         </div>
 
         {/* SIDEBAR KANAN */}
-        <div className="space-y-6">
+        <SideRail>
           <Card className="border-card-edge shadow-sm">
             <CardHeader className="border-b bg-card-header">
               <CardTitle className="text-base">Informasi Rapat</CardTitle>
@@ -288,7 +289,7 @@ export function MeetingDetailView({
               </Link>
             </CardContent>
           </Card>
-        </div>
+        </SideRail>
       </div>
     </div>
   );

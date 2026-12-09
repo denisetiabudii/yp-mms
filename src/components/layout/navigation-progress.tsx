@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 import { busyMessage, labelOfControl } from "@/lib/busy-label";
 
 /**
- * Penanda "sedang memuat" untuk semua penantian yang menunggu server:
- *  1. Berpindah halaman: garis di atas layar dan keterangan, seketika saat tautan internal diklik, hilang saat halaman tujuan tampil.
- *  2. Aksi simpan/kirim (Server Action): keterangan "Memproses…" bila server belum menjawab setelah sebentar (tanpa kedip
- *     untuk jawaban cepat), berlaku untuk semua tombol aksi tanpa perlu mengubah satu per satu.
- * Tanpa ini, penantian terasa seperti tombolnya tidak berfungsi dan pengguna buru-buru mengklik hal lain.
+ * Penanda "sedang memuat" untuk semua penantian yang menunggu server, tanpa mengubah tiap tombol:
+ *  1. Berpindah halaman, baik lewat tautan maupun lewat kode (hasil pencarian, notifikasi, dst.): garis di atas layar
+ *     dan keterangan, hilang saat halaman tujuan tampil.
+ *  2. Aksi simpan/kirim (Server Action) yang dipicu pengguna: keterangan sesuai tombol ("Menyimpan nama…") bila server
+ *     belum menjawab setelah sebentar. Penyimpanan otomatis (draf) tidak ikut, supaya tidak berkedip saat mengetik.
  */
 
 const ACTION_DELAY_MS = 400;
+/** Aksi dianggap dipicu pengguna bila terjadi tak lama setelah klik atau kirim formulir. */
+const USER_TRIGGER_MS = 3000;
 
 export function NavigationProgress() {
   const pathname = usePathname();
@@ -23,9 +25,12 @@ export function NavigationProgress() {
   const navigating = target !== null && target !== pathname;
 
   React.useEffect(() => {
+    const remember = (control: Element | null) => {
+      lastControl.current = { label: labelOfControl(control), at: Date.now() };
+    };
+
     function onClick(event: MouseEvent) {
-      // Ingat tombol yang terakhir ditekan: keterangan proses mengikuti tulisannya.
-      lastControl.current = { label: labelOfControl(event.target as Element | null), at: Date.now() };
+      remember(event.target as Element | null);
 
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
@@ -40,22 +45,32 @@ export function NavigationProgress() {
       setTarget(url.pathname);
     }
 
-    document.addEventListener("click", onClick);
+    // Formulir yang dikirim dengan Enter: ambil tulisan tombol kirimnya.
+    function onSubmit(event: SubmitEvent) {
+      remember((event.submitter as Element | null) ?? (event.target as Element | null));
+    }
 
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("click", onClick);
+    document.addEventListener("submit", onSubmit, true);
+
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("submit", onSubmit, true);
+    };
   }, []);
 
-  // Server Action = permintaan POST dengan header Next-Action. Dihitung yang sedang berjalan.
+  // Dua jenis permintaan Next.js dipantau lewat fetch: Server Action (header Next-Action) dan perpindahan halaman
+  // (header RSC tanpa Next-Router-Prefetch, ke alamat yang berbeda dari halaman sekarang).
   React.useEffect(() => {
     const original = window.fetch;
-    let inFlight = 0;
-    let timer: number | undefined;
+    let actionsInFlight = 0;
+    let actionTimer: number | undefined;
 
-    function settle() {
-      inFlight = Math.max(0, inFlight - 1);
+    function actionSettled() {
+      actionsInFlight = Math.max(0, actionsInFlight - 1);
 
-      if (inFlight === 0) {
-        window.clearTimeout(timer);
+      if (actionsInFlight === 0) {
+        window.clearTimeout(actionTimer);
         setBusy(null);
       }
     }
@@ -63,22 +78,34 @@ export function NavigationProgress() {
     window.fetch = function patched(input: RequestInfo | URL, init?: RequestInit) {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
 
-      if (!headers.has("Next-Action")) return original.call(window, input, init);
+      if (headers.has("Next-Action")) {
+        const recent = lastControl.current;
+        const triggered = Date.now() - recent.at < USER_TRIGGER_MS;
 
-      inFlight += 1;
-      if (inFlight === 1) {
-        // Tombol yang dipicu Enter (kirim formulir) tidak diklik: pakai tombol terakhir bila masih baru, selain itu pesan umum.
-        const recent = Date.now() - lastControl.current.at < 15000 ? lastControl.current.label : null;
+        if (!triggered) return original.call(window, input, init);
 
-        timer = window.setTimeout(() => setBusy(busyMessage(recent)), ACTION_DELAY_MS);
+        actionsInFlight += 1;
+        if (actionsInFlight === 1) actionTimer = window.setTimeout(() => setBusy(busyMessage(recent.label)), ACTION_DELAY_MS);
+
+        return original.call(window, input, init).finally(actionSettled);
       }
 
-      return original.call(window, input, init).finally(settle);
+      if (headers.get("RSC") === "1" && !headers.has("Next-Router-Prefetch")) {
+        try {
+          const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+
+          if (url.origin === window.location.origin && url.pathname !== window.location.pathname) setTarget(url.pathname);
+        } catch {
+          /* alamat tidak dapat dibaca: abaikan */
+        }
+      }
+
+      return original.call(window, input, init);
     };
 
     return () => {
       window.fetch = original;
-      window.clearTimeout(timer);
+      window.clearTimeout(actionTimer);
     };
   }, []);
 

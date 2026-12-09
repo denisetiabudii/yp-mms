@@ -39,7 +39,10 @@ export default async function MinuteDetailPage({ params }: Props) {
   // Rapat database: notulen dibaca dan disimpan di database; tidak pernah memakai editor prototipe yang tidak menyimpan.
   if (meeting.source === "database") {
     const session = await getSessionState();
-    const loaded = session.status === "ok" ? await loadMinute(meeting) : null;
+    // Tiga pembacaan ini tidak saling bergantung: satu putaran jaringan, bukan tiga berurutan.
+    const [loaded, selectable, typeRow] = session.status === "ok"
+      ? await Promise.all([loadMinute(meeting), loadSelectablePeople(), createClient().then((c) => c.from("meeting_types").select("minute_template").eq("code", meeting.typeId).maybeSingle())])
+      : [null, null, null];
 
     if (session.status !== "ok" || !loaded) {
       return (
@@ -53,14 +56,12 @@ export default async function MinuteDetailPage({ params }: Props) {
     const canEdit = meeting.notetakerId === session.user.id && meeting.status !== "Dibatalkan";
     const isLeader = meeting.leaderId === session.user.id;
     // Penanggung jawab keputusan: pengguna aktif (sama dengan Demo) bila database menyediakan daftarnya; bila tidak, peserta rapat.
-    const selectable = await loadSelectablePeople();
     const people = selectable
       ? selectable.map((p) => ({ id: p.id, name: p.full_name }))
       : (meeting.participantIds ?? []).map((userId, i) => ({ id: userId, name: meeting.participants[i]?.name ?? "" }));
 
     // Template per jenis rapat (FR-019): kerangka awal hanya untuk notulen yang belum pernah disimpan.
-    const typeRow = await (await createClient()).from("meeting_types").select("minute_template").eq("code", meeting.typeId).maybeSingle();
-    const template = parseTemplate(typeRow.data?.minute_template);
+    const template = parseTemplate(typeRow?.data?.minute_template);
 
     return (
       <WorkflowSource>
@@ -74,16 +75,14 @@ export default async function MinuteDetailPage({ params }: Props) {
           canAmend={(isLeader || meeting.notetakerId === session.user.id) && loaded.minute.status === "Disetujui"}
           workflow={loaded.workflow}
           people={people}
+          below={
+            <>
+              {/* Asisten AI (FR-020): hanya bila diaktifkan, hanya notulis, tidak untuk rapat Rahasia. */}
+              {canEdit && aiConfigured() && meeting.classification !== "Rahasia" && <AiConclusionAssist meetingId={meeting.id} />}
+              <AttachmentSection kind="meeting" targetId={meeting.id} title="Lampiran" />
+            </>
+          }
         />
-        {/* Asisten AI (FR-020): hanya bila diaktifkan, hanya notulis, tidak untuk rapat Rahasia. */}
-        {canEdit && aiConfigured() && meeting.classification !== "Rahasia" && (
-          <div className="mx-auto mt-6 max-w-4xl">
-            <AiConclusionAssist meetingId={meeting.id} />
-          </div>
-        )}
-        <div className="mx-auto mt-6 max-w-4xl">
-          <AttachmentSection kind="meeting" targetId={meeting.id} title="Lampiran" />
-        </div>
       </WorkflowSource>
     );
   }

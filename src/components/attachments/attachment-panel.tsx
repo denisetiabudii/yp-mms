@@ -56,8 +56,12 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
   async function open(item: AttachmentItem) {
     setMessage(null);
 
+    if (busy) return;
+    setBusy(true);
+
     const r = await attachmentUrlAction(item.id);
 
+    setBusy(false);
     if (!r.ok) return setMessage({ tone: "error", text: r.error });
     window.location.assign(r.url);
   }
@@ -65,8 +69,12 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
   async function remove(item: AttachmentItem) {
     setMessage(null);
 
+    if (busy) return;
+    setBusy(true);
+
     const r = await removeAttachmentAction(item.id);
 
+    setBusy(false);
     if (!r.ok) return setMessage({ tone: "error", text: r.error });
     router.refresh();
   }
@@ -83,8 +91,8 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-slate-400" aria-hidden /><span className="truncate font-medium text-slate-800">{a.fileName}</span><span className="text-xs text-slate-500">{formatSize(a.sizeBytes)} · {a.uploadedBy}</span></span>
               <span className="flex gap-2 print:hidden">
-                <button type="button" className={small} onClick={() => void open(a)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
-                {a.canRemove && <button type="button" className={small} onClick={() => void remove(a)} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
+                <button type="button" className={small} disabled={busy} onClick={() => void open(a)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
+                {a.canRemove && <button type="button" className={small} disabled={busy} onClick={() => void remove(a)} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
               </span>
             </li>
           ))}
@@ -95,7 +103,7 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
         <div className="mt-4 space-y-2 print:hidden">
           <label htmlFor={`attach-${targetId}`} className="text-xs font-medium text-slate-600">Tambah berkas (maks. {limits.maxMb} MB; {limits.allowed.join(", ")})</label>
           <input id={`attach-${targetId}`} ref={input} type="file" disabled={busy} accept={limits.allowed.map((e) => `.${e}`).join(",")} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} className="block w-full text-xs file:mr-3 file:rounded-lg file:border file:border-slate-200 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium" />
-          {busy && <p role="status" className="text-xs text-slate-500">Mengunggah…</p>}
+          {busy && <p role="status" className="text-xs text-slate-500">Memproses berkas… mohon tunggu</p>}
         </div>
       )}
       {message && <p role={message.tone === "error" ? "alert" : "status"} className={`mt-2 text-xs ${message.tone === "error" ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}

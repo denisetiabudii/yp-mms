@@ -259,3 +259,11 @@ Keputusan pemilik 2026-12-09: e-mail dan WhatsApp untuk semua jenis notifikasi
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 47 | [20261225000000_notification_channels.sql](08-notifications/migrations/20261225000000_notification_channels.sql) | 08-notifications | Pilihan saluran milik pengguna, penanda pengiriman, klaim kotak keluar untuk pengirim server | 20261224000000 |
+
+## Stage 31: Kinerja pembacaan rapat
+
+Temuan pengukuran pemilik 2026-12-09: halaman rapat lambat (visible_people kuadratik, pemeriksaan hak per rapat)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 48 | [20261226000000_meeting_perf.sql](05-meetings/migrations/20261226000000_meeting_perf.sql) | 05-meetings | visible_people tanpa pemeriksaan hak kuadratik; can_manage_meetings massal untuk daftar | 20261225000000 |

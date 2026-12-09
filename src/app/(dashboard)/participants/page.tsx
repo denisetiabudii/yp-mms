@@ -9,6 +9,7 @@ import { getMeetingQueries, MODULE_UNAVAILABLE_PATH } from "@/lib/meeting-data/s
 import { createClient } from "@/lib/supabase/server";
 
 import { DatabaseRoster } from "./database-roster";
+import { manageableIds } from "@/lib/meeting-data/manageable";
 
 export const metadata = { title: "Manajemen Peserta Rapat | YP-MMS" };
 
@@ -31,7 +32,7 @@ export default async function ParticipantsPage({ searchParams }: Props) {
 
   const { meeting } = await searchParams;
   const [rights, directory, notes] = await Promise.all([
-    Promise.all(meetings.map(async (m) => ((await supabase.rpc("can_manage_meeting", { p_meeting: m.id })).data === true ? m.id : null))),
+    manageableIds(supabase, meetings.map((m) => m.id)),
     loadMeetingDirectory(supabase as unknown as DirectoryClient),
     supabase.rpc("attendance_note_supported"),
   ]);

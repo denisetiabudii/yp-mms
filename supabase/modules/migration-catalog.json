@@ -256,6 +256,14 @@
       "versions": [
         "20261225000000"
       ]
+    },
+    {
+      "id": "31",
+      "title": "Kinerja pembacaan rapat",
+      "why": "Temuan pengukuran pemilik 2026-12-09: halaman rapat lambat (visible_people kuadratik, pemeriksaan hak per rapat)",
+      "versions": [
+        "20261226000000"
+      ]
     }
   ],
   "migrations": {
@@ -546,6 +554,12 @@
       "purpose": "Pilihan saluran milik pengguna, penanda pengiriman, klaim kotak keluar untuk pengirim server",
       "needs": [
         "20261224000000"
+      ]
+    },
+    "20261226000000": {
+      "purpose": "visible_people tanpa pemeriksaan hak kuadratik; can_manage_meetings massal untuk daftar",
+      "needs": [
+        "20261225000000"
       ]
     }
   }

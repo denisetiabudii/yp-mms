@@ -8,9 +8,9 @@ const VERBS: Record<string, string> = {
   simpan: "Menyimpan", kirim: "Mengirim", tambah: "Menambahkan", tambahkan: "Menambahkan", hapus: "Menghapus", setujui: "Menyetujui",
   tolak: "Menolak", batalkan: "Membatalkan", aktifkan: "Mengaktifkan", nonaktifkan: "Menonaktifkan", ubah: "Mengubah",
   buat: "Membuat", undang: "Mengundang", unggah: "Mengunggah", mulai: "Memulai", selesaikan: "Menyelesaikan", selesai: "Menyelesaikan",
-  ajukan: "Mengajukan", terima: "Menerima", publikasikan: "Mempublikasikan", tandai: "Menandai", alihkan: "Mengalihkan",
+  ajukan: "Mengajukan", publikasikan: "Mempublikasikan", tandai: "Menandai", alihkan: "Mengalihkan",
   keluar: "Keluar", masuk: "Masuk", verifikasi: "Memverifikasi", tinjau: "Meninjau", kembalikan: "Mengembalikan", ekspor: "Mengekspor",
-  cabut: "Mencabut", beri: "Memberi", berikan: "Memberikan", tetapkan: "Menetapkan", kunci: "Mengunci", buka: "Membuka",
+  cabut: "Mencabut", unduh: "Mengunduh", terima: "Menerima", beri: "Memberi", berikan: "Memberikan", tetapkan: "Menetapkan", kunci: "Mengunci", buka: "Membuka",
 };
 
 export function busyMessage(label: string | null | undefined): string {

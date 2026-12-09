@@ -212,7 +212,7 @@ Unggah PDF/gambar ke notulen. ☐ Tampil dan bisa diunduh. ☐ Berkas melebihi b
 
 ### 5.2 E-mail dan WhatsApp (bila 0.4 diisi)
 
-> **Prasyarat:** migrasi M47 (`20261225000000_notification_channels`) harus sudah diterapkan ke database. Selama belum, bagian **Saluran notifikasi** tidak tampil di Akun Saya dan tidak ada salinan yang dikirim. Status penerapan ada di `docs/SESSION_HANDOFF.md`.
+> **Prasyarat:** migrasi M47 (`20261225000000_notification_channels`) sudah diterapkan ke database pengembangan (2026-12-09). Bagian **Saluran notifikasi** muncul di Akun Saya. Pengiriman e-mail/WhatsApp tetap memerlukan kunci layanan di pengaturan lingkungan (lihat bagian 8).
 1. Setiap akun: **Akun Saya → Saluran notifikasi**. Biarkan e-mail aktif; isi nomor WhatsApp (format `08…`) + centang persetujuan → **Simpan saluran**. ☐ Nomor tanpa persetujuan / persetujuan tanpa nomor ditolak.
 2. Ulangi beberapa aksi (undangan, tinjauan, tugas baru). ☐ Salinan masuk ke e-mail/WhatsApp, masing-masing sekali, dengan tautan ke halaman terkait.
 3. Rapat **Rahasia**: ☐ e-mail/WhatsApp hanya berbunyi "pemberitahuan terkait rapat Rahasia", tanpa judul.

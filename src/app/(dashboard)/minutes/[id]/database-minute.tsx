@@ -21,6 +21,7 @@ export function DatabaseMinute({
   workflow,
   people,
   template,
+  below,
 }: {
   meeting: Meeting;
   minute: Minute;
@@ -32,6 +33,7 @@ export function DatabaseMinute({
   workflow: boolean;
   people: { id: string; name: string }[];
   template?: MinuteTemplate;
+  below?: React.ReactNode;
 }) {
   const done = (result: { ok: true; value: number } | { ok: false; error: string }) => {
     if (!result.ok) return { ok: false as const, message: result.error };
@@ -47,6 +49,7 @@ export function DatabaseMinute({
       key={`${meeting.id}:${minute.status}:${minute.versions.length}`}
       meeting={meeting}
       template={template}
+      below={below}
       initialMinute={minute}
       database={{
         canEdit,
