@@ -4,15 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ScrollText } from "lucide-react";
 
-import { setAuditorAction } from "@/app/(dashboard)/users/actions";
-
 type Person = { id: string; name: string };
+type SetResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Penugasan Auditor (PRD §13): Super Admin memilih pengguna yang boleh membaca dan mengekspor Audit Log (hanya baca).
  * Role kerja pengguna tidak berubah; pemberian dan pencabutan tercatat di Audit Log.
  */
-export function AuditorPanel({ auditors, candidates }: { auditors: readonly Person[]; candidates: readonly Person[] }) {
+export function AuditorPanel({ auditors, candidates, onSet }: { auditors: readonly Person[]; candidates: readonly Person[]; onSet: (userId: string, on: boolean) => Promise<SetResult> }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [chosen, setChosen] = useState("");
@@ -20,7 +19,7 @@ export function AuditorPanel({ auditors, candidates }: { auditors: readonly Pers
 
   const run = (userId: string, on: boolean, done: string) =>
     start(async () => {
-      const result = await setAuditorAction(userId, on);
+      const result = await onSet(userId, on);
 
       setMessage(result.ok ? { ok: true, text: done } : { ok: false, text: result.error });
       if (result.ok) {

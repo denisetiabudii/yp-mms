@@ -642,7 +642,10 @@ export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, 
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
   if (!canManageAccess(db, actor, meeting)) return forbidden();
-  if (!isWorkflowPerson(db, userId)) return fail("invalid", "Pengguna harus aktif (bukan Super Admin).", "user");
+  // PRD §5 (M45): Super Admin aktif boleh diberi akses untuk MEMBACA (bukan peserta); selain itu pengguna alur kerja aktif.
+  const superAdminReader = getProfile(db, userId)?.role === "super_admin" && !!getProfile(db, userId)?.isActive;
+
+  if (!isWorkflowPerson(db, userId) && !superAdminReader) return fail("invalid", "Pengguna harus aktif.", "user");
   if (responsibleManagers(db, meeting).includes(userId)) return fail("duplicate", "Penanggung jawab rapat sudah memiliki akses.");
   if (db.accessGrants.some((g) => g.meetingId === meetingId && g.userId === userId)) return fail("duplicate", "Pengguna ini sudah memiliki izin akses.");
   if (note.length > 300) return fail("invalid", "Catatan maksimal 300 karakter.", "note");

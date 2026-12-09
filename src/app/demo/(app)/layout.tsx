@@ -15,6 +15,7 @@ import { ToastProvider } from "@/components/feedback/toast-provider";
 import { AppHeader } from "@/components/layout/app-header";
 import { ADMIN_HOME_ROUTE, demoPermissions, hasWorkflowAccess, mayPickPeople, withDecisionOwners, isWorkflowRoute } from "@/domain/capabilities";
 import { searchDemo } from "@/domain/global-search";
+import { isAuditor } from "@/domain/policy";
 import { ModuleScope } from "@/components/layout/module-scope";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -48,6 +49,8 @@ function DemoShell({ children }: { children: React.ReactNode }) {
   const workflowHidden = React.useMemo(() => !!db && !!session && !hasWorkflowAccess(db, session.actor), [db, session]);
   const rawPath = usePathname();
   const appPath = rawPath === DEMO_BASE_PATH ? "/" : rawPath.startsWith(`${DEMO_BASE_PATH}/`) ? rawPath.slice(DEMO_BASE_PATH.length) : rawPath;
+  // Penugasan Auditor (PRD §13) membuka menu Audit Log tanpa mengubah role, sama dengan Produksi.
+  const granted = React.useMemo(() => (db && session && isAuditor(db, session.actor) ? ["/audit-log"] : []), [db, session]);
   const onLanding = workflowHidden && (appPath === "/dashboard" || appPath === "/dashboard/");
 
   React.useEffect(() => {
@@ -117,6 +120,7 @@ function DemoShell({ children }: { children: React.ReactNode }) {
                 role={profile.role}
                 demo
                 workflowHidden={workflowHidden}
+                granted={granted}
                 onSignOut={() => {
                   logout();
                   router.replace(`${DEMO_BASE_PATH}/login`);
@@ -124,7 +128,7 @@ function DemoShell({ children }: { children: React.ReactNode }) {
               />
 
               <div className="flex min-h-0 flex-1">
-                <AppSidebar role={profile.role} workflowHidden={workflowHidden} demo />
+                <AppSidebar role={profile.role} workflowHidden={workflowHidden} granted={granted} demo />
 
                 <SidebarInset className="min-h-0 min-w-0">
                   <main className="min-w-0 flex-1 overflow-auto p-6 pt-[6.5rem] max-sm:pt-[9rem]"><ModuleScope>{onLanding ? null : workflowHidden && isWorkflowRoute(appPath) ? <WorkflowUnavailable /> : children}</ModuleScope></main>

@@ -10,6 +10,7 @@ import { buildNodeOptions, deriveUserStatus, type UserRow } from "@/lib/users-db
 
 import { UsersView, type UserVM } from "./users-view";
 import { AuditorPanel } from "@/components/users/auditor-panel";
+import { setAuditorAction } from "./actions";
 
 export const metadata = { title: "Pengguna dan Hak Akses | YP-MMS" };
 
@@ -82,7 +83,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       }))}
       selfId={session.status === "ok" ? session.user.id : ""}
     />
-    {!viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} />}
+    {!viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} onSet={setAuditorAction} />}
     </>
   );
 }

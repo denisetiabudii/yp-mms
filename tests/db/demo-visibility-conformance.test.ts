@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { canViewMeeting } from "@/domain/policy";
+import { canReadSharedMeeting, canViewMeeting } from "@/domain/policy";
 import type { Actor, DemoDb, MeetingRec } from "@/domain/types";
 import { buildSeed } from "@/data/demo/seed";
 
@@ -92,6 +92,9 @@ describe("demo visibility rules == database can_view_meeting()", () => {
   const actorOf = (db: DemoDb, id: string): Actor => ({ id, role: db.profiles.find((p) => p.id === id)!.role });
   const dbSees = (userKey: string, meetingKey: string) => t.as({ id: userIds[userKey] }, async (q) => (await q<{ v: boolean }>("select public.can_view_meeting($1) as v", [meetingIds[meetingKey]]))[0].v);
 
+  // Workflow visibility plus Super Admin read access to explicitly shared meetings (database can_view_meeting covers both).
+  const demoSees = (db: DemoDb, userId: string, m: DemoDb["meetings"][number]) => canViewMeeting(db, actorOf(db, userId), m) || canReadSharedMeeting(db, actorOf(db, userId), m);
+
   it("agrees for every user and every meeting of the demo seed", async () => {
     const mismatches: string[] = [];
     let compared = 0;
@@ -100,7 +103,7 @@ describe("demo visibility rules == database can_view_meeting()", () => {
     for (const p of demo.profiles) {
       for (const m of demo.meetings) {
         const expected = await dbSees(p.id, m.id);
-        const actual = canViewMeeting(demo, actorOf(demo, p.id), m);
+        const actual = demoSees(demo, p.id, m);
 
         compared += 1;
         if (expected) visiblePairs += 1;
@@ -115,6 +118,12 @@ describe("demo visibility rules == database can_view_meeting()", () => {
 
   it("agrees after state changes: grants revoked, soft delete, deactivated user, changed assignment", async () => {
     const cases: { name: string; apply: (db: DemoDb) => DemoDb; sql: () => Promise<unknown> }[] = [
+      {
+        // PRD §5 (M45): a manager shares a confidential meeting with Super Admin; both sides must open it, for reading only.
+        name: "meeting shared with Super Admin",
+        apply: (db) => ({ ...db, accessGrants: [...db.accessGrants, { id: "acc-sa", meetingId: "mtg-103", userId: "demo-super-admin", grantedBy: "demo-direktur", note: null, createdAt: "2026-11-10T09:00:00+07:00" }] }),
+        sql: () => t.admin("insert into public.meeting_access (meeting_id, user_id, granted_by) values ($1, $2, $3)", [meetingIds["mtg-103"], userIds["demo-super-admin"], userIds["demo-direktur"]]),
+      },
       {
         name: "grant revoked",
         apply: (db) => ({ ...db, accessGrants: [] }),
@@ -147,7 +156,7 @@ describe("demo visibility rules == database can_view_meeting()", () => {
       for (const p of current.profiles.filter((x) => x.isActive || x.id === "demo-staff")) {
         for (const m of current.meetings) {
           const expected = await dbSees(p.id, m.id);
-          const actual = canViewMeeting(current, actorOf(current, p.id), m);
+          const actual = demoSees(current, p.id, m);
 
           if (expected !== actual) mismatches.push(`${c.name}: ${p.fullName} x ${m.title}: database=${expected} demo=${actual}`);
         }

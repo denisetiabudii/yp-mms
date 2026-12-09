@@ -48,8 +48,6 @@ export type NavItem = {
   workflow?: boolean;
   /** Hanya Mode Demo (simulasi). Tidak pernah tampil di produksi maupun pada pencarian header. */
   demoOnly?: boolean;
-  /** Hanya Produksi (fitur yang bergantung pada data basis data, mis. rapat yang dibagikan kepada Super Admin). */
-  productionOnly?: boolean;
 };
 
 const ADMIN_ONLY: readonly AppRole[] = ADMIN_ROLES;
@@ -72,7 +70,7 @@ export const managementItems: NavItem[] = [
   { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600", workflow: true, roles: REPORT_ROLES },
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
-  { title: "Rapat Dibagikan", url: "/shared-meetings", icon: FolderLock, iconColor: "text-blue-600", roles: ADMIN_ONLY, productionOnly: true },
+  { title: "Rapat Dibagikan", url: "/shared-meetings", icon: FolderLock, iconColor: "text-blue-600", roles: ADMIN_ONLY },
   { title: "Audit Log", url: "/audit-log", icon: ScrollText, iconColor: "text-slate-600", roles: ADMIN_ONLY },
   { title: "Simulasi Keamanan", url: "/security", icon: ShieldAlert, iconColor: "text-rose-600", roles: ADMIN_ONLY, demoOnly: true },
 ];
@@ -85,7 +83,6 @@ export const managementItems: NavItem[] = [
 export function isNavItemAllowed(item: NavItem, role: AppRole, options?: { workflowHidden?: boolean; demo?: boolean; granted?: readonly string[] }) {
   if (options?.workflowHidden && item.workflow) return false;
   if (item.demoOnly && !options?.demo) return false;
-  if (item.productionOnly && options?.demo) return false;
   // Penugasan khusus (mis. Auditor untuk Audit Log) membuka satu menu tanpa mengubah role.
   if (options?.granted?.includes(item.url)) return true;
 

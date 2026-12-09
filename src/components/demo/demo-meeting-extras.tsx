@@ -43,7 +43,9 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
   const responsible = responsibleManagers(db, meeting);
   const successors = db.profiles.filter((p) => !responsible.includes(p.id) && isEligibleManager(db, p.id, meeting));
   const nameOf = (id: string) => db.profiles.find((p) => p.id === id)?.fullName ?? id;
-  const candidates = (source?.people ?? []).filter((p) => !responsible.includes(p.id) && !grants.some((g) => g.userId === p.id));
+  // PRD §5 (sama dengan Produksi): Super Admin aktif dapat dipilih untuk MEMBACA rapat ini (bukan peserta).
+  const admins = db.profiles.filter((p) => p.role === "super_admin" && p.isActive).map((p) => ({ id: p.id, name: `${p.fullName} (Super Admin, hanya baca)` }));
+  const candidates = [...(source?.people ?? []), ...admins].filter((p) => !responsible.includes(p.id) && !grants.some((g) => g.userId === p.id));
 
   // Catatan tanpa penugasan: pihak yang boleh membuat tindak lanjut dari rapat ini (pimpinan, notulis, pengelola).
   const canNote = canCreateAction(db, session.actor, meeting);

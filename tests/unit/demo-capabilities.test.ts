@@ -56,7 +56,9 @@ describe("feature-level permissions are derived from the existing policy (no new
     expect(read("src/app/demo/(app)/meetings/[id]/edit/page.tsx")).toContain("detail.canManage");
     expect(read("src/app/demo/(app)/users/page.tsx")).toContain("DemoAdminOnly");
     expect(read("src/app/demo/(app)/organization/page.tsx")).toContain("DemoAdminOnly");
-    expect(read("src/app/demo/(app)/audit-log/page.tsx")).toContain("DemoAdminOnly");
+    expect(read("src/app/demo/(app)/audit-log/page.tsx")).toContain("DemoAuditReaderOnly"); // Super Admin or Auditor (PRD §13)
+    expect(read("src/components/demo/admin-guard.tsx")).toContain("canReadAuditLog(db, session.actor)");
+    expect(read("src/app/demo/(app)/shared-meetings/page.tsx")).toContain("DemoAdminOnly");
 
     // production: no provider => permissions null => the buttons keep their previous behaviour
     for (const f of ["src/app/(dashboard)/meetings/meetings-view.tsx", "src/app/(dashboard)/calendar/calendar-view.tsx"]) expect(read(f)).toContain("permissions ? permissions.createMeeting : true");

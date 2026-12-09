@@ -71,3 +71,14 @@ Bisa, tanpa menyimpan kredensial di kode: GitHub Actions terjadwal (mis. harian 
 ## Integrasi (item 17)
 
 Kalender (.ics, Google Calendar) dan berbagi WhatsApp bekerja **tanpa kredensial**. E-mail undangan, WhatsApp Cloud API, dan asisten AI hanya aktif bila variabel lingkungan diisi. Draf uji: `docs/production/INTEGRATIONS_TEST_DRAFT.md`.
+
+## Pembaruan 2026-12-09 — Mode Demo mengikuti tiga fitur baru
+
+Demo (acuan bisnis) kini sama dengan Produksi untuk ketiga keputusan di atas:
+
+- **Rapat Dibagikan (B10):** pengelola rapat di Demo dapat memilih "Demo Super Admin (Super Admin, hanya baca)" saat memberi akses; Super Admin melihatnya di menu **Rapat Dibagikan** (daftar dan rincian hanya baca). Aturan domain `canReadSharedMeeting` sengaja terpisah dari `canViewMeeting` sehingga Super Admin tetap tanpa akses alur kerja. Uji kesesuaian Demo–basis data mencakup kasus ini.
+- **Auditor (B8):** panel Penugasan Auditor di Pengguna Demo; Auditor melihat menu Audit Log dan dapat membuka/mengekspornya (`canReadAuditLog`).
+- **Tim/komite (B8):** panel Tim dan Komite di Organisasi Demo; form rapat Demo menampilkan "Tambah dari tim/komite" (hanya anggota yang dapat dipilih pada unit itu yang ditambahkan).
+- Tampilan rincian "Rapat Dibagikan" kini satu komponen bersama untuk Produksi dan Demo (`src/components/meetings/shared-meeting-view.tsx`).
+
+**Data uji preview (item 11): tidak dihapus** atas keputusan pemilik — database dan Vercel saat ini adalah lingkungan pengembangan; uji harian akan memakai hosting, domain, dan database klien yang baru.

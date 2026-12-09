@@ -6,7 +6,8 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { addOrgNode, renameOrgNode, saveMeetingType, setCompletionRule, setOrgNodeActive, setReviewSla } from "@/domain/commands/admin";
+import { addOrgNode, renameOrgNode, saveMeetingType, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
+import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings, type SettingsResult } from "@/components/settings/workflow-settings";
 import { reviewSlaDays } from "@/lib/workflow-settings";
 import type { CommandResult, DemoDb, OrgKind, OrgNode } from "@/domain/types";
@@ -132,6 +133,14 @@ export default function DemoOrganizationPage() {
           onSaveType={(type) => save((d, a) => saveMeetingType(d, a, type))}
           onSaveSla={(days) => save((d, a) => setReviewSla(d, a, days))}
           onSaveRule={(unitId, rule) => save((d, a) => setCompletionRule(d, a, unitId, rule))}
+        />
+
+        {/* Tim dan komite (PRD §6), sama dengan Produksi. */}
+        <TeamSettings
+          teams={(db.teams ?? []).map((t) => ({ id: t.id, name: t.name, description: t.description ?? "", isActive: t.isActive, memberIds: t.memberIds }))}
+          people={db.profiles.filter((p) => p.isActive && p.role !== "super_admin").map((p) => ({ id: p.id, name: p.fullName })).sort((a, b) => a.name.localeCompare(b.name, "id"))}
+          onSaveTeam={async (team) => save((d, a) => saveTeam(d, a, team))}
+          onSetMembers={async (teamId, userIds) => save((d, a) => setTeamMembers(d, a, teamId, userIds))}
         />
       </div>
       {confirm.dialog}

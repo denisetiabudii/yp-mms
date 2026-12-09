@@ -26,7 +26,8 @@ function Inner() {
   const source = useDataSource();
   const act = useDemoAction();
   const initialDate = validDate(params.get("date"));
-  const types = useDemoDb()?.meetingTypes.filter((t) => t.isActive !== false);
+  const db = useDemoDb();
+  const types = db?.meetingTypes.filter((t) => t.isActive !== false);
 
   function onSave(payload: MeetingFormPayload): MeetingFormResult {
     const input = meetingPayloadToInput(source?.people ?? [], payload);
@@ -35,7 +36,7 @@ function Inner() {
     return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
   }
 
-  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} types={types} />;
+  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} types={types} teams={(db?.teams ?? []).filter((t) => t.isActive)} />;
 }
 
 export default function DemoNewMeetingPage() {

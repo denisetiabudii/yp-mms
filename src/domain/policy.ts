@@ -287,3 +287,24 @@ export function isAdmin(db: DemoDb, actor: Actor): boolean {
 
   return !!role && isActiveUser(db, actor.id) && ADMIN_ROLES.includes(role);
 }
+
+/**
+ * PRD §5 (M45): Super Admin MEMBACA rapat yang secara eksplisit dibagikan kepadanya oleh pengelola rapat. Hanya baca; ini
+ * sengaja bukan bagian dari canViewMeeting (alur kerja), sehingga Super Admin tetap tidak dapat menulis apa pun. Padanan
+ * klausa Super Admin pada can_view_meeting() / meetings_select.
+ */
+export function canReadSharedMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
+  return !meeting.deletedAt && isAdmin(db, actor) && db.accessGrants.some((g) => g.meetingId === meeting.id && g.userId === actor.id);
+}
+
+/** Penugasan Auditor (PRD §13, M45): pengguna aktif non-Super Admin yang ditugaskan. Padanan is_auditor(). */
+export function isAuditor(db: DemoDb, actor: Actor): boolean {
+  const profile = getProfile(db, actor.id);
+
+  return !!profile?.isActive && profile.role !== "super_admin" && (db.auditViewers ?? []).some((v) => v.userId === actor.id);
+}
+
+/** Boleh membaca dan mengekspor Audit Log: Super Admin atau Auditor. Padanan kebijakan audit_logs_select_admin. */
+export function canReadAuditLog(db: DemoDb, actor: Actor): boolean {
+  return isAdmin(db, actor) || isAuditor(db, actor);
+}

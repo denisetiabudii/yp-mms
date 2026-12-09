@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
 
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
-import { isAdmin } from "@/domain/policy";
+import { canReadAuditLog, isAdmin } from "@/domain/policy";
 
 /**
  * Pembatas tampilan untuk halaman administrasi demo. Hanya petunjuk UI: setiap perintah administrasi tetap
@@ -29,4 +29,15 @@ export function DemoAdminOnly({ children }: { children: ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+/** Audit Log (PRD §13): Super Admin atau penugasan Auditor, sama dengan Produksi (requireAuditReader). */
+export function DemoAuditReaderOnly({ children }: { children: ReactNode }) {
+  const db = useDemoDb();
+  const session = useDemoSession();
+
+  if (!db || !session) return null;
+  if (canReadAuditLog(db, session.actor)) return <>{children}</>;
+
+  return <DemoAdminOnly>{children}</DemoAdminOnly>;
 }

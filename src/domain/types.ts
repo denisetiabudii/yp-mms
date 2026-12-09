@@ -294,6 +294,12 @@ export type AuditRec = {
   outcome: "berhasil";
 };
 
+/** Tim/komite lintas unit (PRD §6). Tidak memberi hak akses; padanan public.teams + public.team_members. */
+export type TeamRec = { id: string; name: string; description: string | null; isActive: boolean; createdBy: string; createdAt: Iso; memberIds: string[] };
+
+/** Penugasan Auditor (PRD §13). Padanan public.audit_viewers. */
+export type AuditViewerRec = { userId: string; grantedBy: string; at: Iso };
+
 export type ResponsibleRec = { meetingId: string; userId: string; assignedBy: string | null; createdAt: Iso };
 
 export type DemoDb = {
@@ -327,6 +333,10 @@ export type DemoDb = {
   /** Simulasi keamanan (Mode Demo): TERPISAH dari audit bisnis. Opsional agar data demo lama tetap valid. */
   securityEvents?: SecurityEventRec[];
   securityIncidents?: SecurityIncidentRec[];
+  /** Penugasan Auditor (opsional agar data demo lama tetap valid). */
+  auditViewers?: AuditViewerRec[];
+  /** Tim dan komite (opsional agar data demo lama tetap valid). */
+  teams?: TeamRec[];
   audit: AuditRec[];
   /** Pencacah deterministik untuk ID baru, nomor rapat, dan jam simulasi. */
   counters: Record<string, number>;

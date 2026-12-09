@@ -54,5 +54,5 @@ export default function DemoEditMeetingPage({ params }: { params: Promise<{ id: 
     return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
   }
 
-  return <NewMeetingForm key={id} initialDate="" meeting={detail.meeting} onSave={onSave} types={db!.meetingTypes.filter((t) => t.isActive !== false || t.id === rec.meetingTypeId)} />;
+  return <NewMeetingForm key={id} initialDate="" meeting={detail.meeting} onSave={onSave} types={db!.meetingTypes.filter((t) => t.isActive !== false || t.id === rec.meetingTypeId)} teams={(db!.teams ?? []).filter((t) => t.isActive)} />;
 }

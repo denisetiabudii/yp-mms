@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Download } from "lucide-react";
 
-import { DemoAdminOnly } from "@/components/demo/admin-guard";
+import { DemoAuditReaderOnly } from "@/components/demo/admin-guard";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { clockIso } from "@/domain/core";
 import { ROLE_LABELS } from "@/lib/auth/roles";
@@ -19,7 +19,7 @@ const stamp = (iso: string) => `${formatDate(iso.slice(0, 10))} ${iso.slice(11, 
 
 /**
  * Audit log demo: riwayat aktivitas bisnis pada data demo (satu log bersama untuk semua akun demo), terpisah dari
- * audit log produksi dan dari log integrasi database mana pun. Hanya Super Admin.
+ * audit log produksi dan dari log integrasi database mana pun. Super Admin atau penugasan Auditor (PRD §13).
  */
 export default function DemoAuditLogPage() {
   const db = useDemoDb();
@@ -69,7 +69,7 @@ export default function DemoAuditLogPage() {
   }
 
   return (
-    <DemoAdminOnly>
+    <DemoAuditReaderOnly>
       <div className="space-y-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
@@ -148,6 +148,6 @@ export default function DemoAuditLogPage() {
           </div>
         )}
       </div>
-    </DemoAdminOnly>
+    </DemoAuditReaderOnly>
   );
 }

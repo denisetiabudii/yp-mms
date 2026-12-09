@@ -1775,3 +1775,10 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 - **M46** `teams_committees` (`ENMSGY` + konfirmasi Supabase `BBBJXX`): 2 fungsi cocok md5, `teams`/`team_members` RLS, tanpa tulis langsung, kebijakan katalog role kini mensyaratkan sesi sah. Snapshot 104 perbandingan, 0 selisih.
 - `applied-preview.json` = 46 migrasi. Catatan: berkas M45 dan M46 berakhir baris CRLF; sidik jari dicatat setelah normalisasi LF sesuai konvensi uji (`ed083070…`, `5cf635ea…`); byte yang dijalankan sama dengan yang disetujui (SHA-256 mentah `2110372d…`, `76a9fb77…`).
 - Bridge dihentikan, MCP `supabase-bridge` di-logout dan dihapus. Server lokal port 3124 dihentikan. Belum ada commit/push/deploy.
+
+## 2026-12-09 (WIB) — Demo menyusul fitur baru; data uji preview dibiarkan (CLI, belum di-commit)
+
+- Push sebelumnya: `origin/main` = `1d42bd8` (atas izin "push github dulu"; GitHub memberi peringatan aturan PR tetapi menerima push).
+- **Item 11 dibatalkan pemilik:** data uji preview tidak dihapus — database dan Vercel saat ini untuk pengembangan; uji harian memakai hosting, domain, dan database klien.
+- **Item 6 selesai (Demo = Produksi):** domain `canReadSharedMeeting`, `isAuditor`, `canReadAuditLog`; perintah `setAuditor`, `saveTeam`, `setTeamMembers`; `grantMeetingAccess` menerima Super Admin aktif. Halaman Demo `/demo/shared-meetings` (+ rincian), Audit Log untuk Auditor (`DemoAuditReaderOnly`), panel Auditor (Pengguna), panel Tim (Organisasi), "Tambah dari tim" di form rapat Demo. Tampilan rincian bersama `shared-meeting-view.tsx`; `AuditorPanel` kini menerima aksi lewat properti.
+- **Uji:** unit 574/574 (baru: `demo-owner-decisions.test.ts`), kesesuaian visibilitas Demo–DB mencakup berbagi ke Super Admin, `tsc`/`eslint` bersih, build Demo ON sukses, uji peramban Demo 13/13 (scratchpad `ui2/demo-owner.mjs`).

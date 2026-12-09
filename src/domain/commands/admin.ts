@@ -288,6 +288,112 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
   return ok(work.db, { userId });
 }
 
+/* ------------------------- Auditor dan tim/komite ------------------------- */
+
+/** Penugasan Auditor (PRD §13). Padanan admin_set_auditor (M45): hanya Super Admin, bukan untuk Super Admin, diaudit. */
+export function setAuditor(db: DemoDb, actor: Actor, userId: string, on: boolean): CommandResult<{ userId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const target = getProfile(db, userId);
+
+  if (!target || target.role === "super_admin") return fail("not_found", "Pengguna tidak ditemukan atau sudah Super Admin.");
+
+  const has = (db.auditViewers ?? []).some((v) => v.userId === userId);
+  const work = begin(db);
+
+  work.db.auditViewers = on
+    ? has ? [...(work.db.auditViewers ?? [])] : [...(work.db.auditViewers ?? []), { userId, grantedBy: actor.id, at: work.now }]
+    : (work.db.auditViewers ?? []).filter((v) => v.userId !== userId);
+  audit(work, actor, {
+    action: on ? "Beri akses auditor" : "Cabut akses auditor",
+    objectType: "Pengguna",
+    objectId: userId,
+    objectLabel: target.fullName,
+    summary: on ? "Penugasan Auditor (baca Audit Log) diberikan." : "Penugasan Auditor dicabut.",
+    changes: null,
+  });
+
+  return ok(work.db, { userId });
+}
+
+/**
+ * Tim/komite (PRD §6). Padanan admin_save_team (M46): nama 3–100 karakter dan unik (tanpa beda huruf besar), deskripsi maks. 300,
+ * hanya Super Admin, diaudit. Tim tidak memberi hak akses apa pun.
+ */
+export function saveTeam(db: DemoDb, actor: Actor, input: { id: string | null; name: string; description: string; isActive: boolean }): CommandResult<{ teamId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const name = input.name.trim();
+  const description = input.description.trim() || null;
+
+  if (name.length < 3 || name.length > 100) return fail("invalid", "Nama tim 3–100 karakter.", "name");
+  if (description && description.length > 300) return fail("invalid", "Deskripsi maksimal 300 karakter.", "description");
+  if ((db.teams ?? []).some((t) => t.id !== input.id && sameName(t.name, name))) return fail("duplicate", "Nama tim sudah dipakai.", "name");
+
+  const work = begin(db);
+  const teams = [...(work.db.teams ?? [])];
+
+  if (input.id === null) {
+    const id = nextId(work.db, "team");
+
+    teams.push({ id, name, description, isActive: input.isActive, createdBy: actor.id, createdAt: work.now, memberIds: [] });
+    work.db.teams = teams;
+    audit(work, actor, { action: "Buat", objectType: "Tim", objectId: id, objectLabel: name, summary: "Tim/komite dibuat.", changes: null });
+
+    return ok(work.db, { teamId: id });
+  }
+
+  const index = teams.findIndex((t) => t.id === input.id);
+
+  if (index < 0) return notFound("Tim");
+
+  const before = teams[index];
+
+  teams[index] = { ...before, name, description, isActive: input.isActive };
+  work.db.teams = teams;
+  audit(work, actor, {
+    action: before.isActive && !input.isActive ? "Nonaktifkan" : !before.isActive && input.isActive ? "Aktifkan" : "Ubah",
+    objectType: "Tim",
+    objectId: before.id,
+    objectLabel: name,
+    summary: `Tim/komite diperbarui${before.name !== name ? ` (nama sebelumnya: ${before.name})` : ""}.`,
+    changes: null,
+  });
+
+  return ok(work.db, { teamId: before.id });
+}
+
+/** Ganti seluruh anggota tim. Padanan admin_set_team_members (M46): aktif, bukan Super Admin, maks. 200. */
+export function setTeamMembers(db: DemoDb, actor: Actor, teamId: string, userIds: string[]): CommandResult<{ teamId: string; count: number }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const team = (db.teams ?? []).find((t) => t.id === teamId);
+
+  if (!team) return notFound("Tim");
+
+  const ids = [...new Set(userIds)];
+
+  if (ids.length > 200) return fail("invalid", "Anggota tim maksimal 200 orang.");
+  if (ids.some((id) => { const p = getProfile(db, id); return !p || !p.isActive || p.role === "super_admin"; })) return fail("invalid", "Anggota tim harus pengguna aktif dan bukan Super Admin.");
+
+  const added = ids.filter((id) => !team.memberIds.includes(id)).length;
+  const removed = team.memberIds.filter((id) => !ids.includes(id)).length;
+  const work = begin(db);
+
+  work.db.teams = (work.db.teams ?? []).map((t) => (t.id === teamId ? { ...t, memberIds: ids } : t));
+  if (added + removed > 0) {
+    audit(work, actor, { action: "Ubah", objectType: "Tim", objectId: teamId, objectLabel: team.name, summary: `Anggota tim diperbarui: ${added} ditambahkan, ${removed} dikeluarkan.`, changes: null });
+  }
+
+  return ok(work.db, { teamId, count: ids.length });
+}
+
 /* -------------------------------- Organisasi -------------------------------- */
 
 const CHILD_OK: Record<OrgKind, readonly OrgKind[]> = { grup: ["unit"], unit: ["departemen"], departemen: ["divisi"], divisi: ["divisi"] };

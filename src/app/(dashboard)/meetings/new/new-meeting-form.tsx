@@ -76,8 +76,11 @@ export function NewMeetingForm({
   meeting,
   onSave,
   types = MEETING_TYPES,
+  teams = [],
 }: {
   initialDate: string;
+  /** Tim/komite (PRD §6): mengundang anggota sekaligus. Hanya anggota yang dapat dipilih pada formulir ini yang ditambahkan. */
+  teams?: readonly { id: string; name: string; memberIds: string[] }[];
   /** Jenis rapat yang dapat dipilih (dapat ditambah Super Admin). */
   types?: readonly { id: string; name: string }[];
   meeting?: Meeting;
@@ -88,6 +91,7 @@ export function NewMeetingForm({
   const orgNodes = useOrgNodes();
   const [savedId, setSavedId] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState("");
+  const [teamId, setTeamId] = React.useState("");
   const nextKey = React.useRef(meeting ? meeting.agenda.length + 1 : 2);
 
   const [title, setTitle] = React.useState(meeting?.title ?? "");
@@ -672,6 +676,29 @@ export function NewMeetingForm({
                   ? "Pilih dari pengguna yang ditugaskan pada unit ini, dikelompokkan per departemen/divisi. Pimpinan dan notulis otomatis menjadi peserta."
                   : "Pilih unit dahulu untuk menampilkan pengguna yang dapat diundang."}
               </p>
+              {teams.length > 0 && unitId && (
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <label htmlFor="field-team" className="text-xs text-slate-600">Tambah dari tim/komite</label>
+                  <select id="field-team" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+                    <option value="">Pilih tim…</option>
+                    {teams.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.memberIds.length})</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!teamId}
+                    className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium disabled:opacity-60"
+                    onClick={() => {
+                      const selectable = new Set(groups.flatMap((g) => g.people.map((p) => p.id)));
+                      const team = teams.find((t) => t.id === teamId);
+
+                      if (team) setManyParticipants(team.memberIds.filter((id) => selectable.has(id)), true);
+                      setTeamId("");
+                    }}
+                  >
+                    Tambahkan anggota
+                  </button>
+                </div>
+              )}
               <OrgPeoplePicker
                 groups={groups}
                 selectedIds={participantIds}

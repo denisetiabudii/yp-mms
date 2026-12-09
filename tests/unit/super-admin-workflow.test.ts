@@ -8,6 +8,7 @@ import { ADMIN_HOME_ROUTE, WORKFLOW_ROUTES, hasWorkflowAccess, isWorkflowRoute }
 import { createAction } from "@/domain/commands/actions";
 import { createMeeting, grantMeetingAccess } from "@/domain/commands/meetings";
 import { searchDemo } from "@/domain/global-search";
+import { canReadSharedMeeting } from "@/domain/policy";
 import { buildSeed } from "@/data/demo/seed";
 import { selectVisibleActions, selectVisibleMeetings, selectVisibleMinutes } from "@/domain/selectors";
 import type { Actor, AppRole, DemoDb } from "@/domain/types";
@@ -34,10 +35,17 @@ describe("Super Admin: administration only unless involved (PRD 5 / interim D1)"
     for (const [role, id] of SLUGS) expect(hasWorkflowAccess(db, actorOf(db, id)), role).toBe(true);
   });
 
-  it("no involvement gives the Super Admin workflow access: granting is refused and an existing grant opens nothing (owner decision)", () => {
+  it("a manager may share a meeting with Super Admin for READING (PRD §5, M45); it never opens workflow access", () => {
     const options = db.meetings.filter((m) => m.classification === "rahasia").flatMap((m) => db.profiles.filter((p) => p.id !== admin.id).map((p) => ({ m, a: actorOf(db, p.id) })));
+    const shared = options.map(({ m, a }) => ({ m, r: grantMeetingAccess(db, a, m.id, admin.id, "uji") })).find((x) => x.r.ok);
 
-    expect(options.some(({ m, a }) => grantMeetingAccess(db, a, m.id, admin.id, "uji").ok)).toBe(false);
+    // Only a meeting manager can share; the result is read-only visibility, not workflow visibility.
+    expect(shared).toBeDefined();
+    const after = (shared!.r as { ok: true; db: DemoDb }).db;
+
+    expect(canReadSharedMeeting(after, admin, after.meetings.find((m) => m.id === shared!.m.id)!)).toBe(true);
+    expect(selectVisibleMeetings(after, admin)).toHaveLength(0);
+    expect(hasWorkflowAccess(after, admin)).toBe(false);
 
     const secret = options[0]!.m;
     const forced: DemoDb = {
@@ -111,7 +119,7 @@ describe("wiring (demo only; production untouched)", () => {
 
   it("demo shell hides menus, search focus, landing and workflow pages for the account", () => {
     expect(layout).toContain("hasWorkflowAccess(db, session.actor)");
-    expect(layout).toContain("<AppSidebar role={profile.role} workflowHidden={workflowHidden} demo />");
+    expect(layout).toContain("<AppSidebar role={profile.role} workflowHidden={workflowHidden} granted={granted} demo />");
     expect(layout).toContain("workflowHidden={workflowHidden}"); // header
     expect(layout).toContain("<WorkflowUnavailable />");
     expect(layout).toContain("isWorkflowRoute(appPath)");

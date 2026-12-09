@@ -6,9 +6,10 @@ import { useSearchParams } from "next/navigation";
 
 import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
+import { AuditorPanel } from "@/components/users/auditor-panel";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
-import { deactivateWithReplacement, setUserActive, setUserAssignments, setUserRole, updateUserProfile } from "@/domain/commands/admin";
+import { deactivateWithReplacement, setAuditor, setUserActive, setUserAssignments, setUserRole, updateUserProfile } from "@/domain/commands/admin";
 import { ResponsibilityHandover } from "@/components/users/responsibility-handover";
 import { isEligibleManager, responsibilityBlockers } from "@/domain/policy";
 import type { AppRole, DemoDb } from "@/domain/types";
@@ -247,6 +248,16 @@ function DemoUsersInner() {
           <div className="p-4"><PermissionMatrix /></div>
         </div>
       </div>
+      {/* Penugasan Auditor (PRD §13), sama dengan Produksi. */}
+      <AuditorPanel
+        auditors={(db.auditViewers ?? []).map((v) => ({ id: v.userId, name: db.profiles.find((p) => p.id === v.userId)?.fullName ?? v.userId }))}
+        candidates={db.profiles.filter((p) => p.isActive && p.role !== "super_admin").map((p) => ({ id: p.id, name: p.fullName }))}
+        onSet={async (userId, on) => {
+          const result = act((d, a) => setAuditor(d, a, userId, on), { success: on ? "Penugasan Auditor diberikan." : "Penugasan Auditor dicabut.", dedupeKey: `auditor:${userId}:${on}` });
+
+          return result.ok ? { ok: true } : { ok: false, error: result.error.message };
+        }}
+      />
       {confirm.dialog}
     </DemoAdminOnly>
   );
