@@ -1201,3 +1201,8 @@ html:not(.dark) .text-slate-400 { color: #596579; }
 html:not(.dark) .text-muted-foreground { color: #535e6d; }
 html:not(.dark) .text-amber-700 { color: #a34400; }
 html:not(.dark) .text-blue-600 { color: #1d4ed8; }
+
+@keyframes nav-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

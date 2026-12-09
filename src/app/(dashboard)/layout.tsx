@@ -6,6 +6,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AccountBlocked } from "@/components/auth/account-blocked";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ProductionHeader } from "@/components/layout/production-header";
+import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { ModuleScope } from "@/components/layout/module-scope";
 import { ToastProvider } from "@/components/feedback/toast-provider";
 import { AccountNoticeListener } from "@/components/work/account-notice-listener";
@@ -80,6 +81,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <ToastProvider variant="modal">
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
+    <NavigationProgress />
     <AccountNoticeListener userId={user.id} />
     {user.role !== "super_admin" && <NotificationLive userId={user.id} />}
     {user.role === "super_admin" && (

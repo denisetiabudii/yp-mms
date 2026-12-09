@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { requireWorkflow } from "@/lib/auth/guards";
 import { WorkflowSource } from "@/components/auth/workflow-source";
-import { loadActionPeople, loadActionRows } from "@/lib/action-data/server";
+import { loadActionPeople } from "@/lib/action-data/server";
 import { ACTION_ITEMS, isOpen } from "@/lib/actions";
 import { getSessionState } from "@/lib/auth/session";
 import { labelPeople, loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
@@ -35,14 +35,16 @@ export default async function MeetingDetailPage({ params }: Props) {
   const { meeting, canManage, canManageAccess = false } = detail;
   const isDb = meeting.source === "database";
   // Setiap panggilan ke database memakan waktu jaringan; yang tidak saling bergantung dijalankan bersamaan.
-  const [stored, session] = await Promise.all([isDb ? loadActionRows() : Promise.resolve(null), isDb ? getSessionState() : Promise.resolve(null)]);
+  const session = isDb ? await getSessionState() : null;
+  const counter = isDb && session?.status === "ok" ? await createClient() : null;
+  const open = counter ? await counter.from("action_items").select("id", { count: "exact", head: true }).eq("meeting_id", meeting.id).not("status", "in", "(selesai,dibatalkan)") : null;
   const openActionItems = isDb
-    ? (stored ?? []).filter((a) => a.meeting_id === meeting.id && a.status !== "selesai" && a.status !== "dibatalkan").length
+    ? (open?.count ?? 0)
     : ACTION_ITEMS.filter((a) => a.meetingId === meeting.id && isOpen(a.status)).length;
 
   // Rapat dari database: tambahkan kontrol tulis. Identitas dari sesi, bukan dari klien.
   const supabase = session && (canManage || canManageAccess) ? await createClient() : null;
-  const notesClient = stored && session?.status === "ok" ? await createClient() : null;
+  const notesClient = isDb && session?.status === "ok" ? await createClient() : null;
   const [directory, admins, grants, listed, canNoteRes, noteRows] = await Promise.all([
     supabase ? loadMeetingDirectory(supabase as unknown as DirectoryClient) : null,
     supabase && canManageAccess ? supabase.rpc("shareable_super_admins") : null,
