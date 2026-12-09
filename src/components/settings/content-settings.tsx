@@ -31,6 +31,9 @@ export function ContentSettings({ maxMb, allowed, templates, onSaveLimits, onSav
   const limits = useForm<LimitsForm>({ resolver: zodResolver(limitsForm), defaultValues: { maxMb, types: allowed.join(", ") } });
   const [drafts, setDrafts] = React.useState(() => Object.fromEntries(templates.map((t) => [t.id, { hint: t.hint, outline: t.outline }])));
 
+  // Jenis rapat baru (ditambahkan setelah halaman dimuat) belum punya draf: pakai nilai dari server.
+  const draftOf = (t: { id: string; hint: string; outline: string }) => drafts[t.id] ?? { hint: t.hint, outline: t.outline };
+
   const run = (job: () => Promise<SettingsResult>, ok: string) => start(async () => { const r = await job(); setMessage(r.ok ? { text: ok, error: false } : { text: r.error, error: true }); });
 
   return (
@@ -55,14 +58,14 @@ export function ContentSettings({ maxMb, allowed, templates, onSaveLimits, onSav
         <h2 className="text-lg font-semibold text-slate-800">Template notulen per jenis rapat</h2>
         <p className="mb-3 text-xs text-slate-500">Kerangka awal diisikan ke pembahasan tiap agenda pada notulen yang belum pernah disimpan, dan petunjuk tampil di editor. Tidak menambah syarat wajib dan tidak menimpa isi yang sudah ada.</p>
         <div className="space-y-4">
-          {templates.map((t) => (
+          {templates.map((t) => { const d = draftOf(t); return (
             <div key={t.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
               <p className="text-sm font-medium text-slate-800">{t.name}</p>
-              <label className="block text-xs font-medium text-slate-600">Petunjuk<textarea rows={2} maxLength={400} value={drafts[t.id].hint} onChange={(e) => setDrafts({ ...drafts, [t.id]: { ...drafts[t.id], hint: e.target.value } })} className={`${field} mt-1`} /></label>
-              <label className="block text-xs font-medium text-slate-600">Kerangka pembahasan<textarea rows={4} maxLength={600} value={drafts[t.id].outline} onChange={(e) => setDrafts({ ...drafts, [t.id]: { ...drafts[t.id], outline: e.target.value } })} className={`${field} mt-1 font-mono text-xs`} /></label>
-              <button type="button" className={button} disabled={pending} onClick={() => run(() => onSaveTemplate(t.id, drafts[t.id].hint, drafts[t.id].outline), `Template ${t.name} tersimpan.`)}>Simpan template</button>
+              <label className="block text-xs font-medium text-slate-600">Petunjuk<textarea rows={2} maxLength={400} value={d.hint} onChange={(e) => setDrafts({ ...drafts, [t.id]: { ...d, hint: e.target.value } })} className={`${field} mt-1`} /></label>
+              <label className="block text-xs font-medium text-slate-600">Kerangka pembahasan<textarea rows={4} maxLength={600} value={d.outline} onChange={(e) => setDrafts({ ...drafts, [t.id]: { ...d, outline: e.target.value } })} className={`${field} mt-1 font-mono text-xs`} /></label>
+              <button type="button" className={button} disabled={pending} onClick={() => run(() => onSaveTemplate(t.id, d.hint, d.outline), `Template ${t.name} tersimpan.`)}>Simpan template</button>
             </div>
-          ))}
+          ); })}
         </div>
       </div>
       {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
