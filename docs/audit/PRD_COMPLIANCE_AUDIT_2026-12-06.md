@@ -34,6 +34,24 @@ The matrix in section A below is the **original audit baseline** and is left unc
 
 **Dev-tooling audit note:** `npm audit` reports 14 findings (3 critical) in test tooling (vitest, tinypool, cross-spawn), none in shipped code or in the newly added libraries; recommend upgrading vitest.
 
+## 0b. Update 2026-12-07 (owner decisions; code done, migrations M44–M46 awaiting approval to apply)
+
+Details and how each works: `docs/production/OWNER_DECISIONS_2026-12-07.md`. The matrix rows below are superseded where listed here.
+
+| Row | Was | Now | Evidence |
+|---|---|---|---|
+| §10 r6 decision needs ≥1 action | PI | FI (enforced at approval) | Trigger `meeting_minutes_follow_up_guard` (M45); Demo `reviewMinute`; `tests/db/prd-business-rules.test.ts`, `tests/unit/demo-prd-alignment.test.ts` |
+| §5 Super Admin content access by assignment | PI | FI | Read-only access to meetings explicitly shared by a manager (M45, `/shared-meetings`) |
+| §13 Audit Log for admin/auditor | PI | FI | Auditor designation `audit_viewers`, `admin_set_auditor`, export allowed (M45); users page panel |
+| §6 Team/committee (optional) | NI | FI | `teams`, `team_members` (M46), Organisation page, meeting form "Tambah dari tim" |
+| §9 Performance (lists) | PI | FI | Task/notification RLS hoisted (M44); lists windowed in the database (12 months + upcoming, ≤1,000 rows), Archive paginated |
+| §11 Zod / React Hook Form | PI | PI (mostly) | Zod is the single rule for meeting and task inputs; RHF on new forms; two large legacy forms keep shared per-field validation |
+| §9 Accessibility | PI | FI (automated) | Keyboard sweep 19 pages + Escape/focus return; axe 0 violations; manual screen-reader test still required |
+| §16 E-mail / Calendar / WhatsApp / AI | NI | PI (code ready, env-gated) | `src/lib/integrations/*`; .ics + Google Calendar + WhatsApp links work without credentials; test draft `docs/production/INTEGRATIONS_TEST_DRAFT.md` |
+| RLS behaviour on every table | — | FI | `tests/db/rls-all-tables.test.ts` (found and fixed: role catalog readable without a valid session, M46) |
+
+Still open: domain/hosting (client, after the owner declares readiness), database choice for production (MySQL would require rebuilding authorisation), backup workflow and restore drill (needs client secrets), manual screen-reader test, live credentials for integrations.
+
 ## A. Compliance matrix
 
 ### §1–§4 Summary, background, vision, scope

@@ -96,7 +96,8 @@ describe("organizational scope: administrative entry points stay Super Admin onl
       expect(read(file), file).toMatch(/role !== "super_admin"|role === "super_admin"/);
     }
 
-    for (const dir of ["users", "organization", "audit-log"]) expect(read(`src/app/(dashboard)/${dir}/layout.tsx`)).toContain('<RoleGate roles={ADMIN_ROLES}>');
+    for (const dir of ["users", "organization", "shared-meetings"]) expect(read(`src/app/(dashboard)/${dir}/layout.tsx`)).toContain('<RoleGate roles={ADMIN_ROLES}>');
+    expect(read("src/app/(dashboard)/audit-log/layout.tsx")).toContain("await requireAuditReader()");
   });
 });
 

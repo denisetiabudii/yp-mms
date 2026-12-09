@@ -39,13 +39,21 @@ export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => 
   if ((await detectMeetingModule(supabase as unknown as ProbeClient)) !== "enabled") return null;
 
   // Daftar rapat, tugas, dan daftar orang tidak saling bergantung: dibaca bersamaan; notulen menyusul karena memerlukan id rapat.
-  const [meetings, actionRows, visiblePeople, selectable, access] = await Promise.all([
+  const [windowed, actionRows, visiblePeople, selectable, access] = await Promise.all([
     getMeetingQueries().then((queries): Promise<Meeting[]> => queries.listVisible()),
     loadActionRows(),
     loadActionPeople(),
     loadSelectablePeople(),
     getFeatureAccess(),
   ]);
+  // Daftar rapat berjendela (window.ts): tugas dari rapat yang lebih lama tetap membawa rapat induknya.
+  const known = new Set(windowed.map((m) => m.id));
+  const missing = [...new Set((actionRows ?? []).map((a) => a.meeting_id).filter((mid): mid is string => !!mid && !known.has(mid)))];
+
+  // Salinan baru: daftar berjendela dipakai bersama halaman lain dalam permintaan yang sama dan tidak boleh diubah.
+  const older = missing.length ? ((await (await getMeetingQueries()).listByIds?.(missing.slice(0, 500))) ?? []) : [];
+  const meetings = older.length ? [...windowed, ...older] : windowed;
+
   const minutes = await loadMinutes(meetings);
   const org = await supabase.from("org_nodes").select("id, parent_id, kind, name, is_active");
 

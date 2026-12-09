@@ -163,10 +163,10 @@ export type ReviewDecision = "approve" | "revise" | "reject";
 /**
  * Keputusan "memerlukan tindak lanjut" yang belum punya satu pun tindak lanjut aktif (bukan dibatalkan).
  *
- * PRD 10: "Setiap keputusan yang memerlukan aksi wajib memiliki minimal satu action item." PRD TIDAK mengatakan
- * aturan itu harus terpenuhi SEBELUM notulen disetujui; alur PRD (bagian 7) justru menempatkan persetujuan lebih
- * dulu daripada penetapan tindak lanjut. Karena itu fungsi ini hanya MENANDAI (peringatan, indikator di daftar
- * keputusan), tidak pernah menahan persetujuan. Kapan aturan ditegakkan adalah keputusan terbuka PD-1.
+ * PRD 10 r6: "Setiap keputusan yang memerlukan aksi wajib memiliki minimal satu action item." Keputusan pemilik
+ * 2026-12-07 (PD-1): aturan DITEGAKKAN saat persetujuan. Tindak lanjut dapat dibuat dari keputusan selama notulen
+ * ditinjau, jadi alur tidak macet; bila keputusan sebenarnya tidak memerlukan aksi, pimpinan meminta revisi agar
+ * penandanya diperbaiki. Sama dengan pemicu database meeting_minutes_follow_up_guard (20261223000000).
  * Catatan tanpa penugasan tidak dihitung (PD-3).
  */
 export function decisionsAwaitingFollowUp(db: DemoDb, meetingId: string): { id: string; text: string }[] {
@@ -195,8 +195,16 @@ export function reviewMinute(db: DemoDb, actor: Actor, meetingId: string, decisi
 
   if (note.length > 2000) return fail("invalid", "Komentar maksimal 2000 karakter.", "reviewNote");
 
-  // Tidak ada gerbang tindak lanjut di sini (lihat decisionsAwaitingFollowUp): persetujuan tidak ditahan.
+  // PRD 10 r6: persetujuan ditahan selama ada keputusan "memerlukan tindak lanjut" tanpa tindak lanjut aktif.
   const awaiting = decision === "approve" ? decisionsAwaitingFollowUp(db, meetingId).length : 0;
+
+  if (awaiting > 0) {
+    return fail(
+      "invalid",
+      `${awaiting} keputusan yang memerlukan tindak lanjut belum memiliki tindak lanjut. Buat tindak lanjut (PIC dan batas waktu) untuk keputusan tersebut lebih dahulu lewat menu Keputusan, atau minta revisi bila keputusan itu tidak memerlukan tindak lanjut.`,
+      "reviewNote",
+    );
+  }
 
   const work = begin(db);
   const target = minuteOf(work.db, meetingId)!;

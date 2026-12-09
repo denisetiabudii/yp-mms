@@ -49,6 +49,8 @@ type AppHeaderProps = {
   role: AppRole;
   /** Mode Demo (menampilkan menu khusus Demo pada saran halaman). */
   demo?: boolean;
+  /** Menu yang dibuka penugasan khusus (mis. Auditor untuk Audit Log). */
+  granted?: readonly string[];
   /** Indeks saran rekaman sedang dimuat / gagal dimuat. */
   searchLoading?: boolean;
   searchFailed?: boolean;
@@ -72,6 +74,7 @@ export function AppHeader({
   onSearchFocus,
   role,
   demo = false,
+  granted,
   searchLoading = false,
   searchFailed = false,
 }: AppHeaderProps) {
@@ -168,7 +171,7 @@ export function AppHeader({
         {/* RIGHT SECTION */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {/* PENCARIAN: satu komponen untuk Desktop (kolom) dan ponsel/tablet (lembar pencarian) */}
-          <GlobalSearch role={role} workflowHidden={workflowHidden} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} fallbackRoute={searchRoute} label={searchLabel} />
+          <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} fallbackRoute={searchRoute} label={searchLabel} />
 
           {/* NOTIFICATION */}
           <Link
@@ -237,7 +240,6 @@ export function AppHeader({
               type="button"
               aria-expanded={isProfileOpen}
               aria-controls="profile-menu"
-              aria-haspopup="menu"
               onClick={toggleProfile}
               className={`flex items-center gap-2 rounded-xl border px-1.5 py-1.5 transition-all hover:border-card-edge hover:bg-[#EFF6FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:px-2 ${
                 isProfileOpen

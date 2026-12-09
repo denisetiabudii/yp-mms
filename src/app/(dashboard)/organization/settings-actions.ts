@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { getSessionState } from "@/lib/auth/session";
 import { UUID_PATTERN } from "@/lib/org-validation";
-import { attachmentLimitsInput, invalid, minuteTemplateInput } from "@/lib/schemas";
+import { attachmentLimitsInput, invalid, minuteTemplateInput, teamInput, teamMembersInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import type { CompletionRule } from "@/lib/workflow-settings";
 
@@ -72,4 +72,18 @@ export async function saveMinuteTemplateAction(typeId: string, hint: string, out
   if (outline.trim()) template.outline = { discussion: outline.replace(/\r\n/g, "\n") };
 
   return save("admin_set_minute_template", { p_type: typeId, p_template: template });
+}
+
+/** Tim/komite (PRD §6): simpan nama, deskripsi, status. Database memeriksa ulang (Super Admin) dan mengaudit. */
+export async function saveTeamAction(team: { id: string | null; name: string; description: string; isActive: boolean }): Promise<SettingsResult> {
+  if (invalid(teamInput.safeParse(team))) return fail("Nama tim 3–100 karakter; deskripsi maksimal 300 karakter.");
+
+  return save("admin_save_team", { p_id: team.id, p_name: team.name.trim(), p_description: team.description.trim(), p_active: team.isActive });
+}
+
+/** Anggota tim: daftar lengkap pengganti (aktif, bukan Super Admin; diperiksa database). */
+export async function setTeamMembersAction(teamId: string, userIds: string[]): Promise<SettingsResult> {
+  if (invalid(teamMembersInput.safeParse({ teamId, userIds }))) return fail("Data tidak valid.");
+
+  return save("admin_set_team_members", { p_team: teamId, p_users: userIds });
 }

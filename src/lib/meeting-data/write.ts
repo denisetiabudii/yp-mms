@@ -8,6 +8,8 @@
  * `src/data/demo`, atau data dummy), dan Mode Demo tidak mengimpornya.
  */
 
+import { z } from "zod";
+
 import { UUID_PATTERN } from "@/lib/org-validation";
 
 export const MEETING_CLASSIFICATIONS = ["umum", "internal", "rahasia"] as const;
@@ -39,49 +41,53 @@ export type MeetingWrite = {
 
 const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_PATTERN.test(v);
-const optUuid = (v: unknown) => v === null || v === undefined || v === "" || isUuid(v);
 
 /** Gabungkan tanggal (YYYY-MM-DD) dan jam (HH:mm) sebagai waktu WIB eksplisit. Tidak pernah memakai zona perangkat. */
 export function toWibIso(date: string, time: string): string {
   return `${date}T${time}:00+07:00`;
 }
 
+const optUuidField = (message: string) => z.union([z.literal(""), z.string().regex(UUID_PATTERN, message)], { error: message }).nullish();
+
+/**
+ * Skema Zod masukan rapat (PRD §11: validasi dengan Zod). Bentuk saja; aturan bisnis ditegakkan database.
+ * Urutan kunci menentukan pesan pertama yang ditampilkan.
+ */
+export const meetingWriteSchema = z
+  .object({
+    title: z.string({ error: "Judul rapat harus 3-200 karakter." }).trim().min(3, "Judul rapat harus 3-200 karakter.").max(200, "Judul rapat harus 3-200 karakter."),
+    typeCode: z.string({ error: "Jenis rapat tidak valid." }).regex(/^[a-z0-9_]{2,30}$/, "Jenis rapat tidak valid."),
+    orgNodeId: z.string({ error: "Pilih unit penyelenggara." }).regex(UUID_PATTERN, "Pilih unit penyelenggara."),
+    classification: z.enum(MEETING_CLASSIFICATIONS, { error: "Klasifikasi tidak valid." }),
+    mode: z.enum(MEETING_MODES_DB, { error: "Mode rapat tidak valid." }),
+    startsAt: z.string({ error: "Waktu rapat tidak valid." }).regex(ISO_WITH_ZONE, "Waktu rapat tidak valid.").refine((v) => !Number.isNaN(Date.parse(v)), "Waktu rapat tidak valid."),
+    endsAt: z.union([z.null(), z.string().regex(ISO_WITH_ZONE, "Waktu rapat tidak valid.").refine((v) => !Number.isNaN(Date.parse(v)), "Waktu rapat tidak valid.")], { error: "Waktu rapat tidak valid." }),
+    purpose: z.string().max(2000, "Tujuan rapat maksimal 2000 karakter.").nullish(),
+    location: z.string().max(200, "Lokasi maksimal 200 karakter.").nullish(),
+    meetingUrl: z.string().max(500, "Tautan maksimal 500 karakter.").nullish(),
+    leaderId: z.string({ error: "Pimpinan rapat wajib dipilih." }).regex(UUID_PATTERN, "Pimpinan rapat wajib dipilih."),
+    notetakerId: optUuidField("Data peserta tidak valid."),
+    moderatorId: optUuidField("Data peserta tidak valid."),
+    participantIds: z.array(z.string().regex(UUID_PATTERN, "Data peserta tidak valid."), { error: "Data peserta tidak valid." }).max(500, "Data peserta tidak valid."),
+    agenda: z
+      .array(
+        z.object({
+          topic: z.string({ error: "Topik agenda harus 2-200 karakter." }).trim().min(2, "Topik agenda harus 2-200 karakter.").max(200, "Topik agenda harus 2-200 karakter."),
+          ownerId: optUuidField("Pemilik agenda tidak valid."),
+          durationMinutes: z.number().int("Durasi agenda tidak valid.").min(1, "Durasi agenda tidak valid.").max(1440, "Durasi agenda tidak valid.").nullish(),
+        }),
+        { error: "Minimal satu agenda harus diisi." },
+      )
+      .min(1, "Minimal satu agenda harus diisi.")
+      .max(100, "Minimal satu agenda harus diisi."),
+  })
+  .refine((i) => i.endsAt === null || Date.parse(i.endsAt) > Date.parse(i.startsAt), { message: "Waktu selesai harus setelah waktu mulai.", path: ["endsAt"] });
+
 /** Galat validasi pertama (Indonesia) atau null. Bentuk saja; aturan bisnis ditegakkan database. */
 export function validateMeetingWrite(i: MeetingWrite): string | null {
-  const title = (i.title ?? "").trim();
+  const result = meetingWriteSchema.safeParse(i ?? {});
 
-  if (title.length < 3 || title.length > 200) return "Judul rapat harus 3-200 karakter.";
-  if (!/^[a-z0-9_]{2,30}$/.test(i.typeCode ?? "")) return "Jenis rapat tidak valid.";
-  if (!isUuid(i.orgNodeId)) return "Pilih unit penyelenggara.";
-  if (!MEETING_CLASSIFICATIONS.includes(i.classification)) return "Klasifikasi tidak valid.";
-  if (!MEETING_MODES_DB.includes(i.mode)) return "Mode rapat tidak valid.";
-  if (!ISO_WITH_ZONE.test(i.startsAt ?? "") || (i.endsAt !== null && !ISO_WITH_ZONE.test(i.endsAt ?? ""))) return "Waktu rapat tidak valid.";
-
-  const start = Date.parse(i.startsAt);
-  const end = i.endsAt === null ? null : Date.parse(i.endsAt);
-
-  if (Number.isNaN(start) || Number.isNaN(end)) return "Waktu rapat tidak valid.";
-  if (end !== null && end <= start) return "Waktu selesai harus setelah waktu mulai.";
-  if ((i.purpose ?? "").length > 2000) return "Tujuan rapat maksimal 2000 karakter.";
-  if ((i.location ?? "").length > 200) return "Lokasi maksimal 200 karakter.";
-  if ((i.meetingUrl ?? "").length > 500) return "Tautan maksimal 500 karakter.";
-  if (!isUuid(i.leaderId)) return "Pimpinan rapat wajib dipilih.";
-  if (!optUuid(i.notetakerId) || !optUuid(i.moderatorId)) return "Data peserta tidak valid.";
-  if (!Array.isArray(i.participantIds) || i.participantIds.length > 500 || !i.participantIds.every(isUuid)) return "Data peserta tidak valid.";
-
-  const agenda = Array.isArray(i.agenda) ? i.agenda : [];
-
-  if (agenda.length < 1 || agenda.length > 100) return "Minimal satu agenda harus diisi.";
-
-  for (const a of agenda) {
-    const topic = (a?.topic ?? "").trim();
-
-    if (topic.length < 2 || topic.length > 200) return "Topik agenda harus 2-200 karakter.";
-    if (!optUuid(a.ownerId)) return "Pemilik agenda tidak valid.";
-    if (a.durationMinutes != null && (!Number.isInteger(a.durationMinutes) || a.durationMinutes < 1 || a.durationMinutes > 1440)) return "Durasi agenda tidak valid.";
-  }
-
-  return null;
+  return result.success ? null : (result.error.issues[0]?.message ?? "Data tidak valid.");
 }
 
 const blank = (v: string | null | undefined) => (v ?? "").trim() || null;

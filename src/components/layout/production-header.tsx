@@ -11,7 +11,7 @@ import { searchIndex, type SearchEntry } from "@/lib/global-search";
 const FRESH_MS = 60_000;
 
 /** Header produksi: indeks pencarian dimuat dari server saat pencarian pertama dibuka dan tidak pernah dibuat di klien. */
-export function ProductionHeader({ user, role, unreadCount, workflowHidden }: { user: { name: string; role: string }; role: AppRole; unreadCount: number; workflowHidden: boolean }) {
+export function ProductionHeader({ user, role, unreadCount, workflowHidden, granted }: { user: { name: string; role: string }; role: AppRole; unreadCount: number; workflowHidden: boolean; granted?: readonly string[] }) {
   const [index, setIndex] = React.useState<SearchEntry[] | null>(null);
   const [failed, setFailed] = React.useState(false);
   const [requested, setRequested] = React.useState(false);
@@ -36,5 +36,5 @@ export function ProductionHeader({ user, role, unreadCount, workflowHidden }: { 
 
   const records = React.useCallback((query: string) => (index ? searchIndex(index, query).map((entry) => ({ ...entry, score: 0 })) : []), [index]);
 
-  return <AppHeader user={user} role={role} unreadCount={unreadCount} workflowHidden={workflowHidden} searchSuggest={records} searchLoading={requested && index === null && !failed} searchFailed={failed} onSearchFocus={load} />;
+  return <AppHeader user={user} role={role} unreadCount={unreadCount} workflowHidden={workflowHidden} granted={granted} searchSuggest={records} searchLoading={requested && index === null && !failed} searchFailed={failed} onSearchFocus={load} />;
 }

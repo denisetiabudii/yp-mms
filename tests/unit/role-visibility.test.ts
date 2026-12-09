@@ -35,9 +35,11 @@ describe("role-based visibility", () => {
   });
 
   it("hidden UI is backed by server route protection (direct URL stays protected)", () => {
-    for (const dir of ["users", "organization", "audit-log"]) {
+    for (const dir of ["users", "organization", "shared-meetings"]) {
       expect(read(`src/app/(dashboard)/${dir}/layout.tsx`)).toContain('<RoleGate roles={ADMIN_ROLES}>');
     }
+    // Audit Log: Super Admin or the Auditor designation (PRD §13), checked on the server.
+    expect(read("src/app/(dashboard)/audit-log/layout.tsx")).toContain("await requireAuditReader()");
   });
 
   it("create-meeting buttons are conditional on the capability", () => {

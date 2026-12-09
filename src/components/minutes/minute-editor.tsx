@@ -765,7 +765,7 @@ export function MinuteEditor({
               <CardTitle className="text-base">Keputusan Rapat ({shown.decisions.length})</CardTitle>
               <p className="text-xs text-muted-foreground">
                 Keputusan yang membutuhkan tindak lanjut perlu dibuatkan tindak lanjut (PIC dan batas waktu) di modul
-                Tindak Lanjut. Keputusan yang belum memilikinya ditandai di daftar Keputusan; persetujuan notulen tidak ditahan.
+                Tindak Lanjut. Notulen baru dapat disetujui setelah setiap keputusan yang membutuhkan tindak lanjut memilikinya.
               </p>
               {errors.decisions && (
                 <p role="alert" className="text-xs text-red-600">{errors.decisions}</p>

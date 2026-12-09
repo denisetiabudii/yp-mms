@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-import { ADMIN_ROLES } from "@/lib/auth/capabilities";
-import { RoleGate } from "@/components/auth/role-gate";
+import { requireAuditReader } from "@/lib/auth/guards";
 
-// PRD bagian 13: Administrasi dan Audit Log untuk admin berwenang.
-// Tambahkan role lain (mis. auditor) di sini bila diperlukan.
-export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <RoleGate roles={ADMIN_ROLES}>{children}</RoleGate>;
+// PRD bagian 13: Audit Log untuk "Admin/auditor berwenang" — Super Admin, atau pengguna dengan penugasan Auditor (hanya baca).
+export default async function AuditLayout({ children }: { children: ReactNode }) {
+  await requireAuditReader();
+
+  return <>{children}</>;
 }

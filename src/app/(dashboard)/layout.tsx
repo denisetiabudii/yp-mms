@@ -37,8 +37,8 @@ async function countUnread(userId: string) {
  * Header dengan angka notifikasi. Angka dihitung dari data basis data dan memerlukan beberapa kueri, jadi header diberi batas
  * Suspense: isi halaman tidak menunggu angka itu (tampil bersamaan; angka menyusul tanpa menggeser tata letak).
  */
-async function HeaderWithUnread({ user, role, workflowHidden }: { user: { id: string; fullName: string; roleLabel: string }; role: AppRole; workflowHidden: boolean }) {
-  return <ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={role} unreadCount={await countUnread(user.id)} workflowHidden={workflowHidden} />;
+async function HeaderWithUnread({ user, role, workflowHidden, granted }: { user: { id: string; fullName: string; roleLabel: string }; role: AppRole; workflowHidden: boolean; granted: readonly string[] }) {
+  return <ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={role} unreadCount={await countUnread(user.id)} workflowHidden={workflowHidden} granted={granted} />;
 }
 
 /** Jumlah permintaan akses sementara yang menunggu (hanya dibaca untuk Super Admin; basis data mengembalikan 0 untuk lainnya). */
@@ -70,6 +70,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   if (!user.passwordSet) redirect("/reset-password?flow=invite");
 
   const access = await getFeatureAccess();
+  // Penugasan khusus Auditor (PRD §13) membuka menu Audit Log tanpa mengubah role.
+  const granted = access.auditor ? ["/audit-log"] : [];
 
   return (
     <ToastProvider variant="modal">
@@ -83,13 +85,13 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
     )}
     <SidebarProvider className="flex min-h-svh flex-col">
       {/* NAVBAR: berada di bagian paling atas */}
-      <Suspense fallback={<ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={user.role} unreadCount={0} workflowHidden={!access.workflow} />}>
-        <HeaderWithUnread user={user} role={user.role} workflowHidden={!access.workflow} />
+      <Suspense fallback={<ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={user.role} unreadCount={0} workflowHidden={!access.workflow} granted={granted} />}>
+        <HeaderWithUnread user={user} role={user.role} workflowHidden={!access.workflow} granted={granted} />
       </Suspense>
 
       {/* DASHBOARD BODY: sidebar dan konten */}
       <div className="flex min-h-0 flex-1">
-        <AppSidebar role={user.role} workflowHidden={!access.workflow} />
+        <AppSidebar role={user.role} workflowHidden={!access.workflow} granted={granted} />
 
         <SidebarInset className="min-h-0 min-w-0">
           {/*

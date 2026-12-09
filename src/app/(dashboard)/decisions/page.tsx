@@ -3,6 +3,7 @@ import { requireWorkflow } from "@/lib/auth/guards";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 
 import { DecisionsView } from "./decisions-view";
+import { ListWindowNotice } from "@/components/work/list-window-notice";
 
 export const metadata = { title: "Keputusan Rapat | YP-MMS" };
 
@@ -13,6 +14,7 @@ export default async function DecisionsPage() {
 
   return (
     <WorkflowSource actionsNotice>
+      <ListWindowNotice />
       <DecisionsView meetings={meetings} />
     </WorkflowSource>
   );

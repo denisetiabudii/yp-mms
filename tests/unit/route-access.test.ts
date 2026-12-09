@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { managementItems, workspaceItems } from "@/components/layout/app-sidebar";
 import { ADMIN_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
 import { APP_ROLES } from "@/lib/auth/roles";
-import { ADMIN_ROUTE_PREFIXES, routeAccess, WORKFLOW_ROUTE_PREFIXES } from "@/lib/auth/route-access";
+import { ADMIN_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, routeAccess, WORKFLOW_ROUTE_PREFIXES } from "@/lib/auth/route-access";
 
 /**
  * Satu model akses untuk tampilan dan penegakan: setiap halaman terlindungi memeriksa aksesnya sendiri di server sebelum
@@ -33,9 +33,9 @@ describe("every protected page enforces access on the server before reading data
 
   it.each(all.filter((p) => !OPEN_TO_SIGNED_IN.has(p)))("%s", (rel) => {
     const text = read(rel);
-    const guard = text.search(/await (requireRole|requireWorkflow)\(/);
+    const guard = text.search(/await (requireRole|requireWorkflow|requireAuditReader)\(/);
 
-    expect(guard, `${rel} has no requireRole/requireWorkflow`).toBeGreaterThan(-1);
+    expect(guard, `${rel} has no requireRole/requireWorkflow/requireAuditReader`).toBeGreaterThan(-1);
     // The check comes before any database access in the page.
     const firstData = text.search(/createClient\(|loadWorkflowData\(|getMeetingQueries\(|loadSearch|\.rpc\(|\.from\(/);
 
@@ -47,7 +47,10 @@ describe("every protected page enforces access on the server before reading data
   });
 
   it("admin pages use the shared administrator roles; the menu uses the same constant", () => {
-    for (const rel of ["users/page.tsx", "users/invite/page.tsx", "organization/page.tsx", "audit-log/page.tsx"]) expect(read(rel), rel).toContain("requireRole(ADMIN_ROLES)");
+    for (const rel of ["users/page.tsx", "users/invite/page.tsx", "organization/page.tsx", "shared-meetings/page.tsx", "shared-meetings/[id]/page.tsx"]) expect(read(rel), rel).toContain("requireRole(ADMIN_ROLES)");
+    // PRD §13: Audit Log = Super Admin OR the Auditor designation, decided on the server (layout, page and export route).
+    for (const rel of ["audit-log/page.tsx", "audit-log/layout.tsx"]) expect(read(rel), rel).toContain("await requireAuditReader()");
+    expect(readFileSync(join(process.cwd(), "src", "lib", "auth", "guards.ts"), "utf8")).toMatch(/requireAuditReader[\s\S]*role !== "super_admin" && !\(await getFeatureAccess\(\)\)\.auditor\) forbidden\(\)/);
 
     for (const item of [...workspaceItems, ...managementItems].filter((i) => ["/users", "/organization", "/audit-log"].includes(i.url))) expect(item.roles, item.url).toEqual(ADMIN_ROLES);
   });
@@ -73,7 +76,7 @@ describe("every protected page enforces access on the server before reading data
   });
 
   it("the audit export route and every server action authorise on the server", () => {
-    expect(read("audit-log/export/route.ts")).toMatch(/super_admin/);
+    expect(read("audit-log/export/route.ts")).toMatch(/role !== "super_admin" && !\(await getFeatureAccess\(\)\)\.auditor\) return text\([^)]*403\)/);
 
     for (const rel of ["organization/actions.ts", "organization/settings-actions.ts", "users/actions.ts", "users/invite/actions.ts"]) expect(read(rel), rel).toMatch(/super_admin/);
   });
@@ -96,10 +99,12 @@ describe("the proxy answers HTTP 403 from one route map, before any page code ru
     expect(routeAccess("/account", "super_admin")).toBe("allow");
     expect(routeAccess("/notifications", "super_admin")).toBe("allow");
     expect(routeAccess("/dashboard", "super_admin")).toBe("allow"); // Super Admin is redirected to Administration by the layout
+    // Audit Log: the Auditor designation is not a role, so the page (requireAuditReader) and RLS decide; the proxy lets it through.
+    for (const role of APP_ROLES) expect(routeAccess(AUDIT_ROUTE_PREFIX, role), role).toBe("allow");
   });
 
   it("every admin and workflow page sits under a prefix of the map (no page is outside it by accident)", () => {
-    const inMap = (rel: string) => [...ADMIN_ROUTE_PREFIXES, ...WORKFLOW_ROUTE_PREFIXES, "/dashboard", "/account", "/notifications", "/akses-ditolak", "/modul-belum-tersedia"].some((p) => `/${rel}`.startsWith(p));
+    const inMap = (rel: string) => [...ADMIN_ROUTE_PREFIXES, ...WORKFLOW_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, "/dashboard", "/account", "/notifications", "/akses-ditolak", "/modul-belum-tersedia"].some((p) => `/${rel}`.startsWith(p));
 
     for (const rel of pages().map((p) => p.replace(/\/?page\.tsx$/, ""))) expect(inMap(rel), rel).toBe(true);
   });

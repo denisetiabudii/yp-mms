@@ -146,8 +146,10 @@ describe("production workflow", () => {
         expect((await owner<{ reason: string }>(q, "select reason from public.minute_versions where meeting_id = $1 order by version desc limit 1", [id]))[0].reason).toBe("Perbaikan setelah tinjauan");
 
         await become(q, u.leader);
-        // Persetujuan tidak ditahan; keputusan tanpa tindak lanjut hanya dihitung.
-        expect(await review(q, id, 3, "approve")).toBe(1);
+        // PRD §10 r6 (20261223000000): persetujuan ditahan selama keputusan yang memerlukan tindak lanjut belum memilikinya.
+        expect(await codeOf(q, () => review(q, id, 3, "approve"))).toBe("22023");
+        await create(q, { meeting: id, decision: "kep-1" });
+        expect(await review(q, id, 3, "approve")).toBe(0);
         expect(await minute(q, id)).toMatchObject({ status: "disetujui", approved_by: u.leader });
         expect(await codeOf(q, () => review(q, id, 4, "reject", "terlambat"))).toBe("42501");
 

@@ -170,6 +170,9 @@ describe("minute drafts", () => {
 
       await become(q, u.notetaker);
       await save(q, id, 0);
+      // PRD §10 r6 (20261223000000): an approved minute needs a follow-up for each decision that requires one.
+      await q("reset role");
+      await q("insert into public.action_items (title, meeting_id, decision_id, pic_id, deadline_at, priority, status, progress, verifier_id, created_by) values ('Tindak lanjut', $1, 'kep-1', $2, now() + interval '5 days', 'normal', 'belum_dimulai', 0, $3, $3)", [id, u.notetaker, u.mgr]);
       for (const [status, code] of [["revisi", "ok"], ["ditolak", "ok"], ["menunggu_review", "55000"], ["disetujui", "55000"]] as const) {
         await q("reset role");
         await q("update public.meeting_minutes set status = $2::public.minute_status where meeting_id = $1", [id, status]);

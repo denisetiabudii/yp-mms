@@ -220,3 +220,22 @@ export async function deleteUserAction(userId: string, typedConfirmation: string
 
   return { ok: true };
 }
+
+/**
+ * Penugasan khusus Auditor (PRD §13 "Admin/auditor berwenang"; migrasi 20261223000000): membaca dan mengekspor Audit Log, hanya baca.
+ * Bukan role: role kerja pengguna tidak berubah. Database memeriksa ulang (hanya Super Admin) dan mencatatnya di Audit Log.
+ */
+export async function setAuditorAction(userId: string, on: boolean): Promise<ActionResult> {
+  const ctx = await adminContext();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(userId ?? "") || typeof on !== "boolean") return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("admin_set_auditor", { p_user: userId, p_on: on });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? "Penugasan Auditor belum diaktifkan di lingkungan ini." : mapUserDbError(error));
+
+  refresh();
+
+  return { ok: true };
+}

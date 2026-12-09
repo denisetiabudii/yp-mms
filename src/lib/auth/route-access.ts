@@ -8,8 +8,11 @@ import type { AppRole } from "@/lib/auth/roles";
  *  - Halaman alur kerja rapat: semua role kecuali Super Admin (murni administrasi dan keamanan).
  *  - `/dashboard` dikecualikan: Super Admin dialihkan ke Administrasi oleh layout, bukan ditolak.
  *  - Laporan, pembuatan rapat, dan sejenisnya bergantung pada peran/keterlibatan dan diputuskan di halaman (lihat guards).
+ *  - `/audit-log`: Super Admin ATAU penugasan Auditor (PRD §13). Penugasan bukan role, jadi proxy tidak dapat memutuskannya;
+ *    halaman dan rute ekspor memeriksa lewat requireAuditReader, dan RLS audit_logs tetap penegak akhir.
  */
-export const ADMIN_ROUTE_PREFIXES = ["/users", "/organization", "/audit-log"] as const;
+export const ADMIN_ROUTE_PREFIXES = ["/users", "/organization", "/shared-meetings"] as const;
+export const AUDIT_ROUTE_PREFIX = "/audit-log";
 export const WORKFLOW_ROUTE_PREFIXES = ["/calendar", "/meetings", "/minutes", "/decisions", "/action-items", "/approvals", "/archive", "/participants", "/reports"] as const;
 
 const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);

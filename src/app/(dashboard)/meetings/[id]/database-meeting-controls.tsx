@@ -15,7 +15,7 @@ const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bo
  * tetapkan notulis, penanggung jawab, dan izin akses. Pembatalan ada pada tombol di atas halaman.
  * Hanya petunjuk tampilan: setiap aksi diotorisasi ulang di server dan oleh fungsi database. Tidak dipakai Mode Demo.
  */
-export function DatabaseMeetingControls({ meeting, canManage, currentUserId, people, access, canManageAccess, managers }: { meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string }[] }) {
+export function DatabaseMeetingControls({ meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, managers }: { meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string }[] }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -170,7 +170,7 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
           <div className="flex min-w-0 flex-wrap gap-2">
             <select aria-label="Pengguna yang diberi akses" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={grantee} disabled={pending} onChange={(e) => setGrantee(e.target.value)}>
               <option value="">Pilih pengguna…</option>
-              {people.filter((p) => !access.some((g) => g.userId === p.id) && !managers.some((m) => m.userId === p.id)).map((p) => (
+              {[...people, ...sharePeople].filter((p) => !access.some((g) => g.userId === p.id) && !managers.some((m) => m.userId === p.id)).map((p) => (
                 <option key={p.id} value={p.id}>{p.label}</option>
               ))}
             </select>

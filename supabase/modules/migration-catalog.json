@@ -224,6 +224,30 @@
       "versions": [
         "20261221000000"
       ]
+    },
+    {
+      "id": "27",
+      "title": "Scalable action visibility",
+      "why": "Per-statement context for tasks, their children and notifications; same rules.",
+      "versions": [
+        "20261222000000"
+      ]
+    },
+    {
+      "id": "28",
+      "title": "Aturan bisnis PRD: tindak lanjut wajib, baca Super Admin, Auditor",
+      "why": "Keputusan pemilik 2026-12-07 atas PD-1, PRD §5 Super Admin, dan PRD §13 auditor",
+      "versions": [
+        "20261223000000"
+      ]
+    },
+    {
+      "id": "29",
+      "title": "Tim dan komite lintas unit",
+      "why": "Keputusan pemilik 2026-12-07 atas PRD §6 tim/komite (PD-9)",
+      "versions": [
+        "20261224000000"
+      ]
     }
   ],
   "migrations": {
@@ -490,6 +514,24 @@
       "purpose": "Scalable meeting visibility: same access rules computed once per statement",
       "needs": [
         "20261220000000"
+      ]
+    },
+    "20261222000000": {
+      "purpose": "Scalable task and notification visibility: same access rules computed once per statement",
+      "needs": [
+        "20261221000000"
+      ]
+    },
+    "20261223000000": {
+      "purpose": "Menegakkan PRD §10 r6 saat persetujuan, akses baca eksplisit Super Admin, penugasan Auditor",
+      "needs": [
+        "20261222000000"
+      ]
+    },
+    "20261224000000": {
+      "purpose": "Kelompok orang lintas unit untuk mengundang peserta; tidak memberi hak akses",
+      "needs": [
+        "20261223000000"
       ]
     }
   }

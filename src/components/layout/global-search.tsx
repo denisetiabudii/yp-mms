@@ -29,6 +29,8 @@ const COMMON_PAGES = [
 export type GlobalSearchProps = {
   role: AppRole;
   workflowHidden: boolean;
+  /** Menu yang dibuka penugasan khusus (mis. Auditor untuk Audit Log); sama dengan sidebar. */
+  granted?: readonly string[];
   demo: boolean;
   /** Saran rekaman (rapat, notulen, keputusan, tugas, pengguna). Tanpa ini hanya halaman yang disarankan. */
   records?: (query: string) => SearchSuggestion[];
@@ -41,7 +43,7 @@ export type GlobalSearchProps = {
   label: string;
 };
 
-export function GlobalSearch({ role, workflowHidden, demo, records, loading = false, failed = false, onActivate, fallbackRoute, label }: GlobalSearchProps) {
+export function GlobalSearch({ role, workflowHidden, granted, demo, records, loading = false, failed = false, onActivate, fallbackRoute, label }: GlobalSearchProps) {
   const router = useRouter();
   const href = useAppHref();
   const [text, setText] = useState("");
@@ -57,10 +59,10 @@ export function GlobalSearch({ role, workflowHidden, demo, records, loading = fa
   // Halaman yang boleh dibuka peran ini: sumber yang sama dengan sidebar (satu model hak akses).
   const pages = useMemo<SuggestItem[]>(
     () => [
-      ...[...workspaceItems, ...managementItems].filter((item) => isNavItemAllowed(item, role, { workflowHidden, demo })).map((item) => ({ key: `halaman:${item.url}`, title: item.title, href: item.url })),
+      ...[...workspaceItems, ...managementItems].filter((item) => isNavItemAllowed(item, role, { workflowHidden, demo, granted })).map((item) => ({ key: `halaman:${item.url}`, title: item.title, href: item.url })),
       ...COMMON_PAGES.map((p) => ({ key: `halaman:${p.url}`, title: p.title, href: p.url })),
     ],
-    [role, workflowHidden, demo],
+    [role, workflowHidden, demo, granted],
   );
 
   const items = useMemo<SuggestItem[]>(() => {

@@ -1,4 +1,5 @@
 import { ContentSettings } from "@/components/settings/content-settings";
+import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings } from "@/components/settings/workflow-settings";
 import { parseTemplate } from "@/lib/minute-template";
 import { loadAttachmentLimits } from "@/lib/attachments/server";
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { reviewSlaDays, type CompletionRule } from "@/lib/workflow-settings";
 
 import { OrganizationView } from "./organization-view";
-import { saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveReviewSlaAction } from "./settings-actions";
+import { saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveReviewSlaAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
 
 export const metadata = { title: "Organisasi | YP-MMS" };
 
@@ -68,6 +69,19 @@ export default async function OrganizationPage() {
     supabase.from("meeting_types").select("id, code, name, minute_template").eq("is_active", true).order("sort_order"),
     loadAttachmentLimits(),
   ]);
+  // Tim dan komite (PRD §6). Tabel belum ada (migrasi belum diterapkan): bagian ini tidak ditampilkan.
+  const [teams, teamMembers, people] = await Promise.all([
+    supabase.from("teams").select("id, name, description, is_active").order("name"),
+    supabase.from("team_members").select("team_id, user_id"),
+    supabase.from("profiles").select("id, full_name").eq("is_active", true).neq("role", "super_admin").order("full_name"),
+  ]);
+  const teamRows = teams.error ? null : ((teams.data ?? []) as { id: string; name: string; description: string | null; is_active: boolean }[]).map((t) => ({
+    id: t.id,
+    name: t.name,
+    description: t.description ?? "",
+    isActive: t.is_active,
+    memberIds: ((teamMembers.data ?? []) as { team_id: string; user_id: string }[]).filter((m) => m.team_id === t.id).map((m) => m.user_id),
+  }));
   // Tabel aturan penyelesaian belum ada = pengaturan belum diaktifkan; galat lain tetap dilempar.
   const notEnabled = rules.error?.code === "PGRST205" || rules.error?.code === "42P01";
   const settingsError = types.error ?? sla.error ?? (notEnabled ? null : rules.error);
@@ -87,6 +101,14 @@ export default async function OrganizationPage() {
         onSaveLimits={saveAttachmentLimitsAction}
         onSaveTemplate={saveMinuteTemplateAction}
       />
+      {teamRows && (
+        <TeamSettings
+          teams={teamRows}
+          people={((people.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, name: p.full_name }))}
+          onSaveTeam={saveTeamAction}
+          onSetMembers={setTeamMembersAction}
+        />
+      )}
       {notEnabled ? (
         <p role="status" className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">Pengaturan rapat dan tindak lanjut belum diaktifkan di database ini.</p>
       ) : (

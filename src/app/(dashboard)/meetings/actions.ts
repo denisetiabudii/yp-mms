@@ -6,6 +6,7 @@ import { getSessionState } from "@/lib/auth/session";
 import { mapMeetingDbError, toCreateArgs, toRosterArgs, toSaveArgs, validateMeetingWrite, validateRosterWrite, type MeetingWrite, type RosterWriteRow } from "@/lib/meeting-data/write";
 import { UUID_PATTERN } from "@/lib/org-validation";
 import { createClient } from "@/lib/supabase/server";
+import { sendMeetingInvites } from "@/lib/integrations/invite-email";
 
 /**
  * Server Action produksi untuk menulis rapat ke database (PostgreSQL via fungsi `meeting_*`).
@@ -68,6 +69,8 @@ export async function createMeetingAction(requestId: string, input: MeetingWrite
   if (error) return fail(mapMeetingDbError(error));
 
   refresh();
+  // E-mail undangan (opsional, PRD §16): hanya bila dikonfigurasi; kegagalan tidak memengaruhi rapat yang sudah dibuat.
+  await sendMeetingInvites(String(data));
 
   return { ok: true, data: { meetingId: String(data) } };
 }

@@ -32,3 +32,13 @@ export async function requireWorkflow() {
 
   return session.user;
 }
+
+/** Audit Log (PRD §13 "Admin/auditor berwenang"): Super Admin, atau pengguna dengan penugasan Auditor. RLS tetap penegak akhir. */
+export async function requireAuditReader() {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") redirect("/login");
+  if (session.user.role !== "super_admin" && !(await getFeatureAccess()).auditor) forbidden();
+
+  return session.user;
+}

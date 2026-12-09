@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { DB_PRIORITY, deadlineToDb, mapActionDbError, type Priority } from "@/lib/action-data/model";
 import { getSessionState } from "@/lib/auth/session";
-import { UUID_PATTERN } from "@/lib/org-validation";
+import { actionCancelInput, actionCreateInput, actionNoteInput, actionProgressInput, actionReassignInput, actionVerifyInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -15,10 +15,6 @@ import { createClient } from "@/lib/supabase/server";
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 const INVALID = { ok: false as const, error: "Data tidak valid." };
-const DECISION = /^[A-Za-z0-9_-]{1,64}$/;
-
-const isId = (value: unknown): value is string => typeof value === "string" && UUID_PATTERN.test(value);
-const isText = (value: unknown): value is string => typeof value === "string" && value.length <= 4000;
 
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<ActionResult<T>> {
   const session = await getSessionState();
@@ -52,10 +48,7 @@ export async function createActionItemAction(p: NewActionPayload): Promise<Actio
   const deadline = p ? deadlineToDb(p.deadline, p.deadlineTime) : null;
 
   if (!deadline) return { ok: false, error: "Tanggal dan jam batas waktu wajib diisi." };
-  if (!isId(p.requestId) || !isId(p.picId) || !isId(p.verifierId) || !isText(p.title) || !isText(p.expectedResult) || !Object.hasOwn(DB_PRIORITY, p.priority)) return INVALID;
-  if (p.meetingId !== null && !isId(p.meetingId)) return INVALID;
-  if (p.decisionId !== null && !DECISION.test(p.decisionId)) return INVALID;
-  if (!Array.isArray(p.supporterIds) || p.supporterIds.length > 50 || !p.supporterIds.every(isId)) return INVALID;
+  if (!actionCreateInput.safeParse(p).success) return INVALID;
 
   return call<string>("action_create", {
     p_request_id: p.requestId,
@@ -71,10 +64,8 @@ export async function createActionItemAction(p: NewActionPayload): Promise<Actio
   });
 }
 
-const target = (actionId: string, version: number) => isId(actionId) && Number.isInteger(version) && version >= 1;
-
 export async function updateActionProgressAction(actionId: string, version: number, input: { done: boolean; progress: number; note: string; obstacle: string; evidence: string }): Promise<ActionResult<number>> {
-  if (!target(actionId, version) || !input || !Number.isFinite(input.progress) || ![input.note, input.obstacle, input.evidence].every(isText)) return INVALID;
+  if (!input || !actionProgressInput.safeParse({ ...input, actionId, version }).success) return INVALID;
 
   return call<number>("action_progress", {
     p_action: actionId,
@@ -88,13 +79,13 @@ export async function updateActionProgressAction(actionId: string, version: numb
 }
 
 export async function verifyActionItemAction(actionId: string, version: number, decision: "ok" | "rework", note: string): Promise<ActionResult<number>> {
-  if (!target(actionId, version) || (decision !== "ok" && decision !== "rework") || !isText(note)) return INVALID;
+  if (!actionVerifyInput.safeParse({ actionId, version, decision, note }).success) return INVALID;
 
   return call<number>("action_verify", { p_action: actionId, p_expected_version: version, p_decision: decision, p_note: note });
 }
 
 export async function reassignActionItemAction(actionId: string, version: number, change: { deadline?: { date: string; time: string }; picId?: string }, reason: string): Promise<ActionResult<number>> {
-  if (!target(actionId, version) || !change || !isText(reason) || (change.picId !== undefined && !isId(change.picId))) return INVALID;
+  if (!change || !actionReassignInput.safeParse({ actionId, version, picId: change.picId, deadline: change.deadline, reason }).success) return INVALID;
 
   const deadline = change.deadline ? deadlineToDb(change.deadline.date, change.deadline.time) : null;
 
@@ -104,13 +95,13 @@ export async function reassignActionItemAction(actionId: string, version: number
 }
 
 export async function cancelActionItemAction(actionId: string, version: number, reason: string): Promise<ActionResult<number>> {
-  if (!target(actionId, version) || !isText(reason)) return INVALID;
+  if (!actionCancelInput.safeParse({ actionId, version, reason }).success) return INVALID;
 
   return call<number>("action_cancel", { p_action: actionId, p_expected_version: version, p_reason: reason });
 }
 
 export async function addActionNoteAction(meetingId: string, decisionId: string | null, text: string): Promise<ActionResult<string>> {
-  if (!isId(meetingId) || (decisionId !== null && !DECISION.test(decisionId)) || !isText(text)) return INVALID;
+  if (!actionNoteInput.safeParse({ meetingId, decisionId, text }).success) return INVALID;
 
   return call<string>("action_add_note", { p_meeting: meetingId, p_decision: decisionId, p_text: text });
 }

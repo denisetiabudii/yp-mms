@@ -11,6 +11,7 @@
 
 import type { Classification, Meeting, MeetingMode, MeetingStatus } from "@/lib/meeting-data/model";
 import type { MeetingDetail, MeetingQueries } from "@/lib/meeting-data/types";
+import { LIST_MAX, listWindowStart } from "@/lib/meeting-data/window";
 
 type DbError = { code?: string; message?: string } | null | undefined;
 type Res<T> = { data: T | null; error: DbError };
@@ -21,6 +22,7 @@ export interface ReaderClient {
       order(column: string, options?: { ascending?: boolean }): PromiseLike<Res<unknown[]>>;
       eq(column: string, value: string): { maybeSingle(): PromiseLike<Res<unknown>> };
       in(column: string, values: string[]): PromiseLike<Res<unknown[]>>;
+      gte(column: string, value: string): { order(column: string, options?: { ascending?: boolean }): { limit(count: number): PromiseLike<Res<unknown[]>> } };
     };
   };
   rpc(fn: string, args?: Record<string, unknown>): PromiseLike<Res<unknown>>;
@@ -168,7 +170,8 @@ export function createDatabaseMeetingQueries(client: ReaderClient): MeetingQueri
 
   return {
     async listVisible() {
-      const rows = must(await client.from("meetings").select(MEETING_SELECT).order("starts_at", { ascending: false }), "rapat") as MeetingRow[] | null;
+      // Berjendela (lihat window.ts): disaring dan dibatasi di basis data, bukan di peramban.
+      const rows = must(await client.from("meetings").select(MEETING_SELECT).gte("starts_at", listWindowStart()).order("starts_at", { ascending: false }).limit(LIST_MAX), "rapat") as MeetingRow[] | null;
 
       return hydrate(rows ?? []);
     },

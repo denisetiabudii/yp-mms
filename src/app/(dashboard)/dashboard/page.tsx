@@ -5,6 +5,7 @@ import { PendingWork } from "@/components/work/pending-work";
 import { listHandoffInbox, listMyDrafts, listMyHandoffs, listUnreadNotices } from "@/lib/work-drafts/server";
 
 import { DashboardView } from "./dashboard-view";
+import { ListWindowNotice } from "@/components/work/list-window-notice";
 
 export const metadata = { title: "Dasbor | YP-MMS" };
 
@@ -15,6 +16,7 @@ export default async function DashboardPage() {
 
   return (
     <WorkflowSource actionsNotice>
+      <ListWindowNotice />
       <PendingWork drafts={drafts} notices={notices} handoffs={handoffs} inbox={inbox} />
       <DashboardView meetings={meetings} />
     </WorkflowSource>

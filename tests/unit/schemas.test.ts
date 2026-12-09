@@ -39,3 +39,31 @@ describe("server-boundary schemas (Zod, PRD §11)", () => {
     expect(minuteTemplateInput.safeParse({ typeId: ID, hint: "x".repeat(401), outline: "" }).success).toBe(false);
   });
 });
+
+describe("legacy server actions now validate through Zod (A3)", () => {
+  it("action items: create, progress, verify, reassign, cancel, note", async () => {
+    const { actionCreateInput, actionProgressInput, actionVerifyInput, actionReassignInput, actionCancelInput, actionNoteInput } = await import("@/lib/schemas");
+    const create = { requestId: ID, title: "Susun laporan", meetingId: null, decisionId: "kep-1", picId: ID, supporterIds: [], expectedResult: "", verifierId: ID, priority: "Normal" };
+
+    expect(actionCreateInput.safeParse(create).success).toBe(true);
+    expect(actionCreateInput.safeParse({ ...create, priority: "Sedang" }).success).toBe(false);
+    expect(actionCreateInput.safeParse({ ...create, decisionId: "kep 1; drop" }).success).toBe(false);
+    expect(actionCreateInput.safeParse({ ...create, supporterIds: Array.from({ length: 51 }, () => ID) }).success).toBe(false);
+    expect(actionProgressInput.safeParse({ actionId: ID, version: 1, done: false, progress: 50, note: "", obstacle: "", evidence: "" }).success).toBe(true);
+    expect(actionProgressInput.safeParse({ actionId: ID, version: 0, done: false, progress: 50, note: "", obstacle: "", evidence: "" }).success).toBe(false);
+    expect(actionProgressInput.safeParse({ actionId: ID, version: 1, done: false, progress: Number.NaN, note: "", obstacle: "", evidence: "" }).success).toBe(false);
+    expect(actionVerifyInput.safeParse({ actionId: ID, version: 2, decision: "approve", note: "" }).success).toBe(false);
+    expect(actionReassignInput.safeParse({ actionId: ID, version: 2, picId: "x", reason: "Ganti" }).success).toBe(false);
+    expect(actionCancelInput.safeParse({ actionId: ID, version: 2, reason: "x".repeat(4001) }).success).toBe(false);
+    expect(actionNoteInput.safeParse({ meetingId: ID, decisionId: null, text: "Catatan" }).success).toBe(true);
+  });
+
+  it("meetings: one Zod schema, the same Indonesian messages as before", async () => {
+    const { validateMeetingWrite, meetingWriteSchema } = await import("@/lib/meeting-data/write");
+    const ok = { title: "Rapat", typeCode: "rutin", orgNodeId: ID, classification: "internal", mode: "luring", startsAt: "2026-12-10T09:00:00+07:00", endsAt: null, leaderId: ID, participantIds: [], agenda: [{ topic: "Pembukaan" }] } as const;
+
+    expect(meetingWriteSchema.safeParse(ok).success).toBe(true);
+    expect(validateMeetingWrite({ ...ok, participantIds: [], agenda: [] })).toBe("Minimal satu agenda harus diisi.");
+    expect(validateMeetingWrite({ ...ok, participantIds: [], agenda: [...ok.agenda], endsAt: "2026-12-10T08:00:00+07:00" })).toBe("Waktu selesai harus setelah waktu mulai.");
+  });
+});

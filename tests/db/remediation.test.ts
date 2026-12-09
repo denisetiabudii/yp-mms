@@ -91,13 +91,15 @@ describe("remediation rules", () => {
       });
     });
 
-    it("cannot be added as leader, notulis, participant, grantee, PIC or verifier", async () => {
+    it("cannot be added as leader, notulis, participant, PIC or verifier (sharing for reading is allowed)", async () => {
       await run(async (q) => {
         expect(await codeOf(q, () => meeting(q, { leader: u.admin }))).toBe("22023");
         expect(await codeOf(q, () => meeting(q, { participants: [u.admin] }))).toBe("22023");
         const id = await meeting(q);
 
-        expect(await codeOf(q, () => q("select public.meeting_grant_access($1, $2, null)", [id, u.admin]))).toBe("22023");
+        // PRD §5 (20261223000000): a meeting manager MAY share a meeting with Super Admin for reading; it never makes them a participant.
+        expect(await codeOf(q, () => q("select public.meeting_grant_access($1, $2, null)", [id, u.admin]))).toBe("ok");
+        expect(await codeOf(q, () => attend(q, id, u.admin, "Hadir"))).not.toBe("ok");
         await become(q, u.dirLaz);
         expect(await codeOf(q, () => direct(q, u.admin, u.mgr))).toBe("22023");
         expect(await codeOf(q, () => direct(q, u.staff, u.admin))).toBe("22023");

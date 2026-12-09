@@ -15,7 +15,16 @@ export type DirectoryPersonRow = { id: string; full_name: string; position_label
 
 export type DirectoryUnit = { id: string; name: string; sub: { id: string; name: string; kind: "departemen" | "divisi" }[] };
 export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[] };
-export type MeetingDirectory = { units: DirectoryUnit[]; types: { code: string; name: string }[]; people: DirectoryPerson[] };
+/** Tim/komite (PRD §6): kelompok orang untuk mengundang peserta sekaligus. Tidak memberi hak akses. */
+export type DirectoryTeam = { id: string; name: string; memberIds: string[] };
+export type MeetingDirectory = { units: DirectoryUnit[]; types: { code: string; name: string }[]; people: DirectoryPerson[]; teams?: DirectoryTeam[] };
+
+/** Gabungkan tim dengan anggotanya; anggota yang tidak dapat dipilih pembuat rapat diabaikan (database tetap memeriksa ulang). */
+export function buildTeams(teams: readonly { id: string; name: string }[], members: readonly { team_id: string; user_id: string }[], selectable: ReadonlySet<string>): DirectoryTeam[] {
+  return teams
+    .map((t) => ({ id: t.id, name: t.name, memberIds: members.filter((m) => m.team_id === t.id && selectable.has(m.user_id)).map((m) => m.user_id) }))
+    .filter((t) => t.memberIds.length > 0);
+}
 
 /** Susun direktori. Node nonaktif dan node grup tidak dapat dipilih; sub-node dikelompokkan ke unit terdekat di atasnya. */
 export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: readonly DirectoryTypeRow[], peopleRows: readonly DirectoryPersonRow[], placements: readonly { user_id: string; org_node_id: string }[] = []): MeetingDirectory {
@@ -94,11 +103,13 @@ export interface DirectoryClient {
 }
 
 export async function loadMeetingDirectory(client: DirectoryClient): Promise<DirectoryResult> {
-  const [org, types, people, placements] = await Promise.all([
+  const [org, types, people, placements, teams, members] = await Promise.all([
     client.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     client.from("meeting_types").select("code, name, is_active, sort_order"),
     client.rpc("assignable_people"),
     client.rpc("assignable_people_nodes"),
+    client.from("teams").select("id, name"),
+    client.from("team_members").select("team_id, user_id"),
   ]);
 
   // Prioritas galat: "belum diaktifkan" mengalahkan yang lain; lalu "tidak berwenang"; lalu galat umum.
@@ -109,5 +120,9 @@ export async function loadMeetingDirectory(client: DirectoryClient): Promise<Dir
   // Penempatan hanya untuk pengelompokan: bila belum tersedia, orang tetap dapat dipilih tanpa kelompok.
   const nodes = placements.error ? [] : ((placements.data ?? []) as { user_id: string; org_node_id: string }[]);
 
-  return { ok: true, directory: buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[], nodes) };
+  const directory = buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[], nodes);
+  // Tim hanya kemudahan memilih: bila belum tersedia (migrasi belum diterapkan), formulir tetap berjalan tanpa tim.
+  const teamList = teams.error || members.error ? [] : buildTeams((teams.data ?? []) as { id: string; name: string }[], (members.data ?? []) as { team_id: string; user_id: string }[], new Set(directory.people.map((p) => p.id)));
+
+  return { ok: true, directory: teamList.length ? { ...directory, teams: teamList } : directory };
 }

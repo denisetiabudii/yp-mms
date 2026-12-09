@@ -3,6 +3,7 @@ import { requireWorkflow } from "@/lib/auth/guards";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 
 import { MeetingsView } from "./meetings-view";
+import { ListWindowNotice } from "@/components/work/list-window-notice";
 
 export const metadata = { title: "Rapat | YP-MMS" };
 
@@ -13,6 +14,7 @@ export default async function MeetingsPage() {
 
   return (
     <WorkflowSource>
+      <ListWindowNotice />
       <MeetingsView meetings={meetings} />
     </WorkflowSource>
   );

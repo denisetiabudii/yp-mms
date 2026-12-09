@@ -128,6 +128,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   const nextKey = React.useRef((init?.agenda.length ?? 1) + 1);
 
   const [title, setTitle] = React.useState(init?.title ?? "");
+  const [teamId, setTeamId] = React.useState("");
   const [purpose, setPurpose] = React.useState(init?.purpose ?? "");
   const [typeCode, setTypeCode] = React.useState(init?.typeCode ?? directory.types[0]?.code ?? "");
   const [unitId, setUnitId] = React.useState(init?.unitId ?? "");
@@ -538,6 +539,19 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
           <>
             <input id="field-participants" aria-label="Cari peserta" type="search" className={control} placeholder="Cari nama…" value={filter} onChange={(e) => setFilter(e.target.value)} />
             {errors.participants && <p id="field-participants-error" role="alert" className="text-xs font-medium text-red-700">{errors.participants}</p>}
+            {(directory.teams?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="field-team" className="text-xs text-slate-600">Tambah dari tim/komite</label>
+                <select id="field-team" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+                  <option value="">Pilih tim…</option>
+                  {directory.teams!.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.memberIds.length})</option>)}
+                </select>
+                <button type="button" disabled={!teamId} className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium disabled:opacity-60"
+                  onClick={() => { const team = directory.teams!.find((t) => t.id === teamId); if (team) setParticipantIds((cur) => [...new Set([...cur, ...team.memberIds])]); setTeamId(""); }}>
+                  Tambahkan anggota
+                </button>
+              </div>
+            )}
             <OrgPeoplePicker
               groups={groups}
               selectedIds={participantIds}

@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { ADMIN_ROLES } from "@/lib/auth/capabilities";
-import { requireRole } from "@/lib/auth/guards";
+import { requireAuditReader } from "@/lib/auth/guards";
 import { Activity, ChevronLeft, ChevronRight, Download, ScrollText, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +57,7 @@ type Props = {
 };
 
 export default async function AuditLogPage({ searchParams }: Props) {
-  await requireRole(ADMIN_ROLES);
+  await requireAuditReader();
   const filters = parseAuditFilters(await searchParams);
   const range = auditRange(filters);
   const hasFilter = !!(filters.q || filters.action || filters.object || filters.role || filters.from || filters.to || filters.since);

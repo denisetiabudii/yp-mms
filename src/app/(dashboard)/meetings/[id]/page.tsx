@@ -13,6 +13,7 @@ import { DatabaseMeetingControls } from "./database-meeting-controls";
 import { DatabaseMeetingDetail } from "./database-meeting-detail";
 import { DatabaseActionNotes } from "./database-action-notes";
 import { MeetingDetailView } from "./meeting-detail-view";
+import { MeetingShare } from "@/components/meetings/meeting-share";
 
 export const metadata = { title: "Detail Rapat | YP-MMS" };
 
@@ -43,9 +44,13 @@ export default async function MeetingDetailPage({ params }: Props) {
   // Daftar orang untuk menetapkan notulis: hanya untuk pengelola (database menolaknya bagi yang lain).
   const supabase = session && (canManage || canManageAccess) ? await createClient() : null;
   const directory = supabase ? await loadMeetingDirectory(supabase as unknown as DirectoryClient) : null;
-  const people = directory?.ok ? labelPeople(directory.directory.people) : [];
+  const staffPeople = directory?.ok ? labelPeople(directory.directory.people) : [];
+  // PRD §5: pengelola dapat membagikan rapat kepada Super Admin untuk DIBACA (bukan peserta). Hanya untuk daftar izin akses.
+  const admins = supabase && canManageAccess ? await supabase.rpc("shareable_super_admins") : null;
+  const adminPeople = ((admins?.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, label: `${p.full_name} (Super Admin, hanya baca)` }));
+  const people = staffPeople;
   // Izin akses dan penanggung jawab: hanya penanggung jawab yang mengaturnya (RLS membatasi daftarnya).
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.label ?? "(nama tidak tersedia)";
+  const nameOf = (id: string) => [...people, ...adminPeople].find((p) => p.id === id)?.label ?? "(nama tidak tersedia)";
   const grants = supabase && canManageAccess ? await supabase.from("meeting_access").select("user_id, note").eq("meeting_id", meeting.id) : null;
   const access = ((grants?.data ?? []) as { user_id: string; note: string | null }[]).map((g) => ({ userId: g.user_id, name: nameOf(g.user_id), note: g.note }));
   const listed = supabase && canManageAccess ? await supabase.from("meeting_managers").select("user_id").eq("meeting_id", meeting.id) : null;
@@ -63,7 +68,8 @@ export default async function MeetingDetailPage({ params }: Props) {
       {session?.status !== "ok" && <MeetingDetailView meeting={meeting} canManage={canManage} openActionItems={openActionItems} />}
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={meeting} canManage={canManage} openActionItems={openActionItems}>
-      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} access={access} canManageAccess={canManageAccess} managers={managers} />}
+      <MeetingShare meeting={meeting} />
+      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} />}
       {notesClient && (canNote || noteList.length > 0) && (
         <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />
       )}

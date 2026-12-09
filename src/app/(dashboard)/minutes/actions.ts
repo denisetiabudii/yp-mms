@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
 import { mapMinuteDbError, type MinuteContent } from "@/lib/minute-data/model";
+import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { UUID_PATTERN } from "@/lib/org-validation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -63,4 +64,46 @@ export async function amendMinuteAction(meetingId: string, expectedVersion: numb
   if (typeof reason !== "string") return { ok: false as const, error: "Data tidak valid." };
 
   return callWorkflow(meetingId, expectedVersion, "minute_amend", { p_reason: reason });
+}
+
+/**
+ * Asisten AI (FR-020, opsional): draf kesimpulan dari notulen YANG SUDAH TERSIMPAN. Hanya notulis rapat, hanya bila dikonfigurasi,
+ * dan tidak untuk rapat Rahasia. Hasil hanya ditampilkan; notulis memutuskan memakai atau tidak, lalu menyimpan sendiri.
+ */
+export async function draftConclusionAction(meetingId: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok" || !UUID_PATTERN.test(meetingId ?? "")) return { ok: false, error: "Data tidak valid." };
+
+  const { aiConfigured, draftConclusion } = await import("@/lib/integrations/ai");
+
+  if (!aiConfigured()) return { ok: false, error: "Asisten AI belum diaktifkan di lingkungan ini." };
+
+  const detail = await (await getMeetingQueries()).getById(meetingId);
+
+  if (!detail || detail.meeting.notetakerId !== session.user.id) return { ok: false, error: "Hanya notulis rapat yang dapat memakai asisten ini." };
+
+  const { data } = await (await createClient()).from("meeting_minutes").select("content").eq("meeting_id", meetingId).maybeSingle();
+  const content = (data?.content ?? {}) as Partial<MinuteContent>;
+  const m = detail.meeting;
+  const result = await draftConclusion({
+    classification: m.classification,
+    title: m.title,
+    agenda: (content.agendaNotes ?? []).map((n) => ({ topic: m.agenda.find((a) => a.order === n.agendaOrder)?.topic ?? `Agenda ${n.agendaOrder}`, discussion: String(n.discussion ?? "") })),
+    decisions: (content.decisions ?? []).map((d) => ({ text: String(d.text ?? ""), basis: String(d.basis ?? "") })),
+    obstacles: String(content.obstacles ?? ""),
+    recommendations: String(content.recommendations ?? ""),
+  });
+
+  if (result.ok) return result;
+
+  const reason = {
+    not_configured: "Asisten AI belum diaktifkan di lingkungan ini.",
+    confidential: "Isi rapat Rahasia tidak dikirim ke layanan AI.",
+    empty: "Simpan draf notulen (pembahasan atau keputusan) lebih dahulu.",
+    refused: "Asisten AI tidak dapat membuat draf untuk isi ini.",
+    failed: "Draf AI belum berhasil dibuat. Coba lagi nanti.",
+  }[result.reason];
+
+  return { ok: false, error: reason };
 }

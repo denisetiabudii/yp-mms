@@ -28,6 +28,32 @@ const templateText = z.string().max(600);
 export const minuteTemplateInput = z.object({ typeId: uuid, hint: z.string().max(400), outline: templateText });
 
 /** Hasil `safeParse` -> pesan singkat untuk pengguna; null bila valid. */
+/** Tim/komite (PRD §6; migrasi 20261224000000). */
+export const teamInput = z.object({ id: uuid.nullable(), name: z.string().trim().min(3).max(100), description: z.string().max(300), isActive: z.boolean() });
+export const teamMembersInput = z.object({ teamId: uuid, userIds: z.array(uuid).max(200) });
+
+/** Tindak lanjut (migrasi 20261202000000). Bentuk saja; identitas dan hak ditegakkan database. */
+const actionText = z.string().max(4000);
+const decisionId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const actionTarget = { actionId: uuid, version: z.number().int().min(1) };
+
+export const actionCreateInput = z.object({
+  requestId: uuid,
+  title: actionText,
+  meetingId: uuid.nullable(),
+  decisionId: decisionId.nullable(),
+  picId: uuid,
+  supporterIds: z.array(uuid).max(50),
+  expectedResult: actionText,
+  verifierId: uuid,
+  priority: z.enum(["Rendah", "Normal", "Tinggi", "Mendesak"]),
+});
+export const actionProgressInput = z.object({ ...actionTarget, done: z.boolean(), progress: z.number().finite(), note: actionText, obstacle: actionText, evidence: actionText });
+export const actionVerifyInput = z.object({ ...actionTarget, decision: z.enum(["ok", "rework"]), note: actionText });
+export const actionReassignInput = z.object({ ...actionTarget, picId: uuid.optional(), deadline: z.object({ date: z.string(), time: z.string() }).optional(), reason: actionText });
+export const actionCancelInput = z.object({ ...actionTarget, reason: actionText });
+export const actionNoteInput = z.object({ meetingId: uuid, decisionId: decisionId.nullable(), text: actionText });
+
 export function invalid(result: { success: boolean }): string | null {
   return result.success ? null : "Data tidak valid.";
 }

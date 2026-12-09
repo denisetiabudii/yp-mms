@@ -146,6 +146,12 @@ describe("meeting reader flow (queries go through the user's session client; err
 
             return Object.assign(Promise.resolve(list as never), {
               order: () => Promise.resolve(list as never),
+              gte: (col: string, value: string) => {
+                calls.push(`gte:${col}`);
+                expect(Date.parse(value)).toBeLessThan(Date.now());
+
+                return { order: () => ({ limit: (n: number) => { calls.push(`limit:${n}`); return Promise.resolve(list as never); } }) };
+              },
               eq: () => ({ maybeSingle: () => Promise.resolve((over.single ?? { data: row, error: null }) as never) }),
             }) as never;
           },
@@ -168,6 +174,8 @@ describe("meeting reader flow (queries go through the user's session client; err
     expect(list).toHaveLength(1);
     expect(list[0]!.leader).toBe("Budi");
     expect(calls).toContain(`rpc:visible_people:${JSON.stringify({ p_ids: [U(10)] })}`);
+    // Windowed and capped in the database (PRD §9), not filtered in the browser.
+    expect(calls).toEqual(expect.arrayContaining(["gte:starts_at", "limit:1000"]));
   });
 
   it("a database error is thrown, not turned into an empty list", async () => {

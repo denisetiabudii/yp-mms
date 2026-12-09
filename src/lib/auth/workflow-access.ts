@@ -12,11 +12,12 @@ import { createClient } from "@/lib/supabase/server";
  *
  *  - Alur kerja: semua role selain Super Admin (tanpa pengecualian).
  *  - Membuat rapat: role pengelola (Direktur, Manager, Kepala Divisi) DAN punya penugasan organisasi (cakupan).
+ *  - Auditor: penugasan khusus dari Super Admin untuk membaca Audit Log (bukan role).
  */
-export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; createMeeting: boolean }> => {
+export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; createMeeting: boolean; auditor: boolean }> => {
   const session = await getSessionState();
 
-  if (session.status !== "ok") return { workflow: false, createMeeting: false };
+  if (session.status !== "ok") return { workflow: false, createMeeting: false, auditor: false };
 
   const { id, role } = session.user;
   const supabase = await createClient();
@@ -30,5 +31,14 @@ export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; cre
     createMeeting = !assigned.error && (assigned.data?.length ?? 0) > 0;
   }
 
-  return { workflow, createMeeting };
+  // Penugasan Auditor (PRD §13; 20261223000000): membaca dan mengekspor Audit Log. Super Admin sudah memilikinya lewat role.
+  let auditor = false;
+
+  if (role !== "super_admin") {
+    const result = await supabase.rpc("is_auditor");
+
+    auditor = !result.error && result.data === true;
+  }
+
+  return { workflow, createMeeting, auditor };
 });

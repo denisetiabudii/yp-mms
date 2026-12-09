@@ -351,16 +351,11 @@ describe("full lifecycle: meeting -> minutes -> decisions -> actions -> approval
     expect(submitted.data.version).toBe(1);
     expect(db.notifications.some((n) => n.kind === "notulen-review" && n.recipientId === "demo-pimpinan")).toBe(true);
 
-    // 5. Only the leader reviews. PRD 10 requires a decision that needs action to have an action item, but does NOT make
-    // that a condition for approval (PRD 7 puts approval before follow-up assignment): approval is flagged, never blocked.
+    // 5. Only the leader reviews. PRD 10 r6 (owner decision PD-1, 2026-12-07): approval is held until every decision that
+    // needs action has an active follow-up; the follow-up can be created from the decision while the minute is in review.
     expect(reviewMinute(db, actorOf(db, "demo-manager"), meetingId, "approve", "").ok).toBe(false);
     expect(decisionsAwaitingFollowUp(db, meetingId).map((d) => d.id)).toEqual(["d1"]);
-
-    const dryRun = must(reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", ""));
-
-    expect(dryRun.data.awaitingFollowUp).toBe(1); // flagged in the result and the audit summary, not blocked
-    expect(dryRun.db.audit.at(-1)!.summary).toContain("belum memilikinya");
-    // (the dry-run result is discarded: the flow below continues from the unapproved state)
+    expect(reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", "").ok).toBe(false);
 
     // 6-7. The leader creates the follow-up from the decision, assigned to Staff, verified by the leader.
     const actionInput = { title: "Perbaiki jadwal layanan", meetingId, decisionId: "d1", picId: "demo-staff", supporterIds: [], deadline: "2026-11-20", deadlineTime: "17:00", priority: "normal" as const, expectedResult: "Jadwal baru berlaku", verifierId: "demo-pimpinan" };

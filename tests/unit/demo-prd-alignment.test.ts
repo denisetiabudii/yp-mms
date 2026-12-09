@@ -84,31 +84,39 @@ const actionInput = (meetingId: string, over: Partial<ActionInput> = {}): Action
   ...over,
 });
 
-describe("PRD 10 aturan 6: keputusan yang memerlukan aksi (ditandai, tidak menahan persetujuan)", () => {
+describe("PRD 10 aturan 6: keputusan yang memerlukan aksi wajib punya tindak lanjut sebelum persetujuan (PD-1, 2026-12-07)", () => {
   const decisions = [{ id: "d1", text: "Jadwal layanan diperbaiki", basis: "Keluhan peserta", needsAction: true }];
 
-  it("the leader can approve while a needs-action decision has no follow-up; it is flagged, not blocked", () => {
+  it("approval is held while a needs-action decision has no follow-up; revise is never held", () => {
     const { db, meetingId } = submittedMinute(decisions);
 
     expect(decisionsAwaitingFollowUp(db, meetingId).map((d) => d.id)).toEqual(["d1"]);
 
-    const approved = must(reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", ""));
+    const held = reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", "");
 
-    expect(approved.data).toMatchObject({ status: "disetujui", awaitingFollowUp: 1 });
-    expect(approved.db.minutes.find((m) => m.meetingId === meetingId)!.status).toBe("disetujui");
-    expect(approved.db.audit.at(-1)!.summary).toContain("belum memilikinya");
+    expect(held.ok).toBe(false);
+    expect(held.ok ? "" : held.error.message).toContain("belum memiliki tindak lanjut");
+    expect(db.minutes.find((m) => m.meetingId === meetingId)!.status).toBe("menunggu_review");
+    expect(reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "revise", "Perbaiki penanda keputusan").ok).toBe(true);
   });
 
-  it("a follow-up created AFTER approval (PRD 7 order) clears the flag; a cancelled one does not", () => {
+  it("a follow-up created during review allows approval; a cancelled one does not count", () => {
     const { db, meetingId } = submittedMinute(decisions);
-    let next = must(reviewMinute(db, actorOf(db, "demo-pimpinan"), meetingId, "approve", "")).db;
-    const created = must(createAction(next, actorOf(next, "demo-pimpinan"), actionInput(meetingId)));
+    const created = must(createAction(db, actorOf(db, "demo-pimpinan"), actionInput(meetingId)));
+    let next = created.db;
 
-    next = created.db;
     expect(decisionsAwaitingFollowUp(next, meetingId)).toEqual([]);
 
-    next = must(cancelAction(next, actorOf(next, "demo-pimpinan"), created.data.actionId, "Tidak jadi")).db;
-    expect(decisionsAwaitingFollowUp(next, meetingId).map((d) => d.id)).toEqual(["d1"]);
+    const cancelled = must(cancelAction(next, actorOf(next, "demo-pimpinan"), created.data.actionId, "Tidak jadi")).db;
+
+    expect(decisionsAwaitingFollowUp(cancelled, meetingId).map((d) => d.id)).toEqual(["d1"]);
+    expect(reviewMinute(cancelled, actorOf(cancelled, "demo-pimpinan"), meetingId, "approve", "").ok).toBe(false);
+
+    const approved = must(reviewMinute(next, actorOf(next, "demo-pimpinan"), meetingId, "approve", ""));
+
+    next = approved.db;
+    expect(approved.data).toMatchObject({ status: "disetujui", awaitingFollowUp: 0 });
+    expect(next.minutes.find((m) => m.meetingId === meetingId)!.status).toBe("disetujui");
   });
 
   it("an unassigned note is not a follow-up: it does not satisfy the rule (open decision PD-3)", () => {

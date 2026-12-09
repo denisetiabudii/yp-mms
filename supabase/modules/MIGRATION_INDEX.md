@@ -227,3 +227,27 @@ Per-statement visibility context for meetings and child tables; same rules, far 
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 43 | [20261221000000_scalable_visibility.sql](05-meetings/migrations/20261221000000_scalable_visibility.sql) | 05-meetings | Scalable meeting visibility: same access rules computed once per statement | 20261220000000 |
+
+## Stage 27: Scalable action visibility
+
+Per-statement context for tasks, their children and notifications; same rules.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 44 | [20261222000000_scalable_action_visibility.sql](07-decisions-actions/migrations/20261222000000_scalable_action_visibility.sql) | 07-decisions-actions | Scalable task and notification visibility: same access rules computed once per statement | 20261221000000 |
+
+## Stage 28: Aturan bisnis PRD: tindak lanjut wajib, baca Super Admin, Auditor
+
+Keputusan pemilik 2026-12-07 atas PD-1, PRD §5 Super Admin, dan PRD §13 auditor
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 45 | [20261223000000_prd_business_rules.sql](06-minutes-approval/migrations/20261223000000_prd_business_rules.sql) | 06-minutes-approval | Menegakkan PRD §10 r6 saat persetujuan, akses baca eksplisit Super Admin, penugasan Auditor | 20261222000000 |
+
+## Stage 29: Tim dan komite lintas unit
+
+Keputusan pemilik 2026-12-07 atas PRD §6 tim/komite (PD-9)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 46 | [20261224000000_teams_committees.sql](02-organization/migrations/20261224000000_teams_committees.sql) | 02-organization | Kelompok orang lintas unit untuk mengundang peserta; tidak memberi hak akses | 20261223000000 |

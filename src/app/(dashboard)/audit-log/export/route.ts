@@ -1,4 +1,5 @@
 import { getSessionState } from "@/lib/auth/session";
+import { getFeatureAccess } from "@/lib/auth/workflow-access";
 import {
   AUDIT_COLUMNS,
   AUDIT_COLUMNS_ACTOR,
@@ -26,14 +27,15 @@ const text = (body: string, status: number) =>
 
 /**
  * Ekspor audit log ke CSV mengikuti filter yang sama dengan halaman.
- * Rute handler TIDAK melewati layout/RoleGate, jadi pemeriksaan Super Admin dilakukan di sini.
+ * Rute handler TIDAK melewati layout, jadi pemeriksaan Super Admin/Auditor dilakukan di sini.
  * Ekspor DICATAT dahulu di audit log; bila pencatatan gagal, ekspor dibatalkan (tidak ada ekspor tak tercatat).
  */
 export async function GET(request: Request) {
   const session = await getSessionState();
 
   if (session.status !== "ok") return text("Silakan masuk terlebih dahulu.", 401);
-  if (session.user.role !== "super_admin") return text("Anda tidak berwenang mengekspor audit log.", 403);
+  // Super Admin, atau penugasan Auditor (PRD §13). Basis data menolak lagi bila tidak berwenang (admin_log_audit_export).
+  if (session.user.role !== "super_admin" && !(await getFeatureAccess()).auditor) return text("Anda tidak berwenang mengekspor audit log.", 403);
 
   const filters = parseAuditFilters(Object.fromEntries(new URL(request.url).searchParams.entries()));
   const range = auditRange(filters);

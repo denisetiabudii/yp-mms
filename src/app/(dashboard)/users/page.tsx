@@ -9,8 +9,10 @@ import { createClient } from "@/lib/supabase/server";
 import { buildNodeOptions, deriveUserStatus, type UserRow } from "@/lib/users-db";
 
 import { UsersView, type UserVM } from "./users-view";
+import { AuditorPanel } from "@/components/users/auditor-panel";
 
 export const metadata = { title: "Pengguna dan Hak Akses | YP-MMS" };
+
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   await requireRole(ADMIN_ROLES);
@@ -56,11 +58,17 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     history: historyRows.filter((h) => h.user_id === row.id).map((h) => ({ id: String(h.id), orgNodeId: h.org_node_id, positionId: h.position_id, startedAt: wibDateTime(h.started_at).date, endedAt: h.ended_at ? wibDateTime(h.ended_at).date : null })),
   }));
 
+  // Penugasan Auditor (PRD §13). Tabel belum ada (migrasi belum diterapkan): panel tidak ditampilkan.
+  const viewers = await supabase.from("audit_viewers").select("user_id");
+  const auditorIds = new Set(((viewers.data ?? []) as { user_id: string }[]).map((v) => v.user_id));
+  const people = vm.filter((u) => u.role !== "super_admin" && u.status === "Aktif").map((u) => ({ id: u.id, name: u.name }));
+
   // Indikator adopsi (PRD 3): akun aktif yang masuk dalam 30 hari terakhir.
   const since = Date.parse(hoursAgoIso(24 * 30));
   const recentlyActive = vm.filter((u) => u.status === "Aktif" && u.lastLogin && Date.parse(u.lastLogin) >= since).length;
 
   return (
+    <>
     <UsersView
       recentlyActive={recentlyActive}
       key={initialSearch}
@@ -74,5 +82,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       }))}
       selfId={session.status === "ok" ? session.user.id : ""}
     />
+    {!viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} />}
+    </>
   );
 }

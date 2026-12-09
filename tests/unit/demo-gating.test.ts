@@ -65,7 +65,8 @@ describe("demo coverage of the application navigation", () => {
   });
 
   it("every sidebar destination, the header destinations, and every detail/form route has a demo page", () => {
-    const needed = [...urls, "/notifications", "/account", "/meetings/new", "/meetings/[id]", "/meetings/[id]/edit", "/minutes/[id]", "/action-items/new", "/action-items/[id]", "/users/invite"];
+    // "/shared-meetings" is production-only: it lists meetings a manager shared with Super Admin from the database (PRD §5).
+    const needed = [...urls.filter((u) => u !== "/shared-meetings"), "/notifications", "/account", "/meetings/new", "/meetings/[id]", "/meetings/[id]/edit", "/minutes/[id]", "/action-items/new", "/action-items/[id]", "/users/invite"];
     const missing = needed.filter((route) => !existsSync(join(root, "src/app/demo/(app)", route, "page.tsx")));
 
     expect(missing).toEqual([]);

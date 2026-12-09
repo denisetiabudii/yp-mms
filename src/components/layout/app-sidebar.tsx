@@ -17,6 +17,7 @@ import {
   Building2,
   ShieldCheck,
   ScrollText,
+  FolderLock,
   ShieldAlert,
   ChevronDown,
 } from "lucide-react";
@@ -47,6 +48,8 @@ export type NavItem = {
   workflow?: boolean;
   /** Hanya Mode Demo (simulasi). Tidak pernah tampil di produksi maupun pada pencarian header. */
   demoOnly?: boolean;
+  /** Hanya Produksi (fitur yang bergantung pada data basis data, mis. rapat yang dibagikan kepada Super Admin). */
+  productionOnly?: boolean;
 };
 
 const ADMIN_ONLY: readonly AppRole[] = ADMIN_ROLES;
@@ -69,6 +72,7 @@ export const managementItems: NavItem[] = [
   { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600", workflow: true, roles: REPORT_ROLES },
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
+  { title: "Rapat Dibagikan", url: "/shared-meetings", icon: FolderLock, iconColor: "text-blue-600", roles: ADMIN_ONLY, productionOnly: true },
   { title: "Audit Log", url: "/audit-log", icon: ScrollText, iconColor: "text-slate-600", roles: ADMIN_ONLY },
   { title: "Simulasi Keamanan", url: "/security", icon: ShieldAlert, iconColor: "text-rose-600", roles: ADMIN_ONLY, demoOnly: true },
 ];
@@ -78,9 +82,12 @@ export const managementItems: NavItem[] = [
  * dan pencarian di header, supaya keduanya tidak pernah berbeda. Hanya
  * kenyamanan UI: akses sebenarnya tetap ditegakkan di server.
  */
-export function isNavItemAllowed(item: NavItem, role: AppRole, options?: { workflowHidden?: boolean; demo?: boolean }) {
+export function isNavItemAllowed(item: NavItem, role: AppRole, options?: { workflowHidden?: boolean; demo?: boolean; granted?: readonly string[] }) {
   if (options?.workflowHidden && item.workflow) return false;
   if (item.demoOnly && !options?.demo) return false;
+  if (item.productionOnly && options?.demo) return false;
+  // Penugasan khusus (mis. Auditor untuk Audit Log) membuka satu menu tanpa mengubah role.
+  if (options?.granted?.includes(item.url)) return true;
 
   return !item.roles || item.roles.includes(role);
 }
@@ -107,7 +114,7 @@ function useIsMobile() {
 }
 
 /** `workflowHidden`: Mode Demo, akun tanpa alur kerja (lihat hasWorkflowAccess). Produksi tidak mengisinya: menu tidak berubah. */
-export function AppSidebar({ role, workflowHidden = false, demo = false }: { role: AppRole; workflowHidden?: boolean; demo?: boolean }) {
+export function AppSidebar({ role, workflowHidden = false, demo = false, granted = [] }: { role: AppRole; workflowHidden?: boolean; demo?: boolean; granted?: readonly string[] }) {
   const pathname = useAppPathname();
   const href = useAppHref();
   const isMobile = useIsMobile();
@@ -117,7 +124,7 @@ export function AppSidebar({ role, workflowHidden = false, demo = false }: { rol
   const [managementOpen, setManagementOpen] = useState(false);
 
   const visible = (items: NavItem[]) =>
-    items.filter((item) => isNavItemAllowed(item, role, { workflowHidden, demo }));
+    items.filter((item) => isNavItemAllowed(item, role, { workflowHidden, demo, granted }));
 
   const workspace = visible(workspaceItems);
   const management = visible(managementItems);

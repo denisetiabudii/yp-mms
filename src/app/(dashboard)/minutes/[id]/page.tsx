@@ -13,6 +13,8 @@ import { applyOutline, parseTemplate } from "@/lib/minute-template";
 import { createClient } from "@/lib/supabase/server";
 
 import { DatabaseMinute } from "./database-minute";
+import { AiConclusionAssist } from "@/components/minutes/ai-conclusion-assist";
+import { aiConfigured } from "@/lib/integrations/ai";
 
 export const metadata = { title: "Notulen | YP-MMS" };
 
@@ -73,6 +75,12 @@ export default async function MinuteDetailPage({ params }: Props) {
           workflow={loaded.workflow}
           people={people}
         />
+        {/* Asisten AI (FR-020): hanya bila diaktifkan, hanya notulis, tidak untuk rapat Rahasia. */}
+        {canEdit && aiConfigured() && meeting.classification !== "Rahasia" && (
+          <div className="mx-auto mt-6 max-w-4xl">
+            <AiConclusionAssist meetingId={meeting.id} />
+          </div>
+        )}
         <div className="mx-auto mt-6 max-w-4xl">
           <AttachmentSection kind="meeting" targetId={meeting.id} title="Lampiran" />
         </div>
