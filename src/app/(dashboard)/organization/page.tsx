@@ -21,11 +21,21 @@ export default async function OrganizationPage() {
   // RLS: semua pengguna login boleh membaca struktur; halaman ini dibatasi Super Admin oleh layout.tsx.
   // CATATAN: PostgREST membatasi 1000 baris per permintaan. Bila penugasan melebihi itu,
   // pindahkan penghitungan anggota ke SQL (view/fungsi) agar tetap akurat.
-  const [nodes, positions, assignments, activeProfiles] = await Promise.all([
+  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people] = await Promise.all([
     supabase.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     supabase.from("positions").select("id, name").order("name"),
     supabase.from("user_assignments").select("user_id, org_node_id, position_id"),
     supabase.from("profiles").select("id").eq("is_active", true),
+    // Semua pembacaan dijalankan bersamaan: tiap panggilan ke database memakan waktu jaringan.
+    supabase.from("meeting_types").select("id, code, name, is_active, sort_order").order("sort_order"),
+    supabase.from("app_settings").select("value").eq("key", "minute_review_sla_days").maybeSingle(),
+    supabase.from("unit_completion_rules").select("org_node_id, rule"),
+    supabase.from("meeting_types").select("id, code, name, minute_template").eq("is_active", true).order("sort_order"),
+    loadAttachmentLimits(),
+    // Tim dan komite (PRD §6). Tabel belum ada (migrasi belum diterapkan): bagian ini tidak ditampilkan.
+    supabase.from("teams").select("id, name, description, is_active").order("name"),
+    supabase.from("team_members").select("team_id, user_id"),
+    supabase.from("profiles").select("id, full_name").eq("is_active", true).neq("role", "super_admin").order("full_name"),
   ]);
 
   const failed = [nodes, positions, assignments, activeProfiles].find((result) => result.error);
@@ -62,19 +72,6 @@ export default async function OrganizationPage() {
     used: used.get(p.id) ?? 0,
   }));
 
-  const [types, sla, rules, templateRows, limits] = await Promise.all([
-    supabase.from("meeting_types").select("id, code, name, is_active, sort_order").order("sort_order"),
-    supabase.from("app_settings").select("value").eq("key", "minute_review_sla_days").maybeSingle(),
-    supabase.from("unit_completion_rules").select("org_node_id, rule"),
-    supabase.from("meeting_types").select("id, code, name, minute_template").eq("is_active", true).order("sort_order"),
-    loadAttachmentLimits(),
-  ]);
-  // Tim dan komite (PRD §6). Tabel belum ada (migrasi belum diterapkan): bagian ini tidak ditampilkan.
-  const [teams, teamMembers, people] = await Promise.all([
-    supabase.from("teams").select("id, name, description, is_active").order("name"),
-    supabase.from("team_members").select("team_id, user_id"),
-    supabase.from("profiles").select("id, full_name").eq("is_active", true).neq("role", "super_admin").order("full_name"),
-  ]);
   const teamRows = teams.error ? null : ((teams.data ?? []) as { id: string; name: string; description: string | null; is_active: boolean }[]).map((t) => ({
     id: t.id,
     name: t.name,

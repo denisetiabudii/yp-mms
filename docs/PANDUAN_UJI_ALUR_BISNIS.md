@@ -31,6 +31,15 @@ Lingkungan: database dan Vercel yang sekarang adalah **lingkungan pengembangan**
 3. Buka e-mail undangan, klik tautannya, buat kata sandi.
 4. Masuk dengan akun baru. ☐ Halaman awal adalah **Organisasi** (Super Admin tidak punya dasbor rapat).
 
+### 0.1b Opsi cepat: akun dummy yang sudah ada + satu akun e-mail asli
+
+Database pengembangan sudah memiliki akun untuk kedelapan peran (Super Admin, CEO, Direktur Unit, Manager, Kepala Divisi, Notulis, Pimpinan Rapat, Staff) dengan penugasan di unit "[UJI] Unit Pengujian" dan "[UJI] Departemen Pengujian". Kata sandi sementara ada di berkas akun uji lokal Anda (jangan disalin ke dokumen ini). Dengan opsi ini Anda dapat **melewati 0.2** dan membuat hanya satu akun asli:
+
+- **Akun asli Anda:** undang lewat Super Admin dengan e-mail asli, peran **Staff** di "[UJI] Departemen Pengujian" (menerima undangan rapat, tugas, perbaikan, verifikasi). Peran dapat diganti kapan saja lewat Pengguna & Hak Akses untuk mencoba sudut pandang lain.
+- **"Orang luar" (tidak boleh melihat rapat unit lain):** Kepala Divisi di departemen lain (mis. Siti Rahmawati di "[UJI-ISO] Departemen B").
+- **Hanya akun asli yang dapat menguji:** e-mail undangan sungguhan, lupa kata sandi, serta salinan e-mail/WhatsApp (5.2). Akun dummy tidak punya kotak masuk; notifikasi dalam aplikasi tetap sama untuk semua akun.
+- Gunakan profil peramban terpisah untuk setiap akun yang masuk bersamaan.
+
 ### 0.2 Satu akun untuk setiap peran (memakai satu kotak masuk)
 
 Gmail menerima alamat dengan tanda `+`: semua e-mail ke `namaanda+manager@gmail.com` masuk ke `namaanda@gmail.com`, tetapi bagi aplikasi itu akun yang berbeda. Undang delapan akun dari akun Super Admin Anda:
