@@ -253,7 +253,7 @@ function DemoUsersInner() {
         auditors={(db.auditViewers ?? []).map((v) => ({ id: v.userId, name: db.profiles.find((p) => p.id === v.userId)?.fullName ?? v.userId }))}
         candidates={db.profiles.filter((p) => p.isActive && p.role !== "super_admin").map((p) => ({ id: p.id, name: p.fullName }))}
         onSet={async (userId, on) => {
-          const result = act((d, a) => setAuditor(d, a, userId, on), { success: on ? "Penugasan Auditor diberikan." : "Penugasan Auditor dicabut.", dedupeKey: `auditor:${userId}:${on}` });
+          const result = act((d, a) => setAuditor(d, a, userId, on), { success: on ? "Penugasan Auditor berhasil diberikan." : "Penugasan Auditor berhasil dicabut.", dedupeKey: `auditor:${userId}:${on}` });
 
           return result.ok ? { ok: true } : { ok: false, error: result.error.message };
         }}

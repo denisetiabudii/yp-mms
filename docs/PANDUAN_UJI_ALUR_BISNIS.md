@@ -1,0 +1,297 @@
+# Panduan Uji Alur Bisnis YP-MMS
+
+Untuk developer yang menguji aplikasi dengan akunnya sendiri sebelum presentasi ke klien. Setiap skenario berisi akun yang dipakai, langkah, dan hasil yang harus terlihat. Centang ☐ bila sesuai; catat nomor skenario bila tidak sesuai.
+
+Lingkungan: database dan Vercel yang sekarang adalah **lingkungan pengembangan**. Data uji boleh dibuat bebas; beri awalan `[UJI]` pada judul agar mudah dikenali.
+
+---
+
+## Daftar isi
+
+0. Persiapan (akun, peran, struktur organisasi, integrasi opsional)
+1. Administrasi (Super Admin)
+2. Rapat
+3. Notulen dan persetujuan
+4. Keputusan dan tindak lanjut
+5. Notifikasi (aplikasi, e-mail, WhatsApp)
+6. Arsip, pencarian, dasbor, laporan
+7. Hak akses dan keamanan
+8. Integrasi (kalender, WhatsApp, e-mail, asisten AI)
+9. Mode Demo
+10. Lampiran: matriks hak lihat, daftar periksa akhir
+
+---
+
+## 0. Persiapan
+
+### 0.1 Akun Super Admin milik Anda
+
+1. Masuk dengan akun Super Admin yang sudah ada.
+2. **Pengguna & Hak Akses → Undang Pengguna.** Isi nama Anda, e-mail Anda, peran **Super Admin**, dan satu penugasan (unit + jabatan). Klik **Kirim Undangan**.
+3. Buka e-mail undangan, klik tautannya, buat kata sandi.
+4. Masuk dengan akun baru. ☐ Halaman awal adalah **Organisasi** (Super Admin tidak punya dasbor rapat).
+
+### 0.2 Satu akun untuk setiap peran (memakai satu kotak masuk)
+
+Gmail menerima alamat dengan tanda `+`: semua e-mail ke `namaanda+manager@gmail.com` masuk ke `namaanda@gmail.com`, tetapi bagi aplikasi itu akun yang berbeda. Undang delapan akun dari akun Super Admin Anda:
+
+| Akun | Peran | Penugasan yang disarankan |
+|---|---|---|
+| `…+ceo@` | CEO | Grup (jabatan CEO) |
+| `…+direktur@` | Direktur Unit | Unit A (Direktur) |
+| `…+manager@` | Manager | Departemen A1 di Unit A |
+| `…+kadiv@` | Kepala Divisi | Divisi A1-x di Departemen A1 |
+| `…+notulis@` | Notulis | Unit A |
+| `…+pimpinan@` | Pimpinan Rapat | Unit A |
+| `…+staff@` | Staff | Departemen A1 |
+| `…+luar@` | Staff | Unit B (untuk menguji bahwa orang unit lain TIDAK melihat rapat) |
+
+Gunakan beberapa profil peramban (Chrome: Profil, atau jendela Samaran + peramban lain) agar beberapa peran dapat masuk bersamaan.
+
+### 0.3 Struktur organisasi minimal
+
+Lihat skenario 1.1. Diperlukan: Grup → Unit A (+ Departemen A1 → Divisi) dan Unit B, serta jabatan CEO, Direktur, Manager, Kepala Divisi, Staff, Notulis, Koordinator.
+
+### 0.4 Integrasi opsional (bila ingin menguji bagian 5 dan 8 sepenuhnya)
+
+Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Variables), lalu deploy ulang. Nama lengkap ada di `.env.local.example`.
+
+| Fitur | Variabel | Dari mana |
+|---|---|---|
+| Alamat aplikasi untuk tautan | `NEXT_PUBLIC_SITE_URL` | URL Vercel Anda |
+| E-mail notifikasi | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | resend.com (verifikasi domain pengirim, atau gunakan alamat uji Resend ke e-mail akun Resend Anda) |
+| WhatsApp otomatis | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Meta for Developers → WhatsApp → API Setup (nomor uji gratis; daftarkan nomor penerima Anda di sana) |
+| Asisten AI | `AI_ASSISTANT_ENABLED=true`, `ANTHROPIC_API_KEY` | console.anthropic.com (pasang batas belanja) |
+| Pengirim terjadwal | `CRON_SECRET` | String acak panjang buatan Anda |
+
+`SUPABASE_SECRET_KEY` harus sudah terpasang (dipakai undangan dan pengirim notifikasi). Periksa semua di **Organisasi → Kesehatan Sistem**: ☐ semua butir wajib hijau.
+
+---
+
+## 1. Administrasi (akun: Super Admin)
+
+### 1.1 Struktur organisasi
+1. **Organisasi**: tambah Unit, Departemen di bawahnya, Divisi di bawah departemen; ubah nama; nonaktifkan lalu aktifkan lagi.
+2. ☐ Jenis anak mengikuti induk (unit → departemen → divisi). ☐ Menonaktifkan induk ikut menonaktifkan anak. ☐ Tidak bisa mengaktifkan anak di bawah induk nonaktif.
+3. Tambah jabatan. ☐ Jabatan terlihat di daftar dan dapat dipakai saat mengundang.
+
+### 1.2 Pengaturan rapat
+1. **Organisasi → Pengaturan**: tambah jenis rapat; ubah SLA tinjauan notulen; atur aturan penyelesaian tindak lanjut per unit (catatan atau bukti / bukti wajib).
+2. **Lampiran**: ubah batas ukuran (mis. 5 MB) dan jenis berkas. ☐ Unggahan lebih besar ditolak (skenario 3.3).
+3. **Template notulen**: isi petunjuk dan kerangka pembahasan untuk satu jenis rapat. ☐ Notulen baru jenis itu terisi kerangka tersebut (skenario 3.1).
+
+### 1.3 Tim dan komite
+1. **Organisasi → Tim dan Komite → Tambah tim** "[UJI] Komite Audit". **Atur anggota**: centang Staff, Notulis, dan akun Unit B. **Simpan anggota**.
+2. ☐ Nama tim ganda ditolak. ☐ Super Admin tidak bisa dijadikan anggota.
+3. Nonaktifkan tim. ☐ Tim tidak muncul lagi di form rapat (skenario 2.1).
+
+### 1.4 Pengguna
+1. Ubah peran satu akun; ubah penugasannya (tambah dan hapus). ☐ Akun itu otomatis keluar dari semua perangkat dan harus masuk lagi. ☐ Riwayat penugasan tercatat.
+2. Nonaktifkan akun Staff. ☐ Akun tidak bisa masuk. Aktifkan lagi.
+3. Coba nonaktifkan **Manager** yang menjadi satu-satunya penanggung jawab rapat Rahasia. ☐ Sistem meminta memilih pengganti lebih dulu.
+4. ☐ Super Admin terakhir yang aktif tidak bisa dinonaktifkan atau diturunkan perannya.
+5. **Penugasan Auditor**: tugaskan akun Staff sebagai Auditor (uji di 7.5).
+6. **Kamus peran** (`/users/roles`): ☐ hak tiap peran tampil sebagai referensi (hanya baca; keputusan pemilik).
+
+### 1.5 Kesehatan sistem
+**Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
+
+---
+
+## 2. Rapat
+
+### 2.1 Membuat rapat (akun: Manager)
+1. **Rapat → Buat Rapat.** Klik **Simpan Rapat** tanpa isian. ☐ Pesan galat di tiap isian wajib, fokus pindah ke isian pertama.
+2. Isi: judul "[UJI] Rapat Koordinasi", jenis, klasifikasi **Internal**, unit A + departemen A1, tanggal besok, jam, luring + lokasi, pimpinan = Pimpinan Rapat, notulis = Notulis, peserta (Staff), agenda 2 topik.
+3. **Tambah dari tim/komite**: pilih "[UJI] Komite Audit" → **Tambahkan anggota**. ☐ Anggota yang dapat dipilih ikut tercentang.
+4. **Simpan Rapat.** ☐ "Rapat berhasil dibuat". ☐ Nomor rapat berformat `YP/<unit>/<departemen>/<urut>/<bulan Romawi>/<tahun>`.
+5. Ulangi dengan klasifikasi **Umum** dan **Rahasia** (dipakai di bagian 7).
+
+### 2.2 Draf otomatis
+1. Mulai buat rapat baru, isi judul, tunggu beberapa detik (☐ "Draf tersimpan otomatis…"), tutup tab.
+2. Buka lagi **Buat Rapat**. ☐ Muncul "Ada draf rapat yang belum selesai" → **Lanjutkan draf**. ☐ Isian pulih.
+3. Coba lagi lalu **Buang dan mulai baru**. ☐ Form kosong.
+
+### 2.3 Mengubah rapat
+1. Buka rapat → **Ubah**. Ganti judul saja → simpan. ☐ Tidak diminta alasan.
+2. Ubah tanggal/jam/lokasi/klasifikasi → simpan. ☐ Wajib alasan (min. 5 karakter). ☐ Peserta mendapat notifikasi perubahan jadwal. ☐ Riwayat perubahan tercatat di rincian rapat.
+
+### 2.4 Pelaksanaan
+1. (Staff) buka rapat → isi kehadiran (7 status: Belum konfirmasi, Hadir, Online, Terlambat, Izin, Sakit, Tidak hadir; Izin/Sakit/Tidak hadir dengan alasan). ☐ Tersimpan.
+2. (Manager/pengelola) **Mulai rapat** → **Selesaikan rapat**. Isi daftar hadir peserta lain. ☐ Status berubah.
+3. (Manager) tetapkan ulang notulis. ☐ Notulis baru mendapat notifikasi.
+4. Buat rapat lain lalu **Batalkan rapat** dengan alasan. ☐ Peserta mendapat notifikasi pembatalan; rapat tidak bisa diubah lagi.
+
+### 2.5 Pengelola dan izin akses (akun: Manager sebagai pengelola rapat Rahasia)
+1. Di rapat Rahasia: **Beri akses** kepada CEO dengan catatan. ☐ CEO kini melihat rapat itu; sebelumnya tidak.
+2. **Cabut** akses. ☐ CEO tidak melihatnya lagi.
+3. Tambah penanggung jawab kedua (Direktur), lalu alihkan. ☐ Selalu ada minimal satu penanggung jawab.
+4. **Bagikan ke Super Admin**: pilih "Super Admin (Super Admin, hanya baca)". Uji di 7.4.
+
+### 2.6 Akses sementara
+1. (Akun yang tidak berhak, mis. Staff Unit B) cari rapat lewat Arsip → **Ajukan Akses** dengan alasan.
+2. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → setujui 1 jam.
+3. ☐ Pemohon dapat membaca rapat. **Cabut akses sekarang** → ☐ akses berhenti. ☐ Bila dibiarkan, akses berakhir otomatis tepat saat kedaluwarsa.
+
+### 2.7 Penyerahan draf (bila pengubah kehilangan hak)
+1. (Staff yang sedang mengubah rapat dan haknya berubah) **Serahkan ke pengelola rapat**.
+2. (Manager) **Pekerjaan belum selesai** di dasbor → **Terima dan tinjau** atau **Tolak**. ☐ Tidak ada perubahan yang diterapkan otomatis.
+
+---
+
+## 3. Notulen dan persetujuan
+
+### 3.1 Menyusun (akun: Notulis)
+1. **Notulen Rapat** → buka rapat → isi pembahasan per agenda, kesimpulan, kendala, rekomendasi. ☐ Kerangka template muncul bila diatur di 1.2.
+2. Tambah keputusan: satu bertanda **Memerlukan tindak lanjut**, satu tidak. Tetapkan penanggung jawab keputusan.
+3. **Simpan draf.** Muat ulang halaman. ☐ Isi tetap.
+
+### 3.2 Asisten AI (bila diaktifkan; rapat Umum/Internal)
+Setelah **Simpan draf**, kartu **Asisten AI: draf kesimpulan** → **Buat draf**. ☐ 3–6 kalimat tanpa fakta baru. **Salin teks**. ☐ Tidak ada yang tersimpan otomatis. ☐ Kartu tidak muncul untuk rapat Rahasia dan untuk akun bukan notulis.
+
+### 3.3 Lampiran
+Unggah PDF/gambar ke notulen. ☐ Tampil dan bisa diunduh. ☐ Berkas melebihi batas atau jenis terlarang (mis. .exe) ditolak. Hapus lampiran. ☐ Hilang dari daftar (tetap tercatat di audit).
+
+### 3.4 Pengajuan dan tinjauan
+1. (Notulis) **Kirim untuk tinjauan**. ☐ Pimpinan mendapat notifikasi; notulen terkunci.
+2. (Pimpinan) **Minta revisi** tanpa komentar. ☐ Ditolak (komentar wajib). Isi komentar → kirim. ☐ Notulis mendapat notifikasi revisi.
+3. (Notulis) perbaiki → kirim lagi. ☐ Versi bertambah; riwayat versi terlihat.
+4. (Pimpinan) **Setujui**. ☐ **Ditolak** karena ada keputusan "memerlukan tindak lanjut" yang belum punya tindak lanjut (aturan PRD §10 r6), dengan pesan yang menjelaskan.
+5. (Pimpinan/Notulis/Manager) **Keputusan Rapat** → keputusan tersebut → **Buat tindak lanjut** (skenario 4.1).
+6. (Pimpinan) **Setujui** lagi. ☐ Berhasil. ☐ Peserta mendapat notifikasi; notulen terkunci.
+7. **Tolak** (pada rapat lain) dengan alasan. ☐ Notulis mendapat notifikasi.
+
+### 3.5 Amandemen
+(Pimpinan atau Notulis) **Mulai amandemen** dengan alasan. ☐ Status kembali draf; versi lama tetap tersimpan. Ajukan dan setujui lagi.
+
+### 3.6 Cetak
+**Cetak / simpan PDF**. ☐ Kop surat, identitas rapat, kehadiran, pembahasan, keputusan, tindak lanjut, dan tabel riwayat versi; tanpa halaman kosong.
+
+---
+
+## 4. Keputusan dan tindak lanjut
+
+### 4.1 Membuat (akun: Pimpinan/Manager)
+1. Dari keputusan (4.0) atau **Tindak Lanjut → Buat Tindak Lanjut**: judul, PIC = Staff, pendukung, tenggat (tanggal + jam), prioritas, hasil yang diharapkan, verifikator ≠ PIC.
+2. ☐ PIC sama dengan verifikator ditolak. ☐ Tenggat lampau ditolak. **Simpan Tindak Lanjut**. ☐ PIC mendapat notifikasi "Tugas baru".
+
+### 4.2 Mengerjakan (akun: Staff/PIC)
+1. **Tindak Lanjut → Tugas saya** → buka → **Perbarui Progres**: status Berjalan, 50%, catatan, kendala → **Simpan progres**.
+2. Unggah bukti (lampiran) → **Selesai — ajukan verifikasi**. ☐ Bila aturan unit "bukti wajib", tanpa bukti ditolak. ☐ Verifikator mendapat notifikasi.
+
+### 4.3 Verifikasi (akun: verifikator)
+**Verifikasi** → **Minta perbaikan** dengan komentar. ☐ Kembali Berjalan; PIC mendapat notifikasi. Ajukan lagi → **Verifikasi** diterima. ☐ Selesai; PIC mendapat notifikasi.
+
+### 4.4 Perubahan
+(Pembuat/pengelola) **Ubah Penugasan**: ganti tenggat atau PIC dengan alasan. ☐ Tercatat di riwayat; PIC baru mendapat notifikasi. **Batalkan tindak lanjut** dengan alasan. ☐ Tidak lagi dihitung terbuka.
+
+### 4.5 Instruksi langsung dan catatan
+1. (Direktur/CEO) buat tindak lanjut **tanpa rapat** untuk orang di cakupannya. ☐ Untuk orang di luar cakupan ditolak.
+2. (Notulis) di rincian rapat: **Catatan tanpa penugasan**. ☐ Tidak dihitung sebagai tindak lanjut.
+
+### 4.6 Tampilan
+☐ Tab **Tugas saya / Tugas unit / Terlambat**, tampilan daftar dan kanban, ringkasan jumlah. ☐ Tugas lewat tenggat bertanda terlambat.
+
+---
+
+## 5. Notifikasi
+
+### 5.1 Dalam aplikasi
+1. Lakukan aksi dari bagian 2–4 dengan dua peramban terbuka (pelaku dan penerima).
+2. ☐ Lonceng penerima bertambah **tanpa memuat ulang** (real-time). ☐ Klik notifikasi membuka halaman yang tepat. ☐ Notifikasi untuk rapat yang sudah tidak boleh dilihat tidak membuka isinya.
+3. **Terjadwal** (berjalan otomatis setiap menit): rapat yang mulai dalam 24 jam → "Pengingat rapat"; tugas jatuh tempo ≤ 3 hari → "Batas waktu"; lewat tenggat → "Terlambat"; notulen disetujui > 2 hari dengan keputusan tanpa tindak lanjut (data lama) → pemberitahuan. ☐ Masing-masing satu kali saja.
+
+### 5.2 E-mail dan WhatsApp (bila 0.4 diisi)
+
+> **Prasyarat:** migrasi M47 (`20261225000000_notification_channels`) harus sudah diterapkan ke database. Selama belum, bagian **Saluran notifikasi** tidak tampil di Akun Saya dan tidak ada salinan yang dikirim. Status penerapan ada di `docs/SESSION_HANDOFF.md`.
+1. Setiap akun: **Akun Saya → Saluran notifikasi**. Biarkan e-mail aktif; isi nomor WhatsApp (format `08…`) + centang persetujuan → **Simpan saluran**. ☐ Nomor tanpa persetujuan / persetujuan tanpa nomor ditolak.
+2. Ulangi beberapa aksi (undangan, tinjauan, tugas baru). ☐ Salinan masuk ke e-mail/WhatsApp, masing-masing sekali, dengan tautan ke halaman terkait.
+3. Rapat **Rahasia**: ☐ e-mail/WhatsApp hanya berbunyi "pemberitahuan terkait rapat Rahasia", tanpa judul.
+4. Matikan e-mail di Akun Saya. ☐ E-mail berhenti; notifikasi aplikasi tetap.
+5. Pengirim berjalan otomatis setelah setiap aksi dan saat halaman dibuka. Untuk pengingat terjadwal saat tidak ada yang membuka aplikasi, jadwalkan pemanggilan `GET /api/notifications/dispatch` setiap 5 menit dengan header `Authorization: Bearer <CRON_SECRET>` (Vercel Cron di paket Pro, atau layanan cron eksternal). ☐ Tanpa header yang benar → 401.
+
+---
+
+## 6. Arsip, pencarian, dasbor, laporan
+
+1. **Arsip Rapat**: cari kata dari isi notulen (bukan hanya judul); saring tanggal, unit, departemen, jenis, peserta, status. ☐ Hasil berhalaman; hanya rapat yang boleh dilihat.
+2. **Pencarian global** (Ctrl K). ☐ Saran halaman sesuai peran; rapat/notulen hanya yang boleh dilihat.
+3. Daftar Rapat/Notulen/Keputusan/Kalender: ☐ keterangan "Menampilkan rapat sejak … (12 bulan terakhir)". Rapat lebih lama dicari lewat Arsip.
+4. **Dasbor** (Manager, Direktur, CEO): ☐ angka sesuai data; filter periode termasuk rentang tanggal; "notulen lengkap" terpisah dari "disetujui".
+5. **Laporan** (hanya CEO, Direktur, Manager, Kepala Divisi): filter periode/unit/departemen/jenis/pimpinan; ekspor. ☐ Staff tidak melihat menu Laporan dan URL-nya ditolak.
+6. **Persetujuan**: daftar notulen menunggu tinjauan untuk pimpinan.
+
+---
+
+## 7. Hak akses dan keamanan
+
+### 7.1 Matriks hak lihat (lihat lampiran 10.1)
+Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesuai matriks. ☐ Membuka URL rapat yang tidak boleh dilihat menampilkan "tidak ditemukan" (tidak membocorkan keberadaannya).
+
+### 7.2 Akun Unit B
+☐ Tidak melihat rapat Unit A apa pun kecuali diundang atau diberi izin.
+
+### 7.3 Super Admin
+☐ Tidak punya menu alur kerja; URL `/meetings`, `/minutes`, dst. → 403. ☐ Tidak dapat dipilih sebagai peserta, pimpinan, notulis, PIC, atau verifikator.
+
+### 7.4 Rapat Dibagikan
+(Setelah 2.5 langkah 4) Super Admin → **Rapat Dibagikan**. ☐ Rapat itu tampil, rincian **hanya baca** (info, peserta, notulen), tanpa tombol ubah. ☐ Setelah dicabut, hilang.
+
+### 7.5 Auditor
+(Staff yang ditugaskan di 1.4) ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut → ☐ menu hilang.
+
+### 7.6 Audit Log (Super Admin)
+☐ Setiap aksi uji tercatat (pelaku, peran, waktu, objek, perubahan). ☐ Judul/komentar rapat Rahasia tidak tampil di audit. ☐ Tidak ada cara mengubah/menghapus baris audit.
+
+### 7.7 Sesi
+1. Masuk di dua peramban dengan akun yang sama. **Akun Saya → Keluar dari perangkat lain**. ☐ Peramban lain keluar.
+2. Ubah kata sandi. ☐ Aturan kata sandi ditegakkan.
+3. Salah kata sandi berulang. ☐ Tercatat "Masuk gagal" di audit.
+
+---
+
+## 8. Integrasi
+
+| Fitur | Langkah | Hasil |
+|---|---|---|
+| .ics | Rincian rapat → **Unduh .ics** → impor ke Google Calendar/Outlook | ☐ Judul, jam WIB, lokasi, tautan benar; Rahasia tanpa judul/lokasi |
+| Google Calendar | **Tambah ke Google Calendar** | ☐ Formulir Google terisi |
+| WhatsApp (bagikan) | **Bagikan via WhatsApp** | ☐ WhatsApp terbuka dengan teks undangan |
+| WhatsApp/e-mail otomatis | Bagian 5.2 | ☐ |
+| Asisten AI | Bagian 3.2 | ☐ |
+
+Rincian teknis: `docs/production/INTEGRATIONS_TEST_DRAFT.md`.
+
+---
+
+## 9. Mode Demo
+
+Buka `/demo/login` (bila Mode Demo diaktifkan di server) → **Aktifkan Demo** → pilih akun demo. Data tersimpan di peramban, tidak di basis data. Ulangi alur inti (2.1, 3.4, 4.1–4.3, 2.5 berbagi ke Super Admin, 1.3 tim, 1.4 auditor). ☐ Perilaku sama dengan aplikasi sungguhan. Gunakan Demo untuk presentasi klien tanpa data nyata.
+
+---
+
+## 10. Lampiran
+
+### 10.1 Matriks hak lihat rapat (aturan PRD §5, ditegakkan basis data)
+
+| Peran | Umum (unit sendiri) | Internal (dalam cakupan) | Rahasia |
+|---|---|---|---|
+| Terlibat (pimpinan, notulis, peserta) | ✔ | ✔ | ✔ |
+| Diberi izin / akses sementara aktif | ✔ | ✔ | ✔ |
+| Penanggung jawab rapat | ✔ | ✔ | ✔ |
+| CEO | ✔ | ✔ (seluruh grup) | Hanya bila terlibat/diizinkan |
+| Direktur Unit, Manager, Kepala Divisi | ✔ | ✔ (cakupannya) | Hanya bila terlibat/diizinkan |
+| Notulis, Pimpinan Rapat, Staff | ✔ (unitnya) | Hanya bila terlibat/diizinkan | Hanya bila terlibat/diizinkan |
+| Super Admin | ✘ | ✘ | ✘ — kecuali dibagikan (hanya baca, menu Rapat Dibagikan) |
+| Anggota tim/komite | Tim tidak memberi hak lihat apa pun |
+
+### 10.2 Daftar periksa akhir sebelum menghubungi klien
+
+- ☐ Semua skenario 1–8 sesuai (catat pengecualian).
+- ☐ Kesehatan Sistem hijau.
+- ☐ Mode Demo siap untuk presentasi.
+- ☐ Keputusan yang perlu dikonfirmasi manajemen klien: daftar §20.2 di `docs/production/OWNER_DECISIONS_2026-12-07.md`.
+- ☐ Kebutuhan dari klien: domain, hosting, database produksi (Supabase/PostgreSQL disarankan), domain pengirim e-mail, akun WhatsApp Business, persetujuan pemakaian AI, tempat penyimpanan backup.
+
+### 10.3 Melaporkan masalah
+Catat: nomor skenario, akun/peran, langkah terakhir, hasil yang terlihat, tangkapan layar, dan waktu (WIB). Waktu memudahkan menemukan jejaknya di Audit Log.

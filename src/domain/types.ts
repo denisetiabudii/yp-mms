@@ -337,6 +337,8 @@ export type DemoDb = {
   auditViewers?: AuditViewerRec[];
   /** Tim dan komite (opsional agar data demo lama tetap valid). */
   teams?: TeamRec[];
+  /** Saluran notifikasi milik tiap pengguna (PRD §16). Mode Demo hanya menyimpan; tidak ada e-mail/WhatsApp yang dikirim. */
+  notificationChannels?: Record<string, { email: boolean; whatsapp: string | null; consentAt: Iso | null }>;
   audit: AuditRec[];
   /** Pencacah deterministik untuk ID baru, nomor rapat, dan jam simulasi. */
   counters: Record<string, number>;

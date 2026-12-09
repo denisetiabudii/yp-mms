@@ -251,3 +251,11 @@ Keputusan pemilik 2026-12-07 atas PRD §6 tim/komite (PD-9)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 46 | [20261224000000_teams_committees.sql](02-organization/migrations/20261224000000_teams_committees.sql) | 02-organization | Kelompok orang lintas unit untuk mengundang peserta; tidak memberi hak akses | 20261223000000 |
+
+## Stage 30: Saluran notifikasi e-mail dan WhatsApp
+
+Keputusan pemilik 2026-12-09: e-mail dan WhatsApp untuk semua jenis notifikasi
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 47 | [20261225000000_notification_channels.sql](08-notifications/migrations/20261225000000_notification_channels.sql) | 08-notifications | Pilihan saluran milik pengguna, penanda pengiriman, klaim kotak keluar untuk pengirim server | 20261224000000 |

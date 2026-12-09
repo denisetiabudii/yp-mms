@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { PASSWORD_MAX, validatePassword } from "@/lib/auth/password";
 import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { revokeOtherSessions } from "@/lib/auth/sessions";
+import { getSessionState } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; success?: string };
@@ -93,4 +94,29 @@ export async function signOutOthersAction(): Promise<FormState> {
   if (!revoked.ok) return { error: revoked.error };
 
   return { success: "Sesi di perangkat lain telah diakhiri." };
+}
+
+/** Saluran notifikasi milik pengguna sendiri (PRD §16; migrasi 20261225000000). Basis data memeriksa ulang dan mengaudit. */
+export async function saveNotificationChannelsAction(values: { email: boolean; whatsapp: string; consent: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { notificationChannelsSchema } = await import("@/lib/notification-channels");
+  const parsed = notificationChannelsSchema.safeParse(values);
+
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid." };
+
+  const session = await getSessionState();
+
+  if (session.status !== "ok") return { ok: false, error: "Sesi berakhir. Silakan masuk lagi." };
+
+  const { error } = await (await createClient()).rpc("set_my_notification_channels", { p_email: parsed.data.email, p_whatsapp: parsed.data.whatsapp, p_consent: parsed.data.consent });
+
+  if (error) {
+    if (error.code === "22023") return { ok: false, error: error.message };
+    if (error.code === "PGRST202" || error.code === "42883") return { ok: false, error: "Saluran notifikasi belum diaktifkan di lingkungan ini." };
+
+    return { ok: false, error: "Saluran notifikasi belum tersimpan. Coba lagi." };
+  }
+
+  revalidatePath("/account");
+
+  return { ok: true };
 }

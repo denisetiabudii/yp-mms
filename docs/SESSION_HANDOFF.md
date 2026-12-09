@@ -1782,3 +1782,14 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 - **Item 11 dibatalkan pemilik:** data uji preview tidak dihapus — database dan Vercel saat ini untuk pengembangan; uji harian memakai hosting, domain, dan database klien.
 - **Item 6 selesai (Demo = Produksi):** domain `canReadSharedMeeting`, `isAuditor`, `canReadAuditLog`; perintah `setAuditor`, `saveTeam`, `setTeamMembers`; `grantMeetingAccess` menerima Super Admin aktif. Halaman Demo `/demo/shared-meetings` (+ rincian), Audit Log untuk Auditor (`DemoAuditReaderOnly`), panel Auditor (Pengguna), panel Tim (Organisasi), "Tambah dari tim" di form rapat Demo. Tampilan rincian bersama `shared-meeting-view.tsx`; `AuditorPanel` kini menerima aksi lewat properti.
 - **Uji:** unit 574/574 (baru: `demo-owner-decisions.test.ts`), kesesuaian visibilitas Demo–DB mencakup berbagi ke Super Admin, `tsc`/`eslint` bersih, build Demo ON sukses, uji peramban Demo 13/13 (scratchpad `ui2/demo-owner.mjs`).
+
+## 2026-12-09 (WIB) — Fitur tersisa diselesaikan dan panduan uji (CLI, belum di-commit; M47 BELUM diterapkan)
+
+- Push sebelumnya: `origin/main` = `c90ea0e`.
+- Keputusan pemilik (rinci di `docs/production/OWNER_DECISIONS_2026-12-09.md`): editor peran = kamus (A); e-mail + WhatsApp untuk semua notifikasi; Google Calendar cukup .ics + tautan; form rapat & undangan ke React Hook Form + Zod.
+- **M47** `20261225000000_notification_channels` (08): `notification_channels`, `set_my_notification_channels`, `notifications.dispatched_at`, `notification_outbox_claim` (service_role). Uji `tests/db/notification-channels.test.ts`. **Belum diterapkan** ke preview (menunggu bridge).
+- Aplikasi: `src/lib/integrations/dispatch.ts` (+ `after()` di layout dan aksi), rute `/api/notifications/dispatch` (CRON_SECRET; publik di proxy), form **Saluran notifikasi** (Produksi + Demo), `invite-email.ts` dihapus. Form rapat & undangan memakai React Hook Form (`form-schema.ts`, `invite-form-schema.ts`); dua bug lama form rapat diperbaiki (konfirmasi hilang; alasan perubahan pada draf baru).
+- Uji: unit 583/583, DB 349/349 (sebelum perbaikan form), `tsc`/`eslint` bersih; uji peramban form 10/10 di server dev pemilik (port 3000, tidak dihentikan). Data uji baru: 3 rapat `[UJI-RHF] Formulir baru` di database pengembangan.
+- Dokumen baru: `docs/PANDUAN_UJI_ALUR_BISNIS.md`.
+
+- **M47 ditunda (2026-12-09):** login bridge gagal berulang (Supabase menampilkan "OAuth authorization request already approved" dan tidak mengalihkan ke `localhost`, sehingga kode tidak diterima). Tidak ada perubahan database. Bridge dihentikan, MCP di-logout dan dihapus. Berkas `policies/m47.json` dan `db-worker/prompt-m47.txt` sudah siap; ulangi prosedur bridge (login lewat jendela Samaran/browser lain) lalu terapkan M47 dan catat di `applied-preview.json`. Sampai itu, aplikasi berjalan normal tanpa M47: bagian "Saluran notifikasi" tidak tampil dan e-mail/WhatsApp otomatis belum terkirim.

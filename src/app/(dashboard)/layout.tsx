@@ -16,6 +16,8 @@ import { ViewerProvider } from "@/components/auth/viewer-provider";
 import type { AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { getFeatureAccess } from "@/lib/auth/workflow-access";
+import { dispatchEnabled, scheduleDispatch } from "@/lib/integrations/dispatch";
+import { appOrigin } from "@/lib/integrations/meeting-links";
 import { ProductionPermissionsProvider } from "@/components/auth/data-source";
 import { unreadCount } from "@/lib/notification-data/model";
 import { loadNotificationFeed } from "@/lib/notification-data/server";
@@ -70,6 +72,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   if (!user.passwordSet) redirect("/reset-password?flow=invite");
 
   const access = await getFeatureAccess();
+  // Notifikasi terjadwal (pengingat, tenggat) dibuat penjadwal basis data; salinannya dikirim setelah halaman dimuat.
+  if (dispatchEnabled()) await scheduleDispatch(await appOrigin());
   // Penugasan khusus Auditor (PRD §13) membuka menu Audit Log tanpa mengubah role.
   const granted = access.auditor ? ["/audit-log"] : [];
 

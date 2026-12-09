@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { DB_PRIORITY, deadlineToDb, mapActionDbError, type Priority } from "@/lib/action-data/model";
 import { getSessionState } from "@/lib/auth/session";
+import { scheduleDispatch } from "@/lib/integrations/dispatch";
 import { actionCancelInput, actionCreateInput, actionNoteInput, actionProgressInput, actionReassignInput, actionVerifyInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,6 +27,7 @@ async function call<T>(fn: string, args: Record<string, unknown>): Promise<Actio
   if (error) return { ok: false, error: mapActionDbError(error) };
 
   revalidatePath("/", "layout"); // daftar, dasbor, keputusan, laporan, dan lonceng notifikasi
+  void scheduleDispatch(); // salinan notifikasi ke e-mail/WhatsApp (PRD §16)
 
   return { ok: true, data: data as T };
 }

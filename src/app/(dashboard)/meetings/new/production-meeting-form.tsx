@@ -1,7 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
 
 import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meetings/actions";
@@ -11,9 +14,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { groupAllPeopleByOrg, type OrgNodeLite } from "@/domain/org-selection";
-import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
+import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
+import { meetingFormSchema, needsChangeReason, type MeetingFormValues } from "@/lib/meeting-data/form-schema";
 import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
 import { describeMeetingChanges } from "@/lib/meetings";
+
+import { MeetingCreated } from "./meeting-created";
 import { DRAFT_AUTOSAVE_MS, isBlankDraft, type MeetingDraftPayload } from "@/lib/work-drafts/model";
 import { toWibIso, validateMeetingWrite, type DbClassification, type DbMode, type MeetingWrite } from "@/lib/meeting-data/write";
 
@@ -124,31 +130,64 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   // Versi yang sama dengan isi formulir. Bila halaman dirender ulang dengan data lebih baru, penyimpanan tetap ditolak database.
   const [loadedVersion] = React.useState(meeting?.version ?? 0);
   const people = React.useMemo(() => labelPeople(directory.people), [directory.people]);
+  const router = useRouter();
   const requestId = React.useRef<string>(crypto.randomUUID());
   const nextKey = React.useRef((init?.agenda.length ?? 1) + 1);
 
-  const [title, setTitle] = React.useState(init?.title ?? "");
   const [teamId, setTeamId] = React.useState("");
-  const [purpose, setPurpose] = React.useState(init?.purpose ?? "");
-  const [typeCode, setTypeCode] = React.useState(init?.typeCode ?? directory.types[0]?.code ?? "");
-  const [unitId, setUnitId] = React.useState(init?.unitId ?? "");
-  const [subId, setSubId] = React.useState(init?.subId ?? "");
-  const [classification, setClassification] = React.useState<DbClassification>(init?.classification ?? "internal");
-  const [mode, setMode] = React.useState<DbMode>(init?.mode ?? "luring");
-  const [location, setLocation] = React.useState(init?.location ?? "");
-  const [link, setLink] = React.useState(init?.link ?? "");
-  const [date, setDate] = React.useState(init?.date ?? initialDate);
-  const [start, setStart] = React.useState(init?.start ?? "09:00");
-  const [end, setEnd] = React.useState(init ? init.end : "10:00");
-  const [endMode, setEndMode] = React.useState<"fixed" | "open">(init?.endMode ?? "fixed");
-  const [leaderId, setLeaderId] = React.useState(init?.leaderId ?? "");
-  const [notetakerId, setNotetakerId] = React.useState(init?.notetakerId ?? "");
-  const [moderatorId, setModeratorId] = React.useState(init?.moderatorId ?? "");
-  const [participantIds, setParticipantIds] = React.useState<string[]>(init?.participantIds ?? []);
-  const [agenda, setAgenda] = React.useState<Agenda[]>(init?.agenda.length ? init.agenda : [{ key: 1, topic: "", ownerId: "", duration: "" }]);
-  const [reason, setReason] = React.useState("");
+  // Isian formulir dikelola React Hook Form; aturan dari skema Zod yang memakai aturan bisnis yang sama dengan Demo (PRD §11).
+  // Alasan perubahan hanya untuk MENGUBAH rapat (bukan draf rapat baru yang dipulihkan).
+  const schema = React.useMemo(() => meetingFormSchema(meeting && init ? init : null), [meeting, init]);
+  const form = useForm<MeetingFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      title: init?.title ?? "",
+      purpose: init?.purpose ?? "",
+      typeCode: init?.typeCode ?? directory.types[0]?.code ?? "",
+      unitId: init?.unitId ?? "",
+      subId: init?.subId ?? "",
+      classification: init?.classification ?? "internal",
+      mode: init?.mode ?? "luring",
+      location: init?.location ?? "",
+      link: init?.link ?? "",
+      date: init?.date ?? initialDate,
+      start: init?.start ?? "09:00",
+      end: init ? init.end : "10:00",
+      endMode: init?.endMode ?? "fixed",
+      leaderId: init?.leaderId ?? "",
+      notetakerId: init?.notetakerId ?? "",
+      moderatorId: init?.moderatorId ?? "",
+      participantIds: init?.participantIds ?? [],
+      agenda: init?.agenda.length ? init.agenda : [{ key: 1, topic: "", ownerId: "", duration: "" }],
+      reason: "",
+    },
+  });
+  const values = useWatch({ control: form.control }) as MeetingFormValues;
+  const { title, purpose, typeCode, unitId, subId, classification, mode, location, link, date, start, end, endMode, leaderId, notetakerId, moderatorId, participantIds, agenda, reason } = values;
+  const update = <K extends keyof MeetingFormValues>(name: K, next: MeetingFormValues[K] | ((current: MeetingFormValues[K]) => MeetingFormValues[K])) =>
+    form.setValue(name, (typeof next === "function" ? (next as (c: MeetingFormValues[K]) => MeetingFormValues[K])(form.getValues(name)) : next) as never, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  const setTitle = (v: string) => update("title", v);
+  const setPurpose = (v: string) => update("purpose", v);
+  const setTypeCode = (v: string) => update("typeCode", v);
+  const setUnitId = (v: string) => update("unitId", v);
+  const setSubId = (v: string) => update("subId", v);
+  const setClassification = (v: DbClassification) => update("classification", v);
+  const setMode = (v: DbMode) => update("mode", v);
+  const setLocation = (v: string) => update("location", v);
+  const setLink = (v: string) => update("link", v);
+  const setDate = (v: string) => update("date", v);
+  const setStart = (v: string) => update("start", v);
+  const setEnd = (v: string) => update("end", v);
+  const setEndMode = (v: "fixed" | "open") => update("endMode", v);
+  const setLeaderId = (v: string) => update("leaderId", v);
+  const setNotetakerId = (v: string) => update("notetakerId", v);
+  const setModeratorId = (v: string) => update("moderatorId", v);
+  const setParticipantIds = (v: string[] | ((c: string[]) => string[])) => update("participantIds", v);
+  const setAgenda = (v: Agenda[] | ((c: Agenda[]) => Agenda[])) => update("agenda", v);
+  const setReason = (v: string) => update("reason", v);
   const [saved, setSaved] = React.useState(false);
-  const [errors, setErrors] = React.useState<FieldErrors>({});
+  // Galat per isian (kunci logis yang sama dengan Demo: title, unitId, startTime, leader, agenda, reason, …).
+  const errors = Object.fromEntries(Object.entries(form.formState.errors).map(([k, e]) => [k, (e as { message?: string; root?: { message?: string } } | undefined)?.message ?? (e as { root?: { message?: string } } | undefined)?.root?.message])) as FieldErrors;
   const [serverError, setServerError] = React.useState("");
   const [created, setCreated] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
@@ -175,7 +214,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
     if (saved || created || state.stopped || snapshot === state.last) return;
 
     const timer = setTimeout(async () => {
-      if (state.busy) return;
+      // Tidak menyimpan draf saat atau setelah formulir dikirim (mencegah draf baru tepat setelah rapat dibuat).
+      if (state.busy || state.stopped) return;
       if (!state.id && isBlankDraft(JSON.parse(snapshot) as MeetingDraftPayload)) return;
 
       state.busy = true;
@@ -250,34 +290,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
     : null;
   const unitChanged = !!init && (subId || unitId) !== (meeting?.orgNodeId ?? "");
 
-  const needsReason =
-    !!init &&
-    (date !== init.date || start !== init.start || effectiveEnd !== init.end || mode !== init.mode || location.trim() !== init.location || link.trim() !== init.link || classification !== init.classification);
-
-  /** Aturan yang sama dengan formulir Demo (`validateMeetingFields`), ditambah alasan perubahan. */
-  function validateFields(): FieldErrors {
-    const e: FieldErrors = validateMeetingFields({
-      title,
-      orgNodeId: unitId,
-      date,
-      startTime: start,
-      endTime: effectiveEnd,
-      endMode,
-      mode,
-      location,
-      link,
-      leaderId,
-      agendaTopics: agenda.map((a) => a.topic),
-    });
-
-    if (needsReason && reason.trim().length < 5) e.reason = "Alasan perubahan wajib diisi (minimal 5 karakter).";
-
-    return e;
-  }
+  const needsReason = needsChangeReason(values, meeting && init ? init : null);
 
   /** Tampilkan galat di isiannya dan fokuskan yang pertama menurut urutan formulir. Mengembalikan true bila ada galat. */
   function showErrors(next: FieldErrors): boolean {
-    setErrors(next);
+    for (const [key, message] of Object.entries(next)) if (message) form.setError(key as keyof MeetingFormValues, { type: "server", message });
 
     const first = firstInvalid(FIELD_ORDER, next);
 
@@ -304,11 +321,14 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
     requestAnimationFrame(() => focusField("form-error"));
   }
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setServerError("");
+  /** Isian tidak valid menurut skema: fokuskan yang pertama menurut urutan formulir. */
+  function onInvalid(next: FieldErrors) {
+    const first = firstInvalid(FIELD_ORDER, next);
 
-    if (showErrors(validateFields())) return;
+    if (first) requestAnimationFrame(() => focusField(FIELD_ID[first]));
+  }
+
+  function submit() {
     setServerError("");
 
     const input: MeetingWrite = {
@@ -336,6 +356,9 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
       return;
     }
 
+    // Hentikan simpan otomatis selama pengiriman; dilanjutkan lagi bila penyimpanan gagal.
+    auto.current.stopped = true;
+
     startTransition(async () => {
       if (meeting) {
         const updated = await updateMeetingAction(meeting.id, loadedVersion, needsReason ? reason : null, input);
@@ -344,7 +367,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
         if (updated.ok) {
           finishDraft();
           setSaved(true);
-        } else showServerError(updated.error);
+        } else {
+          auto.current.stopped = false;
+          showServerError(updated.error);
+        }
 
         return;
       }
@@ -354,8 +380,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
       if (result.ok) {
         finishDraft();
         setCreated(result.data.meetingId);
-        requestId.current = crypto.randomUUID(); // pengiriman berikutnya adalah rapat baru
+        // Konfirmasi dari URL: tetap ada walaupun halaman dirender ulang server setelah penyimpanan.
+        router.replace(`/meetings/new?created=${result.data.meetingId}`);
       } else {
+        auto.current.stopped = false;
         showServerError(result.error);
       }
     });
@@ -371,26 +399,14 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
     );
   }
 
-  if (created) {
-    return (
-      <div role="status" className="mx-auto max-w-3xl space-y-4 rounded-xl border border-emerald-200 bg-emerald-50 p-6">
-        <p className="flex items-center gap-2 text-base font-semibold text-emerald-900"><CheckCircle2 className="size-5" />Rapat berhasil dibuat.</p>
-        <p className="text-sm text-emerald-900">Rapat tersimpan di database. Peserta ditetapkan dan jejak audit dicatat.</p>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/meetings/${created}`} className={primary}>Buka rapat</Link>
-          <Link href="/meetings" className={secondary}>Kembali ke daftar</Link>
-          <button type="button" className={secondary} onClick={() => { auto.current.last = null; setCreated(null); setTitle(""); setPurpose(""); setParticipantIds([]); setAgenda([{ key: 1, topic: "", ownerId: "", duration: "" }]); }}>Buat rapat lain</button>
-        </div>
-      </div>
-    );
-  }
+  if (created) return <MeetingCreated id={created} />;
 
   if (directory.units.length === 0) {
     return <p role="status" className="mx-auto max-w-3xl rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">Belum ada unit aktif pada struktur organisasi. Minta Super Admin menambahkannya terlebih dahulu.</p>;
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
+    <form onSubmit={(event) => { setServerError(""); void form.handleSubmit(submit, (e) => onInvalid(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, (v as { message?: string } | undefined)?.message])) as FieldErrors))(event); }} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
       <div className="space-y-3">
         <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-700">
           <ArrowLeft className="size-4" />

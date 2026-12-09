@@ -10,7 +10,8 @@ import { getSupabaseEnv } from "./env";
  * Halaman yang boleh dibuka tanpa login. Selain ini WAJIB login
  * (default deny, PRD 5.1).
  */
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm"];
+// "/api/notifications/dispatch" dipanggil penjadwal tanpa sesi dan dilindungi sendiri oleh CRON_SECRET (selalu menolak tanpanya).
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/api/notifications/dispatch"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

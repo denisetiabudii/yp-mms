@@ -17,7 +17,7 @@ export const metadata = { title: "Buat Rapat | YP-MMS" };
 
 type Props = {
   // Next.js 15+: searchParams berupa Promise.
-  searchParams: Promise<{ date?: string | string[]; draft?: string | string[] }>;
+  searchParams: Promise<{ date?: string | string[]; draft?: string | string[]; created?: string | string[] }>;
 };
 
 /** Hanya terima tanggal nyata berformat YYYY-MM-DD (mis. dari kalender); selain itu diabaikan. */
@@ -29,12 +29,17 @@ function validDate(value: unknown) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : "";
 }
 
+import { MeetingCreated } from "./meeting-created";
+
 export default async function NewMeetingPage({ searchParams }: Props) {
   await requireWorkflow();
-  const { date, draft: draftParam } = await searchParams;
+  const { date, draft: draftParam, created } = await searchParams;
   const initialDate = validDate(date);
   // Role tanpa kewenangan membuat rapat tidak mendapat halaman ini (database tetap memeriksa ulang saat menyimpan).
   if (!(await getFeatureAccess()).createMeeting) redirect("/meetings");
+
+  // Rapat baru saja dibuat: konfirmasi ditampilkan dari URL (tetap ada setelah render ulang server).
+  if (typeof created === "string" && UUID_PATTERN.test(created)) return <MeetingCreated id={created} />;
 
   const supabase = await createClient();
 

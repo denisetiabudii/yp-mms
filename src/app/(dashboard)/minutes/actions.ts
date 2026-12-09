@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
+import { scheduleDispatch } from "@/lib/integrations/dispatch";
 import { mapMinuteDbError, type MinuteContent } from "@/lib/minute-data/model";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { UUID_PATTERN } from "@/lib/org-validation";
@@ -44,6 +45,7 @@ async function callWorkflow(meetingId: string, expectedVersion: number, fn: stri
   if (error) return { ok: false, error: mapMinuteDbError(error) };
 
   revalidatePath("/", "layout"); // status notulen, persetujuan, keputusan, dan lonceng notifikasi
+  void scheduleDispatch(); // salinan notifikasi ke e-mail/WhatsApp (PRD §16)
 
   return { ok: true, value: Number(data) };
 }

@@ -49,7 +49,7 @@ describe("canonical migration sources and assembly", () => {
 
     expect(all.map((m: { version: string }) => m.version)).toEqual([...all.map((m: { version: string }) => m.version)].sort());
     expect(new Set(all.map((m: { version: string }) => m.version)).size).toBe(all.length);
-    expect(all).toHaveLength(46);
+    expect(all).toHaveLength(47);
 
     const byModule: Record<string, string[]> = {};
 
@@ -62,7 +62,7 @@ describe("canonical migration sources and assembly", () => {
       "05-meetings": ["meeting_core_schema", "meeting_mutations", "meeting_directory", "meeting_access_audit_neutral_label", "meeting_edit_roster", "meeting_conflict_code", "meeting_lifecycle", "meeting_notetaker", "meeting_access", "meeting_managers", "meeting_manager_invariant", "meeting_numbering", "attendance_note", "attendance_rules", "meeting_parity", "attachments", "indexed_search", "scalable_visibility"],
       "06-minutes-approval": ["minute_drafts", "minute_workflow", "templates_and_prd_entities", "prd_business_rules"],
       "07-decisions-actions": ["action_items", "authority_boundaries", "scalable_action_visibility"],
-      "08-notifications": ["notifications", "scheduled_notifications"],
+      "08-notifications": ["notifications", "scheduled_notifications", "notification_channels"],
       "10-reporting-dashboards": ["requirements_completion"],
     });
   });
@@ -84,7 +84,7 @@ describe("migration runner: planning and safety", () => {
   const all = listMigrations() as { version: string; checksum: string; file: string }[];
 
   it("plans everything on an empty database, nothing when everything is applied", () => {
-    expect(planMigrations([]).pending).toHaveLength(46);
+    expect(planMigrations([]).pending).toHaveLength(47);
     expect(planMigrations(all.map((m) => ({ version: m.version, checksum: m.checksum }))).pending).toHaveLength(0);
   });
 
@@ -96,16 +96,16 @@ describe("migration runner: planning and safety", () => {
 });
 
 describe("fresh PostgreSQL installation from the repository", () => {
-  it("applies the platform contract and all 46 migrations with one runner and nothing else", async () => {
+  it("applies the platform contract and all 47 migrations with one runner and nothing else", async () => {
     const { db, result } = await freshDb();
 
-    expect(result.applied).toHaveLength(46);
+    expect(result.applied).toHaveLength(47);
     expect(result.baselined).toEqual([]);
     expect(result.pending).toEqual([]);
 
     const tracked = (await db.query("select version from yp_meta.migrations order by version")).rows as { version: string }[];
 
-    expect(tracked).toHaveLength(46);
+    expect(tracked).toHaveLength(47);
 
     // idempotent: a second run applies nothing
     const again = await migrate(executorOf(db));
@@ -175,7 +175,7 @@ describe("fresh PostgreSQL installation from the repository", () => {
 });
 
 describe("controlled upgrade of an existing database", () => {
-  it("baselines the already-applied migrations (1-7) without executing them, applies 8-46, keeps all data, and leaves other old objects byte-identical", async () => {
+  it("baselines the already-applied migrations (1-7) without executing them, applies 8-47, keeps all data, and leaves other old objects byte-identical", async () => {
     const db = new PGlite();
 
     await db.exec(readFileSync(join(MODULES, "00-platform", "shim.sql"), "utf8"));
@@ -197,7 +197,7 @@ describe("controlled upgrade of an existing database", () => {
     // Migrasi 20261223000000 sengaja membuka audit_logs_select_admin untuk Auditor (PRD §13, keputusan pemilik 2026-12-07).
     const reopened = "'audit_logs_select_admin'";
     // Migrasi 20 sengaja mengganti empat fungsi sesi lama; migrasi 20-22 menambah fungsi dan pemicu baru.
-    const changedSince = "'is_session_valid','is_active_user','my_role','my_org_scope','session_started_at','session_claim_id','session_revoke_others','session_end_current','user_org_scope','is_eligible_manager','has_eligible_manager','can_manage_access','lock_meeting_responsibility','admin_responsibility_blockers','admin_deactivate_with_replacement','assert_confidential_meetings_managed','profiles_keep_meeting_manager','assignments_keep_meeting_manager','org_nodes_keep_meeting_manager','minute_clean_content','minute_submit','minute_review','minute_amend','minute_awaiting_follow_up','notify_minute','notify_action','action_updates_immutable','can_view_action','can_create_action','can_manage_action','action_number','action_wib','action_status_label','action_is_confidential','action_audit','action_name','action_lock','action_check_decision','action_create','action_progress','action_verify','action_reassign','action_cancel','action_add_note','action_people','action_visible_people','user_assignments_history','attendance_note_supported','is_workflow_user','in_my_scope','assert_not_super_admin','workflow_people_guard','direct_action_scope_guard','action_progress_notify','can_view_action','assignable_people_nodes','audit_logs_enrich','audit_remember_entity','audit_remember_cancel_reason','audit_session','audit_sign_in_failed','admin_save_meeting_type','admin_set_review_sla','admin_set_completion_rule','action_unit','action_completion_guard','audit_context_secret','audit_hmac_sha256','audit_request_context','audit_security_event','admin_set_user_assignments','work_draft_list','work_draft_save','work_draft_close','work_drafts_sweep','account_role_label','account_pending_work','account_notice_create','profiles_notice_on_change','account_notices_mark_read','temp_access_audit','temp_access_sweep','temp_access_request','temp_access_decide','temp_access_revoke','temp_access_pending','yp_maintenance_sweep','handoff_audit','handoff_submit','handoff_withdraw','handoff_inbox','handoff_accept','handoff_reject','handoff_mine','admin_save_team','admin_set_team_members','minute_follow_up_guard','is_super_admin_reader','shareable_super_admins','is_auditor','admin_set_auditor','admin_log_audit_export','my_scope_people','is_action_supporter','can_view_meeting_ctx','my_unit_node_ids','system_health','notify_due','admin_set_minute_template','meeting_search_minute_text','meeting_search_refresh','meeting_search_touch','org_within','search_meetings','search_index_stats','attachment_limits','attachment_can_add','attachment_path_target','attachment_register','attachment_list','attachment_path','attachment_remove','admin_set_attachment_limits'";
+    const changedSince = "'is_session_valid','is_active_user','my_role','my_org_scope','session_started_at','session_claim_id','session_revoke_others','session_end_current','user_org_scope','is_eligible_manager','has_eligible_manager','can_manage_access','lock_meeting_responsibility','admin_responsibility_blockers','admin_deactivate_with_replacement','assert_confidential_meetings_managed','profiles_keep_meeting_manager','assignments_keep_meeting_manager','org_nodes_keep_meeting_manager','minute_clean_content','minute_submit','minute_review','minute_amend','minute_awaiting_follow_up','notify_minute','notify_action','action_updates_immutable','can_view_action','can_create_action','can_manage_action','action_number','action_wib','action_status_label','action_is_confidential','action_audit','action_name','action_lock','action_check_decision','action_create','action_progress','action_verify','action_reassign','action_cancel','action_add_note','action_people','action_visible_people','user_assignments_history','attendance_note_supported','is_workflow_user','in_my_scope','assert_not_super_admin','workflow_people_guard','direct_action_scope_guard','action_progress_notify','can_view_action','assignable_people_nodes','audit_logs_enrich','audit_remember_entity','audit_remember_cancel_reason','audit_session','audit_sign_in_failed','admin_save_meeting_type','admin_set_review_sla','admin_set_completion_rule','action_unit','action_completion_guard','audit_context_secret','audit_hmac_sha256','audit_request_context','audit_security_event','admin_set_user_assignments','work_draft_list','work_draft_save','work_draft_close','work_drafts_sweep','account_role_label','account_pending_work','account_notice_create','profiles_notice_on_change','account_notices_mark_read','temp_access_audit','temp_access_sweep','temp_access_request','temp_access_decide','temp_access_revoke','temp_access_pending','yp_maintenance_sweep','handoff_audit','handoff_submit','handoff_withdraw','handoff_inbox','handoff_accept','handoff_reject','handoff_mine','set_my_notification_channels','notification_outbox_claim','admin_save_team','admin_set_team_members','minute_follow_up_guard','is_super_admin_reader','shareable_super_admins','is_auditor','admin_set_auditor','admin_log_audit_export','my_scope_people','is_action_supporter','can_view_meeting_ctx','my_unit_node_ids','system_health','notify_due','admin_set_minute_template','meeting_search_minute_text','meeting_search_refresh','meeting_search_touch','org_within','search_meetings','search_index_stats','attachment_limits','attachment_can_add','attachment_path_target','attachment_register','attachment_list','attachment_path','attachment_remove','admin_set_attachment_limits'";
     const fingerprint = async () =>
       (
         await db.query(`
@@ -216,7 +216,7 @@ describe("controlled upgrade of an existing database", () => {
     const result = await migrate(executorOf(db), { baselineThrough: "20261115000000" });
 
     expect(result.baselined).toHaveLength(7);
-    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql", "notifications.sql", "minute_drafts.sql", "meeting_access.sql", "inactive_account_reads.sql", "session_revocation.sql", "meeting_managers.sql", "meeting_manager_invariant.sql", "minute_workflow.sql", "action_items.sql", "meeting_numbering.sql", "assignment_history.sql", "attendance_note.sql", "authority_boundaries.sql", "attendance_rules.sql", "audit_metadata_and_sessions.sql", "meeting_parity.sql", "requirements_completion.sql", "audit_client_context.sql", "audit_actor_model.sql", "recoverable_work_and_account_notices.sql", "access_request_alerts_and_auto_expiry.sql", "draft_handoff.sql", "attachments.sql", "indexed_search.sql", "templates_and_prd_entities.sql", "scheduled_notifications.sql", "system_health.sql", "scalable_visibility.sql", "scalable_action_visibility.sql", "prd_business_rules.sql", "teams_committees.sql"]);
+    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql", "notifications.sql", "minute_drafts.sql", "meeting_access.sql", "inactive_account_reads.sql", "session_revocation.sql", "meeting_managers.sql", "meeting_manager_invariant.sql", "minute_workflow.sql", "action_items.sql", "meeting_numbering.sql", "assignment_history.sql", "attendance_note.sql", "authority_boundaries.sql", "attendance_rules.sql", "audit_metadata_and_sessions.sql", "meeting_parity.sql", "requirements_completion.sql", "audit_client_context.sql", "audit_actor_model.sql", "recoverable_work_and_account_notices.sql", "access_request_alerts_and_auto_expiry.sql", "draft_handoff.sql", "attachments.sql", "indexed_search.sql", "templates_and_prd_entities.sql", "scheduled_notifications.sql", "system_health.sql", "scalable_visibility.sql", "scalable_action_visibility.sql", "prd_business_rules.sql", "teams_committees.sql", "notification_channels.sql"]);
     expect(result.pending).toEqual([]);
     expect(await fingerprint()).toEqual(before); // old functions, policies, columns, RLS flags, data: untouched
     const guarded = await db.query(`select count(*)::int n from pg_policies where schemaname = 'public' and policyname in (${tightened}) and qual like '%is_session_valid%'`);

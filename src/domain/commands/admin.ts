@@ -11,6 +11,7 @@ import { getProfile, isAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnma
 import type { Actor, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
 import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
 import { CODE_PATTERN } from "@/lib/org-validation";
+import { normalizeWhatsApp, notificationChannelsSchema } from "@/lib/notification-channels";
 
 const norm = (value: string) => value.trim().replace(/\s+/g, " ");
 const sameName = (a: string, b: string) => norm(a).toLowerCase() === norm(b).toLowerCase();
@@ -185,6 +186,39 @@ export function updateOwnName(db: DemoDb, actor: Actor, fullName: string): Comma
   profile.updatedAt = work.now;
 
   audit(work, actor, { action: "Ubah", objectType: "Akun", objectId: actor.id, objectLabel: name, summary: "Nama tampilan diubah.", changes: [{ field: "Nama", before, after: name }] });
+
+  return ok(work.db, { userId: actor.id });
+}
+
+/**
+ * Saluran notifikasi milik pengguna sendiri (PRD §16). Padanan set_my_notification_channels (M47): nomor dinormalisasi ke 62…,
+ * persetujuan WhatsApp memerlukan nomor, diaudit tanpa nomor. Mode Demo hanya menyimpan pilihan; tidak ada yang dikirim.
+ */
+export function setMyNotificationChannels(db: DemoDb, actor: Actor, input: { email: boolean; whatsapp: string; consent: boolean }): CommandResult<{ userId: string }> {
+  const target = getProfile(db, actor.id);
+
+  if (!target || !target.isActive) return forbidden();
+
+  const parsed = notificationChannelsSchema.safeParse(input);
+
+  if (!parsed.success) return fail("invalid", parsed.error.issues[0]?.message ?? "Data tidak valid.", "whatsapp");
+
+  const digits = normalizeWhatsApp(input.whatsapp);
+  const work = begin(db);
+  const previous = work.db.notificationChannels?.[actor.id];
+
+  work.db.notificationChannels = {
+    ...(work.db.notificationChannels ?? {}),
+    [actor.id]: { email: input.email, whatsapp: digits || null, consentAt: input.consent ? previous?.consentAt ?? work.now : null },
+  };
+  audit(work, actor, {
+    action: "Ubah",
+    objectType: "Pengguna",
+    objectId: actor.id,
+    objectLabel: target.fullName,
+    summary: `Saluran notifikasi diperbarui (e-mail ${input.email ? "aktif" : "nonaktif"}, WhatsApp ${input.consent ? "aktif" : "nonaktif"}).`,
+    changes: null,
+  });
 
   return ok(work.db, { userId: actor.id });
 }

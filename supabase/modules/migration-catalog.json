@@ -248,6 +248,14 @@
       "versions": [
         "20261224000000"
       ]
+    },
+    {
+      "id": "30",
+      "title": "Saluran notifikasi e-mail dan WhatsApp",
+      "why": "Keputusan pemilik 2026-12-09: e-mail dan WhatsApp untuk semua jenis notifikasi",
+      "versions": [
+        "20261225000000"
+      ]
     }
   ],
   "migrations": {
@@ -532,6 +540,12 @@
       "purpose": "Kelompok orang lintas unit untuk mengundang peserta; tidak memberi hak akses",
       "needs": [
         "20261223000000"
+      ]
+    },
+    "20261225000000": {
+      "purpose": "Pilihan saluran milik pengguna, penanda pengiriman, klaim kotak keluar untuk pengirim server",
+      "needs": [
+        "20261224000000"
       ]
     }
   }

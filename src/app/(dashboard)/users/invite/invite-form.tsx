@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 
@@ -11,10 +13,11 @@ import { APP_ROLES, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import {
   MAX_ASSIGNMENTS,
   normalizeEmail,
-  validateInviteFields,
   type InviteField,
   type NodeOption,
 } from "@/lib/users-db";
+
+import { inviteFieldErrors, inviteFormSchema, inviteInput, type InviteFormValues } from "@/lib/invite-form-schema";
 
 import { inviteUserAction } from "./actions";
 import { pendingPrimaryButton as primaryButton, pendingSecondaryButton as secondaryButton } from "@/components/ui/form-styles";
@@ -58,19 +61,22 @@ export function InviteForm({
   const toast = useToast();
   const nextKey = React.useRef(2);
 
-  const [name, setName] = React.useState("");
-  const [email, setEmail] = React.useState("");
-  const [employeeNo, setEmployeeNo] = React.useState("");
-  const [role, setRole] = React.useState<AppRole>("staff");
-  const [rows, setRows] = React.useState<Row[]>([{ key: 1, orgNodeId: "", positionId: "" }]);
-  const [errors, setErrors] = React.useState<Errors>({});
+  // Isian dikelola React Hook Form; aturan dari skema Zod yang memakai aturan Server Action yang sama (PRD §11).
+  const form = useForm<InviteFormValues>({ resolver: zodResolver(inviteFormSchema), defaultValues: { name: "", email: "", employeeNo: "", role: "staff", rows: [{ key: 1, orgNodeId: "", positionId: "" }] } });
+  const { name, email, employeeNo, role, rows } = useWatch({ control: form.control }) as InviteFormValues;
+  const setName = (v: string) => form.setValue("name", v);
+  const setEmail = (v: string) => form.setValue("email", v);
+  const setEmployeeNo = (v: string) => form.setValue("employeeNo", v);
+  const setRole = (v: AppRole) => form.setValue("role", v);
+  const setRows = (v: Row[] | ((current: Row[]) => Row[])) => form.setValue("rows", typeof v === "function" ? v(form.getValues("rows")) : v);
+  const errors = Object.fromEntries(Object.entries(form.formState.errors).map(([k, e]) => [k, (e as { message?: string; root?: { message?: string } } | undefined)?.message ?? (e as { root?: { message?: string } } | undefined)?.root?.message])) as Errors;
   const [sent, setSent] = React.useState<{ email: string; warning?: string } | null>(null);
 
   const errorList = FIELDS.filter(({ field }) => errors[field]);
 
   /** Tandai kolom bermasalah, lalu pindahkan fokus dan gulir ke kolom pertama yang salah. */
   function showErrors(next: Errors) {
-    setErrors(next);
+    for (const [key, message] of Object.entries(next)) if (message) form.setError(key as keyof InviteFormValues, { type: "server", message });
 
     const first = FIELDS.find(({ field }) => next[field]);
 
@@ -83,7 +89,7 @@ export function InviteForm({
   }
 
   function clear(field: InviteField) {
-    setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+    form.clearErrors(field as keyof InviteFormValues);
   }
 
   function updateRow(key: number, patch: Partial<Row>) {
@@ -97,7 +103,7 @@ export function InviteForm({
     setEmployeeNo("");
     setRole("staff");
     setRows([{ key: nextKey.current++, orgNodeId: "", positionId: "" }]);
-    setErrors({});
+    form.clearErrors();
     setSent(null);
   }
 
@@ -106,24 +112,11 @@ export function InviteForm({
 
     if (pending) return;
 
-    const input = {
-      email,
-      fullName: name,
-      employeeNo,
-      role,
-      items: rows.filter((r) => r.orgNodeId && r.positionId).map((r) => ({ org_node_id: r.orgNodeId, position_id: r.positionId })),
-    };
+    void form.handleSubmit(send, () => showErrors(inviteFieldErrors(form.getValues())))(event);
+  }
 
-    const found = validateInviteFields(input);
-
-    // Baris penugasan yang belum lengkap dilaporkan terpisah dari "tidak ada penugasan".
-    if (rows.some((r) => !r.orgNodeId || !r.positionId) && !found.items) {
-      found.items = "Lengkapi unit dan jabatan di setiap baris penugasan, atau hapus baris yang kosong.";
-    }
-
-    if (Object.keys(found).length > 0) return showErrors(found);
-
-    setErrors({});
+  function send(values: InviteFormValues) {
+    const input = inviteInput(values);
 
     startTransition(async () => {
       const result = await inviteUserAction(input);
