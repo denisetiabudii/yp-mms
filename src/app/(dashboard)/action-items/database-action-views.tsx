@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 
 import { cancelActionItemAction, createActionItemAction, reassignActionItemAction, updateActionProgressAction, verifyActionItemAction, type ActionResult } from "@/app/(dashboard)/action-items/actions";
 import { NewActionItemView, type ActionFormPayload, type ActionFormResult } from "@/app/(dashboard)/action-items/new/new-action-item-view";
@@ -14,14 +13,13 @@ import type { ActionItem } from "@/lib/actions";
 const idByLabel = (people: ReturnType<typeof usePeople>, label: string) => people.find((p) => p.name === label)?.id;
 
 export function DatabaseActionDetail({ item, rights }: { item: ActionItem; rights: { isPic: boolean; canUpdate: boolean; canVerify: boolean; canManage: boolean } }) {
-  const router = useRouter();
   const people = usePeople();
   const version = item.version!;
 
   const finish = (result: ActionResult<unknown>) => {
     if (!result.ok) return { ok: false as const, message: result.error };
 
-    router.refresh();
+    // Server Action sudah menyegarkan halaman ini (revalidatePath) dalam jawabannya; refresh kedua hanya mengulang render.
 
     return { ok: true as const };
   };

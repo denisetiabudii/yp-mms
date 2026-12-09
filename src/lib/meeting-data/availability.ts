@@ -18,7 +18,19 @@ export interface ProbeClient {
 
 export type MeetingModuleState = "enabled" | "not_enabled";
 
+// Modul yang sudah terdeteksi aktif tidak menjadi tidak aktif lagi selama proses berjalan (objeknya tidak dihapus), jadi
+// pemeriksaan (dua panggilan database) cukup sekali per proses, bukan di setiap halaman. Hanya hasil "aktif" yang diingat;
+// "belum aktif" dan galat selalu diperiksa ulang.
+let known: MeetingModuleState | null = null;
+
+/** Hanya untuk pengujian: lupakan hasil yang diingat. */
+export function resetMeetingModuleMemo() {
+  known = null;
+}
+
 export async function detectMeetingModule(client: ProbeClient): Promise<MeetingModuleState> {
+  if (known === "enabled") return "enabled";
+
   const [table, fn] = await Promise.all([client.from("meeting_types").select("id").limit(1), client.rpc("visible_people", { p_ids: [] })]);
 
   for (const result of [table, fn]) {
@@ -27,6 +39,8 @@ export async function detectMeetingModule(client: ProbeClient): Promise<MeetingM
 
     throw new Error(`Pemeriksaan modul rapat gagal: ${result.error.code ?? "?"}`);
   }
+
+  known = "enabled";
 
   return "enabled";
 }

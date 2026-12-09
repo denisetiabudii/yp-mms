@@ -1,0 +1,35 @@
+/**
+ * Keterangan "sedang diproses" yang relevan dengan tombol yang ditekan, diambil dari tulisan tombolnya
+ * (mis. "Simpan nama" -> "Menyimpan nama…"). Satu tempat, berlaku untuk semua aksi; tombol dapat menimpanya
+ * dengan atribut data-busy-label.
+ */
+
+const VERBS: Record<string, string> = {
+  simpan: "Menyimpan", kirim: "Mengirim", tambah: "Menambahkan", tambahkan: "Menambahkan", hapus: "Menghapus", setujui: "Menyetujui",
+  tolak: "Menolak", batalkan: "Membatalkan", aktifkan: "Mengaktifkan", nonaktifkan: "Menonaktifkan", ubah: "Mengubah",
+  buat: "Membuat", undang: "Mengundang", unggah: "Mengunggah", mulai: "Memulai", selesaikan: "Menyelesaikan", selesai: "Menyelesaikan",
+  ajukan: "Mengajukan", terima: "Menerima", publikasikan: "Mempublikasikan", tandai: "Menandai", alihkan: "Mengalihkan",
+  keluar: "Keluar", masuk: "Masuk", verifikasi: "Memverifikasi", tinjau: "Meninjau", kembalikan: "Mengembalikan", ekspor: "Mengekspor",
+  cabut: "Mencabut", beri: "Memberi", berikan: "Memberikan", tetapkan: "Menetapkan", kunci: "Mengunci", buka: "Membuka",
+};
+
+export function busyMessage(label: string | null | undefined): string {
+  const text = (label ?? "").replace(/\s+/g, " ").trim().replace(/[….]+$/, "");
+
+  if (!text || text.length > 60) return "Memproses permintaan Anda… mohon tunggu sampai selesai";
+
+  const [first, ...rest] = text.split(" ");
+  const verb = VERBS[first.toLowerCase()];
+  const phrase = verb ? [verb, ...rest].join(" ") : `Memproses “${text}”`;
+
+  return `${phrase}… mohon tunggu sampai selesai`;
+}
+
+/** Tulisan tombol yang diklik: data-busy-label bila ada, selain itu aria-label atau teksnya. */
+export function labelOfControl(control: Element | null): string | null {
+  const node = control?.closest("button, [role='button'], input[type='submit'], a[data-busy-label]") as HTMLElement | null;
+
+  if (!node) return null;
+
+  return node.dataset.busyLabel ?? node.getAttribute("aria-label") ?? (node instanceof HTMLInputElement ? node.value : node.textContent);
+}

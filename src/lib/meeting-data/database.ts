@@ -196,10 +196,8 @@ export function createDatabaseMeetingQueries(client: ReaderClient): MeetingQueri
 
       if (!row) return null;
 
-      const [meeting] = await hydrate([row]);
-      const manage = await client.rpc("can_manage_meeting", { p_meeting: id });
-
-      const access = await client.rpc("can_manage_access", { p_meeting: id });
+      // Tiga pembacaan ini tidak saling bergantung: satu putaran jaringan, bukan tiga berurutan.
+      const [[meeting], manage, access] = await Promise.all([hydrate([row]), client.rpc("can_manage_meeting", { p_meeting: id }), client.rpc("can_manage_access", { p_meeting: id })]);
       const canManage = manage.error ? false : manage.data === true;
       // Sebelum migrasi penanggung jawab diterapkan fungsi itu belum ada: berlaku aturan lama (pengelola mengatur akses).
       const missing = access.error && ["PGRST202", "42883"].includes((access.error as { code?: string }).code ?? "");

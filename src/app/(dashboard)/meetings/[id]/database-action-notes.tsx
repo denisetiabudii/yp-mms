@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 
 import { addActionNoteAction } from "@/app/(dashboard)/action-items/actions";
 import { useMinuteLookup } from "@/components/auth/data-source";
@@ -12,7 +11,6 @@ const small =
 
 /** Catatan tanpa penugasan (PRD 10), padanan panel yang sama di Mode Demo. Bukan tindak lanjut. */
 export function DatabaseActionNotes({ meetingId, canNote, notes }: { meetingId: string; canNote: boolean; notes: { id: string; text: string; decisionId: string | null; author: string }[] }) {
-  const router = useRouter();
   const toast = useToast();
   const decisions = useMinuteLookup()(meetingId)?.content.decisions ?? [];
   const [text, setText] = React.useState("");
@@ -31,7 +29,6 @@ export function DatabaseActionNotes({ meetingId, canNote, notes }: { meetingId: 
       setText("");
       setDecision("");
       toast.success("Catatan berhasil dicatat.");
-      router.refresh();
     });
   }
 

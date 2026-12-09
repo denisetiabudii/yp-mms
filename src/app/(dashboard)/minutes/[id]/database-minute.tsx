@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 
 import { amendMinuteAction, reviewMinuteAction, saveMinuteDraftAction, submitMinuteAction } from "@/app/(dashboard)/minutes/actions";
 import { MinuteEditor } from "@/components/minutes/minute-editor";
@@ -34,11 +33,10 @@ export function DatabaseMinute({
   people: { id: string; name: string }[];
   template?: MinuteTemplate;
 }) {
-  const router = useRouter();
   const done = (result: { ok: true; value: number } | { ok: false; error: string }) => {
     if (!result.ok) return { ok: false as const, message: result.error };
 
-    router.refresh(); // status, versi, dan riwayat dari server
+    // Status, versi, dan riwayat sudah dikirim server bersama jawaban aksi (revalidatePath).
 
     return { ok: true as const };
   };
@@ -58,8 +56,6 @@ export function DatabaseMinute({
           const result = await saveMinuteDraftAction(meeting.id, expectedVersion, content);
 
           if (!result.ok) return { ok: false, message: result.error };
-
-          router.refresh(); // riwayat aktivitas dari server
 
           return { ok: true, version: result.version };
         },

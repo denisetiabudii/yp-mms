@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 
 import { useToast } from "@/components/feedback/toast-provider";
 import type { NotificationFeed } from "@/lib/notification-data/model";
@@ -15,7 +14,6 @@ import { NotificationsView } from "./notifications-view";
  * (halaman dimuat ulang dari server); kegagalan ditampilkan apa adanya.
  */
 export function DatabaseNotifications({ loginName, feed }: { loginName: string; feed: NotificationFeed }) {
-  const router = useRouter();
   const toast = useToast();
   const busy = React.useRef(false);
 
@@ -35,7 +33,6 @@ export function DatabaseNotifications({ loginName, feed }: { loginName: string; 
               if (!result.ok) toast.error(result.error);
               else if (result.changed === 0) toast.error("Status notifikasi tidak berubah. Muat ulang halaman.");
               else toast.success(read ? (options?.all ? "Semua notifikasi berhasil ditandai sudah dibaca." : "Notifikasi berhasil ditandai sudah dibaca.") : "Notifikasi berhasil ditandai belum dibaca.");
-              router.refresh();
             })
             .catch(() => toast.error("Gagal memperbarui status notifikasi. Periksa koneksi lalu coba lagi."))
             .finally(() => {

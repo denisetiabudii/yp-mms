@@ -2,7 +2,7 @@
 export default function DashboardLoading() {
   return (
     <div role="status" aria-busy="true" className="space-y-6">
-      <span className="sr-only">Memuat halaman…</span>
+      <p className="text-sm font-medium text-blue-800">Memuat halaman… data sedang diambil dari server, mohon tunggu sebentar.</p>
 
       <div className="space-y-2">
         <div className="h-7 w-56 animate-pulse rounded-lg bg-slate-200" />

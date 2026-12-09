@@ -48,7 +48,6 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
         setGrantee("");
         setGrantNote("");
         setSuccessor("");
-        router.refresh();
       } else {
         setMessage({ tone: "error", text: result.error });
         router.refresh(); // tampilkan keadaan terbaru, sehingga percobaan berikutnya tidak memakai versi usang

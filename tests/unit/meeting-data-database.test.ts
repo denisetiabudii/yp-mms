@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availability";
+import { detectMeetingModule, resetMeetingModuleMemo, type ProbeClient } from "@/lib/meeting-data/availability";
 import { createDatabaseMeetingQueries, mapMeetingRow, unitAndDepartment, wibDateTime, MEETING_SELECT, type MeetingRow, type PersonName, type ReaderClient } from "@/lib/meeting-data/database";
 import { buildDirectory, classifyDirectoryError, labelPeople, loadMeetingDirectory, type DirectoryClient, type DirectoryOrgRow } from "@/lib/meeting-data/directory";
 
@@ -59,6 +59,8 @@ describe("production directory (organization, types, people by stable ID)", () =
 });
 
 describe("module availability probe", () => {
+  beforeEach(resetMeetingModuleMemo);
+
   const probe = (table: { code?: string } | null, fn: { code?: string } | null): ProbeClient => ({
     from: () => ({ select: () => ({ limit: async () => ({ data: [], error: table }) }) }),
     rpc: async () => ({ data: [], error: fn }),
@@ -66,8 +68,18 @@ describe("module availability probe", () => {
 
   it("is enabled only when both the table and the function exist", async () => {
     expect(await detectMeetingModule(probe(null, null))).toBe("enabled");
+    resetMeetingModuleMemo();
     expect(await detectMeetingModule(probe({ code: "PGRST205" }, null))).toBe("not_enabled"); // migration 8 missing
     expect(await detectMeetingModule(probe(null, { code: "PGRST202" }))).toBe("not_enabled"); // migration 10 missing
+  });
+
+  it("remembers an enabled module so later pages skip the two probe calls", async () => {
+    let calls = 0;
+    const counting: ProbeClient = { from: () => ({ select: () => ({ limit: async () => { calls += 1; return { data: [], error: null }; } }) }), rpc: async () => ({ data: [], error: null }) };
+
+    await detectMeetingModule(counting);
+    await detectMeetingModule(counting);
+    expect(calls).toBe(1);
   });
 
   it("any other error is thrown, never silently treated as 'use dummy data'", async () => {

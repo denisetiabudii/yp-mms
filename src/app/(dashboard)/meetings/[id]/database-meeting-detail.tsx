@@ -20,8 +20,8 @@ export function DatabaseMeetingDetail({ meeting, canManage, openActionItems, chi
   async function onCancel(reason: string) {
     const result = await cancelMeetingAction(meeting.id, meeting.version!, reason);
 
-    // Perbarui juga setelah gagal, agar percobaan berikutnya tidak memakai versi usang.
-    router.refresh();
+    // Setelah gagal (tanpa revalidasi dari server) perbarui agar percobaan berikutnya tidak memakai versi usang.
+    if (!result.ok) router.refresh();
 
     if (!result.ok) return { ok: false as const, message: result.error };
 
