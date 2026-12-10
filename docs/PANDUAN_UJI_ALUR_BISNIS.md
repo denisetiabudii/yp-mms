@@ -134,6 +134,7 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 ### 2.5 Pengelola dan izin akses (akun: Manager sebagai pengelola rapat Rahasia)
 1. Di rapat Rahasia: **Beri akses** kepada CEO dengan catatan. ☐ CEO kini melihat rapat itu; sebelumnya tidak.
 2. Biarkan CEO membuka rapat itu di peramban lain, lalu **Cabut** akses. ☐ Paling lama sekitar 5 detik halaman CEO dibekukan (isi disembunyikan, pesan "Akses Anda ke rapat ini sudah dicabut") lalu pindah ke Dasbor. ☐ CEO tidak melihatnya lagi.
+2b. Buka rapat Rahasia, lalu putuskan internet (atau DevTools → Network → Offline). ☐ Isi disembunyikan dengan pesan "Koneksi terputus"; sambungkan lagi → ☐ tampil kembali tanpa kehilangan isian.
 3. Tambah penanggung jawab kedua (Direktur), lalu alihkan. ☐ Selalu ada minimal satu penanggung jawab.
 4. **Bagikan ke Super Admin**: pilih "Super Admin (Super Admin, hanya baca)". Uji di 7.4.
 
@@ -256,7 +257,7 @@ Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesu
 (Setelah 2.5 langkah 4) Super Admin → **Rapat Dibagikan**. ☐ Rapat itu tampil, rincian **hanya baca** (info, peserta, notulen), tanpa tombol ubah. ☐ Setelah dicabut, hilang.
 
 ### 7.5 Auditor
-(Staff yang ditugaskan di 1.4) ☐ Bila akun itu sedang terbuka saat ditugaskan, paling lama sekitar 5 detik muncul pemberitahuan "Anda ditugaskan sebagai Auditor". ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut selagi akun itu sedang membuka aplikasi → ☐ paling lama sekitar 5 detik muncul pesan "Penugasan Auditor Anda sudah dicabut", halaman dimuat ulang, dan menu Audit Log hilang.
+(Staff yang ditugaskan di 1.4) ☐ Bila akun itu sedang terbuka saat ditugaskan, paling lama sekitar 5 detik muncul kartu "Anda ditugaskan sebagai Auditor" dan aplikasi menyegarkan diri otomatis; isian yang sedang diketik tidak hilang. ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut selagi akun itu **berada di Audit Log** → ☐ paling lama sekitar 5 detik halaman dibekukan, lalu kembali ke halaman terakhir yang dibuka sebelumnya (atau halaman utama bila tidak ada) dengan pemberitahuan, dan menu Audit Log hilang. Bila dicabut selagi ia di halaman lain → ☐ layar membeku sebentar ("Memperbarui hak akses…"), tetap di halaman itu dengan isian utuh, menu Audit Log hilang.
 
 ### 7.6 Audit Log (Super Admin)
 ☐ Setiap aksi uji tercatat (pelaku, peran, waktu, objek, perubahan). ☐ Judul/komentar rapat Rahasia tidak tampil di audit. ☐ Tidak ada cara mengubah/menghapus baris audit.
