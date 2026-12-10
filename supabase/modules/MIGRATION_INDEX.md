@@ -283,3 +283,11 @@ Keputusan pemilik 2026-12-10
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 50 | [20261228000000_primary_manager_edit_grants.sql](05-meetings/migrations/20261228000000_primary_manager_edit_grants.sql) | 05-meetings | Penanggung jawab utama, izin edit terpisah, notifikasi pengajuan dan penyerahan | 20261227000000 |
+
+## Stage 34: Pembatalan oleh utama dan koordinasi akses
+
+Keputusan pemilik 2026-12-10
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 51 | [20261229000000_primary_cancel_and_coordination.sql](05-meetings/migrations/20261229000000_primary_cancel_and_coordination.sql) | 05-meetings | Pembatalan hanya oleh penanggung jawab utama; pemberitahuan koordinasi bila yang utama tidak tersedia | 20261228000000 |

@@ -6,7 +6,7 @@
 
 import { CLASSIFICATION_LABEL, MEETING_MODE_LABEL } from "@/domain/labels";
 import { audit, begin, dateOfIso, fail, forbidden, nextId, nextMeetingNumber, notFound, notify, ok, timeOfIso, toIso, byId } from "@/domain/core";
-import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, getProfile, isWorkflowPerson, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId } from "@/domain/policy";
+import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, getProfile, isWorkflowPerson, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId, canCancelMeeting } from "@/domain/policy";
 import type {
   EndMode,
   Actor,
@@ -392,7 +392,7 @@ export function cancelMeeting(db: DemoDb, actor: Actor, meetingId: string, reaso
   const meeting = byId(db.meetings, meetingId);
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
-  if (!canManageMeeting(db, actor, meeting)) return forbidden();
+  if (!canCancelMeeting(db, actor, meeting)) return forbidden();
 
   const lock = meetingLockMessage(meeting);
 

@@ -43,6 +43,10 @@ export default async function MeetingDetailPage({ params }: Props) {
     ? (open?.count ?? 0)
     : ACTION_ITEMS.filter((a) => a.meetingId === meeting.id && isOpen(a.status)).length;
 
+  // Membatalkan hanya oleh penanggung jawab utama (migrasi 20261229000000; sebelumnya mengikuti hak kelola).
+  const cancelCheck = counter ? await counter.rpc("can_cancel_meeting", { p_meeting: meeting.id }) : null;
+  const canCancel = cancelCheck && !cancelCheck.error ? cancelCheck.data === true : canManage;
+
   // Rapat dari database: tambahkan kontrol tulis. Identitas dari sesi, bukan dari klien.
   const supabase = session && (canManage || canManageAccess) ? await createClient() : null;
   const notesClient = isDb && session?.status === "ok" ? await createClient() : null;
@@ -59,7 +63,8 @@ export default async function MeetingDetailPage({ params }: Props) {
   const people = staffPeople;
   const nameOf = (id: string) => [...people, ...adminPeople].find((p) => p.id === id)?.label ?? "(nama tidak tersedia)";
   const access = (grants?.rows ?? []).map((g) => ({ userId: g.user_id, name: nameOf(g.user_id), note: g.note, canEdit: !!g.can_edit }));
-  const managers = (listed?.rows ?? []).map((m) => ({ userId: m.user_id, name: nameOf(m.user_id), isPrimary: !!m.is_primary }));
+  // Penanggung jawab utama selalu paling atas.
+  const managers = (listed?.rows ?? []).map((m) => ({ userId: m.user_id, name: nameOf(m.user_id), isPrimary: !!m.is_primary })).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.name.localeCompare(b.name, "id"));
   // Penanggung jawab utama (hanya tampilan; database memeriksa ulang). Sebelum migrasi 20261228000000: semua penanggung jawab setara.
   const primaryCheck = supabase && canManageAccess ? await supabase.rpc("is_primary_manager", { p_meeting: meeting.id }) : null;
   const hasPrimaryRules = !!primaryCheck && !primaryCheck.error;
@@ -74,7 +79,7 @@ export default async function MeetingDetailPage({ params }: Props) {
     <WorkflowSource>
       {session?.status !== "ok" && <MeetingDetailView meeting={meeting} canManage={canManage} openActionItems={openActionItems} />}
       {session?.status === "ok" && (
-        <DatabaseMeetingDetail meeting={meeting} canManage={canManage} openActionItems={openActionItems}>
+        <DatabaseMeetingDetail meeting={meeting} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
       {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} />}
       {notesClient && (canNote || noteList.length > 0) && (

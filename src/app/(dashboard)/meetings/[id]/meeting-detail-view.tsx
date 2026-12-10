@@ -38,12 +38,14 @@ import { departmentNameOf, unitNameOf } from "@/lib/meeting-units";
 export function MeetingDetailView({
   meeting,
   canManage,
+  canCancel,
   openActionItems,
   onCancel,
   extra,
 }: {
   meeting: Meeting;
   canManage: boolean;
+  canCancel?: boolean;
   openActionItems: number;
   /** Mode Demo: pembatalan lewat perintah bisnis. */
   onCancel?: ComponentProps<typeof MeetingActions>["onCancel"];
@@ -106,7 +108,7 @@ export function MeetingDetailView({
         </div>
       </div>
 
-      <MeetingActions meeting={meeting} canManage={canManage} openActionItems={openActionItems} onCancel={onCancel} />
+      <MeetingActions meeting={meeting} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems} onCancel={onCancel} />
       {extra}
 
       <div className="grid gap-6">

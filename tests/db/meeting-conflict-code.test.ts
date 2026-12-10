@@ -93,7 +93,8 @@ describe("meetings: non-retried conflict code", () => {
     await committed(u.first, (q) => save(q, id, 1, "Judul dari orang pertama"));
     const winner = await state(id);
 
-    const error = await committed(u.second, (q) => late(q, id)).then(
+    // Pembatalan hanya oleh penanggung jawab utama (20261229000000), jadi permintaan usang untuk itu berasal darinya.
+    const error = await committed(_name === "meeting_cancel" ? u.first : u.second, (q) => late(q, id)).then(
       () => null,
       (e: { code?: string; message: string }) => e,
     );

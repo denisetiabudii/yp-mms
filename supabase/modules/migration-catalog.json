@@ -280,6 +280,14 @@
       "versions": [
         "20261228000000"
       ]
+    },
+    {
+      "id": "34",
+      "title": "Pembatalan oleh utama dan koordinasi akses",
+      "why": "Keputusan pemilik 2026-12-10",
+      "versions": [
+        "20261229000000"
+      ]
     }
   ],
   "migrations": {
@@ -588,6 +596,12 @@
       "purpose": "Penanggung jawab utama, izin edit terpisah, notifikasi pengajuan dan penyerahan",
       "needs": [
         "20261227000000"
+      ]
+    },
+    "20261229000000": {
+      "purpose": "Pembatalan hanya oleh penanggung jawab utama; pemberitahuan koordinasi bila yang utama tidak tersedia",
+      "needs": [
+        "20261228000000"
       ]
     }
   }

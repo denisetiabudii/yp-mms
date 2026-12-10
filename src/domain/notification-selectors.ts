@@ -13,7 +13,7 @@ import type { Actor, DemoDb } from "@/domain/types";
 import { addDays, diffDays } from "@/lib/dates";
 import { actionLabel, type ActionFlags } from "@/lib/notification-actions";
 import { parseNotificationHref } from "@/lib/notification-target";
-import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type NotificationKind as UiKind } from "@/lib/notifications";
+import { KIND_CATEGORY, NOTIFICATION_TITLE, notificationTitle, type Notification, type NotificationKind as UiKind } from "@/lib/notifications";
 
 export type DemoNotification = Notification & { read: boolean };
 
@@ -48,7 +48,7 @@ export function selectNotifications(db: DemoDb, actor: Actor, today: string): De
       id: n.id,
       kind: n.kind,
       category: KIND_CATEGORY[n.kind],
-      title: NOTIFICATION_TITLE[n.kind],
+      title: notificationTitle(n.kind, n.message),
       body: n.message,
       at: n.createdAt,
       href: hrefOf(n.entityType, n.entityId),

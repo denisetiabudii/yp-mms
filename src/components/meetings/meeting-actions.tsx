@@ -17,11 +17,14 @@ type CancelOutcome = { ok: true } | { ok: false; message: string };
 export function MeetingActions({
   meeting,
   canManage,
+  canCancel = canManage,
   openActionItems,
   onCancel,
 }: {
   meeting: Meeting;
   canManage: boolean;
+  /** Membatalkan hanya oleh penanggung jawab utama; bawaan sama dengan canManage. */
+  canCancel?: boolean;
   /** Mode Demo dan database: batalkan lewat sumbernya (alasan divalidasi ulang, audit dan notifikasi dicatat). */
   onCancel?: (reason: string) => CancelOutcome | Promise<CancelOutcome>;
   /** Jumlah tindak lanjut terkait yang belum selesai, untuk peringatan saat membatalkan. */
@@ -96,14 +99,17 @@ export function MeetingActions({
         </Link>
 
         {prototypeCancel && !open && (
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-danger"
-          >
-            <Ban className="size-4" />
-            Batalkan rapat
-          </button>
+          // Membatalkan hanya untuk penanggung jawab utama (database memeriksa ulang).
+          canCancel && (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-danger"
+            >
+              <Ban className="size-4" />
+              Batalkan rapat
+            </button>
+          )
         )}
       </div>
 

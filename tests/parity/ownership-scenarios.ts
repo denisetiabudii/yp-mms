@@ -95,7 +95,11 @@ export const INTERNAL: Step[] = [
   { do: "manages", target: "member", expect: true, why: "an edit grant may change the meeting" },
   { do: "managesAccess", target: "member", expect: false, why: "but never manages access" },
   { do: "revoke", by: "member", target: "outsider", expect: "forbidden", why: "an editor cannot revoke" },
-  { do: "cancel", by: "member", expect: "ok", why: "an editor changes the meeting" },
+  { do: "cancel", by: "member", expect: "forbidden", why: "an editor never cancels" },
+  { do: "add", by: "creator", target: "second", expect: "ok", why: "a second manager" },
+  { do: "manages", target: "second", expect: true, why: "a second manager changes the meeting" },
+  { do: "cancel", by: "second", expect: "forbidden", why: "only the primary cancels" },
+  { do: "cancel", by: "creator", expect: "ok", why: "the primary cancels" },
 ];
 
 /** Pemulihan: creator adalah satu-satunya penanggung jawab rapat Rahasia dan akunnya tidak tersedia atau diretas. */

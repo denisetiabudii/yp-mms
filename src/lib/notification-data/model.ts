@@ -9,7 +9,7 @@ import { deadlineMoment } from "@/lib/deadline";
 import { wibDateTime } from "@/lib/meeting-data/database";
 import { TARGET_TYPE_LABEL, parseNotificationHref, targetFailure, type NotificationTarget } from "@/lib/notification-target";
 import { actionLabel, type ActionFlags } from "@/lib/notification-actions";
-import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type NotificationKind } from "@/lib/notifications";
+import { KIND_CATEGORY, NOTIFICATION_TITLE, notificationTitle, type Notification, type NotificationKind } from "@/lib/notifications";
 
 export type StoredNotificationRow = {
   id: string;
@@ -98,6 +98,13 @@ export function buildNotificationFeed(
     return href;
   };
 
+  /** Koordinasi akses (untuk Super Admin) dibuka di daftar pengguna. */
+  const coordination = () => {
+    targets["/users"] = { ok: true, href: "/users", typeLabel: "Koordinasi", label: "Pengguna dan penanggung jawab", context: "Hubungi pihak terkait" };
+
+    return "/users";
+  };
+
   for (const row of stored) {
     const entityId = (row.entity_type === "action" ? row.action_id : row.meeting_id) ?? "";
 
@@ -106,10 +113,10 @@ export function buildNotificationFeed(
       id: row.id,
       kind: row.kind,
       category: KIND_CATEGORY[row.kind],
-      title: NOTIFICATION_TITLE[row.kind],
+      title: notificationTitle(row.kind, row.message),
       body: row.message,
       at: row.created_at,
-      href: target(row.entity_type, entityId),
+      href: row.entity_type === "akses" && row.message.startsWith("Penanggung jawab utama ") ? coordination() : target(row.entity_type, entityId),
       urgent: row.kind === "dibatalkan" || row.kind === "terlambat",
     });
     if (row.read_at) readIds.push(row.id);

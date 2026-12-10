@@ -13,7 +13,7 @@ import { MeetingDetailView } from "./meeting-detail-view";
  * Detail rapat DATABASE dengan susunan yang sama seperti Mode Demo: tombol ubah/batalkan (dialog konfirmasi yang sama)
  * di atas, lalu panel kontrol selebar halaman (`children`). Database memeriksa ulang setiap aksi.
  */
-export function DatabaseMeetingDetail({ meeting, canManage, openActionItems, children }: { meeting: Meeting; canManage: boolean; openActionItems: number; children: React.ReactNode }) {
+export function DatabaseMeetingDetail({ meeting, canManage, canCancel, openActionItems, children }: { meeting: Meeting; canManage: boolean; canCancel?: boolean; openActionItems: number; children: React.ReactNode }) {
   const router = useRouter();
   const toast = useToast();
 
@@ -30,5 +30,5 @@ export function DatabaseMeetingDetail({ meeting, canManage, openActionItems, chi
     return { ok: true as const };
   }
 
-  return <MeetingDetailView meeting={meeting} canManage={canManage} openActionItems={openActionItems} onCancel={onCancel} extra={children} />;
+  return <MeetingDetailView meeting={meeting} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems} onCancel={onCancel} extra={children} />;
 }

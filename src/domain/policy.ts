@@ -193,6 +193,13 @@ export function canManageMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec):
   return meeting.classification !== "rahasia" && isEligibleManager(db, actor.id, meeting) && !hasPrimaryManager(db, meeting);
 }
 
+/** Membatalkan rapat: penanggung jawab utama; tanpa utama yang layak, siapa pun yang mengelola kecuali sekadar editor. */
+export function canCancelMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
+  if (hasPrimaryManager(db, meeting)) return canManageAccess(db, actor, meeting) && primaryManagerId(db, meeting) === actor.id;
+
+  return canManageMeeting(db, actor, meeting) && (canManageAccess(db, actor, meeting) || !isMeetingEditor(db, actor, meeting));
+}
+
 /** Penanggung jawab utama: yang ditandai, atau (data lama tanpa tanda) penanggung jawab layak yang pertama tercatat. */
 export function primaryManagerId(db: DemoDb, meeting: MeetingRec): string | null {
   const rows = (db.meetingManagers ?? []).filter((m) => m.meetingId === meeting.id);

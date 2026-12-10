@@ -125,6 +125,41 @@ describe("primary manager and edit grants", () => {
     });
   });
 
+  it("only the primary cancels; editors and other managers cannot; without an eligible primary someone still can", async () => {
+    await t.as({ id: u.owner }, async (q) => {
+      await q("select public.meeting_add_manager($1, $2)", [normal, u.second]);
+      await q("select public.meeting_grant_access($1, $2, null, true)", [normal, u.staff]);
+      const version = (await q<{ v: number }>("select row_version as v from public.meetings where id = $1", [normal]))[0].v;
+      const cancel = [normal, version, "Alasan uji batal"];
+
+      for (const who of [u.second, u.staff, u.unitmgr]) {
+        await become(q, who);
+        expect(await codeOf(q, "select public.meeting_cancel($1, $2, $3)", cancel)).toBe("42501");
+      }
+      await q("reset role");
+      await q("update public.profiles set is_active = false where id = $1", [u.owner]);
+      await become(q, u.staff);
+      expect(await can(q, "can_cancel_meeting", normal)).toBe(false); // an editor never cancels
+      await become(q, u.second);
+      expect(await codeOf(q, "select public.meeting_cancel($1, $2, $3)", cancel)).toBe("ok");
+    });
+  });
+
+  it("tells every Super Admin when a primary manager becomes unavailable, naming meeting numbers but no titles", async () => {
+    await t.as({ id: u.admin }, async (q) => {
+      await q("reset role");
+      await q("update public.profiles set is_active = false where id = $1", [u.owner]);
+      await become(q, u.admin);
+
+      const messages = (await q<{ message: string }>("select message from public.notifications where entity_type = 'akses'")).map((r) => r.message).join(" | ");
+
+      expect(messages).toContain("Penanggung jawab utama");
+      expect(messages).toContain("dinonaktifkan");
+      expect(messages).toContain("2 rapat perlu koordinasi");
+      expect(messages).not.toContain("Uji rahasia");
+    });
+  });
+
   it("requests and hand-overs notify the people involved, without a meeting title for those who may not see it", async () => {
     await t.as({ id: u.owner }, async (q) => {
       // Pelaku = pihak lain (pemberitahuan untuk diri sendiri memang dilewati).

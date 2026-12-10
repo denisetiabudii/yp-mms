@@ -14,6 +14,8 @@ import { busyMessage, labelOfControl } from "@/lib/busy-label";
  */
 
 const ACTION_DELAY_MS = 400;
+/** Server benar-benar lambat: selain keterangan di atas, tampilkan layar tunggu di tengah (mencegah klik ulang). */
+const SLOW_MS = 1200;
 /** Aksi dianggap dipicu pengguna bila terjadi tak lama setelah klik atau kirim formulir. */
 const USER_TRIGGER_MS = 3000;
 
@@ -23,6 +25,19 @@ export function NavigationProgress() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const lastControl = React.useRef<{ label: string | null; at: number }>({ label: null, at: 0 });
   const navigating = target !== null && target !== pathname;
+  const [slow, setSlow] = React.useState(false);
+  const working = busy !== null;
+
+  React.useEffect(() => {
+    if (!working) return;
+
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS - ACTION_DELAY_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [working]);
 
   React.useEffect(() => {
     const remember = (control: Element | null) => {
@@ -128,6 +143,14 @@ export function NavigationProgress() {
       <div className="mx-auto mt-2 w-fit max-w-[90vw] rounded-full border border-blue-200 bg-white px-4 py-1.5 text-center text-xs font-medium text-blue-800 shadow">
         {navigating ? "Memuat halaman… mohon tunggu" : busy}
       </div>
+      {!navigating && slow && (
+        <div className="pointer-events-auto fixed inset-0 -z-10 flex items-center justify-center bg-slate-900/30 p-4">
+          <div className="flex max-w-sm items-center gap-3 rounded-xl bg-white px-5 py-4 text-sm font-medium text-slate-800 shadow-xl">
+            <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" aria-hidden />
+            <span>{busy}<span className="mt-0.5 block text-xs font-normal text-slate-500">Server sedang lambat. Jangan tutup halaman ini.</span></span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

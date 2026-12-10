@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
 
+import { useToast } from "@/components/feedback/toast-provider";
 import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meetings/actions";
 import { closeWorkDraftAction, saveWorkDraftAction } from "@/app/(dashboard)/work-drafts/actions";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
@@ -131,13 +132,17 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   const [loadedVersion] = React.useState(meeting?.version ?? 0);
   const people = React.useMemo(() => labelPeople(directory.people), [directory.people]);
   const router = useRouter();
+  const toast = useToast();
   const requestId = React.useRef<string>(crypto.randomUUID());
   const nextKey = React.useRef((init?.agenda.length ?? 1) + 1);
 
   const [teamId, setTeamId] = React.useState("");
   // Isian formulir dikelola React Hook Form; aturan dari skema Zod yang memakai aturan bisnis yang sama dengan Demo (PRD §11).
   // Alasan perubahan hanya untuk MENGUBAH rapat (bukan draf rapat baru yang dipulihkan).
-  const schema = React.useMemo(() => meetingFormSchema(meeting && init ? init : null), [meeting, init]);
+  // Pembanding "apa yang berubah" adalah rapat yang TERSIMPAN, bukan draf yang dipulihkan: setelah draf dipulihkan, isian sama
+  // dengan draf, sehingga membandingkan dengan draf menyembunyikan kolom alasan padahal database tetap memintanya.
+  const [stored] = React.useState(() => (meeting ? initialValues(meeting, directory, initialDate) : null));
+  const schema = React.useMemo(() => meetingFormSchema(stored), [stored]);
   const form = useForm<MeetingFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -290,7 +295,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
     : null;
   const unitChanged = !!init && (subId || unitId) !== (meeting?.orgNodeId ?? "");
 
-  const needsReason = needsChangeReason(values, meeting && init ? init : null);
+  const needsReason = needsChangeReason(values, stored);
 
   /** Tampilkan galat di isiannya dan fokuskan yang pertama menurut urutan formulir. Mengembalikan true bila ada galat. */
   function showErrors(next: FieldErrors): boolean {
@@ -367,6 +372,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
         if (updated.ok) {
           finishDraft();
           setSaved(true);
+          toast.success("Perubahan rapat berhasil disimpan.");
         } else {
           auto.current.stopped = false;
           showServerError(updated.error);

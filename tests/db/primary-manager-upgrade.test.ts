@@ -21,6 +21,7 @@ describe("upgrading a database with data to the primary-manager rules", () => {
     const u = await t.seedUsers([
       { key: "owner", role: "manager", assignments: [[org.PRG, "Manager"]] },
       { key: "second", role: "manager", assignments: [[org.PRG, "Manager"]] },
+      { key: "admin", role: "super_admin" },
     ]);
     const type = (await t.admin<{ id: string }>("select id from public.meeting_types where code = 'rutin'"))[0].id;
 
@@ -42,5 +43,14 @@ describe("upgrading a database with data to the primary-manager rules", () => {
     const rows = await t.admin<{ user_id: string }>("select user_id from public.meeting_managers where is_primary");
 
     expect(rows.map((r) => r.user_id)).toEqual([u.owner, u.owner]);
+
+    // 20261229000000: old meetings whose primary is already unavailable are reported once to the Super Admin.
+    await t.admin("update public.profiles set is_active = false where id = $1", [u.owner]);
+    await t.db.exec(readFileSync(join(process.cwd(), "supabase", "migrations", "20261229000000_primary_cancel_and_coordination.sql"), "utf8"));
+
+    const told = await t.admin<{ message: string }>("select message from public.notifications where entity_type = 'akses'");
+
+    expect(told).toHaveLength(1);
+    expect(told[0].message).toContain("2 rapat perlu koordinasi");
   }, 120_000);
 });

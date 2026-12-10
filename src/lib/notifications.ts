@@ -48,6 +48,32 @@ export const NOTIFICATION_TITLE: Record<NotificationKind, string> = {
   permintaan: "Pengajuan dan penyerahan",
 };
 
+/**
+ * Judul yang sesuai ISI pesan. Beberapa peristiwa berbeda memakai jenis yang sama di database (mis. pemberian akses dan
+ * penunjukan penanggung jawab berjenis "undangan"), sehingga judul per jenis saja menyesatkan.
+ */
+const TITLE_BY_MESSAGE: readonly [NotificationKind, RegExp, string][] = [
+  ["undangan", /^Anda diberi akses edit /, "Akses edit rapat diberikan"],
+  ["undangan", /^Anda diberi akses /, "Akses rapat diberikan"],
+  ["undangan", /^Anda ditetapkan sebagai penanggung jawab utama /, "Anda menjadi penanggung jawab utama"],
+  ["undangan", /^Anda ditetapkan sebagai penanggung jawab /, "Anda menjadi penanggung jawab rapat"],
+  ["undangan", /^Anda ditetapkan sebagai notulis /, "Anda ditetapkan sebagai notulis"],
+  ["pengingat", /^Jadwal rapat .* berubah /, "Jadwal rapat berubah"],
+  ["permintaan", /^Ada permintaan akses sementara/, "Permintaan akses sementara"],
+  ["permintaan", /^Permintaan akses sementara Anda disetujui/, "Akses sementara disetujui"],
+  ["permintaan", /^Permintaan akses sementara Anda ditolak/, "Akses sementara ditolak"],
+  ["permintaan", /^Akses sementara Anda sudah dicabut/, "Akses sementara dicabut"],
+  ["permintaan", /^Ada penyerahan draf/, "Penyerahan draf menunggu Anda"],
+  ["permintaan", /^Penyerahan draf Anda diterima/, "Penyerahan draf diterima"],
+  ["permintaan", /^Penyerahan draf Anda ditolak/, "Penyerahan draf ditolak"],
+  ["permintaan", /^Penyerahan draf perubahan rapat .* ditarik/, "Penyerahan draf ditarik"],
+  ["permintaan", /^Penanggung jawab utama /, "Rapat perlu koordinasi akses"],
+];
+
+export function notificationTitle(kind: NotificationKind, message: string): string {
+  return TITLE_BY_MESSAGE.find(([k, pattern]) => k === kind && pattern.test(message))?.[2] ?? NOTIFICATION_TITLE[kind];
+}
+
 export type NotificationCategory = "Rapat" | "Notulen" | "Tugas" | "Keamanan";
 
 export const KIND_CATEGORY: Record<NotificationKind, NotificationCategory> = {
