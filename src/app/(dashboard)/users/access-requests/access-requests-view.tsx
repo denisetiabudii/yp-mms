@@ -44,5 +44,22 @@ function Row({ row }: { row: AccessRequestRow }) {
 export function AccessRequestsView({ rows }: { rows: AccessRequestRow[] }) {
   if (!rows.length) return <p role="status" className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">Belum ada permintaan akses sementara.</p>;
 
-  return <ul className="space-y-3">{rows.map((r) => <Row key={r.id} row={r} />)}</ul>;
+  const running = (r: AccessRequestRow) => r.status === "approved" && r.expiresAt !== null && new Date(r.expiresAt) > new Date();
+  // Dikelompokkan (accordion): yang menunggu keputusan terbuka lebih dahulu.
+  const groups = [
+    { title: "Menunggu keputusan", items: rows.filter((r) => r.status === "requested"), open: true },
+    { title: "Akses sedang berlaku", items: rows.filter(running), open: false },
+    { title: "Riwayat", items: rows.filter((r) => r.status !== "requested" && !running(r)), open: false },
+  ];
+
+  return (
+    <div className="space-y-3">
+      {groups.map((group) => (
+        <details key={group.title} open={group.open} className="rounded-xl border border-slate-200 bg-slate-50">
+          <summary className="cursor-pointer select-none p-4 text-sm font-semibold text-slate-800">{group.title} ({group.items.length})</summary>
+          {group.items.length ? <ul className="space-y-3 p-3 pt-0">{group.items.map((r) => <Row key={r.id} row={r} />)}</ul> : <p className="px-4 pb-4 text-sm text-slate-500">Tidak ada.</p>}
+        </details>
+      ))}
+    </div>
+  );
 }

@@ -61,7 +61,10 @@ export default async function MeetingDetailPage({ params }: Props) {
   const staffPeople = directory?.ok ? labelPeople(directory.directory.people) : [];
   const adminPeople = ((admins?.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, label: `${p.full_name} (Super Admin, hanya baca)` }));
   const people = staffPeople;
-  const nameOf = (id: string) => [...people, ...adminPeople].find((p) => p.id === id)?.label ?? "(nama tidak tersedia)";
+  // Akun nonaktif tetap disebut namanya; akun yang sudah dihapus dinyatakan begitu (migrasi 20261231000000).
+  const known = supabase && canManageAccess ? await supabase.rpc("meeting_people_names", { p_meeting: meeting.id }) : null;
+  const namesById = new Map(((known?.data ?? []) as { user_id: string; full_name: string; is_active: boolean }[]).map((p) => [p.user_id, p.is_active ? p.full_name : `${p.full_name} (akun nonaktif)`]));
+  const nameOf = (id: string) => [...people, ...adminPeople].find((p) => p.id === id)?.label ?? namesById.get(id) ?? (known && !known.error ? "Akun telah dihapus" : "(nama tidak tersedia)");
   const access = (grants?.rows ?? []).map((g) => ({ userId: g.user_id, name: nameOf(g.user_id), note: g.note, canEdit: !!g.can_edit }));
   // Urutan: akun Anda, lalu penanggung jawab utama, lalu yang lain.
   const me = session?.status === "ok" ? session.user.id : "";

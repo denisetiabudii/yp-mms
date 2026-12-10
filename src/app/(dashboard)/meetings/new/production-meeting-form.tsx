@@ -271,7 +271,17 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
     return groupAllPeopleByOrg(nodes, matching.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
   }, [directory, filter, participantIds, unitId]);
 
-  const nameOf = (id: string) => directory.people.find((p) => p.id === id)?.name ?? (id ? "(tidak tersedia)" : "");
+  // Peserta yang akunnya nonaktif tidak ada di daftar pilihan: tetap disebut namanya dari data rapat.
+  const nameOf = (id: string) => {
+    const found = directory.people.find((p) => p.id === id)?.name;
+
+    if (found || !id) return found ?? "";
+
+    const index = meeting?.participantIds?.indexOf(id) ?? -1;
+    const stored = index >= 0 ? meeting?.participants[index]?.name : undefined;
+
+    return stored ? `${stored} (akun nonaktif)` : "Akun telah dihapus";
+  };
   const diff = meeting && init
     ? describeMeetingChanges(
         meeting,

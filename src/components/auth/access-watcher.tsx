@@ -83,6 +83,20 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
     if (!inAuditLog(pathname)) window.sessionStorage.setItem(LAST_PAGE_KEY, pathname);
   }, [pathname]);
 
+  // Catat bahwa pengguna membuka aplikasi (paling sering sekali per jam di database): dasar penanda "tidak aktif".
+  React.useEffect(() => {
+    const supabase = createBrowserSupabase();
+
+    if (!supabase) return;
+
+    const touch = () => void supabase.auth.getSession().then(({ data }) => (data.session ? supabase.rpc("touch_last_seen") : null)).then(() => {}, () => {});
+    const timer = window.setInterval(touch, 60 * 60 * 1000);
+
+    touch();
+
+    return () => window.clearInterval(timer);
+  }, [userId]);
+
   // Setelah dipindahkan: jelaskan alasannya lewat toast.
   React.useEffect(() => {
     const kind = window.sessionStorage.getItem(FLASH_KEY) as Lost | null;

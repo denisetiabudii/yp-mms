@@ -41,8 +41,10 @@ function Card({ meeting }: { meeting: OrphanMeeting }) {
     });
 
   return (
-    <li className="space-y-3 rounded-xl border border-amber-200 bg-white p-4 text-sm">
-      <p className="font-medium text-slate-800">{meeting.number} <span className="font-normal text-slate-500">· {meeting.classification} · {meeting.unit} · {meeting.when}</span></p>
+    <li className="rounded-xl border border-amber-200 bg-white text-sm">
+      <details>
+      <summary className="cursor-pointer select-none p-4 font-medium text-slate-800">{meeting.number} <span className="font-normal text-slate-500">· {meeting.classification} · {meeting.unit} · {meeting.when}</span></summary>
+      <div className="space-y-3 border-t border-slate-100 p-4">
       <dl className="grid gap-x-4 gap-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-700 sm:grid-cols-[11rem_1fr]">
         <dt className="text-slate-500">Dibuat</dt>
         <dd>{meeting.createdAt} oleh {meeting.createdBy}</dd>
@@ -68,22 +70,26 @@ function Card({ meeting }: { meeting: OrphanMeeting }) {
         </select>
         <button type="button" className={`${button} btn-create`} disabled={pending || !grantee || !noteOk} onClick={() => run(() => coordinateAccessAction(meeting.id, grantee, note, edit), "Izin akses berhasil diberikan.")}>Beri akses</button>
       </div>
+      </div>
+      </details>
     </li>
   );
 }
 
 export function CoordinationView({ meetings }: { meetings: OrphanMeeting[] }) {
+  if (meetings.length === 0) return <p role="status" className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">Tidak ada rapat yang perlu dikoordinasikan.</p>;
+
+  // Dikelompokkan menurut alasannya, agar mudah ditelusuri saat jumlahnya banyak.
+  const groups = [...new Set(meetings.map((m) => m.primaryStatus))].map((reason) => ({ reason, items: meetings.filter((m) => m.primaryStatus === reason) }));
+
   return (
-    <section aria-label="Rapat perlu koordinasi" className="space-y-3">
-      <div>
-        <h2 className="text-lg font-semibold text-slate-800">Rapat perlu koordinasi ({meetings.length})</h2>
-        <p className="text-xs text-slate-500">Rapat tanpa penanggung jawab utama yang aktif. Setelah berkoordinasi dengan pihak terkait, tetapkan penanggung jawab baru atau beri akses. Judul dan isi rapat tidak ditampilkan; Anda tidak mendapat akses ke rapatnya.</p>
-      </div>
-      {meetings.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">Tidak ada rapat yang perlu dikoordinasikan.</p>
-      ) : (
-        <ul className="space-y-3">{meetings.map((m) => <Card key={m.id} meeting={m} />)}</ul>
-      )}
-    </section>
+    <div className="space-y-3">
+      {groups.map((group, index) => (
+        <details key={group.reason} open={index === 0} className="rounded-xl border border-slate-200 bg-slate-50">
+          <summary className="cursor-pointer select-none p-4 text-sm font-semibold text-slate-800">{group.reason} ({group.items.length})</summary>
+          <ul className="space-y-2 p-3 pt-0">{group.items.map((m) => <Card key={m.id} meeting={m} />)}</ul>
+        </details>
+      ))}
+    </div>
   );
 }

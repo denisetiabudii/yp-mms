@@ -25,7 +25,23 @@ async function run(fn: string, meetingId: string, userId: string, note: string, 
 
   if (error) return fail(["22023", "P0002", "42501"].includes(error.code ?? "") ? error.message : "Belum tersimpan. Coba lagi.");
 
-  revalidatePath("/users/access-requests");
+  revalidatePath("/users/coordination");
+
+  return { ok: true };
+}
+
+/** Batas hari "tidak aktif" (1-90). Database memeriksa ulang wewenang dan nilainya. */
+export async function saveIdleDaysAction(days: number): Promise<Result> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok" || session.user.role !== "super_admin") return fail("Anda tidak berwenang melakukan ini.");
+  if (!Number.isInteger(days) || days < 1 || days > 90) return fail("Batas harus 1 sampai 90 hari.");
+
+  const { error } = await (await createClient()).rpc("admin_set_primary_idle_days", { p_days: days });
+
+  if (error) return fail("Belum tersimpan. Coba lagi.");
+
+  revalidatePath("/users/coordination");
 
   return { ok: true };
 }

@@ -5,17 +5,14 @@ import { ADMIN_ROLES } from "@/lib/auth/capabilities";
 import { requireRole } from "@/lib/auth/guards";
 import { listAccessRequests } from "@/lib/work-drafts/server";
 
-import { loadOrphanMeetings } from "@/lib/meeting-data/orphans";
-
 import { AccessRequestsView } from "./access-requests-view";
-import { CoordinationView } from "./coordination-view";
 
 export const metadata = { title: "Permintaan Akses Sementara | YP-MMS" };
 
 /** Permintaan akses sementara (hanya Super Admin; dijaga proxy, guard ini, dan fungsi database). */
 export default async function AccessRequestsPage() {
   await requireRole(ADMIN_ROLES);
-  const [rows, orphans] = await Promise.all([listAccessRequests(), loadOrphanMeetings()]);
+  const rows = await listAccessRequests();
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -26,8 +23,8 @@ export default async function AccessRequestsPage() {
           <p className="text-sm text-muted-foreground">Akses hanya baca ke satu rapat yang menjadi pokok pekerjaan tertunda pemohon. Berakhir otomatis; setiap keputusan tercatat di audit. Judul dan isi rapat tidak ditampilkan di sini.</p>
         </div>
       </div>
+      <p className="text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Buka halaman Koordinasi Rapat</Link></p>
       <AccessRequestsView rows={rows} />
-      {orphans && <CoordinationView meetings={orphans} />}
     </div>
   );
 }

@@ -296,6 +296,14 @@
       "versions": [
         "20261230000000"
       ]
+    },
+    {
+      "id": "36",
+      "title": "Penanggung jawab tidak aktif dan nama akun",
+      "why": "Keputusan pemilik 2026-12-10",
+      "versions": [
+        "20261231000000"
+      ]
     }
   ],
   "migrations": {
@@ -616,6 +624,12 @@
       "purpose": "Super Admin mengoordinasi rapat tanpa penanggung jawab utama; calon hanya yang layak",
       "needs": [
         "20261229000000"
+      ]
+    },
+    "20261231000000": {
+      "purpose": "Tandai penanggung jawab utama yang lama tidak aktif; pengganti menjadi utama; nama akun nonaktif",
+      "needs": [
+        "20261230000000"
       ]
     }
   }

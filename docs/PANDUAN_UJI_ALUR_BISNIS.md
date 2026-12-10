@@ -141,7 +141,7 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 3c. Beri akses **Boleh edit** kepada Staff. ☐ Staff bisa **Ubah rapat**, tetapi tidak melihat pengaturan akses. Beri **Lihat saja** → ☐ tidak bisa mengubah.
 3c2. (Editor atau penanggung jawab lain) ☐ Tidak ada tombol **Batalkan rapat**; hanya penanggung jawab utama.
 3c3. (Super Admin) nonaktifkan akun penanggung jawab utama sebuah rapat. ☐ Super Admin menerima notifikasi "Rapat perlu koordinasi akses" berisi nomor rapat.
-3c4. (Super Admin) **Pengguna → Permintaan akses → Rapat perlu koordinasi**: cek tanggal pembuatan dan penanggung jawab utama saat ini, tulis catatan koordinasi, lalu **Alihkan tanggung jawab** atau **Beri akses**. ☐ Super Admin tetap tidak bisa membuka rapat itu.
+3c4. (Super Admin) halaman **Koordinasi Rapat** (tautan di Pengguna / Permintaan akses; batas "tidak aktif" bisa diubah di sana): cek tanggal pembuatan dan penanggung jawab utama saat ini, tulis catatan koordinasi, lalu **Alihkan tanggung jawab** atau **Beri akses**. ☐ Super Admin tetap tidak bisa membuka rapat itu.
 3d. (Manager lain di unit yang bukan penanggung jawab) buka rapat Internal buatan orang lain. ☐ Hanya bisa melihat.
 4. **Bagikan ke Super Admin**: pilih "Super Admin (Super Admin, hanya baca)". Uji di 7.4.
 

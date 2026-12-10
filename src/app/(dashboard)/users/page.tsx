@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { accountLabel } from "@/lib/account-label";
 import { hoursAgoIso } from "@/lib/audit";
 import { ADMIN_ROLES } from "@/lib/auth/capabilities";
@@ -74,6 +75,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+    {/* Hanya Produksi (halaman ini tidak dipakai Mode Demo). */}
+    <p className="text-right text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Koordinasi Rapat (rapat tanpa penanggung jawab utama)</Link></p>
     <UsersView
       recentlyActive={recentlyActive}
       key={initialSearch}
