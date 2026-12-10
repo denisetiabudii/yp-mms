@@ -50,5 +50,6 @@
   "20261227000000_visible_people_context_once.sql": "b1b604149398cd6ad7cce4a76972d3001cdc95cc3e3f9509222f88946827fe53",
   "20261228000000_primary_manager_edit_grants.sql": "b3073e782db29228745f6e91bd1702961b49e9db0deee85e4317fd2d329a1e44",
   "20261229000000_primary_cancel_and_coordination.sql": "72d4254133d23766217bd96fed78fba297939dbe301dd496b15994ff1d8cccd3",
-  "20261230000000_admin_coordination_and_candidates.sql": "80cd26592cc014ce73405aa13e1b4b5915bfc8e45dde22364e43943cc1aa08e7"
+  "20261230000000_admin_coordination_and_candidates.sql": "80cd26592cc014ce73405aa13e1b4b5915bfc8e45dde22364e43943cc1aa08e7",
+  "20261231000000_idle_primary_and_account_names.sql": "d100de14708b85a8581dcc7aadd02007e7e6ab31f011c6e4eb6265712c34296b"
 }
