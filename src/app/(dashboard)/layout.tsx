@@ -22,6 +22,7 @@ import { appOrigin } from "@/lib/integrations/meeting-links";
 import { ProductionPermissionsProvider } from "@/components/auth/data-source";
 import { unreadCount } from "@/lib/notification-data/model";
 import { loadNotificationFeed } from "@/lib/notification-data/server";
+import { AccessWatcher } from "@/components/auth/access-watcher";
 
 /** Angka lonceng dari database. Modul belum ada atau gagal dibaca: tanpa angka (halaman lain tetap berjalan). */
 async function countUnread(userId: string) {
@@ -82,6 +83,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
     <ToastProvider variant="modal">
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
     <NavigationProgress />
+    {access.auditor && <AccessWatcher target={{ kind: "auditor" }} />}
     <AccountNoticeListener userId={user.id} />
     {user.role !== "super_admin" && <NotificationLive userId={user.id} />}
     {user.role === "super_admin" && (

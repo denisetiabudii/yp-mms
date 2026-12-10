@@ -12,6 +12,7 @@ import { UUID_PATTERN } from "@/lib/org-validation";
 import { prototypeCanViewAction } from "@/lib/prototype-access";
 import { createClient } from "@/lib/supabase/server";
 import { loadWorkflowData } from "@/lib/workflow-data/server";
+import { AccessWatcher } from "@/components/auth/access-watcher";
 
 export const metadata = { title: "Detail Tindak Lanjut | YP-MMS" };
 
@@ -41,6 +42,7 @@ export default async function ActionItemDetailPage({ params }: Props) {
 
     return (
       <WorkflowSource>
+        <AccessWatcher target={{ kind: "action", id: item.id }} />
         <DatabaseActionDetail
           item={item}
           rights={{
@@ -50,7 +52,8 @@ export default async function ActionItemDetailPage({ params }: Props) {
             canManage: manage,
           }}
         />
-        <div className="mx-auto mt-6 max-w-4xl">
+        {/* Sejajar dengan kolom isi; ruang kanan untuk panel samping tetap (lihat SideRail). */}
+        <div className="mt-6 xl:pr-[364px]">
           <AttachmentSection kind="action" targetId={item.id} title="Bukti penyelesaian (berkas)" />
         </div>
       </WorkflowSource>

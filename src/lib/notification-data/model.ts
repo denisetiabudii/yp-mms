@@ -34,6 +34,18 @@ export type PendingState = {
 
 export type NotificationFeed = { items: Notification[]; readIds: string[]; targets: Record<string, NotificationTarget> };
 
+/**
+ * Super Admin tidak punya halaman rapat/notulen (bukan pengguna alur kerja): rapat yang dibagikan kepadanya dibaca di
+ * "Rapat Dibagikan". Tujuan tombol notifikasinya diarahkan ke sana, supaya tombolnya tidak berujung ditolak.
+ */
+export function forSharedReader(feed: NotificationFeed): NotificationFeed {
+  const targets = Object.fromEntries(
+    Object.entries(feed.targets).map(([key, target]) => [key, target.ok ? { ...target, href: target.href.replace(/^\/(?:meetings|minutes)\/([^/?#]+).*$/, "/shared-meetings/$1") } : target]),
+  );
+
+  return { ...feed, targets };
+}
+
 type EntityType = StoredNotificationRow["entity_type"];
 
 const hrefOf = (type: EntityType, id: string) => (type === "meeting" ? `/meetings/${id}` : type === "minute" ? `/minutes/${id}` : `/action-items/${id}`);

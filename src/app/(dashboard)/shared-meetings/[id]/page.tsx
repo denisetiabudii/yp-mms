@@ -6,6 +6,7 @@ import { ADMIN_ROLES } from "@/lib/auth/capabilities";
 import { requireRole } from "@/lib/auth/guards";
 import { formatDateTime } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { AccessWatcher } from "@/components/auth/access-watcher";
 
 export const metadata = { title: "Rapat Dibagikan | YP-MMS" };
 
@@ -49,6 +50,8 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
   const topics = new Map(((agendas.data ?? []) as { position: number; topic: string }[]).map((a) => [a.position, a.topic]));
 
   return (
+    <>
+    <AccessWatcher target={{ kind: "meeting", id }} home="/shared-meetings" />
     <SharedMeetingDetailView
       backHref="/shared-meetings"
       meeting={{
@@ -76,5 +79,6 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
           : null,
       }}
     />
+    </>
   );
 }

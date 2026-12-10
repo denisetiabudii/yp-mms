@@ -128,19 +128,28 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 ### 2.4 Pelaksanaan
 1. (Staff) buka rapat → isi kehadiran (7 status: Belum konfirmasi, Hadir, Online, Terlambat, Izin, Sakit, Tidak hadir; Izin/Sakit/Tidak hadir dengan alasan). ☐ Tersimpan.
 2. (Manager/pengelola) **Mulai rapat** → **Selesaikan rapat**. Isi daftar hadir peserta lain. ☐ Status berubah.
-3. (Manager) tetapkan ulang notulis. ☐ Notulis baru mendapat notifikasi.
+3. (Manager/pengelola) tetapkan ulang notulis. ☐ Notulis baru mendapat notifikasi. ☐ Akun yang hanya notulis TIDAK melihat pilihan ini (hanya pengelola rapat yang menetapkan notulis).
 4. Buat rapat lain lalu **Batalkan rapat** dengan alasan. ☐ Peserta mendapat notifikasi pembatalan; rapat tidak bisa diubah lagi.
 
 ### 2.5 Pengelola dan izin akses (akun: Manager sebagai pengelola rapat Rahasia)
 1. Di rapat Rahasia: **Beri akses** kepada CEO dengan catatan. ☐ CEO kini melihat rapat itu; sebelumnya tidak.
-2. **Cabut** akses. ☐ CEO tidak melihatnya lagi.
+2. Biarkan CEO membuka rapat itu di peramban lain, lalu **Cabut** akses. ☐ Paling lama sekitar 5 detik halaman CEO dibekukan (isi disembunyikan, pesan "Akses Anda ke rapat ini sudah dicabut") lalu pindah ke Dasbor. ☐ CEO tidak melihatnya lagi.
 3. Tambah penanggung jawab kedua (Direktur), lalu alihkan. ☐ Selalu ada minimal satu penanggung jawab.
 4. **Bagikan ke Super Admin**: pilih "Super Admin (Super Admin, hanya baca)". Uji di 7.4.
 
 ### 2.6 Akses sementara
-1. (Akun yang tidak berhak, mis. Staff Unit B) cari rapat lewat Arsip → **Ajukan Akses** dengan alasan.
-2. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → setujui 1 jam.
-3. ☐ Pemohon dapat membaca rapat. **Cabut akses sekarang** → ☐ akses berhenti. ☐ Bila dibiarkan, akses berakhir otomatis tepat saat kedaluwarsa.
+Akses sementara **bukan** untuk meminta melihat sembarang rapat. Gunanya: orang yang **kehilangan hak** atas sebuah rapat padahal masih punya pekerjaan yang belum disimpan di rapat itu dapat meminta Super Admin membuka akses **baca** sebentar.
+
+Siapkan kondisinya (akun: Direktur = Rina, Manager = Dimas, Super Admin):
+1. (Rina) buat rapat **Rahasia** di [UJI] Departemen Pengujian. Pimpinan dan notulis orang lain; **Dimas tidak dijadikan peserta**.
+2. (Rina) di detail rapat → **Tambah penanggung jawab**: Dimas.
+3. (Dimas) buka rapat itu → **Ubah rapat** → ganti judul, tunggu sekitar 10 detik (draf tersimpan otomatis), **jangan** klik Simpan.
+4. (Rina) hapus Dimas dari penanggung jawab. ☐ Halaman Dimas dibekukan dan pindah ke Dasbor.
+
+Meminta akses:
+5. (Dimas) di **Dasbor** → bagian **Pekerjaan belum selesai** → tombol **Ajukan Akses** → tulis alasan → **Kirim permintaan**.
+6. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → setujui 1 jam.
+7. ☐ Dimas dapat membaca rapat (tidak dapat mengubah). **Cabut akses sekarang** → ☐ akses berhenti. ☐ Bila dibiarkan, akses berakhir otomatis tepat saat kedaluwarsa.
 
 ### 2.7 Penyerahan draf (bila pengubah kehilangan hak)
 1. (Staff yang sedang mengubah rapat dan haknya berubah) **Serahkan ke pengelola rapat**.
@@ -247,7 +256,7 @@ Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesu
 (Setelah 2.5 langkah 4) Super Admin → **Rapat Dibagikan**. ☐ Rapat itu tampil, rincian **hanya baca** (info, peserta, notulen), tanpa tombol ubah. ☐ Setelah dicabut, hilang.
 
 ### 7.5 Auditor
-(Staff yang ditugaskan di 1.4) ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut → ☐ menu hilang.
+(Staff yang ditugaskan di 1.4) ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut selagi akun itu sedang membuka aplikasi → ☐ paling lama sekitar 5 detik muncul pesan "Penugasan Auditor Anda sudah dicabut", halaman dimuat ulang, dan menu Audit Log hilang.
 
 ### 7.6 Audit Log (Super Admin)
 ☐ Setiap aksi uji tercatat (pelaku, peran, waktu, objek, perubahan). ☐ Judul/komentar rapat Rahasia tidak tampil di audit. ☐ Tidak ada cara mengubah/menghapus baris audit.
