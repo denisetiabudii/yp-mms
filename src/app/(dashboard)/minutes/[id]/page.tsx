@@ -15,7 +15,6 @@ import { createClient } from "@/lib/supabase/server";
 import { DatabaseMinute } from "./database-minute";
 import { AiConclusionAssist } from "@/components/minutes/ai-conclusion-assist";
 import { aiConfigured } from "@/lib/integrations/ai";
-import { AccessWatcher } from "@/components/auth/access-watcher";
 
 export const metadata = { title: "Notulen | YP-MMS" };
 
@@ -66,7 +65,6 @@ export default async function MinuteDetailPage({ params }: Props) {
 
     return (
       <WorkflowSource>
-        <AccessWatcher target={{ kind: "meeting", id: meeting.id }} />
         <DatabaseMinute
           meeting={meeting}
           template={template}

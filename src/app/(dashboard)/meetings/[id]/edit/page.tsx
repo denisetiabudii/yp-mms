@@ -12,7 +12,6 @@ import { listMyDrafts, loadMyDraft } from "@/lib/work-drafts/server";
 
 import { NewMeetingForm } from "../../new/new-meeting-form";
 import { ProductionMeetingForm } from "../../new/production-meeting-form";
-import { AccessWatcher } from "@/components/auth/access-watcher";
 
 export const metadata = { title: "Ubah Rapat | YP-MMS" };
 
@@ -82,12 +81,7 @@ export default async function EditMeetingPage({ params, searchParams }: Props) {
     const requested = wanted ? await loadMyDraft(wanted) : null;
     const draft = requested && requested.summary.kind === "meeting_edit" && requested.summary.subjectId === meeting.id ? { id: requested.summary.id, version: requested.summary.version, payload: requested.payload } : undefined;
 
-    return (
-      <>
-        <AccessWatcher target={{ kind: "meeting", id: meeting.id }} />
-        <ProductionMeetingForm key={meeting.id} initialDate="" meeting={meeting} directory={result.directory} draft={draft} />
-      </>
-    );
+    return <ProductionMeetingForm key={meeting.id} initialDate="" meeting={meeting} directory={result.directory} draft={draft} />;
   }
 
   // key: formulir dibuat ulang bila membuka rapat lain.

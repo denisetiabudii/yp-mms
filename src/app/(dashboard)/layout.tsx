@@ -83,7 +83,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
     <ToastProvider variant="modal">
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
     <NavigationProgress />
-    {access.auditor && <AccessWatcher target={{ kind: "auditor" }} />}
+    <AccessWatcher userId={user.id} auditor={access.auditor} canBeAuditor={user.role !== "super_admin"} home={user.role === "super_admin" ? "/shared-meetings" : "/dashboard"} />
     <AccountNoticeListener userId={user.id} />
     {user.role !== "super_admin" && <NotificationLive userId={user.id} />}
     {user.role === "super_admin" && (

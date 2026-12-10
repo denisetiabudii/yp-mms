@@ -14,7 +14,6 @@ import { DatabaseMeetingDetail } from "./database-meeting-detail";
 import { DatabaseActionNotes } from "./database-action-notes";
 import { MeetingDetailView } from "./meeting-detail-view";
 import { MeetingShare } from "@/components/meetings/meeting-share";
-import { AccessWatcher } from "@/components/auth/access-watcher";
 
 export const metadata = { title: "Detail Rapat | YP-MMS" };
 
@@ -66,7 +65,6 @@ export default async function MeetingDetailPage({ params }: Props) {
 
   return (
     <WorkflowSource>
-      {session?.status === "ok" && <AccessWatcher target={{ kind: "meeting", id: meeting.id }} />}
       {session?.status !== "ok" && <MeetingDetailView meeting={meeting} canManage={canManage} openActionItems={openActionItems} />}
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={meeting} canManage={canManage} openActionItems={openActionItems}>

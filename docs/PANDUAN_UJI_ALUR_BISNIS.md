@@ -256,7 +256,7 @@ Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesu
 (Setelah 2.5 langkah 4) Super Admin → **Rapat Dibagikan**. ☐ Rapat itu tampil, rincian **hanya baca** (info, peserta, notulen), tanpa tombol ubah. ☐ Setelah dicabut, hilang.
 
 ### 7.5 Auditor
-(Staff yang ditugaskan di 1.4) ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut selagi akun itu sedang membuka aplikasi → ☐ paling lama sekitar 5 detik muncul pesan "Penugasan Auditor Anda sudah dicabut", halaman dimuat ulang, dan menu Audit Log hilang.
+(Staff yang ditugaskan di 1.4) ☐ Bila akun itu sedang terbuka saat ditugaskan, paling lama sekitar 5 detik muncul pemberitahuan "Anda ditugaskan sebagai Auditor". ☐ Menu **Audit Log** muncul; bisa menyaring dan **Unduh** CSV (unduhan tercatat). ☐ Tidak ada menu administrasi lain; peran tetap Staff. Super Admin mencabut selagi akun itu sedang membuka aplikasi → ☐ paling lama sekitar 5 detik muncul pesan "Penugasan Auditor Anda sudah dicabut", halaman dimuat ulang, dan menu Audit Log hilang.
 
 ### 7.6 Audit Log (Super Admin)
 ☐ Setiap aksi uji tercatat (pelaku, peran, waktu, objek, perubahan). ☐ Judul/komentar rapat Rahasia tidak tampil di audit. ☐ Tidak ada cara mengubah/menghapus baris audit.
