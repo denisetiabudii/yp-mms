@@ -49,6 +49,7 @@ const icons: Record<NotificationKind, { icon: React.ComponentType<{ className?: 
   verifikasi: { icon: CheckCircle2, color: "text-amber-600", bg: "bg-amber-50" },
   "tugas-selesai": { icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
   "tindak-lanjut-kosong": { icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
+  permintaan: { icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50" },
   keamanan: { icon: ShieldAlert, color: "text-rose-600", bg: "bg-rose-50" },
 };
 

@@ -6,18 +6,7 @@
 
 import { CLASSIFICATION_LABEL, MEETING_MODE_LABEL } from "@/domain/labels";
 import { audit, begin, dateOfIso, fail, forbidden, nextId, nextMeetingNumber, notFound, notify, ok, timeOfIso, toIso, byId } from "@/domain/core";
-import {
-  canCreateMeetingAt,
-  canManageAccess,
-  canManageMeeting,
-  canViewMeeting,
-  getProfile,
-  isWorkflowPerson,
-  isEligibleManager,
-  LAST_MANAGER_MESSAGE,
-  responsibleManagers,
-  unitOf,
-} from "@/domain/policy";
+import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, getProfile, isWorkflowPerson, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId } from "@/domain/policy";
 import type {
   EndMode,
   Actor,
@@ -226,7 +215,7 @@ export function createMeeting(db: DemoDb, actor: Actor, input: MeetingInput): Co
     });
 
   // Pembuat adalah penanggung jawab pertama; tanggung jawab itu juga memberinya akses melihat.
-  next.meetingManagers.push({ meetingId: id, userId: actor.id, assignedBy: actor.id, createdAt: work.now });
+  next.meetingManagers.push({ meetingId: id, userId: actor.id, assignedBy: actor.id, createdAt: work.now, isPrimary: true });
 
   audit(work, actor, {
     action: "Buat",
@@ -637,7 +626,7 @@ export function assignNotetaker(db: DemoDb, actor: Actor, meetingId: string, not
 }
 
 /** Beri atau cabut izin akses eksplisit (satu-satunya jalur selain keterlibatan untuk rapat Rahasia). */
-export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, userId: string, note: string): CommandResult<{ meetingId: string }> {
+export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, userId: string, note: string, canEdit = false): CommandResult<{ meetingId: string }> {
   const meeting = byId(db.meetings, meetingId);
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
@@ -646,13 +635,14 @@ export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, 
   const superAdminReader = getProfile(db, userId)?.role === "super_admin" && !!getProfile(db, userId)?.isActive;
 
   if (!isWorkflowPerson(db, userId) && !superAdminReader) return fail("invalid", "Pengguna harus aktif.", "user");
+  if (canEdit && superAdminReader) return fail("invalid", "Super Admin hanya dapat diberi akses baca.", "user");
   if (responsibleManagers(db, meeting).includes(userId)) return fail("duplicate", "Penanggung jawab rapat sudah memiliki akses.");
   if (db.accessGrants.some((g) => g.meetingId === meetingId && g.userId === userId)) return fail("duplicate", "Pengguna ini sudah memiliki izin akses.");
   if (note.length > 300) return fail("invalid", "Catatan maksimal 300 karakter.", "note");
 
   const work = begin(db);
 
-  work.db.accessGrants.push({ id: nextId(work.db, "acc"), meetingId, userId, grantedBy: actor.id, note: note.trim() || null, createdAt: work.now });
+  work.db.accessGrants.push({ id: nextId(work.db, "acc"), meetingId, userId, grantedBy: actor.id, note: note.trim() || null, createdAt: work.now, canEdit });
   audit(work, actor, {
     action: "Beri akses rapat",
     objectType: "Akses Rapat",
@@ -661,7 +651,7 @@ export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, 
     summary: `Akses ke rapat diberikan kepada ${getProfile(work.db, userId)?.fullName ?? userId}.`,
     changes: [{ field: "Izin akses", before: null, after: getProfile(work.db, userId)?.fullName ?? userId }],
   });
-  notify(work, [userId], { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda diberi akses ke rapat "${meeting.title}".` }, actor.id);
+  notify(work, [userId], { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda diberi akses ${canEdit ? "edit " : ""}ke rapat "${meeting.title}".` }, actor.id);
 
   return ok(work.db, { meetingId });
 }
@@ -697,7 +687,11 @@ function changeManagers(db: DemoDb, actor: Actor, meetingId: string, change: Man
   const meeting = byId(db.meetings, meetingId);
 
   if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
-  if (!canManageAccess(db, actor, meeting)) return forbidden();
+  if (!isPrimaryManager(db, actor, meeting)) return forbidden();
+  if (change.remove !== undefined && change.add === undefined) {
+    if (change.remove === actor.id) return fail("invalid", "Anda tidak dapat mencabut diri sendiri. Alihkan penanggung jawab utama lebih dahulu.");
+    if (change.remove === primaryManagerId(db, meeting) && hasPrimaryManager(db, meeting)) return fail("invalid", "Penanggung jawab utama tidak dapat dicabut.");
+  }
 
   const listed = (userId: string) => db.meetingManagers.some((m) => m.meetingId === meetingId && m.userId === userId);
 
@@ -709,7 +703,13 @@ function changeManagers(db: DemoDb, actor: Actor, meetingId: string, change: Man
 
   const work = begin(db);
 
-  if (change.add !== undefined) work.db.meetingManagers.push({ meetingId, userId: change.add, assignedBy: actor.id, createdAt: work.now });
+  const movesPrimary = change.add !== undefined && change.remove !== undefined && change.remove === primaryManagerId(db, meeting);
+
+  if (change.add !== undefined) {
+    if (movesPrimary) for (const row of work.db.meetingManagers) if (row.meetingId === meetingId) row.isPrimary = false;
+    work.db.meetingManagers.push({ meetingId, userId: change.add, assignedBy: actor.id, createdAt: work.now, isPrimary: movesPrimary });
+    work.db.accessGrants = work.db.accessGrants.filter((g) => !(g.meetingId === meetingId && g.userId === change.add));
+  }
   if (change.remove !== undefined) work.db.meetingManagers = work.db.meetingManagers.filter((m) => !(m.meetingId === meetingId && m.userId === change.remove));
   if (responsibleManagers(work.db, meeting).length === 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
@@ -732,3 +732,30 @@ function changeManagers(db: DemoDb, actor: Actor, meetingId: string, change: Man
 export const addMeetingManager = (db: DemoDb, actor: Actor, meetingId: string, userId: string) => changeManagers(db, actor, meetingId, { add: userId });
 export const removeMeetingManager = (db: DemoDb, actor: Actor, meetingId: string, userId: string) => changeManagers(db, actor, meetingId, { remove: userId });
 export const transferMeetingManager = (db: DemoDb, actor: Actor, meetingId: string, fromId: string, toId: string) => changeManagers(db, actor, meetingId, { add: toId, remove: fromId });
+
+/** Alihkan peran utama ke penanggung jawab lain atau penerima akses yang layak; yang lama tetap penanggung jawab lain. */
+export function setPrimaryManager(db: DemoDb, actor: Actor, meetingId: string, userId: string): CommandResult<{ meetingId: string }> {
+  const meeting = byId(db.meetings, meetingId);
+
+  if (!meeting || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
+  if (!isPrimaryManager(db, actor, meeting)) return forbidden();
+  if (!isEligibleManager(db, userId, meeting)) return fail("invalid", "Penanggung jawab harus pengelola aktif yang cakupannya meliputi rapat.", "user");
+  if (primaryManagerId(db, meeting) === userId) return fail("duplicate", "Pengguna ini sudah menjadi penanggung jawab utama.");
+
+  const work = begin(db);
+
+  if (!work.db.meetingManagers.some((m) => m.meetingId === meetingId && m.userId === userId)) work.db.meetingManagers.push({ meetingId, userId, assignedBy: actor.id, createdAt: work.now });
+  for (const row of work.db.meetingManagers) if (row.meetingId === meetingId) row.isPrimary = row.userId === userId;
+  work.db.accessGrants = work.db.accessGrants.filter((g) => !(g.meetingId === meetingId && g.userId === userId));
+  audit(work, actor, {
+    action: "Alihkan penanggung jawab utama",
+    objectType: "Rapat",
+    objectId: meetingId,
+    objectLabel: meeting.title,
+    summary: "Penanggung jawab utama dialihkan.",
+    changes: [{ field: "Penanggung jawab utama", before: null, after: getProfile(work.db, userId)?.fullName ?? userId }],
+  });
+  notify(work, [userId], { kind: "undangan", entityType: "meeting", entityId: meetingId, message: `Anda ditetapkan sebagai penanggung jawab utama rapat "${meeting.title}".` }, actor.id);
+
+  return ok(work.db, { meetingId });
+}

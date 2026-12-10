@@ -159,13 +159,14 @@ export async function setNotetakerAction(meetingId: string, expectedVersion: num
 const ACCESS_OFF = "Izin akses belum diaktifkan di lingkungan ini.";
 
 /** Beri izin akses eksplisit (`meeting_grant_access`, migrasi 20261126000000). Satu-satunya jalur selain keterlibatan untuk Rahasia. */
-export async function grantAccessAction(meetingId: string, userId: string, note: string): Promise<MeetingActionResult> {
+export async function grantAccessAction(meetingId: string, userId: string, note: string, canEdit = false): Promise<MeetingActionResult> {
   const ctx = await context();
 
   if (!ctx) return fail(NOT_ALLOWED);
   if (!UUID_PATTERN.test(meetingId ?? "") || !UUID_PATTERN.test(userId ?? "") || typeof note !== "string" || note.length > 300) return fail("Data tidak valid.");
 
-  const { error } = await ctx.supabase.rpc("meeting_grant_access", { p_meeting: meetingId, p_user: userId, p_note: note.trim() || null });
+  // p_can_edit hanya dikirim bila diminta, sehingga memberi akses baca tetap berjalan sebelum migrasi 20261228000000.
+  const { error } = await ctx.supabase.rpc("meeting_grant_access", { p_meeting: meetingId, p_user: userId, p_note: note.trim() || null, ...(canEdit ? { p_can_edit: true } : {}) });
 
   if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? ACCESS_OFF : mapMeetingDbError(error));
 
@@ -255,6 +256,23 @@ export async function removeManagerAction(meetingId: string, userId: string): Pr
   if (![meetingId, userId].every((id) => UUID_PATTERN.test(id ?? ""))) return fail("Data tidak valid.");
 
   const { error } = await ctx.supabase.rpc("meeting_remove_manager", { p_meeting: meetingId, p_user: userId });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? MANAGERS_OFF : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true };
+}
+
+/** Alihkan penanggung jawab utama (hanya yang utama; database memeriksa ulang). */
+export async function setPrimaryAction(meetingId: string, userId: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (![meetingId, userId].every((id) => UUID_PATTERN.test(id ?? ""))) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_set_primary", { p_meeting: meetingId, p_user: userId });
 
   if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? MANAGERS_OFF : mapMeetingDbError(error));
 

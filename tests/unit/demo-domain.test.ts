@@ -152,7 +152,7 @@ describe("visibility (port of can_view_meeting, documented rules)", () => {
     const manage = (userId: string, meetingId: string) => canManageMeeting(db, actorOf(db, userId), db.meetings.find((m) => m.id === meetingId)!);
 
     expect(manage("demo-manager", "mtg-101")).toBe(true);
-    expect(manage("demo-direktur", "mtg-101")).toBe(true);
+    expect(manage("demo-direktur", "mtg-101")).toBe(false); // the meeting has its own primary manager (owner decision 2026-12-10)
     expect(manage("demo-ceo", "mtg-101")).toBe(false);
     expect(manage("demo-pimpinan", "mtg-101")).toBe(false); // leads, does not manage
     expect(manage("demo-notulis", "mtg-101")).toBe(false);

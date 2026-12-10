@@ -83,6 +83,8 @@ describe("access authority and responsible managers in the database", () => {
     const run = async (step: Step): Promise<Outcome | boolean> => {
       switch (step.do) {
         case "grant": return attempt(step.by, "select public.meeting_grant_access($1, $2, null)", () => [meetingId, u[step.target]]);
+        case "grantEdit": return attempt(step.by, "select public.meeting_grant_access($1, $2, null, true)", () => [meetingId, u[step.target]]);
+        case "primary": return attempt(step.by, "select public.meeting_set_primary($1, $2)", () => [meetingId, u[step.target]]);
         case "revoke": return attempt(step.by, "select public.meeting_revoke_access($1, $2)", () => [meetingId, u[step.target]]);
         case "add": return attempt(step.by, "select public.meeting_add_manager($1, $2)", () => [meetingId, u[step.target]]);
         case "remove": return attempt(step.by, "select public.meeting_remove_manager($1, $2)", () => [meetingId, u[step.target]]);
@@ -171,7 +173,8 @@ describe("access authority and responsible managers in the database", () => {
       expect(await set("staff", "member")).toBe("forbidden");
       expect(await set("leader", "member")).toBe("forbidden");
       expect(await set("staff", "staff")).toBe("ok");
-      expect(await set("second", "member")).toBe("ok"); // manager in scope of an Internal meeting
+      expect(await set("second", "member")).toBe("forbidden"); // a manager of the unit is not a manager of this meeting
+      expect(await set("creator", "member")).toBe("ok");
     });
   });
 

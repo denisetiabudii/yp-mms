@@ -275,3 +275,11 @@ Pengukuran 2026-12-10: konteks hak dihitung ulang per rapat
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 49 | [20261227000000_visible_people_context_once.sql](05-meetings/migrations/20261227000000_visible_people_context_once.sql) | 05-meetings | visible_people menghitung konteks hak sekali (pola RLS) | 20261226000000 |
+
+## Stage 33: Penanggung jawab utama dan izin edit
+
+Keputusan pemilik 2026-12-10
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 50 | [20261228000000_primary_manager_edit_grants.sql](05-meetings/migrations/20261228000000_primary_manager_edit_grants.sql) | 05-meetings | Penanggung jawab utama, izin edit terpisah, notifikasi pengajuan dan penyerahan | 20261227000000 |

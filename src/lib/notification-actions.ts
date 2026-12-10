@@ -37,6 +37,7 @@ export const NOTIFICATION_ACTION_MATRIX: readonly { kind: NotificationKind; flag
   { kind: "verifikasi", flag: "verifyNow", label: "Verifikasi Tugas", who: "Verifikator, selama tugas menunggu verifikasi", destination: "Halaman tugas" },
   { kind: "tugas-selesai", flag: null, label: null, who: "Pihak terkait (informasi)", destination: "-" },
   { kind: "tindak-lanjut-kosong", flag: null, label: null, who: "Pimpinan dan notulis rapat (informasi; PRD §10 r6)", destination: "-" },
+  { kind: "permintaan", flag: null, label: null, who: "Pihak terkait pengajuan akses atau penyerahan draf (informasi)", destination: "-" },
   { kind: "keamanan", flag: null, label: null, who: "Super Admin (simulasi, informasi)", destination: "-" },
 ];
 

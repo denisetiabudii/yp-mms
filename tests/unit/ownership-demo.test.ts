@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildSeed } from "@/data/demo/seed";
 import { deactivateWithReplacement, setUserActive, setUserAssignments, setUserRole } from "@/domain/commands/admin";
-import { addMeetingManager, cancelMeeting, createMeeting, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, saveRoster, transferMeetingManager } from "@/domain/commands/meetings";
+import { addMeetingManager, cancelMeeting, createMeeting, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, saveRoster, setPrimaryManager, transferMeetingManager } from "@/domain/commands/meetings";
 import { canManageAccess, canManageMeeting, canViewMeeting, responsibleManagers } from "@/domain/policy";
 import type { AppRole, CommandResult, DemoDb } from "@/domain/types";
 
@@ -58,6 +58,8 @@ function world(classification: "rahasia" | "internal") {
   const run = (step: Step): Outcome | boolean => {
     switch (step.do) {
       case "grant": return apply(grantMeetingAccess(db, actor(step.by), meetingId, id(step.target), ""));
+      case "grantEdit": return apply(grantMeetingAccess(db, actor(step.by), meetingId, id(step.target), "", true));
+      case "primary": return apply(setPrimaryManager(db, actor(step.by), meetingId, id(step.target)));
       case "revoke": return apply(revokeMeetingAccess(db, actor(step.by), meetingId, id(step.target)));
       case "add": return apply(addMeetingManager(db, actor(step.by), meetingId, id(step.target)));
       case "remove": return apply(removeMeetingManager(db, actor(step.by), meetingId, id(step.target)));

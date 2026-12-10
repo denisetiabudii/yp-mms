@@ -187,8 +187,32 @@ export function canManageAccess(db: DemoDb, actor: Actor, meeting: MeetingRec): 
  */
 export function canManageMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
   if (canManageAccess(db, actor, meeting)) return true;
+  if (meeting.deletedAt) return false;
+  if (isMeetingEditor(db, actor, meeting)) return true;
 
-  return !meeting.deletedAt && meeting.classification !== "rahasia" && isEligibleManager(db, actor.id, meeting);
+  return meeting.classification !== "rahasia" && isEligibleManager(db, actor.id, meeting) && !hasPrimaryManager(db, meeting);
+}
+
+/** Penanggung jawab utama: yang ditandai, atau (data lama tanpa tanda) penanggung jawab layak yang pertama tercatat. */
+export function primaryManagerId(db: DemoDb, meeting: MeetingRec): string | null {
+  const rows = (db.meetingManagers ?? []).filter((m) => m.meetingId === meeting.id);
+
+  return (rows.find((m) => m.isPrimary) ?? rows.find((m) => isEligibleManager(db, m.userId, meeting)) ?? rows[0])?.userId ?? null;
+}
+
+export function hasPrimaryManager(db: DemoDb, meeting: MeetingRec): boolean {
+  const primary = primaryManagerId(db, meeting);
+
+  return !!primary && isEligibleManager(db, primary, meeting);
+}
+
+/** Menambah/mencabut penanggung jawab dan mengalihkan peran utama: yang utama; penanggung jawab lain hanya bila yang utama tidak lagi layak. */
+export function isPrimaryManager(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
+  return canManageAccess(db, actor, meeting) && (primaryManagerId(db, meeting) === actor.id || !hasPrimaryManager(db, meeting));
+}
+
+export function isMeetingEditor(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
+  return isWorkflowPerson(db, actor.id) && db.accessGrants.some((g) => g.meetingId === meeting.id && g.userId === actor.id && !!g.canEdit);
 }
 
 /** Rapat Rahasia yang kehilangan penanggung jawab terakhirnya pada perubahan dari `before` ke `after`. */

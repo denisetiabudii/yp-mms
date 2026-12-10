@@ -133,6 +133,8 @@ export type AccessRec = {
   grantedBy: string;
   note: string | null;
   createdAt: Iso;
+  /** Boleh mengubah rapat (bukan hanya melihat). Tidak pernah memberi wewenang atas akses. */
+  canEdit?: boolean;
 };
 
 /** Riwayat perubahan jadwal/klasifikasi rapat (FR-014: pemberitahuan perubahan jadwal). */
@@ -300,7 +302,7 @@ export type TeamRec = { id: string; name: string; description: string | null; is
 /** Penugasan Auditor (PRD §13). Padanan public.audit_viewers. */
 export type AuditViewerRec = { userId: string; grantedBy: string; at: Iso };
 
-export type ResponsibleRec = { meetingId: string; userId: string; assignedBy: string | null; createdAt: Iso };
+export type ResponsibleRec = { meetingId: string; userId: string; assignedBy: string | null; createdAt: Iso; /** Penanggung jawab utama (awalnya pembuat). */ isPrimary?: boolean };
 
 export type DemoDb = {
   profiles: Profile[];

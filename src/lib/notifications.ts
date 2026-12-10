@@ -15,6 +15,7 @@ import { MINUTES } from "@/lib/minutes";
 export type NotificationKind =
   | "undangan"
   | "pengingat"
+  | "permintaan"
   | "dibatalkan"
   | "notulen-review"
   | "notulen-revisi"
@@ -44,6 +45,7 @@ export const NOTIFICATION_TITLE: Record<NotificationKind, string> = {
   "tugas-selesai": "Tugas selesai",
   "tindak-lanjut-kosong": "Keputusan belum punya tindak lanjut",
   keamanan: "Insiden keamanan",
+  permintaan: "Pengajuan dan penyerahan",
 };
 
 export type NotificationCategory = "Rapat" | "Notulen" | "Tugas" | "Keamanan";
@@ -62,6 +64,7 @@ export const KIND_CATEGORY: Record<NotificationKind, NotificationCategory> = {
   "tugas-selesai": "Tugas",
   "tindak-lanjut-kosong": "Notulen",
   keamanan: "Keamanan",
+  permintaan: "Rapat",
 };
 
 export type Notification = {

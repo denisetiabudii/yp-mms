@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { addManagerAction, advanceMeetingAction, grantAccessAction, removeManagerAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
+import { addManagerAction, advanceMeetingAction, grantAccessAction, removeManagerAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
 import type { Meeting } from "@/lib/meeting-data/model";
@@ -15,7 +15,7 @@ const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bo
  * tetapkan notulis, penanggung jawab, dan izin akses. Pembatalan ada pada tombol di atas halaman.
  * Hanya petunjuk tampilan: setiap aksi diotorisasi ulang di server dan oleh fungsi database. Tidak dipakai Mode Demo.
  */
-export function DatabaseMeetingControls({ meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, managers }: { meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string }[] }) {
+export function DatabaseMeetingControls({ meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, managers, isPrimary = false, eligibleGrantees = [], editGrants = false }: { meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -23,6 +23,7 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
   const [grantee, setGrantee] = React.useState("");
   const [grantNote, setGrantNote] = React.useState("");
   const [successor, setSuccessor] = React.useState("");
+  const [grantEdit, setGrantEdit] = React.useState(false);
   const confirm = useConfirmDialog();
 
   const isParticipant = meeting.participantIds?.includes(currentUserId) ?? false;
@@ -36,6 +37,17 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
   // Sama dengan database dan Mode Demo: hanya pengelola, kapan pun selama rapat belum dibatalkan.
   const assignable = canManage && meeting.status !== "Dibatalkan";
   const candidates = people.filter((p) => p.id !== meeting.notetakerId);
+
+  /** Konfirmasi sebelum mengalihkan peran utama: setelahnya hanya yang baru yang mengatur penanggung jawab. */
+  const askPrimary = (userId: string, name: string) =>
+    confirm.ask({
+      title: "Alihkan penanggung jawab utama?",
+      itemLabel: `${name} pada rapat "${meeting.title}"`,
+      warning: "Setelah dialihkan, hanya pengguna ini yang dapat menambah atau mencabut penanggung jawab. Anda tetap penanggung jawab biasa.",
+      confirmLabel: "Ya, alihkan",
+      execute: () => run(() => setPrimaryAction(meeting.id, userId), "Penanggung jawab utama berhasil dialihkan."),
+    });
+  const smallButton = "inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60";
 
   function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>, success: string) {
     setMessage(null);
@@ -110,35 +122,49 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
           <ul className="space-y-1">
             {managers.map((m) => (
               <li key={m.userId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
-                <span className="min-w-0 break-words">{m.name}</span>
-                <button type="button" disabled={pending} aria-label={`Cabut tanggung jawab ${m.name}`} className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium btn-danger disabled:opacity-60" onClick={() =>
-                    confirm.ask({
-                      title: "Cabut penanggung jawab rapat?",
-                      itemLabel: `${m.name} pada rapat "${meeting.title}"`,
-                      warning: "Pengguna ini tidak lagi dapat mengatur akses dan penanggung jawab rapat ini.",
-                      confirmLabel: "Ya, cabut tanggung jawab",
-                      execute: () => run(() => removeManagerAction(meeting.id, m.userId), "Penanggung jawab berhasil dicabut."),
-                    })
-                  }>
-                  Cabut
-                </button>
+                <span className="min-w-0 break-words">{m.name}{m.isPrimary && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Utama</span>}</span>
+                <span className="flex flex-wrap gap-2">
+                  {editGrants && isPrimary && !m.isPrimary && (
+                    <button type="button" disabled={pending} className={`${smallButton} btn-edit`} onClick={() => askPrimary(m.userId, m.name)}>Jadikan utama</button>
+                  )}
+                  {/* Yang utama tidak dapat dicabut, tak seorang pun mencabut dirinya sendiri, dan hanya yang utama yang mencabut. */}
+                  {(!editGrants || (isPrimary && !m.isPrimary && m.userId !== currentUserId)) && (
+                    <button type="button" disabled={pending} aria-label={`Cabut tanggung jawab ${m.name}`} className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium btn-danger disabled:opacity-60" onClick={() =>
+                        confirm.ask({
+                          title: "Cabut penanggung jawab rapat?",
+                          itemLabel: `${m.name} pada rapat "${meeting.title}"`,
+                          warning: "Pengguna ini tidak lagi dapat mengatur akses dan penanggung jawab rapat ini.",
+                          confirmLabel: "Ya, cabut tanggung jawab",
+                          execute: () => run(() => removeManagerAction(meeting.id, m.userId), "Penanggung jawab berhasil dicabut."),
+                        })
+                      }>
+                      Cabut
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <select aria-label="Calon penanggung jawab" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={successor} disabled={pending} onChange={(e) => setSuccessor(e.target.value)}>
-              <option value="">Pilih pengelola…</option>
-              {people.filter((p) => !managers.some((m) => m.userId === p.id)).map((p) => (
-                <option key={p.id} value={p.id}>{p.label}</option>
-              ))}
-            </select>
-            <button type="button" disabled={pending || !successor} className={`${small} btn-create`} onClick={() => run(() => addManagerAction(meeting.id, successor), "Penanggung jawab berhasil ditambahkan.")}>
-              Tambah
-            </button>
-            <button type="button" disabled={pending || !successor} className={`${small} btn-edit`} onClick={() => run(() => transferManagerAction(meeting.id, currentUserId, successor), "Tanggung jawab berhasil dialihkan.")}>
-              Alihkan dari saya
-            </button>
-          </div>
+          {isPrimary ? (
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <select aria-label="Calon penanggung jawab" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={successor} disabled={pending} onChange={(e) => setSuccessor(e.target.value)}>
+                <option value="">Pilih pengelola…</option>
+                {people.filter((p) => !managers.some((m) => m.userId === p.id)).map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+              <button type="button" disabled={pending || !successor} className={`${small} btn-create`} onClick={() => run(() => addManagerAction(meeting.id, successor), "Penanggung jawab berhasil ditambahkan.")}>
+                Tambah
+              </button>
+              {!editGrants && (
+                <button type="button" disabled={pending || !successor} className={`${small} btn-edit`} onClick={() => run(() => transferManagerAction(meeting.id, currentUserId, successor), "Tanggung jawab berhasil dialihkan.")}>
+                  Alihkan dari saya
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">Hanya penanggung jawab utama yang dapat menambah atau mencabut penanggung jawab.</p>
+          )}
         </div>
       )}
 
@@ -149,7 +175,11 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
             <ul className="space-y-1">
               {access.map((g) => (
                 <li key={g.userId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
-                  <span className="min-w-0 break-words">{g.name}{g.note ? ` · ${g.note}` : ""}</span>
+                  <span className="min-w-0 break-words">{g.name}{g.note ? ` · ${g.note}` : ""}{editGrants && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${g.canEdit ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{g.canEdit ? "Boleh edit" : "Lihat saja"}</span>}</span>
+                  <span className="flex flex-wrap gap-2">
+                  {isPrimary && eligibleGrantees.includes(g.userId) && (
+                    <button type="button" disabled={pending} className={`${smallButton} btn-edit`} onClick={() => askPrimary(g.userId, g.name)}>Jadikan penanggung jawab utama</button>
+                  )}
                   <button type="button" disabled={pending} aria-label={`Cabut akses ${g.name}`} className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium btn-danger disabled:opacity-60" onClick={() =>
                     // Sama dengan Mode Demo: pencabutan hanya berjalan setelah dikonfirmasi.
                     confirm.ask({
@@ -162,6 +192,7 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
                   }>
                     Cabut
                   </button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -174,7 +205,13 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
               ))}
             </select>
             <input aria-label="Catatan izin" value={grantNote} onChange={(e) => setGrantNote(e.target.value)} placeholder="Catatan (opsional)" maxLength={300} className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-sm" />
-            <button type="button" disabled={pending || !grantee} className={`${small} btn-create`} onClick={() => run(() => grantAccessAction(meeting.id, grantee, grantNote), "Izin akses berhasil diberikan.")}>
+            {editGrants && (
+              <select aria-label="Jenis izin" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={grantEdit ? "edit" : "view"} disabled={pending || sharePeople.some((p) => p.id === grantee)} onChange={(e) => setGrantEdit(e.target.value === "edit")}>
+                <option value="view">Lihat saja</option>
+                <option value="edit">Boleh edit</option>
+              </select>
+            )}
+            <button type="button" disabled={pending || !grantee} className={`${small} btn-create`} onClick={() => run(() => grantAccessAction(meeting.id, grantee, grantNote, grantEdit && !sharePeople.some((p) => p.id === grantee)), "Izin akses berhasil diberikan.")}>
               Beri akses
             </button>
           </div>

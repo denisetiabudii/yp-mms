@@ -7,6 +7,7 @@ import { ACTION_ITEMS, isOpen } from "@/lib/actions";
 import { getSessionState } from "@/lib/auth/session";
 import { labelPeople, loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
+import { loadAccessRows, loadManagerRows } from "@/lib/meeting-data/access-rows";
 import { createClient } from "@/lib/supabase/server";
 
 import { DatabaseMeetingControls } from "./database-meeting-controls";
@@ -48,8 +49,8 @@ export default async function MeetingDetailPage({ params }: Props) {
   const [directory, admins, grants, listed, canNoteRes, noteRows] = await Promise.all([
     supabase ? loadMeetingDirectory(supabase as unknown as DirectoryClient) : null,
     supabase && canManageAccess ? supabase.rpc("shareable_super_admins") : null,
-    supabase && canManageAccess ? supabase.from("meeting_access").select("user_id, note").eq("meeting_id", meeting.id) : null,
-    supabase && canManageAccess ? supabase.from("meeting_managers").select("user_id").eq("meeting_id", meeting.id) : null,
+    supabase && canManageAccess ? loadAccessRows(supabase, meeting.id) : null,
+    supabase && canManageAccess ? loadManagerRows(supabase, meeting.id) : null,
     notesClient ? notesClient.rpc("can_create_action", { p_meeting: meeting.id }) : null,
     notesClient ? notesClient.from("action_notes").select("id, text, decision_id, created_by, created_at").eq("meeting_id", meeting.id).order("created_at", { ascending: true }) : null,
   ]);
@@ -57,8 +58,14 @@ export default async function MeetingDetailPage({ params }: Props) {
   const adminPeople = ((admins?.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, label: `${p.full_name} (Super Admin, hanya baca)` }));
   const people = staffPeople;
   const nameOf = (id: string) => [...people, ...adminPeople].find((p) => p.id === id)?.label ?? "(nama tidak tersedia)";
-  const access = ((grants?.data ?? []) as { user_id: string; note: string | null }[]).map((g) => ({ userId: g.user_id, name: nameOf(g.user_id), note: g.note }));
-  const managers = ((listed?.data ?? []) as { user_id: string }[]).map((m) => ({ userId: m.user_id, name: nameOf(m.user_id) }));
+  const access = (grants?.rows ?? []).map((g) => ({ userId: g.user_id, name: nameOf(g.user_id), note: g.note, canEdit: !!g.can_edit }));
+  const managers = (listed?.rows ?? []).map((m) => ({ userId: m.user_id, name: nameOf(m.user_id), isPrimary: !!m.is_primary }));
+  // Penanggung jawab utama (hanya tampilan; database memeriksa ulang). Sebelum migrasi 20261228000000: semua penanggung jawab setara.
+  const primaryCheck = supabase && canManageAccess ? await supabase.rpc("is_primary_manager", { p_meeting: meeting.id }) : null;
+  const hasPrimaryRules = !!primaryCheck && !primaryCheck.error;
+  const isPrimary = hasPrimaryRules ? primaryCheck.data === true : canManageAccess;
+  const eligible = supabase && isPrimary && hasPrimaryRules ? await supabase.rpc("meeting_eligible_grantees", { p_meeting: meeting.id }) : null;
+  const eligibleGrantees = (eligible?.data ?? []) as string[];
   const canNote = canNoteRes?.data === true;
   const noteList = (noteRows?.data ?? []) as { id: string; text: string; decision_id: string | null; created_by: string }[];
   const authors = noteList.length ? new Map((await loadActionPeople()).map((p) => [p.id, p.full_name])) : new Map<string, string>();
@@ -69,7 +76,7 @@ export default async function MeetingDetailPage({ params }: Props) {
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={meeting} canManage={canManage} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
-      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} />}
+      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} />}
       {notesClient && (canNote || noteList.length > 0) && (
         <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />
       )}

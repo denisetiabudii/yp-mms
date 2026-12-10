@@ -45,7 +45,10 @@ Super Admin is an administrative and security role only. It never has meeting, m
 ## A5. Access and responsibility
 
 - Visibility: people involved always; Umum by unit; Internal by CEO, Direktur, Manager and Kepala Divisi in scope; Rahasia by involvement, grant or responsibility.
-- Responsible managers grant view-only access and add, remove or transfer responsibility. A Rahasia meeting always keeps an eligible one.
+- Owner decision 2026-12-10 (migration 20261228000000): every meeting has one **primary** responsible manager (the creator at first). Only the primary adds or removes other managers and moves the primary role (to a manager or an eligible access holder). The primary cannot be removed and nobody removes themselves. Other managers still change the meeting and grant or revoke access.
+- Access grants are "view" or "edit". An editor changes the meeting but never manages access or responsibility.
+- Non-Rahasia meetings are changed only by their managers and editors; managers in scope step in only when the meeting has no eligible primary. A Rahasia meeting always keeps an eligible manager.
+- Temporary-access requests and draft hand-overs, and their decisions, appear in the notifications of the people involved.
 - Super Admin may deactivate a sole responsible manager only together with a replacement, seeing identifiers only.
 - Rahasia records appear in the audit log without title, reason or content.
 

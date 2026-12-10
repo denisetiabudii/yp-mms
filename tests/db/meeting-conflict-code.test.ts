@@ -53,11 +53,18 @@ describe("meetings: non-retried conflict code", () => {
     }
   }
 
+  // Orang kedua adalah penanggung jawab kedua rapat itu.
   const create = () =>
-    committed(u.first, async (q) => (await q<{ id: string }>(
-      "select public.meeting_create(null, 'Rapat Bersama', 'Tujuan', 'koordinasi', $1, 'internal', 'luring', 'Ruang A', null, $2, $3, $4, null, null, $5::uuid[], '[{\"topic\":\"Pembukaan\"}]') as id",
-      [org.PRG, ...WHEN, u.first, `{${u.staff}}`],
-    ))[0].id);
+    committed(u.first, async (q) => {
+      const id = (await q<{ id: string }>(
+        "select public.meeting_create(null, 'Rapat Bersama', 'Tujuan', 'koordinasi', $1, 'internal', 'luring', 'Ruang A', null, $2, $3, $4, null, null, $5::uuid[], '[{\"topic\":\"Pembukaan\"}]') as id",
+        [org.PRG, ...WHEN, u.first, `{${u.staff}}`],
+      ))[0].id;
+
+      await q("select public.meeting_add_manager($1, $2)", [id, u.second]);
+
+      return id;
+    });
 
   const save = (q: Query, id: string, version: number, title: string) =>
     q(

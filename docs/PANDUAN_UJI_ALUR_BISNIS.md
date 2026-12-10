@@ -135,7 +135,11 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 1. Di rapat Rahasia: **Beri akses** kepada CEO dengan catatan. ☐ CEO kini melihat rapat itu; sebelumnya tidak.
 2. Biarkan CEO membuka rapat itu di peramban lain, lalu **Cabut** akses. ☐ Paling lama sekitar 5 detik halaman CEO dibekukan (isi disembunyikan, pesan "Akses Anda ke rapat ini sudah dicabut") lalu pindah ke Dasbor. ☐ CEO tidak melihatnya lagi.
 2b. Buka rapat Rahasia, lalu putuskan internet (atau DevTools → Network → Offline). ☐ Isi disembunyikan dengan pesan "Koneksi terputus"; sambungkan lagi → ☐ tampil kembali tanpa kehilangan isian.
-3. Tambah penanggung jawab kedua (Direktur), lalu alihkan. ☐ Selalu ada minimal satu penanggung jawab.
+3. Pembuat rapat tampil sebagai penanggung jawab **Utama**. Tambah penanggung jawab kedua (Direktur). ☐ Yang utama tidak punya tombol Cabut.
+3a. (Direktur) buka rapat itu. ☐ Tidak bisa menambah atau mencabut penanggung jawab (termasuk dirinya), tetapi masih bisa memberi/mencabut izin akses.
+3b. (Utama) beri akses ke Direktur Unit/Manager lain yang cakupannya meliputi rapat → **Jadikan penanggung jawab utama** di samping tombol Cabut. ☐ Peran utama berpindah; yang lama tetap penanggung jawab biasa.
+3c. Beri akses **Boleh edit** kepada Staff. ☐ Staff bisa **Ubah rapat**, tetapi tidak melihat pengaturan akses. Beri **Lihat saja** → ☐ tidak bisa mengubah.
+3d. (Manager lain di unit yang bukan penanggung jawab) buka rapat Internal buatan orang lain. ☐ Hanya bisa melihat.
 4. **Bagikan ke Super Admin**: pilih "Super Admin (Super Admin, hanya baca)". Uji di 7.4.
 
 ### 2.6 Akses sementara
@@ -151,6 +155,8 @@ Meminta akses:
 5. (Dimas) di **Dasbor** → bagian **Pekerjaan belum selesai** → tombol **Ajukan Akses** → tulis alasan → **Kirim permintaan**.
 6. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → setujui 1 jam.
 7. ☐ Dimas dapat membaca rapat (tidak dapat mengubah). **Cabut akses sekarang** → ☐ akses berhenti. ☐ Bila dibiarkan, akses berakhir otomatis tepat saat kedaluwarsa.
+
+☐ Notifikasi: Super Admin menerima "Ada permintaan akses sementara"; pemohon menerima hasil keputusannya.
 
 ### 2.7 Penyerahan draf (bila pengubah kehilangan hak)
 1. (Staff yang sedang mengubah rapat dan haknya berubah) **Serahkan ke pengelola rapat**.

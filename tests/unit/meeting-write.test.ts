@@ -128,7 +128,7 @@ describe("production write path: security and Demo Mode independence", () => {
   it("every action validates input before the RPC and maps database errors", () => {
     const fns = actions.split("export async function ").slice(1);
 
-    expect(fns).toHaveLength(12);
+    expect(fns).toHaveLength(13);
     for (const f of fns) {
       expect(f, f.slice(0, 40)).toContain("await context()");
       expect(f, f.slice(0, 40)).toContain("mapMeetingDbError");

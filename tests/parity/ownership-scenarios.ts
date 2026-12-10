@@ -12,7 +12,7 @@ export type Who = (typeof CAST)[number];
 export type Outcome = "ok" | "forbidden" | "not_found" | "invalid" | "last_manager";
 
 export type Step =
-  | { do: "grant" | "revoke" | "add" | "remove"; by: Who; target: Who; expect: Outcome; why: string }
+  | { do: "grant" | "grantEdit" | "revoke" | "add" | "remove" | "primary"; by: Who; target: Who; expect: Outcome; why: string }
   | { do: "transfer"; by: Who; from: Who; target: Who; expect: Outcome; why: string }
   | { do: "cancel" | "removeParticipant"; by: Who; expect: Outcome; why: string }
   | { do: "deactivate" | "reactivate" | "demote" | "unassign"; target: Who; expect: Outcome; why: string }
@@ -48,14 +48,22 @@ export const CONFIDENTIAL: Step[] = [
   { do: "add", by: "creator", target: "outsider", expect: "invalid", why: "out-of-scope manager is not eligible" },
   { do: "add", by: "creator", target: "admin", expect: "invalid", why: "super admin is not eligible" },
   { do: "add", by: "creator", target: "leader", expect: "invalid", why: "role is not a manager role" },
-  { do: "remove", by: "creator", target: "creator", expect: "last_manager", why: "cannot leave the meeting without a manager" },
+  { do: "remove", by: "creator", target: "creator", expect: "invalid", why: "nobody removes themselves" },
   { do: "managesAccess", target: "creator", expect: true, why: "refused removal changes nothing" },
   { do: "add", by: "creator", target: "second", expect: "ok", why: "designate a second responsible manager" },
   { do: "revoke", by: "second", target: "other", expect: "ok", why: "designated manager revokes" },
   { do: "views", target: "other", expect: false, why: "revoked" },
-  { do: "remove", by: "second", target: "creator", expect: "ok", why: "another manager remains" },
+  { do: "remove", by: "second", target: "creator", expect: "forbidden", why: "an ordinary manager cannot remove the primary" },
+  { do: "remove", by: "second", target: "second", expect: "forbidden", why: "an ordinary manager cannot remove anyone, themselves included" },
+  { do: "add", by: "second", target: "member", expect: "forbidden", why: "only the primary appoints managers" },
+  { do: "primary", by: "second", target: "second", expect: "forbidden", why: "only the primary moves the primary role" },
+  { do: "primary", by: "creator", target: "outsider", expect: "invalid", why: "ineligible primary" },
+  { do: "primary", by: "creator", target: "second", expect: "ok", why: "primary hands the role over" },
+  { do: "managesAccess", target: "creator", expect: true, why: "former primary stays an ordinary manager" },
+  { do: "remove", by: "creator", target: "second", expect: "forbidden", why: "former primary cannot remove the new one" },
+  { do: "remove", by: "second", target: "creator", expect: "ok", why: "the new primary removes an ordinary manager" },
   { do: "views", target: "creator", expect: false, why: "creator without responsibility, grant or involvement" },
-  { do: "remove", by: "second", target: "second", expect: "last_manager", why: "last manager cannot remove self" },
+  { do: "remove", by: "second", target: "second", expect: "invalid", why: "the primary cannot remove self" },
   { do: "transfer", by: "second", from: "second", target: "outsider", expect: "invalid", why: "ineligible replacement" },
   { do: "managesAccess", target: "second", expect: true, why: "failed transfer changes nothing" },
   { do: "transfer", by: "second", from: "second", target: "member", expect: "ok", why: "atomic transfer" },
@@ -68,7 +76,7 @@ export const CONFIDENTIAL: Step[] = [
   { do: "deactivate", target: "member", expect: "ok", why: "another manager covers" },
   { do: "managesAccess", target: "member", expect: false, why: "deactivated account keeps no authority" },
   { do: "views", target: "member", expect: false, why: "deactivated account sees nothing" },
-  { do: "remove", by: "second", target: "second", expect: "last_manager", why: "a deactivated listing does not count" },
+  { do: "remove", by: "second", target: "second", expect: "invalid", why: "still cannot remove self, even as stand-in primary" },
   { do: "deactivate", target: "second", expect: "last_manager", why: "now the only active manager" },
   { do: "reactivate", target: "member", expect: "ok", why: "reactivation" },
   { do: "managesAccess", target: "member", expect: true, why: "responsibility returns with the account (like its role)" },
@@ -76,13 +84,18 @@ export const CONFIDENTIAL: Step[] = [
 
 /** Rapat Internal yang sama susunannya: pengelola dalam cakupan tetap mengelola rapat, tetapi bukan akses. */
 export const INTERNAL: Step[] = [
-  { do: "manages", target: "second", expect: true, why: "manager in scope still manages an internal meeting" },
+  { do: "manages", target: "second", expect: false, why: "only the meeting's managers change it, even when not confidential" },
   { do: "managesAccess", target: "second", expect: false, why: "but is not responsible for access" },
   { do: "grant", by: "second", target: "other", expect: "forbidden", why: "access needs responsibility" },
   { do: "grant", by: "creator", target: "outsider", expect: "ok", why: "creator grants" },
   { do: "manages", target: "outsider", expect: false, why: "grant gives view only" },
   { do: "cancel", by: "outsider", expect: "forbidden", why: "grant gives view only" },
-  { do: "cancel", by: "second", expect: "ok", why: "scope manager cancels as before" },
+  { do: "cancel", by: "second", expect: "forbidden", why: "a manager of the unit is not a manager of this meeting" },
+  { do: "grantEdit", by: "creator", target: "member", expect: "ok", why: "edit permission is given explicitly" },
+  { do: "manages", target: "member", expect: true, why: "an edit grant may change the meeting" },
+  { do: "managesAccess", target: "member", expect: false, why: "but never manages access" },
+  { do: "revoke", by: "member", target: "outsider", expect: "forbidden", why: "an editor cannot revoke" },
+  { do: "cancel", by: "member", expect: "ok", why: "an editor changes the meeting" },
 ];
 
 /** Pemulihan: creator adalah satu-satunya penanggung jawab rapat Rahasia dan akunnya tidak tersedia atau diretas. */

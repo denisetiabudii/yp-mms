@@ -61,6 +61,8 @@ describe("draft hand-off to the responsible manager", () => {
       )
     )[0].id;
 
+    // Pengelola kedua adalah penanggung jawab kedua rapat ini (sejak 20261228000000 hanya penanggung jawab yang mengelola).
+    await q("select public.meeting_add_manager($1, $2)", [meeting, u.mgr2]);
     await become(q, "writer");
 
     const draft = (await q<{ id: string }>("select id from public.work_draft_save(null, 'meeting_edit', $1, 'Perubahan rapat (draf)', $2::jsonb, null)", [meeting, JSON.stringify(PAYLOAD)]))[0].id;

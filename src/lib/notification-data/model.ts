@@ -14,7 +14,8 @@ import { KIND_CATEGORY, NOTIFICATION_TITLE, type Notification, type Notification
 export type StoredNotificationRow = {
   id: string;
   kind: NotificationKind;
-  entity_type: "meeting" | "minute" | "action";
+  /** "akses" = pengajuan/penyerahan: tidak terikat rekaman (penerimanya bisa tidak berhak melihat rapatnya). */
+  entity_type: "meeting" | "minute" | "action" | "akses";
   /** Kosong untuk notifikasi tugas. */
   meeting_id: string | null;
   action_id?: string | null;
@@ -40,7 +41,7 @@ export type NotificationFeed = { items: Notification[]; readIds: string[]; targe
  */
 export function forSharedReader(feed: NotificationFeed): NotificationFeed {
   const targets = Object.fromEntries(
-    Object.entries(feed.targets).map(([key, target]) => [key, target.ok ? { ...target, href: target.href.replace(/^\/(?:meetings|minutes)\/([^/?#]+).*$/, "/shared-meetings/$1") } : target]),
+    Object.entries(feed.targets).map(([key, target]) => [key, target.ok ? { ...target, href: target.href === "/dashboard" ? "/users/access-requests" : target.href.replace(/^\/(?:meetings|minutes)\/([^/?#]+).*$/, "/shared-meetings/$1") } : target]),
   );
 
   return { ...feed, targets };
@@ -68,6 +69,12 @@ export function buildNotificationFeed(
   const actions = new Map((pending?.actions ?? []).map((a) => [a.id, a]));
 
   const target = (type: EntityType, entityId: string) => {
+    if (type === "akses") {
+      targets["/dashboard"] = { ok: true, href: "/dashboard", typeLabel: "Pengajuan", label: "Pengajuan dan penyerahan", context: "Lihat di Dasbor" };
+
+      return "/dashboard";
+    }
+
     const href = hrefOf(type, entityId);
 
     if (type === "action") {

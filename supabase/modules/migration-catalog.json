@@ -272,6 +272,14 @@
       "versions": [
         "20261227000000"
       ]
+    },
+    {
+      "id": "33",
+      "title": "Penanggung jawab utama dan izin edit",
+      "why": "Keputusan pemilik 2026-12-10",
+      "versions": [
+        "20261228000000"
+      ]
     }
   ],
   "migrations": {
@@ -574,6 +582,12 @@
       "purpose": "visible_people menghitung konteks hak sekali (pola RLS)",
       "needs": [
         "20261226000000"
+      ]
+    },
+    "20261228000000": {
+      "purpose": "Penanggung jawab utama, izin edit terpisah, notifikasi pengajuan dan penyerahan",
+      "needs": [
+        "20261227000000"
       ]
     }
   }
