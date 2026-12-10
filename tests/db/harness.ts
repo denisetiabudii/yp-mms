@@ -29,12 +29,13 @@ export function claims(sub: string, iat = Math.floor(Date.now() / 1000) + 10) {
 }
 export type Query = <R = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<R[]>;
 
-export async function createTestDb() {
+/** `before`: hanya migrasi yang namanya lebih kecil (untuk menguji peningkatan database yang sudah berisi data). */
+export async function createTestDb(options: { before?: string } = {}) {
   const db = new PGlite();
 
   await db.exec(readFileSync(join(ROOT, "supabase", "modules", "00-platform", "shim.sql"), "utf8"));
 
-  for (const file of migrationFiles()) {
+  for (const file of migrationFiles().filter((f) => !options.before || f < options.before)) {
     try {
       await db.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
     } catch (error) {

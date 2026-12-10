@@ -17,15 +17,6 @@ begin;
 alter table public.meeting_managers add column is_primary boolean not null default false;
 alter table public.meeting_access add column can_edit boolean not null default false;
 
--- Data lama: utama = pembuat bila ia penanggung jawab, selain itu yang layak dan paling lama.
-update public.meeting_managers mm set is_primary = true
- where (mm.meeting_id, mm.user_id) in (
-   select distinct on (x.meeting_id) x.meeting_id, x.user_id
-     from public.meeting_managers x
-     join public.meetings m on m.id = x.meeting_id
-    order by x.meeting_id, (x.user_id is not distinct from m.created_by) desc,
-             public.is_eligible_manager(x.user_id, m.org_node_id) desc, x.created_at, x.user_id);
-
 create unique index meeting_managers_one_primary on public.meeting_managers (meeting_id) where is_primary;
 
 -- Penanggung jawab pertama sebuah rapat menjadi utama; berikutnya tidak.
@@ -529,6 +520,17 @@ create trigger draft_handoffs_notify after insert or update of status on public.
 
 revoke all on function public.notify_request(uuid[], text), public.temp_access_notify(), public.draft_handoffs_notify()
   from public, anon, authenticated;
+
+-- Diisi PALING AKHIR: pembaruan baris memicu pemeriksaan tertunda (meeting_managers_keep_one), dan selama pemeriksaan itu
+-- menunggu, perubahan struktur tabel ditolak PostgreSQL (55006).
+-- Data lama: utama = pembuat bila ia penanggung jawab, selain itu yang layak dan paling lama.
+update public.meeting_managers mm set is_primary = true
+ where (mm.meeting_id, mm.user_id) in (
+   select distinct on (x.meeting_id) x.meeting_id, x.user_id
+     from public.meeting_managers x
+     join public.meetings m on m.id = x.meeting_id
+    order by x.meeting_id, (x.user_id is not distinct from m.created_by) desc,
+             public.is_eligible_manager(x.user_id, m.org_node_id) desc, x.created_at, x.user_id);
 
 commit;
 
