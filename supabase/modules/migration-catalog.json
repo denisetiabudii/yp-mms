@@ -264,6 +264,14 @@
       "versions": [
         "20261226000000"
       ]
+    },
+    {
+      "id": "32",
+      "title": "Kinerja daftar nama",
+      "why": "Pengukuran 2026-12-10: konteks hak dihitung ulang per rapat",
+      "versions": [
+        "20261227000000"
+      ]
     }
   ],
   "migrations": {
@@ -560,6 +568,12 @@
       "purpose": "visible_people tanpa pemeriksaan hak kuadratik; can_manage_meetings massal untuk daftar",
       "needs": [
         "20261225000000"
+      ]
+    },
+    "20261227000000": {
+      "purpose": "visible_people menghitung konteks hak sekali (pola RLS)",
+      "needs": [
+        "20261226000000"
       ]
     }
   }
