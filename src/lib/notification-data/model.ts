@@ -100,9 +100,9 @@ export function buildNotificationFeed(
 
   /** Koordinasi akses (untuk Super Admin) dibuka di daftar pengguna. */
   const coordination = () => {
-    targets["/users"] = { ok: true, href: "/users", typeLabel: "Koordinasi", label: "Pengguna dan penanggung jawab", context: "Hubungi pihak terkait" };
+    targets["/users/access-requests"] = { ok: true, href: "/users/access-requests", typeLabel: "Koordinasi", label: "Rapat perlu koordinasi", context: "Hubungi pihak terkait" };
 
-    return "/users";
+    return "/users/access-requests";
   };
 
   for (const row of stored) {

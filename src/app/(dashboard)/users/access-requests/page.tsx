@@ -5,14 +5,17 @@ import { ADMIN_ROLES } from "@/lib/auth/capabilities";
 import { requireRole } from "@/lib/auth/guards";
 import { listAccessRequests } from "@/lib/work-drafts/server";
 
+import { loadOrphanMeetings } from "@/lib/meeting-data/orphans";
+
 import { AccessRequestsView } from "./access-requests-view";
+import { CoordinationView } from "./coordination-view";
 
 export const metadata = { title: "Permintaan Akses Sementara | YP-MMS" };
 
 /** Permintaan akses sementara (hanya Super Admin; dijaga proxy, guard ini, dan fungsi database). */
 export default async function AccessRequestsPage() {
   await requireRole(ADMIN_ROLES);
-  const rows = await listAccessRequests();
+  const [rows, orphans] = await Promise.all([listAccessRequests(), loadOrphanMeetings()]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -24,6 +27,7 @@ export default async function AccessRequestsPage() {
         </div>
       </div>
       <AccessRequestsView rows={rows} />
+      {orphans && <CoordinationView meetings={orphans} />}
     </div>
   );
 }

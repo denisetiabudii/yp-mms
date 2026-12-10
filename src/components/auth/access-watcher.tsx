@@ -72,6 +72,8 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
   /** Halaman yang sudah terbukti boleh dilihat: hanya "pernah boleh lalu tidak" yang dianggap dicabut. */
   const seen = React.useRef(new Set<string>());
   const grants = React.useRef<Set<string> | null>(null);
+  /** Rapat yang saya tanggung jawabi: id -> apakah saya yang utama. */
+  const duties = React.useRef<Map<string, boolean> | null>(null);
   const [unverified, setUnverified] = React.useState(false);
   /** Halaman yang sedang dibuka: Rahasia atau bukan (belum diketahui = dianggap Rahasia) dan kapan terakhir dikonfirmasi. */
   const guard = React.useRef<{ key: string; confidential: boolean; okAt: number }>({ key: "", confidential: true, okAt: 0 });
@@ -151,6 +153,22 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
             guard.current = { key, confidential: (row.classification ?? row.meetings?.classification) === "rahasia", okAt: Date.now() };
             setUnverified(false);
           } else if (!result.error && seen.current.has(key)) return setLost(target.kind);
+        }
+
+        // Peran penanggung jawab saya: dicabut atau tidak lagi utama -> beri tahu dan segarkan otomatis (kontrolnya berubah).
+        const mine = await supabase!.from("meeting_managers").select("meeting_id, is_primary").eq("user_id", userId);
+
+        if (stopped) return;
+        if (!mine.error) {
+          const next = new Map(((mine.data ?? []) as { meeting_id: string; is_primary: boolean }[]).map((r) => [r.meeting_id, r.is_primary]));
+          const before = duties.current;
+
+          duties.current = next;
+          if (before) {
+            if ([...before.keys()].some((meetingId) => !next.has(meetingId))) changed("Anda tidak lagi menjadi penanggung jawab sebuah rapat.", true);
+            else if ([...before].some(([meetingId, primary]) => primary && next.get(meetingId) === false)) changed("Anda tidak lagi menjadi penanggung jawab utama sebuah rapat.", true);
+            else if ([...next].some(([meetingId, primary]) => !before.has(meetingId) || (primary && before.get(meetingId) === false))) changed("Anda mendapat tanggung jawab baru atas sebuah rapat.", false);
+          }
         }
 
         const own = await supabase!.from("meeting_access").select("meeting_id").eq("user_id", userId);

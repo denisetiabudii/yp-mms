@@ -8,6 +8,7 @@
  *
  * Logika murni dan pemuat dipisahkan agar dapat diuji tanpa jaringan. Klien dimasukkan dari pemanggil (server).
  */
+import { accountLabel } from "@/lib/account-label";
 
 export type DirectoryOrgRow = { id: string; parent_id: string | null; kind: "grup" | "unit" | "departemen" | "divisi"; name: string; code: string | null; is_active: boolean; sort_order: number | null };
 export type DirectoryTypeRow = { code: string; name: string; is_active: boolean; sort_order: number | null };
@@ -60,11 +61,8 @@ export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: re
 
 /** Nama yang sama untuk beberapa orang dibedakan lewat jabatan (identitas tetap ID, bukan nama). */
 export function labelPeople(people: readonly DirectoryPerson[]): { id: string; label: string }[] {
-  const count = new Map<string, number>();
-
-  for (const p of people) count.set(p.name, (count.get(p.name) ?? 0) + 1);
-
-  return people.map((p) => ({ id: p.id, label: (count.get(p.name) ?? 0) > 1 && p.position ? `${p.name} — ${p.position}` : p.name }));
+  // Setiap pilihan menyebut jabatan dan penempatan (keputusan pemilik 2026-12-10).
+  return people.map((p) => ({ id: p.id, label: accountLabel(p.name, p.position) }));
 }
 
 export type DirectoryFailure = "not_enabled" | "forbidden" | "error";

@@ -48,6 +48,7 @@ Super Admin is an administrative and security role only. It never has meeting, m
 - Owner decision 2026-12-10 (migration 20261228000000): every meeting has one **primary** responsible manager (the creator at first). Only the primary adds or removes other managers and moves the primary role (to a manager or an eligible access holder). The primary cannot be removed and nobody removes themselves. Other managers still change the meeting and grant or revoke access.
 - Access grants are "view" or "edit". An editor changes the meeting but never manages access or responsibility.
 - Non-Rahasia meetings are changed only by their managers and editors; managers in scope step in only when the meeting has no eligible primary. A Rahasia meeting always keeps an eligible manager.
+- Owner decision 2026-12-10 (migrations 20261229000000, 20261230000000): only the primary cancels a meeting. When a meeting has no eligible primary, a Super Admin, after coordinating outside the system, may appoint a new primary or grant access (mandatory note, audited; identifiers only). This never gives the Super Admin a view of the meeting.
 - Temporary-access requests and draft hand-overs, and their decisions, appear in the notifications of the people involved.
 - Super Admin may deactivate a sole responsible manager only together with a replacement, seeing identifiers only.
 - Rahasia records appear in the audit log without title, reason or content.

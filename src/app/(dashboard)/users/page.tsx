@@ -1,3 +1,4 @@
+import { accountLabel } from "@/lib/account-label";
 import { hoursAgoIso } from "@/lib/audit";
 import { ADMIN_ROLES } from "@/lib/auth/capabilities";
 import { requireRole } from "@/lib/auth/guards";
@@ -62,7 +63,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   // Penugasan Auditor (PRD §13). Tabel belum ada (migrasi belum diterapkan): panel tidak ditampilkan.
   const viewers = await supabase.from("audit_viewers").select("user_id");
   const auditorIds = new Set(((viewers.data ?? []) as { user_id: string }[]).map((v) => v.user_id));
-  const people = vm.filter((u) => u.role !== "super_admin" && u.status === "Aktif").map((u) => ({ id: u.id, name: u.name }));
+  const nodeName = new Map(((nodes.data ?? []) as { id: string; name: string }[]).map((n) => [n.id, n.name]));
+  const positionName = new Map(((positions.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const placement = (u: UserVM) => (u.assignments[0] ? `${positionName.get(u.assignments[0].positionId) ?? ""} ${nodeName.get(u.assignments[0].orgNodeId) ?? ""}` : "");
+  const people = vm.filter((u) => u.role !== "super_admin" && u.status === "Aktif").map((u) => ({ id: u.id, name: accountLabel(u.name, placement(u)) }));
 
   // Indikator adopsi (PRD 3): akun aktif yang masuk dalam 30 hari terakhir.
   const since = Date.parse(hoursAgoIso(24 * 30));

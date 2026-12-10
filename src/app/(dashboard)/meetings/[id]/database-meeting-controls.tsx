@@ -15,7 +15,7 @@ const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bo
  * tetapkan notulis, penanggung jawab, dan izin akses. Pembatalan ada pada tombol di atas halaman.
  * Hanya petunjuk tampilan: setiap aksi diotorisasi ulang di server dan oleh fungsi database. Tidak dipakai Mode Demo.
  */
-export function DatabaseMeetingControls({ meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, managers, isPrimary = false, eligibleGrantees = [], editGrants = false }: { meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean }) {
+export function DatabaseMeetingControls({ meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, managers, isPrimary = false, eligibleGrantees = [], editGrants = false, managerCandidates }: { meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean; /** Hanya yang layak menjadi penanggung jawab. */ managerCandidates?: readonly { id: string; label: string }[] }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -122,7 +122,7 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
           <ul className="space-y-1">
             {managers.map((m) => (
               <li key={m.userId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
-                <span className="min-w-0 break-words">{m.name}{m.isPrimary && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Utama</span>}</span>
+                <span className="min-w-0 break-words">{m.name}{m.userId === currentUserId && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Anda</span>}{m.isPrimary && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Utama</span>}</span>
                 <span className="flex flex-wrap gap-2">
                   {editGrants && isPrimary && !m.isPrimary && (
                     <button type="button" disabled={pending} className={`${smallButton} btn-edit`} onClick={() => askPrimary(m.userId, m.name)}>Jadikan utama</button>
@@ -149,7 +149,7 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
             <div className="flex min-w-0 flex-wrap gap-2">
               <select aria-label="Calon penanggung jawab" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={successor} disabled={pending} onChange={(e) => setSuccessor(e.target.value)}>
                 <option value="">Pilih pengelola…</option>
-                {people.filter((p) => !managers.some((m) => m.userId === p.id)).map((p) => (
+                {(managerCandidates ?? people).filter((p) => !managers.some((m) => m.userId === p.id)).map((p) => (
                   <option key={p.id} value={p.id}>{p.label}</option>
                 ))}
               </select>
@@ -175,7 +175,7 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
             <ul className="space-y-1">
               {access.map((g) => (
                 <li key={g.userId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
-                  <span className="min-w-0 break-words">{g.name}{g.note ? ` · ${g.note}` : ""}{editGrants && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${g.canEdit ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{g.canEdit ? "Boleh edit" : "Lihat saja"}</span>}</span>
+                  <span className="min-w-0 break-words">{g.name}{g.userId === currentUserId && " (Anda)"}{g.note ? ` · ${g.note}` : ""}{editGrants && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${g.canEdit ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{g.canEdit ? "Boleh edit" : "Lihat saja"}</span>}</span>
                   <span className="flex flex-wrap gap-2">
                   {isPrimary && eligibleGrantees.includes(g.userId) && (
                     <button type="button" disabled={pending} className={`${smallButton} btn-edit`} onClick={() => askPrimary(g.userId, g.name)}>Jadikan penanggung jawab utama</button>
@@ -200,7 +200,8 @@ export function DatabaseMeetingControls({ meeting, canManage, currentUserId, peo
           <div className="flex min-w-0 flex-wrap gap-2">
             <select aria-label="Pengguna yang diberi akses" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={grantee} disabled={pending} onChange={(e) => setGrantee(e.target.value)}>
               <option value="">Pilih pengguna…</option>
-              {[...people, ...sharePeople].filter((p) => !access.some((g) => g.userId === p.id) && !managers.some((m) => m.userId === p.id)).map((p) => (
+              {/* Hanya yang masih ada gunanya diberi akses: belum punya izin, bukan penanggung jawab, dan (untuk lihat saja) belum terlibat. */}
+              {[...people, ...sharePeople].filter((p) => !access.some((g) => g.userId === p.id) && !managers.some((m) => m.userId === p.id) && (grantEdit ? !sharePeople.some((x) => x.id === p.id) : !meeting.participantIds?.includes(p.id))).map((p) => (
                 <option key={p.id} value={p.id}>{p.label}</option>
               ))}
             </select>

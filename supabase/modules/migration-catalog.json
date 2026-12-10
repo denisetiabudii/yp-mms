@@ -288,6 +288,14 @@
       "versions": [
         "20261229000000"
       ]
+    },
+    {
+      "id": "35",
+      "title": "Koordinasi Super Admin dan daftar calon",
+      "why": "Keputusan pemilik 2026-12-10",
+      "versions": [
+        "20261230000000"
+      ]
     }
   ],
   "migrations": {
@@ -602,6 +610,12 @@
       "purpose": "Pembatalan hanya oleh penanggung jawab utama; pemberitahuan koordinasi bila yang utama tidak tersedia",
       "needs": [
         "20261228000000"
+      ]
+    },
+    "20261230000000": {
+      "purpose": "Super Admin mengoordinasi rapat tanpa penanggung jawab utama; calon hanya yang layak",
+      "needs": [
+        "20261229000000"
       ]
     }
   }

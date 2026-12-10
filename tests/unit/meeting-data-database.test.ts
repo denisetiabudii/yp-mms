@@ -34,7 +34,7 @@ describe("production directory (organization, types, people by stable ID)", () =
   it("identity is the ID: duplicate names are distinguished by position in the label only", () => {
     const labels = labelPeople([{ id: U(1), name: "Sari", position: "Manager Program" }, { id: U(2), name: "Sari", position: "Staff Keuangan" }, { id: U(3), name: "Budi", position: "Staff" }]);
 
-    expect(labels.map((l) => l.label)).toEqual(["Sari — Manager Program", "Sari — Staff Keuangan", "Budi"]);
+    expect(labels.map((l) => l.label)).toEqual(["Sari — Manager Program", "Sari — Staff Keuangan", "Budi — Staff"]);
     expect(labels.map((l) => l.id)).toEqual([U(1), U(2), U(3)]);
   });
 

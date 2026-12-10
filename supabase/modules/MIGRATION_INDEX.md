@@ -291,3 +291,11 @@ Keputusan pemilik 2026-12-10
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 51 | [20261229000000_primary_cancel_and_coordination.sql](05-meetings/migrations/20261229000000_primary_cancel_and_coordination.sql) | 05-meetings | Pembatalan hanya oleh penanggung jawab utama; pemberitahuan koordinasi bila yang utama tidak tersedia | 20261228000000 |
+
+## Stage 35: Koordinasi Super Admin dan daftar calon
+
+Keputusan pemilik 2026-12-10
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 52 | [20261230000000_admin_coordination_and_candidates.sql](05-meetings/migrations/20261230000000_admin_coordination_and_candidates.sql) | 05-meetings | Super Admin mengoordinasi rapat tanpa penanggung jawab utama; calon hanya yang layak | 20261229000000 |

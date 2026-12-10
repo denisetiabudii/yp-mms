@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { accountLabel } from "@/lib/account-label";
 import Link from "next/link";
 import { MailPlus, Pencil, Plus, ShieldCheck, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
@@ -160,7 +161,12 @@ export function UsersView({
     const found = await responsibilityBlockersAction(user.id);
 
     if (found.ok && found.blockers.length > 0) {
-      setHandover({ user, blockers: found.blockers.map((b) => ({ meetingId: b.meetingId, candidates: b.candidateIds.map((id) => ({ id, name: users.find((u) => u.id === id)?.name ?? id.slice(0, 8) })) })) });
+      setHandover({ user, blockers: found.blockers.map((b) => ({ meetingId: b.meetingId, candidates: b.candidateIds.map((id) => {
+        const found = users.find((u) => u.id === id);
+        const first = found?.assignments[0];
+
+        return { id, name: found ? accountLabel(found.name, first ? `${positionById.get(first.positionId)?.name ?? ""} ${nodeById.get(first.orgNodeId)?.label ?? ""}` : "") : id.slice(0, 8) };
+      }) })) });
     }
   }
 

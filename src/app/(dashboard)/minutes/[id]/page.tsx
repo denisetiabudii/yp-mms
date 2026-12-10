@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { accountLabel } from "@/lib/account-label";
+
 import { requireWorkflow } from "@/lib/auth/guards";
 import { AttachmentSection } from "@/components/attachments/attachment-section";
 import { MinuteEditor } from "@/components/minutes/minute-editor";
@@ -57,7 +59,7 @@ export default async function MinuteDetailPage({ params }: Props) {
     const isLeader = meeting.leaderId === session.user.id;
     // Penanggung jawab keputusan: pengguna aktif (sama dengan Demo) bila database menyediakan daftarnya; bila tidak, peserta rapat.
     const people = selectable
-      ? selectable.map((p) => ({ id: p.id, name: p.full_name }))
+      ? selectable.map((p) => ({ id: p.id, name: p.full_name, label: accountLabel(p.full_name, p.position_label) }))
       : (meeting.participantIds ?? []).map((userId, i) => ({ id: userId, name: meeting.participants[i]?.name ?? "" }));
 
     // Template per jenis rapat (FR-019): kerangka awal hanya untuk notulen yang belum pernah disimpan.

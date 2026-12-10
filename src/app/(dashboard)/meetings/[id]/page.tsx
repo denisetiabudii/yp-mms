@@ -63,8 +63,14 @@ export default async function MeetingDetailPage({ params }: Props) {
   const people = staffPeople;
   const nameOf = (id: string) => [...people, ...adminPeople].find((p) => p.id === id)?.label ?? "(nama tidak tersedia)";
   const access = (grants?.rows ?? []).map((g) => ({ userId: g.user_id, name: nameOf(g.user_id), note: g.note, canEdit: !!g.can_edit }));
-  // Penanggung jawab utama selalu paling atas.
-  const managers = (listed?.rows ?? []).map((m) => ({ userId: m.user_id, name: nameOf(m.user_id), isPrimary: !!m.is_primary })).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.name.localeCompare(b.name, "id"));
+  // Urutan: akun Anda, lalu penanggung jawab utama, lalu yang lain.
+  const me = session?.status === "ok" ? session.user.id : "";
+  const managers = (listed?.rows ?? [])
+    .map((m) => ({ userId: m.user_id, name: nameOf(m.user_id), isPrimary: !!m.is_primary }))
+    .sort((a, b) => Number(b.userId === me) - Number(a.userId === me) || Number(b.isPrimary) - Number(a.isPrimary) || a.name.localeCompare(b.name, "id"));
+  // Calon penanggung jawab: hanya yang memang layak (migrasi 20261230000000; sebelumnya semua pengguna).
+  const candidates = supabase && canManageAccess ? await supabase.rpc("meeting_manager_candidates", { p_meeting: meeting.id }) : null;
+  const managerCandidates = candidates && !candidates.error ? people.filter((p) => ((candidates.data ?? []) as string[]).includes(p.id)) : people;
   // Penanggung jawab utama (hanya tampilan; database memeriksa ulang). Sebelum migrasi 20261228000000: semua penanggung jawab setara.
   const primaryCheck = supabase && canManageAccess ? await supabase.rpc("is_primary_manager", { p_meeting: meeting.id }) : null;
   const hasPrimaryRules = !!primaryCheck && !primaryCheck.error;
@@ -81,7 +87,7 @@ export default async function MeetingDetailPage({ params }: Props) {
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={meeting} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
-      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} />}
+      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
       {notesClient && (canNote || noteList.length > 0) && (
         <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />
       )}

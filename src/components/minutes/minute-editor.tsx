@@ -822,7 +822,7 @@ export function MinuteEditor({
                           <option value="">Penanggung jawab keputusan (opsional)</option>
                           {people.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name}
+                              {(p as { label?: string }).label ?? p.name}
                             </option>
                           ))}
                         </select>
