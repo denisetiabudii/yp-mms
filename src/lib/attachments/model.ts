@@ -23,6 +23,20 @@ export type AttachmentItem = {
 /** Penampungan unggahan sebelum isinya diperiksa server; tidak dapat dibaca siapa pun. */
 export const QUARANTINE_BUCKET = "attachments-quarantine";
 
+/** Jenis yang aman dibuka langsung di peramban untuk diperiksa (gambar dan PDF). Selain itu hanya diunduh. */
+export const INLINE_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp", "gif"] as const;
+export const isInlineViewable = (fileName: string) => (INLINE_EXTENSIONS as readonly string[]).includes(extensionOf(fileName));
+
+/** Jenis isi yang ditetapkan SERVER dari ekstensi yang sudah diperiksa, bukan dari yang dikirim peramban. */
+const CONTENT_TYPES: Record<string, string> = {
+  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  txt: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8",
+};
+export const contentTypeFor = (fileName: string) => CONTENT_TYPES[extensionOf(fileName)] ?? "application/octet-stream";
+
 /** Umur URL unduhan (detik). */
 export const SIGNED_URL_SECONDS = 60;
 

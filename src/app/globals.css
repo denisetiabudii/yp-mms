@@ -1180,6 +1180,9 @@ textarea:disabled {
   ul, ol { padding-left: 1.2em; }
   nextjs-portal { display: none !important; } /* indikator pengembangan Next.js (tidak ada di produksi) */
 
+  /* Cetakan hanya berisi dokumen: tombol, penanda lipat, dan kontrol pilihan tidak ikut tercetak. */
+  button, [role="button"], summary, input[type="file"], .btn-create, .btn-edit, .btn-danger, .btn-primary, .btn-export { display: none !important; }
+
   /* Isi dicetak sedikit lebih kecil dari tampilan layar agar tidak terpotong di tepi halaman: kolom dipaksa satu lajur,
      isi yang lebar (tabel, kisi) dibatasi selebar halaman, dan teks panjang dipatahkan. */
   main { zoom: 0.92; }

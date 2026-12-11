@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
-import { SIGNED_URL_SECONDS } from "@/lib/attachments/model";
+import { isInlineViewable, SIGNED_URL_SECONDS } from "@/lib/attachments/model";
 import { verifyUploadedFile } from "@/lib/attachments/verify";
 import { UUID_PATTERN } from "@/lib/org-validation";
 import { invalid, registerAttachmentInput } from "@/lib/schemas";
@@ -55,7 +55,7 @@ export async function registerAttachmentAction(path: string, name: string, mime:
 }
 
 /** URL unduhan bertanda tangan berumur pendek, dibuat dengan sesi pengguna; hanya bila ia boleh melihat berkasnya. */
-export async function attachmentUrlAction(id: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+export async function attachmentUrlAction(id: string, inline = false): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const supabase = await actor();
 
   if (!supabase) return { ok: false, error: "Sesi Anda sudah berakhir." };
@@ -66,7 +66,9 @@ export async function attachmentUrlAction(id: string): Promise<{ ok: true; url: 
 
   if (found.error || !row) return { ok: false, error: "Berkas tidak ditemukan atau Anda tidak berhak membukanya." };
 
-  const signed = await supabase.storage.from("attachments").createSignedUrl(row.storage_path, SIGNED_URL_SECONDS, { download: row.file_name });
+  // Dibuka langsung (untuk memeriksa lampiran) HANYA untuk gambar dan PDF; selain itu selalu diunduh, tidak pernah dijalankan.
+  const view = inline && isInlineViewable(row.file_name);
+  const signed = await supabase.storage.from("attachments").createSignedUrl(row.storage_path, SIGNED_URL_SECONDS, view ? undefined : { download: row.file_name });
 
   if (signed.error || !signed.data?.signedUrl) return { ok: false, error: "Berkas belum dapat dibuka. Coba lagi." };
 

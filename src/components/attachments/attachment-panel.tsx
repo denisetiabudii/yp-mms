@@ -2,30 +2,57 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Download, FileText, Paperclip, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Paperclip, Trash2, Upload, X } from "lucide-react";
 
 import { attachmentUrlAction, registerAttachmentAction, removeAttachmentAction } from "@/app/(dashboard)/attachments/actions";
-import { formatSize, storagePath, validateFile, type AttachmentItem, type AttachmentKind, type AttachmentLimits, QUARANTINE_BUCKET } from "@/lib/attachments/model";
+import { extensionOf, formatSize, isInlineViewable, storagePath, validateFile, type AttachmentItem, type AttachmentKind, type AttachmentLimits, QUARANTINE_BUCKET } from "@/lib/attachments/model";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 const small = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const IMAGE = ["png", "jpg", "jpeg", "webp", "gif"];
 
 /**
- * Lampiran notulen atau bukti tugas. Daftar berasal dari server (hanya yang berhak melihat yang mendapat baris). Unggahan memakai
- * sesi pengguna langsung ke bucket privat; unduhan lewat URL bertanda tangan berumur 60 detik. Tombol tidak dicetak, daftar nama ikut tercetak.
+ * Lampiran notulen atau bukti tugas. Daftar berasal dari server (hanya yang berhak melihat yang mendapat baris). Berkas yang dipilih
+ * diperiksa dulu oleh pemilihnya (pratinjau) sebelum diunggah; berkas yang sudah terlampir dapat dilihat lagi (gambar dan PDF) atau
+ * diunduh lewat URL bertanda tangan berumur 60 detik. Unggahan masuk karantina dan diperiksa isinya oleh server. Tombol tidak dicetak.
  */
 export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }: { kind: AttachmentKind; targetId: string; title: string; items: AttachmentItem[]; canAdd: boolean; limits: AttachmentLimits }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<{ tone: "error" | "ok"; text: string } | null>(null);
+  const [chosen, setChosen] = React.useState<File | null>(null);
+  const [viewing, setViewing] = React.useState<{ name: string; url: string } | null>(null);
   const input = React.useRef<HTMLInputElement>(null);
 
-  async function upload(file: File) {
+  // Alamat sementara berkas pilihan (hanya di peramban pemilihnya) untuk pratinjau; dilepas bila berganti atau ditutup.
+  const localUrl = React.useMemo(() => (chosen ? URL.createObjectURL(chosen) : null), [chosen]);
+
+  React.useEffect(() => () => { if (localUrl) URL.revokeObjectURL(localUrl); }, [localUrl]);
+
+  function choose(file: File | undefined) {
     setMessage(null);
+
+    if (!file) return setChosen(null);
 
     const problem = validateFile(file.name, file.size, limits);
 
-    if (problem) return setMessage({ tone: "error", text: problem });
+    if (problem) {
+      if (input.current) input.current.value = "";
+      setChosen(null);
+
+      return setMessage({ tone: "error", text: problem });
+    }
+
+    setChosen(file);
+  }
+
+  function cancelChoice() {
+    setChosen(null);
+    if (input.current) input.current.value = "";
+  }
+
+  async function upload(file: File) {
+    setMessage(null);
 
     const supabase = createBrowserSupabase();
 
@@ -50,25 +77,28 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
     const registered = await registerAttachmentAction(path, file.name, file.type, file.size);
 
     setBusy(false);
-    if (input.current) input.current.value = "";
-
     if (!registered.ok) return setMessage({ tone: "error", text: registered.error });
 
-    setMessage({ tone: "ok", text: "Berkas ditambahkan." });
+    cancelChoice();
+    setMessage({ tone: "ok", text: "Berkas ditambahkan. Anda dapat memeriksanya lagi dengan tombol Lihat." });
     router.refresh();
   }
 
-  async function open(item: AttachmentItem) {
+  async function open(item: AttachmentItem, inline: boolean) {
     setMessage(null);
 
     if (busy) return;
     setBusy(true);
 
-    const r = await attachmentUrlAction(item.id);
+    const r = await attachmentUrlAction(item.id, inline);
 
     setBusy(false);
     if (!r.ok) return setMessage({ tone: "error", text: r.error });
-    window.location.assign(r.url);
+
+    if (!inline) return void window.location.assign(r.url);
+    // Gambar tampil di jendela pratinjau; PDF dibuka di tab baru (penampil PDF peramban).
+    if (IMAGE.includes(extensionOf(item.fileName))) setViewing({ name: item.fileName, url: r.url });
+    else window.open(r.url, "_blank", "noopener,noreferrer");
   }
 
   async function remove(item: AttachmentItem) {
@@ -84,6 +114,9 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
     router.refresh();
   }
 
+  const chosenIsImage = !!chosen && IMAGE.includes(extensionOf(chosen.name));
+  const chosenViewable = !!chosen && isInlineViewable(chosen.name);
+
   return (
     <section aria-label={title} className="rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-800"><Paperclip className="size-4" aria-hidden />{title} ({items.length})</h2>
@@ -96,7 +129,8 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-slate-400" aria-hidden /><span className="truncate font-medium text-slate-800">{a.fileName}</span><span className="text-xs text-slate-500">{formatSize(a.sizeBytes)} · {a.uploadedBy}</span></span>
               <span className="flex gap-2 print:hidden">
-                <button type="button" className={small} disabled={busy} onClick={() => void open(a)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
+                {isInlineViewable(a.fileName) && <button type="button" className={small} disabled={busy} onClick={() => void open(a, true)} aria-label={`Lihat ${a.fileName}`}><Eye className="size-3.5" aria-hidden />Lihat</button>}
+                <button type="button" className={small} disabled={busy} onClick={() => void open(a, false)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
                 {a.canRemove && <button type="button" className={small} disabled={busy} onClick={() => void remove(a)} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
               </span>
             </li>
@@ -106,12 +140,50 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
 
       {canAdd && (
         <div className="mt-4 space-y-2 print:hidden">
-          <label htmlFor={`attach-${targetId}`} className="text-xs font-medium text-slate-600">Tambah berkas (maks. {limits.maxMb} MB; {limits.allowed.join(", ")})</label>
-          <input id={`attach-${targetId}`} ref={input} type="file" disabled={busy} accept={limits.allowed.map((e) => `.${e}`).join(",")} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} className="block w-full text-xs file:mr-3 file:rounded-lg file:border file:border-slate-200 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium" />
+          {/* Kotak pemilih bawaan peramban ("Telusuri… / Tidak ada berkas yang dipilih") disembunyikan; satu tombol saja yang membukanya. */}
+          <input id={`attach-${targetId}`} ref={input} type="file" tabIndex={-1} aria-hidden disabled={busy} accept={limits.allowed.map((e) => `.${e}`).join(",")} onChange={(e) => choose(e.target.files?.[0])} className="sr-only" />
+          <button type="button" disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-medium btn-primary disabled:opacity-60" onClick={() => input.current?.click()}>
+            <Upload className="size-3.5" aria-hidden />Pilih berkas
+          </button>
+          <p className="text-xs text-slate-500">Maks. {limits.maxMb} MB. Jenis: {limits.allowed.join(", ")}.</p>
+
+          {chosen && (
+            <div role="group" aria-label="Periksa berkas sebelum diunggah" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-xs font-semibold text-amber-900">Periksa dulu: apakah ini berkas yang benar? Berkas belum diunggah.</p>
+              <div className="flex flex-wrap items-center gap-3">
+                {chosenIsImage && localUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- alamat blob lokal milik pemilih berkas, bukan gambar dari server
+                  <img src={localUrl} alt={`Pratinjau ${chosen.name}`} className="max-h-40 max-w-56 rounded border border-slate-200 bg-white object-contain" />
+                ) : (
+                  <span className="flex size-16 items-center justify-center rounded border border-slate-200 bg-white text-xs font-semibold uppercase text-slate-500">{extensionOf(chosen.name) || "?"}</span>
+                )}
+                <div className="min-w-0 text-sm text-slate-800">
+                  <p className="break-words font-medium">{chosen.name}</p>
+                  <p className="text-xs text-slate-600">{formatSize(chosen.size)}</p>
+                  {chosenViewable && !chosenIsImage && localUrl && <a href={localUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-blue-700 underline">Buka untuk memeriksa isinya</a>}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium btn-primary disabled:opacity-60" onClick={() => void upload(chosen)}><Upload className="size-3.5" aria-hidden />Unggah berkas ini</button>
+                <button type="button" disabled={busy} className={small} onClick={cancelChoice}><X className="size-3.5" aria-hidden />Pilih ulang</button>
+              </div>
+            </div>
+          )}
           {busy && <p role="status" className="text-xs text-slate-500">Memproses berkas… mohon tunggu</p>}
         </div>
       )}
       {message && <p role={message.tone === "error" ? "alert" : "status"} className={`mt-2 text-xs ${message.tone === "error" ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
+
+      {viewing && (
+        <div role="dialog" aria-modal="true" aria-label={`Pratinjau ${viewing.name}`} className="fixed inset-0 z-[240] flex flex-col items-center justify-center gap-3 bg-slate-900/70 p-4 print:hidden" onClick={() => setViewing(null)}>
+          <div className="flex w-full max-w-4xl items-center justify-between gap-3 text-white">
+            <p className="min-w-0 truncate text-sm font-medium">{viewing.name}</p>
+            <button type="button" autoFocus className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-medium text-slate-800" onClick={() => setViewing(null)}><X className="size-4" aria-hidden />Tutup</button>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- URL bertanda tangan berumur pendek, tidak cocok untuk pengoptimal gambar */}
+          <img src={viewing.url} alt={viewing.name} className="max-h-[80vh] max-w-full rounded bg-white object-contain" onClick={(event) => event.stopPropagation()} />
+        </div>
+      )}
     </section>
   );
 }

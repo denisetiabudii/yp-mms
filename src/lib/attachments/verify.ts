@@ -3,7 +3,7 @@ import "server-only";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 
 import { inspectContent } from "./inspect";
-import { extensionOf, QUARANTINE_BUCKET } from "./model";
+import { contentTypeFor, extensionOf, QUARANTINE_BUCKET } from "./model";
 
 export type Verification = { ok: true } | { ok: false; reason: string };
 
@@ -37,7 +37,8 @@ export async function verifyUploadedFile(path: string, name: string): Promise<Ve
   if (file.error || !file.data) return { ok: false, reason: "Berkas belum ditemukan di penyimpanan. Coba unggah ulang." };
 
   const sameName = extensionOf(path) === extensionOf(name);
-  const verdict = inspectContent(extensionOf(name), new Uint8Array(await file.data.arrayBuffer()));
+  const content = new Uint8Array(await file.data.arrayBuffer());
+  const verdict = inspectContent(extensionOf(name), content);
 
   if (!verdict.ok || !sameName) {
     await service.storage.from(bucket).remove([path]);
@@ -46,9 +47,12 @@ export async function verifyUploadedFile(path: string, name: string): Promise<Ve
   }
 
   if (bucket === QUARANTINE_BUCKET) {
-    const moved = await service.storage.from(bucket).move(path, path, { destinationBucket: "attachments" });
+    // Disalin dengan jenis isi yang ditetapkan server (bukan kiriman peramban), lalu dihapus dari karantina.
+    const stored = await service.storage.from("attachments").upload(path, content, { contentType: contentTypeFor(name), upsert: false });
 
-    if (moved.error) return { ok: false, reason: "Berkas lulus pemeriksaan tetapi belum dapat disimpan. Coba lagi." };
+    if (stored.error) return { ok: false, reason: "Berkas lulus pemeriksaan tetapi belum dapat disimpan. Coba lagi." };
+
+    await service.storage.from(bucket).remove([path]);
   }
 
   return { ok: true };

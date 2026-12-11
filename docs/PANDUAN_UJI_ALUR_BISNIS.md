@@ -179,7 +179,13 @@ Meminta akses:
 Setelah **Simpan draf**, kartu **Asisten AI: draf kesimpulan** → **Buat draf**. ☐ 3–6 kalimat tanpa fakta baru. **Salin teks**. ☐ Tidak ada yang tersimpan otomatis. ☐ Kartu tidak muncul untuk rapat Rahasia dan untuk akun bukan notulis.
 
 ### 3.3 Lampiran
-Unggah PDF/gambar ke notulen. ☐ Tampil dan bisa diunduh. ☐ Berkas melebihi batas atau jenis terlarang (mis. .exe) ditolak. Hapus lampiran. ☐ Hilang dari daftar (tetap tercatat di audit).
+Di kartu **Lampiran**, tekan **Pilih berkas** (tidak ada kotak "Telusuri" bawaan browser).
+1. ☐ Setelah memilih, muncul kotak **"Periksa dulu: apakah ini berkas yang benar?"** dengan pratinjau gambar (atau nama, ukuran, dan tautan "Buka untuk memeriksa isinya" untuk PDF). Berkas **belum** diunggah. **Pilih ulang** membatalkannya; **Unggah berkas ini** mengunggah.
+2. ☐ Setelah terunggah, berkas tampil di daftar dengan tombol **Lihat** (gambar dan PDF), **Unduh**, dan **Hapus**. **Lihat** membuka gambar di jendela pratinjau (tutup dengan **Tutup**) atau PDF di tab baru. Jenis lain hanya bisa diunduh.
+3. ☐ Berkas melebihi batas atau jenis terlarang (mis. .exe) ditolak sejak dipilih.
+4. ☐ Berkas yang isinya tidak sesuai namanya (mis. teks bernama .jpg) ditolak setelah **Unggah berkas ini**, dengan pesan alasannya.
+5. **Hapus** lampiran. ☐ Hilang dari daftar (tetap tercatat di audit).
+6. ☐ **Cetak / simpan PDF** halaman notulen: tidak ada tombol di hasil cetak, hanya nama berkas.
 
 ### 3.4 Pengajuan dan tinjauan
 1. (Notulis) **Kirim untuk tinjauan**. ☐ Pimpinan mendapat notifikasi; notulen terkunci.
