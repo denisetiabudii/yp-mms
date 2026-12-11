@@ -37,7 +37,7 @@ describe("migration catalog", () => {
   it("migrations already applied to the preview database are byte-identical to their recorded fingerprints", () => {
     const recorded = JSON.parse(readFileSync(join(ROOT, "supabase", "modules", "applied-preview.json"), "utf8")) as Record<string, string>;
 
-    expect(Object.keys(recorded)).toHaveLength(58);
+    expect(Object.keys(recorded)).toHaveLength(59);
 
     for (const [file, hash] of Object.entries(recorded)) {
       const source = all.find((m) => m.file === file)!;
