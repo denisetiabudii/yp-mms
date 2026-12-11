@@ -160,6 +160,16 @@ export function MinuteEditor({
   const shown = snapshot ? snapshot.content : content;
 
   const canEdit = (database ? database.canEdit : demo ? demo.canEdit : role === "notulis") && EDITABLE.includes(status) && !snapshot;
+  // Alasan "hanya baca" yang ditampilkan, dari yang paling menentukan.
+  const readOnlyReason = snapshot
+    ? "Anda sedang melihat versi lama. Tutup versi ini untuk kembali ke notulen terbaru."
+    : meeting.status === "Dibatalkan"
+      ? "rapat ini dibatalkan, jadi notulennya tidak dapat disusun. Pilih rapat lain."
+      : status === "Disetujui"
+        ? "notulen sudah disetujui dan terkunci. Perubahan hanya lewat amandemen oleh notulis atau pimpinan rapat."
+        : !EDITABLE.includes(status)
+          ? "notulen sedang menunggu tinjauan pimpinan rapat. Isinya terbuka lagi bila pimpinan meminta revisi."
+          : `hanya notulis rapat ini (${meeting.notetaker || "belum ditetapkan"}) yang dapat menyusunnya.`;
   const canSubmit = canEdit;
   const workflow = database?.workflow;
   const canReview = (database ? !!workflow?.canReview : demo ? demo.canReview : role === "pimpinan") && status === "Menunggu Tinjauan" && !snapshot;
@@ -517,7 +527,7 @@ export function MinuteEditor({
   /* ------------------------------- Tampilan ------------------------------- */
 
   return (
-    <div ref={printRoot} className="space-y-6 xl:pr-[364px]">
+    <div ref={printRoot} className="space-y-6 xl:pr-[364px]" data-readonly={canEdit ? undefined : true}>
       <MinuteLetterhead />
       {/* HEADER */}
       <div className="space-y-3 print:space-y-1">
@@ -623,11 +633,6 @@ export function MinuteEditor({
         </div>
       )}
 
-      {database && !database.canEdit && (
-        <p role="note" className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 print:hidden">
-          Hanya baca. Hanya notulis rapat yang sedang ditugaskan yang dapat menyusun draf notulen.
-        </p>
-      )}
 
       {saveError && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 print:hidden">
@@ -640,6 +645,13 @@ export function MinuteEditor({
           {notice}
         </div>
       )}
+
+      <p className={`flex flex-wrap items-center gap-2 rounded-lg border px-4 py-3 text-sm print:hidden ${canEdit ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-slate-300 bg-slate-100 text-slate-700"}`}>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${canEdit ? "bg-emerald-600 text-white" : "bg-slate-600 text-white"}`}>{canEdit ? "Bisa diisi" : "Hanya baca"}</span>
+        {canEdit
+          ? "Kolom berbingkai putih dapat Anda ketik. Tekan Simpan draf agar tidak hilang."
+          : `Tidak dapat diubah karena ${readOnlyReason}`}
+      </p>
 
       <div className="grid gap-6">
         {/* ============================ ISI ============================ */}
@@ -680,7 +692,7 @@ export function MinuteEditor({
                       readOnly={!canEdit}
                       aria-invalid={missing}
                       onChange={(e) => updateNote(agenda.order, e.target.value)}
-                      placeholder={template?.placeholders?.discussion ?? "Ringkasan diskusi, data yang dibahas, dan masukan peserta."}
+                      placeholder={canEdit ? template?.placeholders?.discussion ?? "Ringkasan diskusi, data yang dibahas, dan masukan peserta." : "Tidak diisi"}
                       className={textareaClass}
                     />
                     <details open={NOTE_DETAILS.some(([key]) => !!note?.[key]) || undefined} className={NOTE_DETAILS.some(([key]) => !!note?.[key]) ? "" : "print:hidden"}>
@@ -693,7 +705,7 @@ export function MinuteEditor({
                               value={note?.[key] ?? ""}
                               readOnly={!canEdit}
                               maxLength={5000}
-                              placeholder={template?.placeholders?.[key]}
+                              placeholder={canEdit ? template?.placeholders?.[key] : "Tidak diisi"}
                               aria-label={`${label} agenda ${agenda.order}`}
                               onChange={(e) => updateNote(agenda.order, e.target.value, key)}
                               className={textareaClass}
@@ -724,7 +736,7 @@ export function MinuteEditor({
                   readOnly={!canEdit}
                   aria-invalid={!!errors.conclusion}
                   onChange={(e) => updateField("conclusion", e.target.value)}
-                  placeholder={template?.placeholders?.conclusion ?? "Hasil pembahasan yang disepakati."}
+                  placeholder={canEdit ? template?.placeholders?.conclusion ?? "Hasil pembahasan yang disepakati." : "Tidak diisi"}
                   className={textareaClass}
                 />
                 {errors.conclusion && (
@@ -740,7 +752,7 @@ export function MinuteEditor({
                   id="obstacles"
                   value={shown.obstacles}
                   readOnly={!canEdit}
-                  placeholder={template?.placeholders?.obstacles}
+                  placeholder={canEdit ? template?.placeholders?.obstacles : "Tidak diisi"}
                   onChange={(e) => updateField("obstacles", e.target.value)}
                   className={`${textareaClass} min-h-20`}
                 />
@@ -754,7 +766,7 @@ export function MinuteEditor({
                   id="recommendations"
                   value={shown.recommendations}
                   readOnly={!canEdit}
-                  placeholder={template?.placeholders?.recommendations}
+                  placeholder={canEdit ? template?.placeholders?.recommendations : "Tidak diisi"}
                   onChange={(e) => updateField("recommendations", e.target.value)}
                   className={`${textareaClass} min-h-20`}
                 />
@@ -789,7 +801,7 @@ export function MinuteEditor({
                     <div className="min-w-0 flex-1 space-y-3">
                       <Input
                         aria-label={`Rumusan keputusan ${index + 1}`}
-                        placeholder="Rumusan keputusan"
+                        placeholder={canEdit ? "Rumusan keputusan" : "Tidak diisi"}
                         value={decision.text}
                         readOnly={!canEdit}
                         onChange={(e) => updateDecision(decision.id, { text: e.target.value })}
@@ -797,7 +809,7 @@ export function MinuteEditor({
                       />
                       <Input
                         aria-label={`Dasar atau pertimbangan keputusan ${index + 1}`}
-                        placeholder="Dasar / pertimbangan"
+                        placeholder={canEdit ? "Dasar / pertimbangan" : "Tidak diisi"}
                         value={decision.basis}
                         readOnly={!canEdit}
                         onChange={(e) => updateDecision(decision.id, { basis: e.target.value })}
@@ -806,7 +818,7 @@ export function MinuteEditor({
                       <div className="grid gap-3 sm:grid-cols-2">
                         <Input
                           aria-label={`Kategori keputusan ${index + 1}`}
-                          placeholder="Kategori (opsional)"
+                          placeholder={canEdit ? "Kategori (opsional)" : "Tidak diisi"}
                           value={decision.category ?? ""}
                           readOnly={!canEdit}
                           onChange={(e) => updateDecision(decision.id, { category: e.target.value })}

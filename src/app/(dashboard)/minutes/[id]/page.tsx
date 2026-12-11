@@ -70,7 +70,8 @@ export default async function MinuteDetailPage({ params }: Props) {
         <DatabaseMinute
           meeting={meeting}
           template={template}
-          minute={applyOutline(loaded.minute, template)}
+          // Kerangka template hanya untuk yang akan mengisi; di mode baca ia terlihat seperti isi notulen.
+          minute={canEdit ? applyOutline(loaded.minute, template) : loaded.minute}
           version={loaded.version}
           canEdit={canEdit}
           canReview={isLeader && loaded.minute.status === "Menunggu Tinjauan"}
