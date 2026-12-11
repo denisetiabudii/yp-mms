@@ -24,7 +24,7 @@ Keterangan: **Aman** = diperiksa dan diuji; **Diperbaiki** = ada celah, sudah di
 **Celah yang ditemukan:** yang diperiksa hanya nama berkas, bukan isinya. Berkas berisi kode yang diberi nama `.jpg` diterima.
 
 **Perbaikan:**
-1. **Karantina** (butuh migrasi M54): unggahan masuk ke penampungan yang tidak bisa dibaca siapa pun; hanya yang lulus pemeriksaan server yang dipindahkan ke penyimpanan utama.
+1. **Karantina** (migrasi M54, **sudah diterapkan** 11 Desember 2026): unggahan masuk ke penampungan yang tidak bisa dibaca siapa pun; hanya yang lulus pemeriksaan server yang dipindahkan ke penyimpanan utama.
 2. **Pemeriksaan isi untuk semua jenis:** gambar, PDF, Office baru dan lama, OpenDocument, RTF, ZIP, audio, video, teks. Jenis yang tidak dapat diperiksa ditolak.
 
 Yang ditolak: program menyamar, kode PHP/HTML/skrip di dalam gambar (termasuk *polyglot*), SVG/HTML, tanda berkas tidak cocok ekstensi, makro Office, objek RTF, PDF berskrip atau bersisipan, program atau arsip di dalam ZIP.
@@ -45,10 +45,10 @@ Yang ditolak: program menyamar, kode PHP/HTML/skrip di dalam gambar (termasuk *p
 
 - Serangan injeksi lewat fungsi database (salinan lokal): teks tersimpan apa adanya, pencarian tidak melebar, nilai terlalu besar dan tautan berbahaya ditolak.
 - Di aplikasi hasil build: judul, tujuan, tempat, dan agenda berisi skrip tidak dijalankan di daftar, detail, notulen, kalender, dan notifikasi; `.jpg` berisi PHP dan `.jpg` polyglot ditolak serta dihapus; PNG asli diterima.
+- Setelah M54: unggah langsung ke penyimpanan utama ditolak, berkas di karantina tidak dapat dibaca, dan pendaftaran tanpa pemeriksaan ditolak; berkas asli tetap masuk dan dapat diunduh.
 - Dua lampiran yang sudah tersimpan diperiksa ulang: keduanya lulus.
 
 ## 5. Yang perlu dilakukan pemilik
 
-1. Setujui migrasi M54 (karantina). Sebelum itu, pemeriksaan isi sudah berjalan di aplikasi, tetapi orang yang paham teknis masih bisa melewatinya dengan memanggil layanan penyimpanan langsung.
-2. Supabase → Authentication → Password security: nyalakan perlindungan kata sandi bocor (bila paket mendukung).
-3. Sebelum dipakai klien: uji penetrasi independen.
+1. Supabase → Authentication → Password security: nyalakan perlindungan kata sandi bocor (bila paket mendukung).
+2. Sebelum dipakai klien: uji penetrasi independen.
