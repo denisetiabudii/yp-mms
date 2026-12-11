@@ -23,6 +23,15 @@ export async function requireRole(roles: readonly AppRole[]) {
   return session.user;
 }
 
+/** Siapa pun yang sudah masuk. Tanpa sesi: ke halaman masuk. */
+export async function requireSession() {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") redirect("/login");
+
+  return session.user;
+}
+
 /** Semua role dengan alur kerja rapat (bukan Super Admin, yang murni administrasi dan keamanan). */
 export async function requireWorkflow() {
   const session = await getSessionState();

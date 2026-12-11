@@ -82,7 +82,8 @@ export async function inviteUserAction(input: InviteInput): Promise<InviteResult
 
   const steps: [string, () => PromiseLike<{ error: { code?: string; message?: string } | null }>][] = [
     ["nama/NOID", () => supabase.rpc("admin_update_user", { p_user: userId, p_full_name: fullName, p_employee_no: input.employeeNo.trim() || null })],
-    ["role", () => supabase.rpc("admin_set_user_role", { p_user: userId, p_role: input.role })],
+    // Role biasa mengikuti jabatan (otomatis); hanya Super Admin yang ditetapkan langsung (oleh Super Admin Grup).
+    ["role", () => (input.role === "super_admin" ? supabase.rpc("admin_set_user_role", { p_user: userId, p_role: input.role }) : Promise.resolve({ error: null }))],
     ["penugasan", () =>
       supabase.rpc("admin_set_user_assignments", {
         p_user: userId,

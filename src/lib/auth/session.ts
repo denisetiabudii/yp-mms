@@ -11,6 +11,8 @@ export type CurrentUser = {
   roleLabel: string;
   /** Sudah membuat kata sandi? Pengguna undangan yang baru mengklik tautan belum. */
   passwordSet: boolean;
+  /** Hanya Super Admin: null = Super Admin Grup (wewenang penuh); terisi = Super Admin Unit/turunan dengan cakupan node itu. */
+  adminScope?: { nodeId: string; nodeName: string } | null;
 };
 
 export type SessionState =
@@ -46,6 +48,16 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   // (ini pengerasan UX, bukan penentu hak akses; hak akses tetap di RLS).
   if (passwordError) console.error("[sesi] my_password_set gagal:", passwordError.code ?? "tanpa kode");
 
+  // Cakupan administrasi (Tahap C). Tabel belum ada (migrasi belum diterapkan) atau tanpa baris = Super Admin Grup.
+  let adminScope: CurrentUser["adminScope"] = null;
+
+  if (role === "super_admin") {
+    const { data: scope } = await supabase.from("admin_scopes").select("org_node_id, org_nodes(name)").eq("user_id", claims.sub).maybeSingle();
+    const node = scope?.org_nodes as { name: string } | { name: string }[] | null | undefined;
+
+    if (scope) adminScope = { nodeId: scope.org_node_id as string, nodeName: (Array.isArray(node) ? node[0]?.name : node?.name) ?? "" };
+  }
+
   return {
     status: "ok",
     user: {
@@ -55,6 +67,7 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
       role,
       roleLabel: ROLE_LABELS[role],
       passwordSet: passwordError ? true : passwordSet === true,
+      adminScope,
     },
   };
 });

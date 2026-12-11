@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { managementItems, workspaceItems } from "@/components/layout/app-sidebar";
 import { ADMIN_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
 import { APP_ROLES } from "@/lib/auth/roles";
-import { ADMIN_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, routeAccess, WORKFLOW_ROUTE_PREFIXES } from "@/lib/auth/route-access";
+import { ADMIN_ROUTE_PREFIXES, APPROVAL_ROUTE_PREFIX, AUDIT_ROUTE_PREFIX, routeAccess, WORKFLOW_ROUTE_PREFIXES } from "@/lib/auth/route-access";
 
 /**
  * Satu model akses untuk tampilan dan penegakan: setiap halaman terlindungi memeriksa aksesnya sendiri di server sebelum
@@ -94,6 +94,10 @@ describe("the proxy answers HTTP 403 from one route map, before any page code ru
     }
   });
 
+  it("the approval page is for Super Admin (requesters) and the CEO (approvers) only", () => {
+    for (const role of APP_ROLES) expect(routeAccess(APPROVAL_ROUTE_PREFIX, role), role).toBe(["super_admin", "ceo"].includes(role) ? "allow" : "forbidden");
+  });
+
   it("look-alike paths are not caught, and routes shared by every role stay open", () => {
     expect(routeAccess("/usersx", "staff")).toBe("allow");
     expect(routeAccess("/account", "super_admin")).toBe("allow");
@@ -104,7 +108,7 @@ describe("the proxy answers HTTP 403 from one route map, before any page code ru
   });
 
   it("every admin and workflow page sits under a prefix of the map (no page is outside it by accident)", () => {
-    const inMap = (rel: string) => [...ADMIN_ROUTE_PREFIXES, ...WORKFLOW_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, "/dashboard", "/account", "/notifications", "/akses-ditolak", "/modul-belum-tersedia"].some((p) => `/${rel}`.startsWith(p));
+    const inMap = (rel: string) => [...ADMIN_ROUTE_PREFIXES, ...WORKFLOW_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, APPROVAL_ROUTE_PREFIX, "/dashboard", "/account", "/notifications", "/akses-ditolak", "/modul-belum-tersedia"].some((p) => `/${rel}`.startsWith(p));
 
     for (const rel of pages().map((p) => p.replace(/\/?page\.tsx$/, ""))) expect(inMap(rel), rel).toBe(true);
   });

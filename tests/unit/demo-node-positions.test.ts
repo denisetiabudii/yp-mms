@@ -49,12 +49,9 @@ describe("demo: positions per organisation node (Tahap A)", () => {
     const back = must(setUserAssignments(asManager, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("Staff") }])).db;
 
     expect(back.profiles.find((p) => p.id === staff.id)!.role).toBe("staff");
-    // By hand the role cannot go against the position; Super Admin can be granted, and withdrawing it returns the position's role.
+    // By hand the role cannot go against the position; Super Admin can be granted (withdrawing it needs a CEO approval, see demo-scoped-admin).
     expect(setUserRole(back, admin, staff.id, "ceo").ok).toBe(false);
-
-    const sa = must(setUserRole(back, admin, staff.id, "super_admin")).db;
-
-    expect(must(setUserRole(sa, admin, staff.id, "staff")).db.profiles.find((p) => p.id === staff.id)!.role).toBe("staff");
+    expect(must(setUserRole(back, admin, staff.id, "super_admin")).db.profiles.find((p) => p.id === staff.id)!.role).toBe("super_admin");
   });
 
   it("changing a position's role re-aligns its holders, and realignAccountRoles fixes every out-of-step account", () => {

@@ -10,8 +10,24 @@ import { InviteForm } from "./invite-form";
 
 export const metadata = { title: "Undang Pengguna | YP-MMS" };
 
+/** Node cakupan Super Admin Unit beserta turunannya; tanpa cakupan = semua. */
+function scopeRows(rows: OrgRow[], rootId?: string): OrgRow[] {
+  if (!rootId) return rows;
+
+  const keep = new Set<string>([rootId]);
+  let grew = true;
+
+  while (grew) {
+    grew = false;
+    for (const r of rows) if (r.parent_id && keep.has(r.parent_id) && !keep.has(r.id)) { keep.add(r.id); grew = true; }
+  }
+
+  return rows.filter((r) => keep.has(r.id));
+}
+
 export default async function InviteUserPage() {
-  await requireRole(ADMIN_ROLES);
+  const me = await requireRole(ADMIN_ROLES);
+  const scoped = me.adminScope ?? null; // Super Admin Unit: hanya node cakupannya
   const supabase = await createClient();
 
   const [nodes, positions, nodePositions] = await Promise.all([
@@ -29,7 +45,8 @@ export default async function InviteUserPage() {
   return (
     <InviteForm
       // Hanya node aktif yang boleh dipilih untuk penugasan baru.
-      nodes={buildNodeOptions((nodes.data ?? []) as OrgRow[]).filter((n) => n.active)}
+      nodes={buildNodeOptions(scopeRows((nodes.data ?? []) as OrgRow[], scoped?.nodeId)).filter((n) => n.active)}
+      groupAdmin={!scoped}
       positions={((positions.data ?? []) as { id: string; name: string }[]).map((p) => ({ id: p.id, name: p.name }))}
       nodePositions={nodePositions.error ? null : ((nodePositions.data ?? []) as { org_node_id: string; position_id: string; app_role: PositionRole }[]).map((r) => ({ nodeId: r.org_node_id, positionId: r.position_id, role: r.app_role }))}
       configured={isAdminClientConfigured()}

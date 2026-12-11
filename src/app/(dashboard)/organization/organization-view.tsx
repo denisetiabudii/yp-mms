@@ -293,10 +293,13 @@ export function OrganizationView({
   tree,
   positions,
   memberCounts,
+  limited = false,
 }: {
   tree: OrgNode;
   positions: PositionRow[];
   memberCounts: Record<string, number>;
+  /** Super Admin Unit: master jabatan (global) disembunyikan. */
+  limited?: boolean;
 }) {
   const [pending, startTransition] = React.useTransition();
   const [collapsed, setCollapsed] = React.useState<string[]>([]);
@@ -525,7 +528,7 @@ export function OrganizationView({
           </CardContent>
         </Card>
 
-        <Card className="h-fit border-card-edge shadow-sm">
+        {!limited && (<Card className="h-fit border-card-edge shadow-sm">
           <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Master Jabatan</CardTitle>
             <p className="text-xs text-muted-foreground">Jabatan berbeda dari peran aplikasi.</p>
@@ -573,7 +576,7 @@ export function OrganizationView({
               {positionError && <p id="position-error" role="alert" className="text-xs text-red-600">{positionError}</p>}
             </form>
           </CardContent>
-        </Card>
+        </Card>)}
       </div>
       {confirm.dialog}
     </div>

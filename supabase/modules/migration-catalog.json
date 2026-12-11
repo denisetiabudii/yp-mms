@@ -352,6 +352,22 @@
       "versions": [
         "20270106000000"
       ]
+    },
+    {
+      "id": "43",
+      "title": "Super Admin bertingkat",
+      "why": "Keputusan pemilik 2026-12-11 (Tahap C)",
+      "versions": [
+        "20270107000000"
+      ]
+    },
+    {
+      "id": "44",
+      "title": "Persetujuan tindakan atas Super Admin",
+      "why": "Keputusan pemilik 2026-12-11 (Tahap G)",
+      "versions": [
+        "20270108000000"
+      ]
     }
   ],
   "migrations": {
@@ -714,6 +730,18 @@
       "purpose": "Hak berbasis role (Internal, buat rapat, penanggung jawab, instruksi) memakai cakupan dari penugasan yang jabatannya memberi role itu",
       "needs": [
         "20270105000000"
+      ]
+    },
+    "20270107000000": {
+      "purpose": "Super Admin Grup dan Unit: cakupan administrasi per node, gagal-tertutup, penunjukan dan kedalaman",
+      "needs": [
+        "20270106000000"
+      ]
+    },
+    "20270108000000": {
+      "purpose": "Mencabut, menonaktifkan, menghapus, atau mengubah cakupan Super Admin memerlukan persetujuan CEO dengan verifikasi kata sandi sendiri",
+      "needs": [
+        "20270107000000"
       ]
     }
   }

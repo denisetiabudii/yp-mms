@@ -19,7 +19,8 @@ export const metadata = { title: "Pengguna dan Hak Akses | YP-MMS" };
 
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  await requireRole(ADMIN_ROLES);
+  const me = await requireRole(ADMIN_ROLES);
+  const groupAdmin = !me.adminScope; // Super Admin Unit: lingkup dan fitur terbatas
   const { q } = await searchParams;
   const initialSearch = typeof q === "string" ? q.slice(0, 100) : "";
   const session = await getSessionState();
@@ -79,7 +80,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   return (
     <>
     {/* Hanya Produksi (halaman ini tidak dipakai Mode Demo). */}
-    <p className="text-right text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Koordinasi Rapat (rapat tanpa penanggung jawab utama)</Link></p>
+    {groupAdmin && <p className="text-right text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Koordinasi Rapat (rapat tanpa penanggung jawab utama)</Link></p>}
     <UsersView
       recentlyActive={recentlyActive}
       key={initialSearch}
@@ -93,8 +94,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       }))}
       nodePositions={nodePositions.error ? null : ((nodePositions.data ?? []) as { org_node_id: string; position_id: string; app_role: PositionRole }[]).map((r) => ({ nodeId: r.org_node_id, positionId: r.position_id, role: r.app_role }))}
       selfId={session.status === "ok" ? session.user.id : ""}
+      groupAdmin={groupAdmin}
     />
-    {!viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} onSet={setAuditorAction} />}
+    {groupAdmin && !viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} onSet={setAuditorAction} />}
     </>
   );
 }

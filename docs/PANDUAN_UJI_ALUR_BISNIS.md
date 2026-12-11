@@ -106,6 +106,17 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 5. **Penugasan Auditor**: tugaskan akun Staff sebagai Auditor (uji di 7.5).
 6. **Kamus peran** (`/users/roles`): ☐ hak tiap peran tampil sebagai referensi (hanya baca; keputusan pemilik).
 
+### 1.4b Super Admin Unit dan persetujuan CEO
+Butuh: akun Super Admin Grup (Anda), akun CEO, dan satu akun biasa (mis. dummy) untuk ditunjuk sebagai Super Admin Unit.
+1. **Organisasi → Super Admin Unit → Tunjuk**: pilih akun biasa dan sebuah unit (mis. LAZ). ☐ Akun itu berubah menjadi Super Admin dengan cakupan unit tersebut; ☐ tercatat di Audit Log.
+2. Masuk sebagai Super Admin Unit itu. ☐ **Organisasi** hanya menampilkan unitnya (tanpa pengaturan global seperti jenis rapat, batas lampiran, sesi). ☐ **Pengguna** hanya berisi akun unit itu dan akun yang belum punya penugasan. ☐ Mengubah nama atau menonaktifkan akun di unit lain ditolak. ☐ Menambah departemen di bawah unitnya berhasil; ☐ di unit lain ditolak. ☐ Role akun tidak dapat diubah. ☐ Ia tidak dapat membuka Audit Log atau pengaturan sistem.
+3. Kembali sebagai Super Admin Grup. ☐ Daftar Pengguna menampilkan semua akun, tetapi mengubah akun di unit tersebut ditolak ("unit ini diurus Super Admin unitnya"). ☐ Akun di unit lain tetap dapat diubah.
+4. **Kedalaman**: ubah unit itu ke "Sampai divisi". Sebagai Super Admin Unit tunjuk satu akun sebagai Super Admin untuk sebuah departemen. ☐ Berhasil; ☐ Super Admin departemen itu tidak dapat menunjuk siapa pun. Coba turunkan kedalaman ke "Unit saja" sebagai Super Admin Grup. ☐ Ditolak selama Super Admin departemen masih ada.
+5. **Persetujuan CEO**: sebagai Super Admin Grup coba **Cabut** Super Admin Unit. ☐ Ditolak dengan pesan "perlu persetujuan CEO". Buka **Persetujuan Admin**, ajukan "Mencabut Super Admin" untuk akun itu dengan alasan. ☐ Permintaan tampil di "Permintaan saya"; ☐ CEO menerima notifikasi.
+6. Masuk sebagai CEO → **Persetujuan Admin**. ☐ Permintaan tampil. Coba **Setujui** dengan kata sandi salah. ☐ Ditolak. Ulangi dengan kata sandi CEO sendiri. ☐ Disetujui. ☐ Pemohon tidak bisa menyetujui permintaannya sendiri.
+7. Kembali sebagai Super Admin Grup dan cabut lagi dalam 30 menit. ☐ Berhasil. ☐ Mencabut sekali lagi (tanpa persetujuan baru) ditolak. ☐ Audit Log mencatat pengajuan, persetujuan, dan pemakaiannya.
+8. ☐ Menonaktifkan Super Admin Unit membuat unit kembali dapat diubah oleh Super Admin Grup (tetap memerlukan persetujuan untuk menonaktifkan Super Admin itu sendiri).
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

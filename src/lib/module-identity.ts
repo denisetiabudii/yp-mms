@@ -36,6 +36,7 @@ export const MODULE_BY_PREFIX: readonly [string, ModuleId][] = [
   ["/notifications", "notifications"],
   ["/organization", "organization"],
   ["/users", "users"],
+  ["/persetujuan-admin", "users"],
   ["/shared-meetings", "organization"],
   ["/audit-log", "audit"],
   ["/security", "audit"], // Simulasi Keamanan (hanya Mode Demo)

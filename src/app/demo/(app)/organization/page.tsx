@@ -6,9 +6,10 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { addOrgNode, realignAccountRoles, removeNodePosition, renameOrgNode, saveMeetingType, saveNodePosition, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
+import { addOrgNode, realignAccountRoles, removeNodeAdmin, setNodeAdmin, setUnitAdminDepth, removeNodePosition, renameOrgNode, saveMeetingType, saveNodePosition, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
 import { assignmentMismatches, nodePositionsOf } from "@/domain/node-positions";
 import { NodePositionSettings } from "@/components/settings/node-position-settings";
+import { ScopedAdminSettings } from "@/components/settings/scoped-admin-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings, type SettingsResult } from "@/components/settings/workflow-settings";
 import { reviewSlaDays } from "@/lib/workflow-settings";
@@ -144,6 +145,18 @@ export default function DemoOrganizationPage() {
           onSave={async (nodeId, positionId, role) => save((d, a) => saveNodePosition(d, a, nodeId, positionId, role))}
           onRemove={async (nodeId, positionId) => save((d, a) => removeNodePosition(d, a, nodeId, positionId))}
           onRealign={async () => save((d, a) => realignAccountRoles(d, a))}
+        />
+
+        {/* Super Admin bertingkat (Tahap C), sama dengan Produksi. */}
+        <ScopedAdminSettings
+          admins={(db.adminScopes ?? []).map((s) => ({ userId: s.userId, name: db.profiles.find((p) => p.id === s.userId)?.fullName ?? "Super Admin", nodeId: s.orgNodeId, nodeName: db.orgNodes.find((n) => n.id === s.orgNodeId)?.name ?? "—" }))}
+          candidates={db.profiles.filter((p) => p.isActive && p.role !== "super_admin").map((p) => ({ id: p.id, name: p.fullName })).sort((a, b) => a.name.localeCompare(b.name, "id"))}
+          nodes={db.orgNodes.filter((n) => n.isActive && n.kind === "unit").map((n) => ({ id: n.id, label: n.name }))}
+          units={db.orgNodes.filter((n) => n.isActive && n.kind === "unit").map((n) => ({ id: n.id, name: n.name, depth: n.adminDepth ?? "unit" }))}
+          approvalsHref="/demo/persetujuan-admin"
+          onAppoint={async (userId, nodeId) => save((d, a) => setNodeAdmin(d, a, userId, nodeId))}
+          onRemove={async (userId) => save((d, a) => removeNodeAdmin(d, a, userId))}
+          onDepth={async (unitId, depth) => save((d, a) => setUnitAdminDepth(d, a, unitId, depth))}
         />
 
         <WorkflowSettings

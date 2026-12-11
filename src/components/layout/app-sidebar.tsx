@@ -33,7 +33,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useAppHref, useAppPathname } from "@/components/app-path";
-import { ADMIN_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
+import { ADMIN_ROLES, APPROVAL_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 import { moduleOf } from "@/lib/module-identity";
 
@@ -71,6 +71,7 @@ export const managementItems: NavItem[] = [
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
   { title: "Rapat Dibagikan", url: "/shared-meetings", icon: FolderLock, iconColor: "text-blue-600", roles: ADMIN_ONLY },
+  { title: "Persetujuan Admin", url: "/persetujuan-admin", icon: ShieldCheck, iconColor: "text-orange-600", roles: APPROVAL_ROLES },
   { title: "Audit Log", url: "/audit-log", icon: ScrollText, iconColor: "text-slate-600", roles: ADMIN_ONLY },
   { title: "Simulasi Keamanan", url: "/security", icon: ShieldAlert, iconColor: "text-rose-600", roles: ADMIN_ONLY, demoOnly: true },
 ];

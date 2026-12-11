@@ -131,6 +131,74 @@ export function myUnitIds(db: DemoDb, userId: string): Set<string> {
   return units;
 }
 
+/* --------------------- Super Admin bertingkat (Tahap C) --------------------- */
+
+/** Node cakupan Super Admin Unit/turunan; null untuk Super Admin Grup dan akun lain. Padanan admin_scopes. */
+export function adminScopeNode(db: DemoDb, userId: string): string | null {
+  return (db.adminScopes ?? []).find((s) => s.userId === userId)?.orgNodeId ?? null;
+}
+
+/** Super Admin Grup: wewenang penuh (padanan is_super_admin() setelah M60: super_admin tanpa cakupan). */
+export function isGroupAdmin(db: DemoDb, actor: Actor): boolean {
+  return isAdmin(db, actor) && !adminScopeNode(db, actor.id);
+}
+
+/** Node yang dikelola pelaku: seluruh pohon (Grup), node cakupan beserta turunannya (Unit), kosong (bukan Super Admin). Padanan my_admin_nodes(). */
+export function adminNodes(db: DemoDb, actor: Actor): Set<string> {
+  if (!isAdmin(db, actor)) return new Set();
+
+  const scope = adminScopeNode(db, actor.id);
+
+  return scope ? descendantsOf(db, [scope]) : new Set(db.orgNodes.map((n) => n.id));
+}
+
+export const canAdminNode = (db: DemoDb, actor: Actor, nodeId: string) => adminNodes(db, actor).has(nodeId);
+
+/** Node ini atau salah satu induknya adalah cakupan seorang Super Admin Unit. Padanan node_has_scoped_admin(). */
+export function nodeHasScopedAdmin(db: DemoDb, nodeId: string): boolean {
+  // Hanya Super Admin Unit yang masih aktif; bila dinonaktifkan, unit kembali diurus langsung oleh Super Admin Grup.
+  const scopes = new Set((db.adminScopes ?? []).filter((s) => { const p = getProfile(db, s.userId); return !!p && p.isActive && p.role === "super_admin"; }).map((s) => s.orgNodeId));
+  const seen = new Set<string>();
+  let current: OrgNode | undefined = byId(db.orgNodes, nodeId);
+
+  while (current && !seen.has(current.id)) {
+    if (scopes.has(current.id)) return true;
+
+    seen.add(current.id);
+    current = byId(db.orgNodes, current.parentId);
+  }
+
+  return false;
+}
+
+/** Boleh mengubah akun ini? Padanan can_admin_user(): Grup tidak mengubah akun di node yang diurus Super Admin anak; Unit hanya akun biasa dalam cakupannya. */
+export function canAdminUser(db: DemoDb, actor: Actor, userId: string): boolean {
+  if (!isAdmin(db, actor)) return false;
+
+  const mine = db.assignments.filter((a) => a.userId === userId);
+
+  if (isGroupAdmin(db, actor)) return !mine.some((a) => nodeHasScopedAdmin(db, a.orgNodeId));
+
+  const target = getProfile(db, userId);
+  const nodes = adminNodes(db, actor);
+
+  return !!target && target.role !== "super_admin" && mine.every((a) => nodes.has(a.orgNodeId));
+}
+
+/** Boleh melihat akun ini dalam pengelolaan? Padanan can_view_admin_user(). */
+export function canViewAdminUser(db: DemoDb, actor: Actor, userId: string): boolean {
+  if (!isAdmin(db, actor)) return false;
+  if (isGroupAdmin(db, actor)) return true;
+
+  const target = getProfile(db, userId);
+  const nodes = adminNodes(db, actor);
+  const mine = db.assignments.filter((a) => a.userId === userId);
+  const own = adminScopeNode(db, actor.id);
+  const sub = adminScopeNode(db, userId);
+
+  return (!!target && target.role !== "super_admin" && (mine.length === 0 || mine.some((a) => nodes.has(a.orgNodeId)))) || (!!sub && nodes.has(sub) && sub !== own);
+}
+
 /**
  * Padanan can_view_meeting(): satu-satunya sumber keterlihatan rapat di demo.
  *  0. Sesi valid (akun aktif) dan rapat tidak dihapus lunak.

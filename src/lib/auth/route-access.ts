@@ -1,4 +1,4 @@
-import { ADMIN_ROLES } from "@/lib/auth/capabilities";
+import { ADMIN_ROLES, APPROVAL_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 
 /**
@@ -13,12 +13,15 @@ import type { AppRole } from "@/lib/auth/roles";
  */
 export const ADMIN_ROUTE_PREFIXES = ["/users", "/organization", "/shared-meetings"] as const;
 export const AUDIT_ROUTE_PREFIX = "/audit-log";
+/** Persetujuan Administrasi: Super Admin (pemohon) dan CEO (penyetuju); role lain ditolak. */
+export const APPROVAL_ROUTE_PREFIX = "/persetujuan-admin";
 export const WORKFLOW_ROUTE_PREFIXES = ["/calendar", "/meetings", "/minutes", "/decisions", "/action-items", "/approvals", "/archive", "/participants", "/reports"] as const;
 
 const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 export function routeAccess(pathname: string, role: AppRole): "allow" | "forbidden" {
   if (ADMIN_ROUTE_PREFIXES.some((p) => within(pathname, p))) return ADMIN_ROLES.includes(role) ? "allow" : "forbidden";
+  if (within(pathname, APPROVAL_ROUTE_PREFIX)) return APPROVAL_ROLES.includes(role) ? "allow" : "forbidden";
   if (WORKFLOW_ROUTE_PREFIXES.some((p) => within(pathname, p))) return role === "super_admin" ? "forbidden" : "allow";
 
   return "allow";

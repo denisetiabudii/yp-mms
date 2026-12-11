@@ -1,5 +1,6 @@
 import { ContentSettings } from "@/components/settings/content-settings";
 import { NodePositionSettings, type MismatchView, type NodeOption, type NodePositionView } from "@/components/settings/node-position-settings";
+import { ScopedAdminSettings, type ScopedAdminView, type UnitDepthView } from "@/components/settings/scoped-admin-settings";
 import { SessionSettings } from "@/components/settings/session-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings } from "@/components/settings/workflow-settings";
@@ -14,18 +15,19 @@ import { reviewSlaDays, type CompletionRule } from "@/lib/workflow-settings";
 import { OrganizationView } from "./organization-view";
 import type { AppRole } from "@/lib/auth/roles";
 import type { PositionRole } from "@/lib/node-positions";
-import { realignAccountRolesAction, removeNodePositionAction, saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveNodePositionAction, saveReviewSlaAction, saveSessionMaxHoursAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
+import { realignAccountRolesAction, removeNodeAdminAction, removeNodePositionAction, setAdminDepthAction, setNodeAdminAction, saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveNodePositionAction, saveReviewSlaAction, saveSessionMaxHoursAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
 
 export const metadata = { title: "Organisasi | YP-MMS" };
 
 export default async function OrganizationPage() {
-  await requireRole(ADMIN_ROLES);
+  const me = await requireRole(ADMIN_ROLES);
+  const scoped = me.adminScope ?? null; // Super Admin Unit/turunan; null = Super Admin Grup
   const supabase = await createClient();
 
   // RLS: semua pengguna login boleh membaca struktur; halaman ini dibatasi Super Admin oleh layout.tsx.
   // CATATAN: PostgREST membatasi 1000 baris per permintaan. Bila penugasan melebihi itu,
   // pindahkan penghitungan anggota ke SQL (view/fungsi) agar tetap akurat.
-  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people, nodePositions, mismatchRows, sessionHours] = await Promise.all([
+  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people, nodePositions, mismatchRows, sessionHours, scopeRows, depthRows] = await Promise.all([
     supabase.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     supabase.from("positions").select("id, name").order("name"),
     supabase.from("user_assignments").select("user_id, org_node_id, position_id"),
@@ -44,6 +46,9 @@ export default async function OrganizationPage() {
     supabase.from("node_positions").select("org_node_id, position_id, app_role"),
     supabase.rpc("admin_assignment_mismatches"),
     supabase.from("app_settings").select("value").eq("key", "session_max_hours").maybeSingle(),
+    // Super Admin bertingkat (Tahap C). Tabel/kolom belum ada (migrasi belum diterapkan): bagian ini tidak ditampilkan.
+    supabase.from("admin_scopes").select("user_id, org_node_id"),
+    supabase.from("org_nodes").select("id, admin_depth"),
   ]);
 
   const failed = [nodes, positions, assignments, activeProfiles].find((result) => result.error);
@@ -51,8 +56,21 @@ export default async function OrganizationPage() {
   // Dilempar ke error.tsx (pesan teknis tidak ditampilkan ke pengguna).
   if (failed?.error) throw new Error(`Gagal memuat organisasi: ${failed.error.code ?? failed.error.message}`);
 
-  const rows = (nodes.data ?? []) as OrgRow[];
-  const tree = buildOrgTree(rows);
+  const allRows = (nodes.data ?? []) as OrgRow[];
+  // Super Admin Unit melihat hanya node cakupannya dan turunannya.
+  const inScope = new Set<string>(scoped ? [scoped.nodeId] : allRows.map((r) => r.id));
+
+  if (scoped) {
+    let grew = true;
+
+    while (grew) {
+      grew = false;
+      for (const r of allRows) if (r.parent_id && inScope.has(r.parent_id) && !inScope.has(r.id)) { inScope.add(r.id); grew = true; }
+    }
+  }
+
+  const rows = allRows.filter((r) => inScope.has(r.id));
+  const tree = buildOrgTree(rows, scoped?.nodeId);
 
   if (!tree) {
     return (
@@ -104,7 +122,28 @@ export default async function OrganizationPage() {
       });
   };
 
-  walk(null, 0);
+  if (scoped) {
+    const root = rows.find((r) => r.id === scoped.nodeId);
+
+    if (root) nodeOptions.push({ id: root.id, label: root.name, kind: root.kind, isActive: root.is_active });
+    walk(scoped.nodeId, 1);
+  } else {
+    walk(null, 0);
+  }
+
+  // Super Admin bertingkat: daftar penunjukan, calon, node yang dapat ditunjuk, dan kedalaman per unit.
+  const depthOf = new Map(((depthRows.data ?? []) as { id: string; admin_depth: "unit" | "divisi" }[]).map((d) => [d.id, d.admin_depth]));
+  const scopeEnabled = !scopeRows.error && !depthRows.error;
+  const nameOf = new Map(allRows.map((r) => [r.id, r.name]));
+  const personName = new Map(((people.data ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
+  const scopedAdmins: ScopedAdminView[] = scopeEnabled
+    ? ((scopeRows.data ?? []) as { user_id: string; org_node_id: string }[]).filter((s) => s.user_id !== me.id).map((s) => ({ userId: s.user_id, name: personName.get(s.user_id) ?? "Super Admin", nodeId: s.org_node_id, nodeName: nameOf.get(s.org_node_id) ?? "—" }))
+    : [];
+  const myUnitDepth = scoped ? depthOf.get(scoped.nodeId) : undefined;
+  const appointNodes = scoped
+    ? myUnitDepth === "divisi" ? rows.filter((r) => r.is_active && (r.kind === "departemen" || r.kind === "divisi")).map((r) => ({ id: r.id, label: r.name })) : []
+    : allRows.filter((r) => r.is_active && r.kind === "unit").map((r) => ({ id: r.id, label: r.name }));
+  const unitDepths: UnitDepthView[] = scoped ? [] : allRows.filter((r) => r.kind === "unit" && r.is_active).map((r) => ({ id: r.id, name: r.name, depth: depthOf.get(r.id) ?? "unit" }));
 
   const heldBy = new Map<string, number>();
 
@@ -131,7 +170,7 @@ export default async function OrganizationPage() {
   return (
     <div className="space-y-8">
       <p className="text-right text-sm"><a href="/organization/health" className="font-medium text-blue-700 hover:underline">Kesehatan Sistem</a></p>
-      <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} />
+      <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} limited={!!scoped} />
       {nodePositionRows && (
         <NodePositionSettings
           nodes={nodeOptions}
@@ -143,6 +182,19 @@ export default async function OrganizationPage() {
           onRealign={realignAccountRolesAction}
         />
       )}
+      {scopeEnabled && (!scoped || appointNodes.length > 0 || scopedAdmins.length > 0) && (
+        <ScopedAdminSettings
+          admins={scopedAdmins}
+          candidates={((people.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, name: p.full_name }))}
+          nodes={appointNodes}
+          units={unitDepths}
+          approvalsHref="/persetujuan-admin"
+          onAppoint={setNodeAdminAction}
+          onRemove={removeNodeAdminAction}
+          onDepth={setAdminDepthAction}
+        />
+      )}
+      {scoped ? null : (<>
       {/* Batas umur sesi: baris pengaturan belum ada (migrasi belum diterapkan) = bagian ini tidak ditampilkan. */}
       {typeof sessionHours.data?.value === "number" && <SessionSettings hours={sessionHours.data.value} onSave={saveSessionMaxHoursAction} />}
       <ContentSettings
@@ -172,6 +224,7 @@ export default async function OrganizationPage() {
           onSaveRule={saveCompletionRuleAction}
         />
       )}
+      </>)}
     </div>
   );
 }

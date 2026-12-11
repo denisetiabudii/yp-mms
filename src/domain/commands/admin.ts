@@ -8,8 +8,9 @@
 
 import { audit, begin, fail, forbidden, nextId, notFound, ok, byId, notify } from "@/domain/core";
 import { defaultsForNode, derivedAccountRole, nodePositionsOf, roleToAlign } from "@/domain/node-positions";
-import { getProfile, isAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnmanaged, responsibilityBlockers } from "@/domain/policy";
-import type { Actor, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
+import { adminNodes, adminScopeNode, canAdminNode, canAdminUser, descendantsOf, getProfile, isAdmin, isGroupAdmin, nodeHasScopedAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnmanaged, responsibilityBlockers } from "@/domain/policy";
+import type { Actor, AdminApprovalRec, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
+import { APPROVAL_ACTIONS, approvalActionLabel } from "@/lib/admin-approval";
 import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
 import { POSITION_ROLES } from "@/lib/node-positions";
 import { CODE_PATTERN } from "@/lib/org-validation";
@@ -20,8 +21,13 @@ const sameName = (a: string, b: string) => norm(a).toLowerCase() === norm(b).toL
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Hanya Super Admin aktif. Selain itu ditolak dengan pesan baku. */
+/** Hanya Super Admin Grup aktif (gagal-tertutup bagi Super Admin Unit, padanan is_super_admin() setelah M60). Selain itu ditolak dengan pesan baku. */
 function adminOnly(db: DemoDb, actor: Actor) {
+  return isGroupAdmin(db, actor) ? null : forbidden();
+}
+
+/** Super Admin mana pun (Grup atau Unit); pemeriksaan cakupan dilakukan perintah itu sendiri. */
+function adminAny(db: DemoDb, actor: Actor) {
   return isAdmin(db, actor) ? null : forbidden();
 }
 
@@ -59,8 +65,15 @@ export function setUserRole(db: DemoDb, actor: Actor, userId: string, role: AppR
   const profile = getProfile(work.db, userId)!;
   const before = profile.role;
 
+  if (before === "super_admin" && next !== "super_admin") {
+    const needed = consumeApproval(work, actor, "cabut_super_admin", userId);
+
+    if (needed) return needed;
+  }
+
   profile.role = next;
   profile.updatedAt = work.now;
+  if (before === "super_admin" && next !== "super_admin") work.db.adminScopes = (work.db.adminScopes ?? []).filter((x) => x.userId !== userId);
   if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
   audit(work, actor, { action: "Ubah role", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: "Peran pengguna diubah.", changes: [{ field: "Peran", before: ROLE_LABELS[before], after: ROLE_LABELS[next] }] });
@@ -85,9 +98,7 @@ function alignRole(work: ReturnType<typeof begin>, actor: Actor, userId: string)
 }
 
 export function setUserActive(db: DemoDb, actor: Actor, userId: string, active: boolean): CommandResult<{ userId: string }> {
-  const denied = adminOnly(db, actor);
-
-  if (denied) return denied;
+  if (!canAdminUser(db, actor, userId)) return forbidden();
 
   const target = getProfile(db, userId);
 
@@ -98,6 +109,12 @@ export function setUserActive(db: DemoDb, actor: Actor, userId: string, active: 
 
   const work = begin(db);
   const profile = getProfile(work.db, userId)!;
+
+  if (!active && target.role === "super_admin") {
+    const needed = consumeApproval(work, actor, "nonaktifkan_akun", userId);
+
+    if (needed) return needed;
+  }
 
   profile.isActive = active;
   profile.updatedAt = work.now;
@@ -162,9 +179,7 @@ function checkProfileFields(db: DemoDb, userId: string | null, fullName: string,
 }
 
 export function updateUserProfile(db: DemoDb, actor: Actor, userId: string, input: { fullName: string; employeeNo: string }): CommandResult<{ userId: string }> {
-  const denied = adminOnly(db, actor);
-
-  if (denied) return denied;
+  if (!canAdminUser(db, actor, userId)) return forbidden();
 
   const target = getProfile(db, userId);
 
@@ -255,9 +270,10 @@ export function setMyNotificationChannels(db: DemoDb, actor: Actor, input: { ema
 
 /** Undangan LOKAL: membuat profil berstatus Diundang. Tidak ada email, tidak ada pengguna Supabase, tidak ada kata sandi. */
 export function inviteUser(db: DemoDb, actor: Actor, input: { fullName: string; email: string; role: AppRole; employeeNo?: string }): CommandResult<{ userId: string }> {
-  const denied = adminOnly(db, actor);
+  const denied = adminAny(db, actor);
 
   if (denied) return denied;
+  if (input.role === "super_admin" && !isGroupAdmin(db, actor)) return forbidden();
 
   const email = input.email.trim().toLowerCase();
 
@@ -284,14 +300,14 @@ export function inviteUser(db: DemoDb, actor: Actor, input: { fullName: string; 
 export type AssignmentInput = { orgNodeId: string; positionId: string };
 
 export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, items: AssignmentInput[]): CommandResult<{ userId: string }> {
-  const denied = adminOnly(db, actor);
-
-  if (denied) return denied;
+  if (!canAdminUser(db, actor, userId)) return forbidden();
 
   const target = getProfile(db, userId);
 
   if (!target) return notFound("Pengguna");
   if (items.length > 20) return fail("invalid", "Maksimal 20 penugasan per pengguna.");
+  // Super Admin Unit hanya menugaskan ke node cakupannya; Super Admin Grup tidak menugaskan ke unit yang punya Super Admin sendiri.
+  if (items.some((i) => !canAdminNode(db, actor, i.orgNodeId)) || (isGroupAdmin(db, actor) && items.some((i) => nodeHasScopedAdmin(db, i.orgNodeId)))) return forbidden();
   if (new Set(items.map((i) => `${i.orgNodeId}|${i.positionId}`)).size !== items.length) return fail("invalid", "Ada penugasan ganda.");
 
   const current = db.assignments.filter((a) => a.userId === userId);
@@ -481,9 +497,10 @@ function siblingConflict(db: DemoDb, parentId: string | null, name: string, code
 }
 
 export function addOrgNode(db: DemoDb, actor: Actor, input: { parentId: string; kind: OrgKind; name: string; code: string }): CommandResult<{ nodeId: string }> {
-  const denied = adminOnly(db, actor);
+  const denied = adminAny(db, actor);
 
   if (denied) return denied;
+  if (!isGroupAdmin(db, actor) && !canAdminNode(db, actor, input.parentId)) return forbidden();
 
   const parent = byId(db.orgNodes, input.parentId);
 
@@ -513,9 +530,10 @@ export function addOrgNode(db: DemoDb, actor: Actor, input: { parentId: string; 
 }
 
 export function renameOrgNode(db: DemoDb, actor: Actor, nodeId: string, input: { name: string; code: string }): CommandResult<{ nodeId: string }> {
-  const denied = adminOnly(db, actor);
+  const denied = adminAny(db, actor);
 
   if (denied) return denied;
+  if (!isGroupAdmin(db, actor) && (!canAdminNode(db, actor, nodeId) || adminScopeNode(db, actor.id) === nodeId)) return forbidden();
 
   const node = byId(db.orgNodes, nodeId);
 
@@ -547,9 +565,10 @@ export function renameOrgNode(db: DemoDb, actor: Actor, nodeId: string, input: {
 }
 
 export function setOrgNodeActive(db: DemoDb, actor: Actor, nodeId: string, active: boolean): CommandResult<{ nodeId: string }> {
-  const denied = adminOnly(db, actor);
+  const denied = adminAny(db, actor);
 
   if (denied) return denied;
+  if (!isGroupAdmin(db, actor) && (!canAdminNode(db, actor, nodeId) || adminScopeNode(db, actor.id) === nodeId)) return forbidden();
 
   const node = byId(db.orgNodes, nodeId);
 
@@ -648,9 +667,7 @@ export function setCompletionRule(db: DemoDb, actor: Actor, unitId: string, rule
 
 /** Padanan admin_save_node_position: tambah atau ubah jabatan di sebuah node. */
 export function saveNodePosition(db: DemoDb, actor: Actor, nodeId: string, positionId: string, role: string): CommandResult<{ nodeId: string }> {
-  const denied = adminOnly(db, actor);
-
-  if (denied) return denied;
+  if (!canAdminNode(db, actor, nodeId)) return forbidden();
 
   const node = byId(db.orgNodes, nodeId);
   const position = byId(db.positions, positionId);
@@ -675,9 +692,7 @@ export function saveNodePosition(db: DemoDb, actor: Actor, nodeId: string, posit
 
 /** Padanan admin_remove_node_position: ditolak bila jabatan masih dipegang akun. */
 export function removeNodePosition(db: DemoDb, actor: Actor, nodeId: string, positionId: string): CommandResult<{ nodeId: string }> {
-  const denied = adminOnly(db, actor);
-
-  if (denied) return denied;
+  if (!canAdminNode(db, actor, nodeId)) return forbidden();
 
   const rows = nodePositionsOf(db);
   const node = byId(db.orgNodes, nodeId);
@@ -713,4 +728,182 @@ export function realignAccountRoles(db: DemoDb, actor: Actor): CommandResult<{ c
   if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
   return ok(work.db, { changed });
+}
+
+/* ------------------- Super Admin bertingkat dan persetujuan (Tahap C dan G) ------------------- */
+
+const APPROVAL_TTL_MS = 30 * 60_000;
+
+/** Super Admin aktif tanpa cakupan = Grup; yang punya cakupan dan masih aktif = pengurus unitnya. */
+const isScopedAdmin = (db: DemoDb, userId: string) => !!adminScopeNode(db, userId);
+
+/**
+ * Padanan require_admin_approval: butuh persetujuan yang masih berlaku untuk (tindakan, sasaran) milik pelaku, lalu menandainya terpakai.
+ * Mengembalikan galat bila tidak ada; null bila ada dan sudah dipakai (pada work yang sedang disusun).
+ */
+function consumeApproval(work: ReturnType<typeof begin>, actor: Actor, action: AdminApprovalRec["action"], targetId: string) {
+  const now = Date.parse(work.now);
+  const found = (work.db.adminApprovals ?? []).find(
+    (a) => a.action === action && a.targetUserId === targetId && a.requestedBy === actor.id && a.status === "disetujui" && !!a.expiresAt && Date.parse(a.expiresAt) > now,
+  );
+
+  if (!found) return fail("approval_required", "Tindakan ini perlu persetujuan CEO. Ajukan lebih dulu di halaman Persetujuan Administrasi.");
+
+  found.status = "dipakai";
+  audit(work, actor, { action: "Gunakan persetujuan", objectType: "Pengguna", objectId: targetId, objectLabel: getProfile(work.db, targetId)?.fullName ?? "?", summary: `Persetujuan ${getProfile(work.db, found.approverId ?? "")?.fullName ?? "pihak berwenang"} dipakai untuk ${approvalActionLabel(action).toLowerCase()}.` });
+
+  return null;
+}
+
+/** Padanan admin_set_node_admin. */
+export function setNodeAdmin(db: DemoDb, actor: Actor, userId: string, nodeId: string): CommandResult<{ userId: string }> {
+  const denied = adminAny(db, actor);
+
+  if (denied) return denied;
+
+  const node = byId(db.orgNodes, nodeId);
+  const target = getProfile(db, userId);
+
+  if (!node || !node.isActive) return fail("invalid", "Unit atau departemen tidak ditemukan atau tidak aktif.");
+  if (!target || !target.isActive) return fail("invalid", "Pengguna tidak ditemukan atau tidak aktif.");
+  if (userId === actor.id) return fail("invalid", "Anda tidak dapat menunjuk diri sendiri.");
+
+  if (isGroupAdmin(db, actor)) {
+    if (node.kind !== "unit") return fail("invalid", "Super Admin Grup hanya menunjuk Super Admin Unit. Super Admin turunan ditunjuk oleh Super Admin unitnya.");
+    if (target.role === "super_admin" && !isScopedAdmin(db, userId)) return fail("invalid", "Akun ini sudah Super Admin Grup.");
+  } else {
+    const own = adminScopeNode(db, actor.id)!;
+    const unit = byId(db.orgNodes, own);
+
+    if (!adminNodes(db, actor).has(nodeId) || nodeId === own) return forbidden();
+    if (node.kind === "unit" || node.kind === "grup") return fail("invalid", "Super Admin turunan hanya untuk departemen atau divisi.");
+    if (unit?.adminDepth !== "divisi") return forbidden();
+    if (target.role === "super_admin") return fail("invalid", "Akun ini sudah Super Admin.");
+  }
+
+  const work = begin(db);
+  const profile = getProfile(work.db, userId)!;
+  const existing = (work.db.adminScopes ?? []).find((s) => s.userId === userId);
+
+  if (existing && existing.orgNodeId !== nodeId) {
+    const needed = consumeApproval(work, actor, "ubah_cakupan_admin", userId);
+
+    if (needed) return needed;
+  }
+
+  profile.role = "super_admin";
+  profile.updatedAt = work.now;
+  work.db.adminScopes = [...(work.db.adminScopes ?? []).filter((s) => s.userId !== userId), { userId, orgNodeId: nodeId, appointedBy: actor.id }];
+  audit(work, actor, { action: "Tunjuk Super Admin", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: `Ditunjuk sebagai Super Admin untuk ${node.name}.`, changes: [{ field: "Cakupan", before: null, after: node.name }] });
+
+  return ok(work.db, { userId });
+}
+
+/** Padanan admin_remove_node_admin (memerlukan persetujuan). */
+export function removeNodeAdmin(db: DemoDb, actor: Actor, userId: string): CommandResult<{ userId: string }> {
+  const denied = adminAny(db, actor);
+
+  if (denied) return denied;
+
+  const scope = adminScopeNode(db, userId);
+
+  if (!scope) return fail("invalid", "Akun ini bukan Super Admin Unit.");
+  if (!isGroupAdmin(db, actor) && (userId === actor.id || !adminNodes(db, actor).has(scope))) return forbidden();
+
+  const work = begin(db);
+  const profile = getProfile(work.db, userId)!;
+  const needed = consumeApproval(work, actor, "cabut_super_admin", userId);
+
+  if (needed) return needed;
+
+  const next: AppRole = derivedAccountRole(work.db, userId) ?? "staff";
+
+  work.db.adminScopes = (work.db.adminScopes ?? []).filter((s) => s.userId !== userId);
+  profile.role = next;
+  profile.updatedAt = work.now;
+  audit(work, actor, { action: "Cabut Super Admin", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: "Cakupan Super Admin dicabut.", changes: [{ field: "Peran", before: ROLE_LABELS.super_admin, after: ROLE_LABELS[next] }] });
+
+  return ok(work.db, { userId });
+}
+
+/** Padanan admin_set_unit_admin_depth (hanya Grup); ditolak selama masih ada Super Admin turunan saat menurunkan. */
+export function setUnitAdminDepth(db: DemoDb, actor: Actor, unitId: string, depth: "unit" | "divisi"): CommandResult<{ unitId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const unit = byId(db.orgNodes, unitId);
+
+  if (!unit || unit.kind !== "unit") return notFound("Unit");
+  if (depth !== "unit" && depth !== "divisi") return fail("invalid", 'Kedalaman harus "unit" atau "divisi".');
+  if ((unit.adminDepth ?? "unit") === depth) return ok(db, { unitId });
+
+  const below = descendantsOf(db, [unitId]);
+
+  if (depth === "unit" && (db.adminScopes ?? []).some((s) => s.orgNodeId !== unitId && below.has(s.orgNodeId))) {
+    return fail("invalid", "Masih ada Super Admin turunan di unit ini. Cabut dulu penunjukannya sebelum menurunkan kedalaman.");
+  }
+
+  const work = begin(db);
+
+  byId(work.db.orgNodes, unitId)!.adminDepth = depth;
+  audit(work, actor, { action: "Ubah", objectType: "Organisasi", objectId: unitId, objectLabel: unit.name, summary: "Kedalaman Super Admin unit diubah.", changes: [{ field: "Kedalaman", before: unit.adminDepth ?? "unit", after: depth }] });
+
+  return ok(work.db, { unitId });
+}
+
+/** Padanan admin_approver_eligible: CEO aktif; bila tidak ada CEO aktif, Super Admin Grup lain (bukan pemohon). */
+export function canApprove(db: DemoDb, userId: string, requesterId: string | null): boolean {
+  const profile = getProfile(db, userId);
+
+  if (!profile || !profile.isActive || userId === requesterId) return false;
+  if (profile.role === "ceo") return true;
+
+  return profile.role === "super_admin" && !isScopedAdmin(db, userId) && !db.profiles.some((p) => p.role === "ceo" && p.isActive);
+}
+
+/** Padanan admin_request_approval. */
+export function requestAdminApproval(db: DemoDb, actor: Actor, action: string, targetId: string, reason: string): CommandResult<{ approvalId: string }> {
+  const denied = adminAny(db, actor);
+
+  if (denied) return denied;
+  if (!APPROVAL_ACTIONS.some((a) => a.value === action)) return fail("invalid", "Jenis tindakan tidak dikenal.");
+  if (reason.trim().length < 5 || reason.trim().length > 300) return fail("invalid", "Alasan harus 5–300 karakter.");
+  if (targetId === actor.id) return fail("invalid", "Anda tidak dapat mengajukan tindakan terhadap diri sendiri.");
+
+  const target = getProfile(db, targetId);
+
+  if (!target || target.role !== "super_admin") return fail("invalid", "Persetujuan hanya untuk tindakan terhadap akun Super Admin.");
+
+  const scope = adminScopeNode(db, targetId);
+
+  if (!isGroupAdmin(db, actor) && (!scope || !adminNodes(db, actor).has(scope) || scope === adminScopeNode(db, actor.id))) return forbidden();
+  if ((db.adminApprovals ?? []).some((a) => a.status === "menunggu" && a.requestedBy === actor.id && a.action === action && a.targetUserId === targetId)) return fail("duplicate", "Permintaan serupa untuk akun ini masih menunggu keputusan.");
+
+  const work = begin(db);
+  const id = nextId(work.db, "apv");
+
+  (work.db.adminApprovals ??= []).push({ id, action: action as AdminApprovalRec["action"], targetUserId: targetId, requestedBy: actor.id, approverId: null, reason: reason.trim(), status: "menunggu", createdAt: work.now, decidedAt: null, expiresAt: null });
+  audit(work, actor, { action: "Ajukan persetujuan", objectType: "Pengguna", objectId: targetId, objectLabel: target.fullName, summary: `Permintaan persetujuan untuk ${approvalActionLabel(action).toLowerCase()} diajukan.`, changes: [{ field: "Alasan", before: null, after: reason.trim() }] });
+
+  return ok(work.db, { approvalId: id });
+}
+
+/** Padanan admin_decide_approval. Verifikasi kata sandi penyetuju dilakukan antarmuka (Demo: kata sandi tidak kosong). */
+export function decideAdminApproval(db: DemoDb, actor: Actor, approvalId: string, approve: boolean): CommandResult<{ approvalId: string }> {
+  const found = (db.adminApprovals ?? []).find((a) => a.id === approvalId);
+
+  if (!found || found.status !== "menunggu") return notFound("Permintaan");
+  if (!canApprove(db, actor.id, found.requestedBy)) return forbidden();
+
+  const work = begin(db);
+  const rec = work.db.adminApprovals!.find((a) => a.id === approvalId)!;
+
+  rec.status = approve ? "disetujui" : "ditolak";
+  rec.approverId = actor.id;
+  rec.decidedAt = work.now;
+  rec.expiresAt = approve ? new Date(Date.parse(work.now) + APPROVAL_TTL_MS).toISOString() : null;
+  audit(work, actor, { action: approve ? "Setujui" : "Tolak", objectType: "Pengguna", objectId: rec.targetUserId, objectLabel: getProfile(work.db, rec.targetUserId)?.fullName ?? "?", summary: `Permintaan ${approvalActionLabel(rec.action).toLowerCase()} ${approve ? "disetujui" : "ditolak"}.` });
+
+  return ok(work.db, { approvalId });
 }

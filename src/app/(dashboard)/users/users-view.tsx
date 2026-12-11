@@ -73,6 +73,7 @@ export function UsersView({
   nodeOptions,
   positions,
   nodePositions = null,
+  groupAdmin = true,
   selfId,
   recentlyActive,
 }: {
@@ -85,6 +86,8 @@ export function UsersView({
   positions: PositionOption[];
   /** Jabatan yang tersedia per node (Tahap A); null bila belum diaktifkan di database. */
   nodePositions?: NodePositionRow[] | null;
+  /** Super Admin Unit tidak mengubah role (Super Admin) akun. */
+  groupAdmin?: boolean;
   selfId: string;
 }) {
   const [pending, startTransition] = React.useTransition();
@@ -433,7 +436,7 @@ export function UsersView({
                             aria-label={`Peran ${user.name}`}
                             value={user.role}
                             onChange={(e) => changeRole(user, e.target.value as AppRole)}
-                            disabled={pending || isSelf || user.status === "Nonaktif"}
+                            disabled={pending || isSelf || user.status === "Nonaktif" || !groupAdmin}
                             title={isSelf ? "Tidak dapat mengubah peran akun sendiri" : undefined}
                             data-role={roleKey(user.role)}
                             className={`${selectClass} h-8 border-(--role-edge) text-xs font-semibold text-(--role-text)`}

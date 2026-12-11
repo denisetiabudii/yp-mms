@@ -73,20 +73,20 @@ describe("navigation follows the same decision", () => {
     const flagged = allItems.filter((item) => item.workflow).map((item) => item.url).sort();
 
     expect(flagged).toEqual([...WORKFLOW_ROUTES].sort());
-    expect(allItems.filter((item) => !item.workflow && !item.demoOnly).map((item) => item.url)).toEqual(["/organization", "/users", "/shared-meetings", "/audit-log"]);
+    expect(allItems.filter((item) => !item.workflow && !item.demoOnly).map((item) => item.url)).toEqual(["/organization", "/users", "/shared-meetings", "/persetujuan-admin", "/audit-log"]);
   });
 
   it("Super Admin without workflow sees only administration; without the flag the role list alone gives 12 items (no Laporan)", () => {
     // Production adds "Rapat Dibagikan" (PRD §5: meetings explicitly shared with Super Admin, read-only).
-    expect(visibleFor("super_admin", true)).toEqual(["/organization", "/users", "/shared-meetings", "/audit-log"]);
-    expect(visibleFor("super_admin", false)).toHaveLength(13);
+    expect(visibleFor("super_admin", true)).toEqual(["/organization", "/users", "/shared-meetings", "/persetujuan-admin", "/audit-log"]);
+    expect(visibleFor("super_admin", false)).toHaveLength(14);
   });
 
   it("other roles are unaffected by the flag; Laporan is limited to the PRD 13 roles", () => {
     for (const [role] of SLUGS) {
       const reports = ["ceo", "direktur_unit", "manager", "kepala_divisi"].includes(role);
 
-      expect(visibleFor(role, false), role).toHaveLength(reports ? 10 : 9);
+      expect(visibleFor(role, false), role).toHaveLength((reports ? 10 : 9) + (role === "ceo" ? 1 : 0)); // the CEO also approves actions against Super Admins
       expect(visibleFor(role, false).includes("/reports"), role).toBe(reports);
       expect(visibleFor(role, false), role).not.toContain("/organization");
     }

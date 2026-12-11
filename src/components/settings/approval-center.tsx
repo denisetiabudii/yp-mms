@@ -1,0 +1,149 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+
+import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { APPROVAL_ACTIONS, type ApprovalTarget, type MyApproval, type PendingApproval } from "@/lib/admin-approval";
+
+const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
+const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
+const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+
+const STATUS_LABEL: Record<string, string> = { menunggu: "Menunggu keputusan", disetujui: "Disetujui", ditolak: "Ditolak", dipakai: "Sudah dipakai", kedaluwarsa: "Kedaluwarsa" };
+
+const when = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
+
+/**
+ * Persetujuan tindakan terhadap Super Admin. Pemohon (Super Admin) mengajukan permintaan beralasan; penyetuju (CEO, atau Super Admin Grup lain bila tidak ada CEO
+ * aktif) memutuskan dengan memasukkan KATA SANDINYA SENDIRI. Persetujuan berlaku 30 menit, sekali pakai. Dipakai Produksi dan Demo.
+ */
+export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, onRequest, onDecide, demo = false }: {
+  canRequest: boolean;
+  canDecide: boolean;
+  targets: ApprovalTarget[];
+  pending: PendingApproval[];
+  mine: MyApproval[];
+  onRequest: (action: string, targetId: string, reason: string) => Promise<SettingsResult>;
+  onDecide: (id: string, approve: boolean, password: string) => Promise<SettingsResult>;
+  demo?: boolean;
+}) {
+  const router = useRouter();
+  const [action, setAction] = React.useState<string>(APPROVAL_ACTIONS[0].value);
+  const [target, setTarget] = React.useState("");
+  const [reason, setReason] = React.useState("");
+  const [passwords, setPasswords] = React.useState<Record<string, string>>({});
+  const [message, setMessage] = React.useState<{ text: string; error: boolean } | null>(null);
+  const [pendingState, start] = React.useTransition();
+
+  const run = (job: () => Promise<SettingsResult>, ok: string, after?: () => void) =>
+    start(async () => {
+      const r = await job();
+
+      setMessage(r.ok ? { text: ok, error: false } : { text: r.error, error: true });
+      if (r.ok) {
+        after?.();
+        router.refresh();
+      }
+    });
+
+  return (
+    <div className="space-y-6">
+      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+
+      {canDecide && (
+        <section aria-labelledby="appr-pending" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+          <div>
+            <h2 id="appr-pending" className="text-lg font-semibold text-slate-800">Menunggu keputusan Anda</h2>
+            <p className="text-xs text-slate-600">
+              Setujui atau tolak dengan memasukkan <strong>kata sandi Anda sendiri</strong>. Jangan berikan kata sandi kepada orang lain. Persetujuan berlaku 30 menit dan hanya sekali pakai.
+              {demo && " (Demo: kata sandi apa pun diterima; di Produksi diverifikasi ke akun Anda.)"}
+            </p>
+          </div>
+          {pending.length === 0 ? (
+            <p className="text-sm text-slate-500">Tidak ada permintaan yang menunggu.</p>
+          ) : (
+            <ul className="space-y-3">
+              {pending.map((p) => (
+                <li key={p.id} className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
+                  <p><span className="font-medium">{p.requesterName}</span> mengajukan <span className="font-medium">{p.actionLabel}</span> untuk <span className="font-medium">{p.targetName}</span>.</p>
+                  <p className="text-xs text-slate-600">Alasan: {p.reason} · diajukan {when(p.createdAt)}</p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="min-w-48 flex-1">
+                      <label htmlFor={`pw-${p.id}`} className="mb-1 block text-xs font-medium text-slate-600">Kata sandi Anda</label>
+                      <input id={`pw-${p.id}`} type="password" autoComplete="current-password" className={field} value={passwords[p.id] ?? ""} onChange={(e) => setPasswords({ ...passwords, [p.id]: e.target.value })} />
+                    </div>
+                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={button} onClick={() => run(() => onDecide(p.id, true, passwords[p.id] ?? ""), "Permintaan disetujui.", () => setPasswords({ ...passwords, [p.id]: "" }))}>Setujui</button>
+                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={`${small} btn-danger`} onClick={() => run(() => onDecide(p.id, false, passwords[p.id] ?? ""), "Permintaan ditolak.", () => setPasswords({ ...passwords, [p.id]: "" }))}>Tolak</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {canRequest && (
+        <section aria-labelledby="appr-request" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+          <div>
+            <h2 id="appr-request" className="text-lg font-semibold text-slate-800">Ajukan persetujuan</h2>
+            <p className="text-xs text-slate-600">
+              Mencabut, menonaktifkan, menghapus, atau mengubah cakupan seorang Super Admin tidak dapat dilakukan sepihak. Ajukan di sini; setelah CEO menyetujui, lakukan tindakannya dalam 30 menit.
+            </p>
+          </div>
+          <form
+            className="grid gap-2 sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!target) return setMessage({ text: "Pilih akun Super Admin yang menjadi sasaran.", error: true });
+              run(() => onRequest(action, target, reason), "Permintaan diajukan. CEO diberi tahu.", () => setReason(""));
+            }}
+          >
+            <div>
+              <label htmlFor="appr-action" className="mb-1 block text-xs font-medium text-slate-600">Tindakan</label>
+              <select id="appr-action" className={field} value={action} onChange={(e) => setAction(e.target.value)}>
+                {APPROVAL_ACTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="appr-target" className="mb-1 block text-xs font-medium text-slate-600">Akun Super Admin sasaran</label>
+              <select id="appr-target" className={field} value={target} onChange={(e) => setTarget(e.target.value)}>
+                <option value="">Pilih akun…</option>
+                {targets.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.scope}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="appr-reason" className="mb-1 block text-xs font-medium text-slate-600">Alasan (5–300 karakter)</label>
+              <input id="appr-reason" className={field} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <button type="submit" disabled={pendingState} className={button}>Ajukan</button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {canRequest && (
+        <section aria-labelledby="appr-mine" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+          <h2 id="appr-mine" className="text-lg font-semibold text-slate-800">Permintaan saya</h2>
+          {mine.length === 0 ? (
+            <p className="text-sm text-slate-500">Belum ada permintaan.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {mine.map((m) => (
+                <li key={m.id} className="space-y-0.5 px-3 py-2 text-sm">
+                  <p><span className="font-medium">{m.actionLabel}</span> untuk {m.targetName} · <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{STATUS_LABEL[m.status] ?? m.status}</span></p>
+                  <p className="text-xs text-slate-600">
+                    {m.reason} · diajukan {when(m.createdAt)}
+                    {m.approverName && ` · diputuskan oleh ${m.approverName}`}
+                    {m.status === "disetujui" && m.expiresAt && ` · berlaku sampai ${when(m.expiresAt)}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

@@ -121,7 +121,7 @@ const KIND_LABEL: Record<OrgRow["kind"], OrgKind> = {
 };
 
 /** Susun baris datar menjadi pohon. Mengembalikan null bila tidak ada grup (data belum disemai). */
-export function buildOrgTree(rows: OrgRow[]): OrgNode | null {
+export function buildOrgTree(rows: OrgRow[], rootId?: string): OrgNode | null {
   const byParent = new Map<string | null, OrgRow[]>();
 
   rows.forEach((row) => {
@@ -142,7 +142,7 @@ export function buildOrgTree(rows: OrgRow[]): OrgNode | null {
       .map(build),
   });
 
-  const root = (byParent.get(null) ?? []).find((row) => row.kind === "grup");
+  const root = rootId ? rows.find((row) => row.id === rootId) : (byParent.get(null) ?? []).find((row) => row.kind === "grup");
 
   return root ? build(root) : null;
 }

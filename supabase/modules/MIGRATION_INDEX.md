@@ -355,3 +355,19 @@ Keputusan pemilik 2026-12-11 (Tahap B2)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 59 | [20270106000000_role_scope_per_assignment.sql](05-meetings/migrations/20270106000000_role_scope_per_assignment.sql) | 05-meetings | Hak berbasis role (Internal, buat rapat, penanggung jawab, instruksi) memakai cakupan dari penugasan yang jabatannya memberi role itu | 20270105000000 |
+
+## Stage 43: Super Admin bertingkat
+
+Keputusan pemilik 2026-12-11 (Tahap C)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 60 | [20270107000000_scoped_super_admin.sql](03-user-management/migrations/20270107000000_scoped_super_admin.sql) | 03-user-management | Super Admin Grup dan Unit: cakupan administrasi per node, gagal-tertutup, penunjukan dan kedalaman | 20270106000000 |
+
+## Stage 44: Persetujuan tindakan atas Super Admin
+
+Keputusan pemilik 2026-12-11 (Tahap G)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 61 | [20270108000000_admin_approvals.sql](03-user-management/migrations/20270108000000_admin_approvals.sql) | 03-user-management | Mencabut, menonaktifkan, menghapus, atau mengubah cakupan Super Admin memerlukan persetujuan CEO dengan verifikasi kata sandi sendiri | 20270107000000 |

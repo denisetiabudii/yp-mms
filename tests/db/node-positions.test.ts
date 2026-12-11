@@ -95,10 +95,11 @@ describe("positions per organisation node", () => {
       // staff holds a Staff position: CEO by hand is refused, the same role is a no-op.
       expect(await codeOf(q, "select public.admin_set_user_role($1, 'ceo')", [u.staff])).toBe("22023");
       expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.staff])).toBe("ok");
-      // Granting Super Admin is allowed, and withdrawing it returns the role of the position.
-      expect(await codeOf(q, "select public.admin_set_user_role($1, 'super_admin')", [u.staff])).toBe("ok");
-      expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.staff])).toBe("ok");
+      // Granting Super Admin is allowed; withdrawing it needs a CEO approval (Tahap G, see admin-approvals.test.ts).
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'super_admin')", [u.free])).toBe("ok");
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.free])).toBe("YP403");
       await q("reset role");
+      await q("update public.profiles set role = 'staff' where id = $1", [u.free]);
       expect(await roleOf(u.staff)).toBe("staff");
       await become(q, u.admin);
       // Turning the Koordinator position of PRG into a Manager-level one re-aligns whoever holds it.

@@ -53,12 +53,15 @@ export function InviteForm({
   nodes,
   positions,
   nodePositions = null,
+  groupAdmin = true,
   configured,
 }: {
   nodes: NodeOption[];
   positions: { id: string; name: string }[];
   /** Jabatan yang tersedia per node (Tahap A); null bila belum diaktifkan di database. */
   nodePositions?: NodePositionRow[] | null;
+  /** Super Admin Unit tidak dapat mengundang Super Admin. */
+  groupAdmin?: boolean;
   configured: boolean;
 }) {
   const [pending, startTransition] = React.useTransition();
@@ -256,7 +259,7 @@ export function InviteForm({
                 aria-describedby={errors.role ? "invite-role-error" : undefined}
               >
                 <option value="staff">Mengikuti jabatan (otomatis)</option>
-                <option value="super_admin">{ROLE_LABELS.super_admin}</option>
+                {groupAdmin && <option value="super_admin">{ROLE_LABELS.super_admin}</option>}
               </select>
               {errors.role ? (
                 <FieldError id="invite-role-error" message={errors.role} />

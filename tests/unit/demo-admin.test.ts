@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addOrgNode, inviteUser, renameOrgNode, setOrgNodeActive, setUserActive, setUserAssignments, setUserRole, updateOwnName, updateUserProfile } from "@/domain/commands/admin";
+import { addOrgNode, decideAdminApproval, inviteUser, requestAdminApproval, renameOrgNode, setOrgNodeActive, setUserActive, setUserAssignments, setUserRole, updateOwnName, updateUserProfile } from "@/domain/commands/admin";
 import { cancelMeeting, createMeeting, type MeetingInput } from "@/domain/commands/meetings";
 import { setNotificationsRead } from "@/domain/commands/notifications";
 import { reviewMinute } from "@/domain/commands/minutes";
@@ -46,9 +46,15 @@ describe("users", () => {
     expect(setUserActive(db, a, admin, false).ok).toBe(false); // own account
 
     const second = must(setUserRole(db, a, "demo-staff", "super_admin")).db;
+    const other = actorOf(second, "demo-staff");
 
-    expect(setUserRole(second, a, admin, "staff").ok).toBe(true);
-    expect(setUserActive(second, actorOf(second, "demo-staff"), admin, false).ok).toBe(true);
+    // Acting against a Super Admin needs a CEO approval (Tahap G); never against oneself.
+    expect(setUserActive(second, other, admin, false).ok).toBe(false);
+
+    const asked = must(requestAdminApproval(second, other, "nonaktifkan_akun", admin, "Pergantian pengurus"));
+    const approved = must(decideAdminApproval(asked.db, actorOf(second, "demo-ceo"), asked.data.approvalId, true));
+
+    expect(setUserActive(approved.db, other, admin, false).ok).toBe(true);
   });
 
   it("role and status changes are audited once, with before and after", () => {

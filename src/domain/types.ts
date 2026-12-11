@@ -61,9 +61,28 @@ export type OrgNode = {
   code: string | null;
   isActive: boolean;
   sortOrder: number;
+  /** Hanya untuk unit: kedalaman Super Admin ("unit" atau "divisi"); kosong = "unit". */
+  adminDepth?: "unit" | "divisi";
 };
 
 export type Position = { id: string; name: string; isActive: boolean };
+
+/** Cakupan Super Admin Unit/turunan (padanan admin_scopes); akun super_admin tanpa baris di sini adalah Super Admin Grup. */
+export type AdminScopeRec = { userId: string; orgNodeId: string; appointedBy: string | null };
+
+/** Persetujuan tindakan terhadap Super Admin (padanan admin_approvals). */
+export type AdminApprovalRec = {
+  id: string;
+  action: "cabut_super_admin" | "nonaktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin";
+  targetUserId: string;
+  requestedBy: string;
+  approverId: string | null;
+  reason: string;
+  status: "menunggu" | "disetujui" | "ditolak" | "dipakai";
+  createdAt: string;
+  decidedAt: string | null;
+  expiresAt: string | null;
+};
 
 /** Jabatan yang tersedia di sebuah node organisasi dan role aplikasi yang diberikannya (Tahap A; padanan tabel node_positions). */
 export type NodePositionRec = { orgNodeId: string; positionId: string; role: "ceo" | "direktur_unit" | "manager" | "kepala_divisi" | "staff" };
@@ -314,6 +333,8 @@ export type DemoDb = {
   positions: Position[];
   /** Daftar jabatan per node; bila kosong diturunkan dari struktur dan penugasan (lihat domain/node-positions.ts). */
   nodePositions?: NodePositionRec[];
+  adminScopes?: AdminScopeRec[];
+  adminApprovals?: AdminApprovalRec[];
   assignments: Assignment[];
   meetingTypes: MeetingType[];
   meetings: MeetingRec[];

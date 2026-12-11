@@ -116,3 +116,48 @@ export async function saveSessionMaxHoursAction(hours: number): Promise<Settings
 
   return save("admin_set_session_max_hours", { p_hours: hours });
 }
+
+/** Super Admin bertingkat (Tahap C). Fungsi database memeriksa wewenang dan cakupan; mencabut perlu persetujuan CEO (Tahap G). */
+function mapAdminError(error: { code?: string; message?: string }): string {
+  if (error.code === "YP403") return "Tindakan ini perlu persetujuan CEO. Ajukan lebih dulu di halaman Persetujuan Admin.";
+  if (error.code === "42501") return "Anda tidak berwenang melakukan ini.";
+  if (error.code === "22023" || error.code === "P0002") return error.message || "Data tidak valid.";
+
+  console.error("[super-admin] gagal:", error.code ?? "tanpa kode");
+
+  return "Belum berhasil. Coba lagi.";
+}
+
+async function adminCall(fn: string, args: Record<string, unknown>): Promise<SettingsResult> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok" || session.user.role !== "super_admin") return fail("Anda tidak berwenang melakukan ini.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fn, args);
+
+  if (error) return fail(mapAdminError(error));
+
+  revalidatePath("/organization");
+  revalidatePath("/users");
+
+  return { ok: true };
+}
+
+export async function setNodeAdminAction(userId: string, nodeId: string): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(nodeId)) return fail("Data tidak valid.");
+
+  return adminCall("admin_set_node_admin", { p_user: userId, p_node: nodeId });
+}
+
+export async function removeNodeAdminAction(userId: string): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(userId)) return fail("Data tidak valid.");
+
+  return adminCall("admin_remove_node_admin", { p_user: userId });
+}
+
+export async function setAdminDepthAction(unitId: string, depth: "unit" | "divisi"): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(unitId) || (depth !== "unit" && depth !== "divisi")) return fail("Data tidak valid.");
+
+  return adminCall("admin_set_unit_admin_depth", { p_unit: unitId, p_depth: depth });
+}
