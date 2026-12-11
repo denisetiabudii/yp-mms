@@ -181,16 +181,15 @@ export function canManageAccess(db: DemoDb, actor: Actor, meeting: MeetingRec): 
 }
 
 /**
- * Boleh mengelola rapat (ubah, batalkan, peserta, agenda, notulis). Penanggung jawab selalu boleh. Selain itu hanya rapat
- * Umum dan Internal: pengelola yang cakupannya meliputi rapat. Rapat Rahasia hanya penanggung jawab, karena mengubah
- * daftar pesertanya sama dengan memberi akses.
+ * Boleh mengelola rapat (ubah, batalkan, peserta, agenda, notulis): penanggung jawab yang layak, atau pemegang izin edit yang
+ * diberikan pemilik rapat. Jabatan saja tidak memberi hak ini.
  */
 export function canManageMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
   if (canManageAccess(db, actor, meeting)) return true;
   if (meeting.deletedAt) return false;
-  if (isMeetingEditor(db, actor, meeting)) return true;
 
-  return meeting.classification !== "rahasia" && isEligibleManager(db, actor.id, meeting) && !hasPrimaryManager(db, meeting);
+  // Jabatan saja tidak cukup: hanya penanggung jawab layak (di atas) atau pemegang izin edit dari pemilik rapat.
+  return isMeetingEditor(db, actor, meeting);
 }
 
 /** Membatalkan rapat: penanggung jawab utama; tanpa utama yang layak, siapa pun yang mengelola kecuali sekadar editor. */

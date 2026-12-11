@@ -315,3 +315,11 @@ Permintaan pemeriksaan keamanan 2026-12-11
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 54 | [20270101000000_attachment_quarantine.sql](05-meetings/migrations/20270101000000_attachment_quarantine.sql) | 05-meetings | Unggahan masuk karantina; hanya yang lulus pemeriksaan isi yang dipindahkan ke bucket utama | 20261231000000 |
+
+## Stage 38: Lampiran mengikuti hak edit notulen
+
+Keputusan pemilik 2026-12-11
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 55 | [20270102000000_attachment_follows_minute_edit.sql](05-meetings/migrations/20270102000000_attachment_follows_minute_edit.sql) | 05-meetings | Lampiran notulen hanya oleh notulis selama notulen dapat diisi | 20270101000000 |

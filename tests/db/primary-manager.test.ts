@@ -114,14 +114,14 @@ describe("primary manager and edit grants", () => {
     });
   });
 
-  it("a non-confidential meeting is changed only by its managers, until it has no eligible primary", async () => {
+  it("a non-confidential meeting is changed only by its managers or edit-grant holders, never by position alone", async () => {
     await t.as({ id: u.unitmgr }, async (q) => {
       expect(await can(q, "can_view_meeting", normal)).toBe(true);
       expect(await can(q, "can_manage_meeting", normal)).toBe(false);
       await q("reset role");
       await q("update public.profiles set is_active = false where id = $1", [u.owner]);
       await become(q, u.unitmgr);
-      expect(await can(q, "can_manage_meeting", normal)).toBe(true);
+      expect(await can(q, "can_manage_meeting", normal)).toBe(false); // jabatan saja tidak cukup tanpa izin dari pemilik rapat
     });
   });
 

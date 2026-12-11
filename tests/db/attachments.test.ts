@@ -67,19 +67,34 @@ describe("attachments: authority, limits, privacy and audit", () => {
   };
   const register = (q: Query, path: string, name = "notulen.pdf", mime = "application/pdf", size = 1000) => q<{ r: string }>("select public.attachment_register($1, $2, $3, $4) as r", [path, name, mime, size]).then((r) => r[0].r);
 
-  it("the notetaker and the meeting's manager may attach to a minute; the leader (not a manager), the outsider and the Super Admin may not", async () => {
+  it("only the notetaker may attach to a minute; the manager, the leader, the outsider, the participant and the Super Admin may not", async () => {
     await t.as({ id: u.mgr }, async (q) => {
       const { meeting } = await fixture(q);
 
       await become(q, "writer");
       await register(q, `m/${meeting}/${id(1)}-notulen.pdf`);
-      await become(q, "mgr");
       await register(q, `m/${meeting}/${id(2)}-daftar-hadir.png`, "daftar-hadir.png", "image/png");
 
-      for (const who of ["outsider", "admin", "pic"]) {
+      for (const who of ["mgr", "leader", "outsider", "admin", "pic"]) {
         await become(q, who);
         expect(await codeOf(q, () => register(q, `m/${meeting}/${id(3)}-x.pdf`)), who).toBe("42501");
       }
+    });
+  });
+
+  it("while the minute is under review nothing can be attached or removed", async () => {
+    await t.as({ id: u.mgr }, async (q) => {
+      const { meeting } = await fixture(q);
+
+      await become(q, "writer");
+
+      const att = await register(q, `m/${meeting}/${id(40)}-a.pdf`);
+
+      await q("reset role");
+      await q("insert into public.meeting_minutes (meeting_id, status, content, created_by, updated_by) values ($1, 'menunggu_review', '{}'::jsonb, $2, $2) on conflict (meeting_id) do update set status = 'menunggu_review'", [meeting, u.writer]);
+      await become(q, "writer");
+      expect(await codeOf(q, () => register(q, `m/${meeting}/${id(41)}-b.pdf`))).toBe("42501");
+      expect(await codeOf(q, () => q("select public.attachment_remove($1)", [att]))).toBe("42501");
     });
   });
 

@@ -312,6 +312,14 @@
       "versions": [
         "20270101000000"
       ]
+    },
+    {
+      "id": "38",
+      "title": "Lampiran mengikuti hak edit notulen",
+      "why": "Keputusan pemilik 2026-12-11",
+      "versions": [
+        "20270102000000"
+      ]
     }
   ],
   "migrations": {
@@ -644,6 +652,12 @@
       "purpose": "Unggahan masuk karantina; hanya yang lulus pemeriksaan isi yang dipindahkan ke bucket utama",
       "needs": [
         "20261231000000"
+      ]
+    },
+    "20270102000000": {
+      "purpose": "Lampiran notulen hanya oleh notulis selama notulen dapat diisi",
+      "needs": [
+        "20270101000000"
       ]
     }
   }

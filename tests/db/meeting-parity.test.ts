@@ -88,6 +88,10 @@ describe("parity: demo meeting edit and roster == database", () => {
         userIds[meeting.leaderId], userIds[meeting.notetakerId!], meeting.moderatorId ? userIds[meeting.moderatorId] : null, userIds[meeting.createdBy]],
     ))[0].id;
 
+    for (const mm of (demo.meetingManagers ?? []).filter((x) => x.meetingId === meeting.id)) {
+      await t.admin("insert into public.meeting_managers (meeting_id, user_id, is_primary) values ($1, $2, $3) on conflict do nothing", [meetingUuid, userIds[mm.userId], !!mm.isPrimary]);
+    }
+
     for (const p of demo.participants.filter((x) => x.meetingId === meeting.id)) {
       await t.admin("insert into public.meeting_participants (meeting_id, user_id, attendance_status) values ($1, $2, $3)", [meetingUuid, userIds[p.userId], p.attendanceStatus]);
     }
