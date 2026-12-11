@@ -347,3 +347,11 @@ Permintaan pemilik 2026-12-11
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 58 | [20270105000000_session_max_age.sql](01-auth-session/migrations/20270105000000_session_max_age.sql) | 01-auth-session | Sesi masuk berakhir setelah beberapa jam sejak masuk; Super Admin dapat mengubah batas | 20270104000000 |
+
+## Stage 42: Cakupan hak per penugasan
+
+Keputusan pemilik 2026-12-11 (Tahap B2)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 59 | [20270106000000_role_scope_per_assignment.sql](05-meetings/migrations/20270106000000_role_scope_per_assignment.sql) | 05-meetings | Hak berbasis role (Internal, buat rapat, penanggung jawab, instruksi) memakai cakupan dari penugasan yang jabatannya memberi role itu | 20270105000000 |

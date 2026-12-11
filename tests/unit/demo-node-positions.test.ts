@@ -135,3 +135,28 @@ describe("demo: positions per organisation node (Tahap A)", () => {
     expect(positionsForNode(list, [{ nodeId: "x", positionId: "b", role: "staff" }], "x")).toEqual([{ id: "b" }]);
   });
 });
+
+describe("demo: rights follow the position of each assignment (Tahap B2)", () => {
+  it("a Manager in one department and Staff in another has Manager rights only in the first; an out-of-step account keeps its account role", async () => {
+    const { assignmentRoles, roleScope, canCreateMeetingAt } = await import("@/domain/policy");
+    const db = buildSeed();
+    const departments = db.orgNodes.filter((n) => n.kind === "departemen" && n.isActive).slice(0, 2);
+    const pos = (name: string) => db.positions.find((p) => p.name === name)!.id;
+    const user = db.profiles.find((p) => p.role === "staff" && p.isActive)!;
+
+    let next = must(setUserAssignments(db, admin, user.id, [{ orgNodeId: departments[0].id, positionId: pos("Manager") }, { orgNodeId: departments[1].id, positionId: pos("Staff") }])).db;
+
+    expect(next.profiles.find((p) => p.id === user.id)!.role).toBe("manager");
+    expect(assignmentRoles(next, user.id).map((r) => r.role).sort()).toEqual(["manager", "staff"]);
+    expect(roleScope(next, user.id, ["manager"]).has(departments[0].id)).toBe(true);
+    expect(roleScope(next, user.id, ["manager"]).has(departments[1].id)).toBe(false);
+    expect(canCreateMeetingAt(next, { id: user.id, role: "manager" }, departments[0].id)).toBe(true);
+    expect(canCreateMeetingAt(next, { id: user.id, role: "manager" }, departments[1].id)).toBe(false);
+
+    // Out of step (role Manager by hand while both positions are Staff-level): the account role applies to every assignment, as before the alignment.
+    next = must(setUserAssignments(next, admin, user.id, [{ orgNodeId: departments[0].id, positionId: pos("Staff") }, { orgNodeId: departments[1].id, positionId: pos("Staff") }])).db;
+    expect(next.profiles.find((p) => p.id === user.id)!.role).toBe("staff");
+    next.profiles.find((p) => p.id === user.id)!.role = "manager";
+    expect(roleScope(next, user.id, ["manager"]).has(departments[1].id)).toBe(true);
+  });
+});

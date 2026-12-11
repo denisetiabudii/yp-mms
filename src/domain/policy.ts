@@ -12,6 +12,7 @@
 
 import type { ActionRec, Actor, AppRole, DemoDb, MeetingRec, MinuteRec, OrgNode } from "@/domain/types";
 import { byId } from "@/domain/core";
+import { derivedAccountRole, nodePositionsOf } from "@/domain/node-positions";
 import { MEETING_MANAGER_ROLES } from "@/lib/auth/capabilities";
 
 /** Role yang menjadi "pemegang kewenangan" pada cakupan organisasi (sama dengan cabang 'internal' di database). */
@@ -42,9 +43,35 @@ export function isWorkflowPerson(db: DemoDb, userId: string) {
   return !!profile?.isActive && profile.role !== "super_admin";
 }
 
-/** Penugasan orang tersebut menyentuh cakupan organisasi pelaku. Padanan in_my_scope(). */
+/**
+ * Role setiap penugasan (padanan user_assignment_roles): role jabatannya bila role akun sudah selaras dengan jabatan; bila belum, role akun
+ * (perilaku lama untuk data yang belum diselaraskan).
+ */
+export function assignmentRoles(db: DemoDb, userId: string): { orgNodeId: string; role: AppRole }[] {
+  const profile = getProfile(db, userId);
+
+  if (!profile) return [];
+
+  const derived = derivedAccountRole(db, userId);
+  const inStep = !derived || derived === profile.role || ((profile.role === "notulis" || profile.role === "pimpinan_rapat") && derived === "staff");
+  const rows = nodePositionsOf(db);
+
+  return db.assignments
+    .filter((a) => a.userId === userId)
+    .map((a) => ({
+      orgNodeId: a.orgNodeId,
+      role: inStep ? (rows.find((r) => r.orgNodeId === a.orgNodeId && r.positionId === a.positionId)?.role ?? profile.role) : profile.role,
+    }));
+}
+
+/** Node dan turunan dari penugasan yang rolenya termasuk roles (padanan user_role_scope / my_role_scope). */
+export function roleScope(db: DemoDb, userId: string, roles: readonly AppRole[]): Set<string> {
+  return descendantsOf(db, assignmentRoles(db, userId).filter((r) => roles.includes(r.role)).map((r) => r.orgNodeId));
+}
+
+/** Penugasan orang tersebut menyentuh cakupan organisasi pelaku (penugasan ber-role CEO/Direktur). Padanan in_my_scope(). */
 export function inScopeOf(db: DemoDb, actorId: string, userId: string) {
-  const scope = orgScope(db, actorId);
+  const scope = roleScope(db, actorId, DIRECT_INSTRUCTION_ROLES);
 
   return db.assignments.some((a) => a.userId === userId && scope.has(a.orgNodeId));
 }
@@ -132,7 +159,7 @@ export function canViewMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): b
   }
 
   if (meeting.classification === "internal") {
-    return SCOPE_ROLES.includes(profile.role) && orgScope(db, actor.id).has(meeting.orgNodeId);
+    return SCOPE_ROLES.includes(profile.role) && roleScope(db, actor.id, SCOPE_ROLES).has(meeting.orgNodeId);
   }
 
   return false;
@@ -153,7 +180,7 @@ export function canCreateMeetingAt(db: DemoDb, actor: Actor, orgNodeId: string):
 
   if (!role || !isActiveUser(db, actor.id) || !node || !node.isActive || node.kind === "grup") return false;
 
-  return MEETING_MANAGER_ROLES.includes(role) && orgScope(db, actor.id).has(orgNodeId);
+  return MEETING_MANAGER_ROLES.includes(role) && roleScope(db, actor.id, MEETING_MANAGER_ROLES).has(orgNodeId);
 }
 
 /* ---------------------------- Penanggung jawab ---------------------------- */
@@ -162,7 +189,7 @@ export function canCreateMeetingAt(db: DemoDb, actor: Actor, orgNodeId: string):
 export function isEligibleManager(db: DemoDb, userId: string, meeting: Pick<MeetingRec, "orgNodeId">): boolean {
   const profile = getProfile(db, userId);
 
-  return !!profile?.isActive && MEETING_MANAGER_ROLES.includes(profile.role) && orgScope(db, userId).has(meeting.orgNodeId);
+  return !!profile?.isActive && MEETING_MANAGER_ROLES.includes(profile.role) && roleScope(db, userId, MEETING_MANAGER_ROLES).has(meeting.orgNodeId);
 }
 
 /** Terdaftar sebagai penanggung jawab dan masih layak. */

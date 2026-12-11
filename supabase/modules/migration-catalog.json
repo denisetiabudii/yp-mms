@@ -344,6 +344,14 @@
       "versions": [
         "20270105000000"
       ]
+    },
+    {
+      "id": "42",
+      "title": "Cakupan hak per penugasan",
+      "why": "Keputusan pemilik 2026-12-11 (Tahap B2)",
+      "versions": [
+        "20270106000000"
+      ]
     }
   ],
   "migrations": {
@@ -700,6 +708,12 @@
       "purpose": "Sesi masuk berakhir setelah beberapa jam sejak masuk; Super Admin dapat mengubah batas",
       "needs": [
         "20270104000000"
+      ]
+    },
+    "20270106000000": {
+      "purpose": "Hak berbasis role (Internal, buat rapat, penanggung jawab, instruksi) memakai cakupan dari penugasan yang jabatannya memberi role itu",
+      "needs": [
+        "20270105000000"
       ]
     }
   }
