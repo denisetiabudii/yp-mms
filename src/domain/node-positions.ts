@@ -78,3 +78,24 @@ export function assignmentMismatches(db: DemoDb): AssignmentMismatch[] {
       : [];
   });
 }
+
+/** Role akun menurut jabatannya (padanan derived_account_role): yang tertinggi di antara jabatan yang dipegang; null tanpa penugasan. */
+export function derivedAccountRole(db: DemoDb, userId: string): PositionRole | null {
+  const rows = nodePositionsOf(db);
+  const roles = db.assignments
+    .filter((a) => a.userId === userId)
+    .flatMap((a) => rows.filter((r) => r.orgNodeId === a.orgNodeId && r.positionId === a.positionId).map((r) => r.role));
+
+  return POSITION_ROLES.find((r) => roles.includes(r)) ?? null;
+}
+
+/** Perlu diselaraskan (padanan resync_account_role)? Super Admin tidak diturunkan; Notulis/Pimpinan Rapat lama pada jabatan setara Staff dibiarkan. */
+export function roleToAlign(db: DemoDb, userId: string): PositionRole | null {
+  const profile = db.profiles.find((p) => p.id === userId);
+  const derived = derivedAccountRole(db, userId);
+
+  if (!profile || !derived || profile.role === "super_admin" || profile.role === derived) return null;
+  if ((profile.role === "notulis" || profile.role === "pimpinan_rapat") && derived === "staff") return null;
+
+  return derived;
+}

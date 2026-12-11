@@ -7,11 +7,11 @@
  */
 
 import { audit, begin, fail, forbidden, nextId, notFound, ok, byId, notify } from "@/domain/core";
-import { defaultsForNode, nodePositionsOf } from "@/domain/node-positions";
+import { defaultsForNode, derivedAccountRole, nodePositionsOf, roleToAlign } from "@/domain/node-positions";
 import { getProfile, isAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnmanaged, responsibilityBlockers } from "@/domain/policy";
 import type { Actor, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
 import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
-import { positionRoleMatches, POSITION_ROLES } from "@/lib/node-positions";
+import { POSITION_ROLES } from "@/lib/node-positions";
 import { CODE_PATTERN } from "@/lib/org-validation";
 import { normalizeWhatsApp, notificationChannelsSchema } from "@/lib/notification-channels";
 
@@ -40,20 +40,48 @@ export function setUserRole(db: DemoDb, actor: Actor, userId: string, role: AppR
 
   if (!target) return notFound("Pengguna");
   if (!APP_ROLES.includes(role)) return fail("invalid", "Peran tidak dikenal.", "role");
-  if (target.role === role) return ok(db, { userId });
+
+  // Role mengikuti jabatan (Tahap B1): hanya Super Admin yang diatur langsung; mencabutnya mengembalikan role jabatan.
+  const derived = derivedAccountRole(db, userId);
+  let next: AppRole = role;
+
+  if (next !== "super_admin" && derived) {
+    if (target.role === "super_admin") next = derived;
+    else if (!(next === derived || ((next === "notulis" || next === "pimpinan_rapat") && derived === "staff"))) {
+      return fail("invalid", `Hak akses akun ini ditentukan oleh jabatannya (${ROLE_LABELS[derived]}). Ubah penugasan akun untuk mengubah hak aksesnya.`, "role");
+    }
+  }
+
+  if (target.role === next) return ok(db, { userId });
   if (target.role === "super_admin" && target.isActive && activeSuperAdmins(db, userId) === 0) return fail("last_admin", "Minimal harus ada satu Super Admin aktif.");
 
   const work = begin(db);
   const profile = getProfile(work.db, userId)!;
   const before = profile.role;
 
-  profile.role = role;
+  profile.role = next;
   profile.updatedAt = work.now;
   if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
-  audit(work, actor, { action: "Ubah role", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: "Peran pengguna diubah.", changes: [{ field: "Peran", before: ROLE_LABELS[before], after: ROLE_LABELS[role] }] });
+  audit(work, actor, { action: "Ubah role", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: "Peran pengguna diubah.", changes: [{ field: "Peran", before: ROLE_LABELS[before], after: ROLE_LABELS[next] }] });
 
   return ok(work.db, { userId });
+}
+
+/** Padanan resync_account_role: role akun mengikuti jabatannya; dicatat di audit. Mengembalikan true bila berubah. */
+function alignRole(work: ReturnType<typeof begin>, actor: Actor, userId: string): boolean {
+  const next = roleToAlign(work.db, userId);
+
+  if (!next) return false;
+
+  const profile = getProfile(work.db, userId)!;
+  const before = profile.role;
+
+  profile.role = next;
+  profile.updatedAt = work.now;
+  audit(work, actor, { action: "Ubah role", objectType: "Pengguna", objectId: userId, objectLabel: profile.fullName, summary: "Role pengguna mengikuti jabatannya.", changes: [{ field: "Peran", before: ROLE_LABELS[before], after: ROLE_LABELS[next] }] });
+
+  return true;
 }
 
 export function setUserActive(db: DemoDb, actor: Actor, userId: string, active: boolean): CommandResult<{ userId: string }> {
@@ -280,7 +308,6 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
       const positionName = byId(db.positions, item.positionId)?.name ?? "";
 
       if (!row) return fail("invalid", `Jabatan "${positionName}" tidak tersedia di "${node.name}". Tambahkan jabatan itu pada struktur node tersebut lebih dulu.`);
-      if (!positionRoleMatches(target.role, row.role)) return fail("invalid", `Jabatan "${positionName}" memberi hak ${ROLE_LABELS[row.role]} sedangkan role akun ini ${ROLE_LABELS[target.role]}. Samakan role akun atau pilih jabatan lain.`);
     }
   }
 
@@ -328,6 +355,8 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
   }
 
   audit(work, actor, { action: "Ubah", objectType: "Pengguna", objectId: userId, objectLabel: target.fullName, summary: "Penugasan pengguna diubah.", changes: [{ field: "Penugasan", before, after }] });
+  alignRole(work, actor, userId);
+  if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
   return ok(work.db, { userId });
 }
@@ -634,13 +663,11 @@ export function saveNodePosition(db: DemoDb, actor: Actor, nodeId: string, posit
   const rows = nodePositionsOf(db);
   const old = rows.find((r) => r.orgNodeId === nodeId && r.positionId === positionId);
 
-  if (old && old.role !== next && db.assignments.some((a) => a.orgNodeId === nodeId && a.positionId === positionId && !positionRoleMatches(getProfile(db, a.userId)?.role ?? "staff", next))) {
-    return fail("invalid", "Role jabatan ini tidak dapat diubah karena ada akun pemegangnya yang rolenya tidak cocok dengan role baru.");
-  }
-
   const work = begin(db);
 
   work.db.nodePositions = [...rows.filter((r) => !(r.orgNodeId === nodeId && r.positionId === positionId)), { orgNodeId: nodeId, positionId, role: next }];
+  if (old && old.role !== next) for (const a of work.db.assignments.filter((x) => x.orgNodeId === nodeId && x.positionId === positionId)) alignRole(work, actor, a.userId);
+  if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
   audit(work, actor, { action: old ? "Ubah jabatan" : "Tambah jabatan", objectType: "Jabatan", objectId: `${nodeId}|${positionId}`, objectLabel: `${node.name} · ${position.name}`, summary: `Jabatan di struktur organisasi disimpan (hak: ${ROLE_LABELS[next]}).` });
 
   return ok(work.db, { nodeId });
@@ -668,4 +695,22 @@ export function removeNodePosition(db: DemoDb, actor: Actor, nodeId: string, pos
   audit(work, actor, { action: "Hapus jabatan", objectType: "Jabatan", objectId: `${nodeId}|${positionId}`, objectLabel: `${node.name} · ${position.name}`, summary: "Jabatan dihapus dari struktur organisasi." });
 
   return ok(work.db, { nodeId });
+}
+
+/** Padanan admin_realign_account_roles: selaraskan role semua akun aktif dengan jabatannya; mengembalikan jumlah yang berubah. */
+export function realignAccountRoles(db: DemoDb, actor: Actor): CommandResult<{ changed: number }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const work = begin(db);
+  let changed = 0;
+
+  for (const p of [...work.db.profiles].filter((x) => x.isActive && x.role !== "super_admin").sort((a, b) => a.fullName.localeCompare(b.fullName, "id"))) {
+    if (alignRole(work, actor, p.id)) changed += 1;
+  }
+
+  if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
+
+  return ok(work.db, { changed });
 }

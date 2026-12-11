@@ -19,13 +19,15 @@ const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 b
  * Jabatan per node organisasi (Tahap A): tiap unit/departemen/divisi punya daftar jabatannya sendiri dan tiap jabatan memberi satu role
  * aplikasi. Penugasan hanya boleh memakai jabatan di node-nya, dengan role yang cocok dengan role akun. Dipakai Produksi dan Demo.
  */
-export function NodePositionSettings({ nodes, positions, rows, mismatches, onSave, onRemove }: {
+export function NodePositionSettings({ nodes, positions, rows, mismatches, onSave, onRemove, onRealign }: {
   nodes: NodeOption[];
   positions: { id: string; name: string }[];
   rows: NodePositionView[];
   mismatches: MismatchView[];
   onSave: (nodeId: string, positionId: string, role: PositionRole) => Promise<SettingsResult>;
   onRemove: (nodeId: string, positionId: string) => Promise<SettingsResult>;
+  /** Selaraskan role semua akun dengan jabatannya (hak akses berubah mengikuti jabatan). */
+  onRealign: () => Promise<SettingsResult>;
 }) {
   const router = useRouter();
   const [nodeId, setNodeId] = React.useState(nodes.find((n) => n.isActive)?.id ?? "");
@@ -33,6 +35,7 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
   const [role, setRole] = React.useState<PositionRole>("staff");
   const [message, setMessage] = React.useState<{ text: string; error: boolean } | null>(null);
   const [pending, start] = React.useTransition();
+  const [confirmRealign, setConfirmRealign] = React.useState(false);
 
   const positionName = (id: string) => positions.find((p) => p.id === id)?.name ?? "—";
   const shown = rows.filter((r) => r.nodeId === nodeId).sort((a, b) => positionName(a.positionId).localeCompare(positionName(b.positionId), "id"));
@@ -124,7 +127,7 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
           <p className="mt-1 text-xs text-slate-500">Semua penugasan selaras: hak akses jabatan sesuai dengan role akun.</p>
         ) : (
           <>
-            <p className="mt-1 text-xs text-slate-600">Akun berikut memegang jabatan yang hak aksesnya berbeda dari role akunnya. Sesuaikan role akun, atau pindahkan penugasannya, dari halaman Pengguna.</p>
+            <p className="mt-1 text-xs text-slate-600">Hak akses akun mengikuti jabatannya. Akun berikut masih berrole lama yang berbeda dari hak akses jabatannya. Selaraskan sekarang (role akun berubah mengikuti jabatan), atau pindahkan penugasannya dari halaman Pengguna.</p>
             <ul className="mt-2 space-y-1 text-sm">
               {mismatches.map((m, i) => (
                 <li key={`${m.userName}-${m.nodeName}-${m.positionName}-${i}`} className="rounded-lg bg-amber-50 px-3 py-1.5 text-amber-900">
@@ -132,6 +135,17 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
                 </li>
               ))}
             </ul>
+            {confirmRealign ? (
+              <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                <p>Role {mismatches.length} akun di atas akan berubah mengikuti jabatannya, dan hak akses mereka ikut berubah (bisa bertambah atau berkurang). Sesi akun yang berubah diakhiri. Perubahan dicatat di audit log.</p>
+                <div className="flex gap-2">
+                  <button type="button" disabled={pending} className={button} onClick={() => run(onRealign, "Role akun diselaraskan dengan jabatannya.", () => setConfirmRealign(false))}>Ya, selaraskan</button>
+                  <button type="button" disabled={pending} className={small} onClick={() => setConfirmRealign(false)}>Batal</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" disabled={pending} className={`${small} mt-3`} onClick={() => setConfirmRealign(true)}>Selaraskan role akun dengan jabatan…</button>
+            )}
           </>
         )}
       </div>

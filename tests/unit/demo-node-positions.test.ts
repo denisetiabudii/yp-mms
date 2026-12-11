@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addOrgNode, removeNodePosition, saveNodePosition, setUserAssignments } from "@/domain/commands/admin";
+import { addOrgNode, realignAccountRoles, removeNodePosition, saveNodePosition, setUserAssignments, setUserRole } from "@/domain/commands/admin";
 import { assignmentMismatches, nodePositionsOf } from "@/domain/node-positions";
 import { buildSeed } from "@/data/demo/seed";
 import { positionsForNode, positionRoleMatches } from "@/lib/node-positions";
@@ -33,15 +33,48 @@ describe("demo: positions per organisation node (Tahap A)", () => {
     for (const a of db.assignments) expect(nodePositionsOf(db).some((r) => r.orgNodeId === a.orgNodeId && r.positionId === a.positionId), a.id).toBe(true);
   });
 
-  it("an assignment must use a position offered at its node whose role fits the account's role", () => {
+  it("an assignment must use a position offered at its node, and the account's role then follows the position (Tahap B1)", () => {
     const db = buildSeed();
     const department = db.orgNodes.find((n) => n.kind === "departemen" && n.isActive)!;
     const staff = db.profiles.find((p) => p.role === "staff" && p.isActive)!;
     const pos = (name: string) => db.positions.find((p) => p.name === name)!.id;
 
     expect(setUserAssignments(db, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("CEO") }]).ok).toBe(false); // not offered in a department
-    expect(setUserAssignments(db, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("Manager") }]).ok).toBe(false); // grants Manager
-    expect(setUserAssignments(db, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("Staff") }]).ok).toBe(true);
+
+    const asManager = must(setUserAssignments(db, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("Manager") }])).db;
+
+    expect(asManager.profiles.find((p) => p.id === staff.id)!.role).toBe("manager");
+    expect(asManager.audit.some((l) => l.action === "Ubah role" && l.summary === "Role pengguna mengikuti jabatannya.")).toBe(true);
+
+    const back = must(setUserAssignments(asManager, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("Staff") }])).db;
+
+    expect(back.profiles.find((p) => p.id === staff.id)!.role).toBe("staff");
+    // By hand the role cannot go against the position; Super Admin can be granted, and withdrawing it returns the position's role.
+    expect(setUserRole(back, admin, staff.id, "ceo").ok).toBe(false);
+
+    const sa = must(setUserRole(back, admin, staff.id, "super_admin")).db;
+
+    expect(must(setUserRole(sa, admin, staff.id, "staff")).db.profiles.find((p) => p.id === staff.id)!.role).toBe("staff");
+  });
+
+  it("changing a position's role re-aligns its holders, and realignAccountRoles fixes every out-of-step account", () => {
+    const db = buildSeed();
+    const department = db.orgNodes.find((n) => n.kind === "departemen" && n.isActive)!;
+    const staff = db.profiles.find((p) => p.role === "staff" && p.isActive)!;
+    const pos = (name: string) => db.positions.find((p) => p.name === name)!.id;
+    const held = must(setUserAssignments(db, admin, staff.id, [{ orgNodeId: department.id, positionId: pos("Koordinator") }])).db;
+
+    expect(held.profiles.find((p) => p.id === staff.id)!.role).toBe("kepala_divisi");
+    expect(must(saveNodePosition(held, admin, department.id, pos("Koordinator"), "manager")).db.profiles.find((p) => p.id === staff.id)!.role).toBe("manager");
+
+    held.profiles.find((p) => p.id === staff.id)!.role = "ceo";
+    expect(assignmentMismatches(held).some((m) => m.userId === staff.id)).toBe(true);
+    expect(realignAccountRoles(held, { id: "demo-manager", role: "manager" }).ok).toBe(false);
+
+    const fixed = must(realignAccountRoles(held, admin));
+
+    expect(fixed.data.changed).toBeGreaterThanOrEqual(1);
+    expect(fixed.db.profiles.find((p) => p.id === staff.id)!.role).toBe("kepala_divisi");
   });
 
   it("only the Super Admin changes positions; a held position cannot be removed; changes are audited", () => {

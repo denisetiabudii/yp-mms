@@ -61,20 +61,58 @@ describe("positions per organisation node", () => {
     expect(await offered(node)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Staff:staff"].sort());
   });
 
-  it("an assignment must use a position offered at its node, and its role must fit the account's role", async () => {
+  const roleOf = async (id: string) => (await t.admin<{ role: string }>("select role from public.profiles where id = $1", [id]))[0].role;
+
+  it("an assignment must use a position offered at its node; the account's role then follows the position (Tahap B1)", async () => {
     await t.as({ id: u.admin }, async (q) => {
       await become(q, u.admin);
       // CEO is not offered in a department.
       expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.free, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.CEO }])])).toBe("22023");
-      // A staff account cannot take a position that grants Manager.
-      expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.free, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.Manager }])])).toBe("22023");
-      // A staff account takes Staff; a note-taker may hold a Staff-level position.
+      // A Manager position makes the account a Manager; going back to Staff returns it.
+      expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.free, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.Manager }])])).toBe("ok");
+      await q("reset role");
+      expect((await q<{ role: string }>("select role from public.profiles where id = $1", [u.free]))[0].role).toBe("manager");
+      await become(q, u.admin);
       expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.free, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.Staff }])])).toBe("ok");
+      await q("reset role");
+      expect((await q<{ role: string }>("select role from public.profiles where id = $1", [u.free]))[0].role).toBe("staff");
+      // The highest of several positions wins.
+      await become(q, u.admin);
+      expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.free, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.Staff }, { org_node_id: org.KEU, position_id: pos["Kepala Divisi"] }])])).toBe("ok");
+      await q("reset role");
+      expect((await q<{ role: string }>("select role from public.profiles where id = $1", [u.free]))[0].role).toBe("kepala_divisi");
+      // A legacy note-taker on a Staff position keeps the note-taker role.
+      await become(q, u.admin);
       expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.writer, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.Staff }])])).toBe("ok");
+      await q("reset role");
+      expect((await q<{ role: string }>("select role from public.profiles where id = $1", [u.writer]))[0].role).toBe("notulis");
     });
   });
 
-  it("only the Super Admin changes positions; a changed role cannot contradict a holder; a held position cannot be removed", async () => {
+  it("the role cannot be set by hand against the position; Super Admin can be granted and withdrawn; changing a position's role re-aligns its holders", async () => {
+    await t.as({ id: u.admin }, async (q) => {
+      await become(q, u.admin);
+      // staff holds a Staff position: CEO by hand is refused, the same role is a no-op.
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'ceo')", [u.staff])).toBe("22023");
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.staff])).toBe("ok");
+      // Granting Super Admin is allowed, and withdrawing it returns the role of the position.
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'super_admin')", [u.staff])).toBe("ok");
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.staff])).toBe("ok");
+      await q("reset role");
+      expect(await roleOf(u.staff)).toBe("staff");
+      await become(q, u.admin);
+      // Turning the Koordinator position of PRG into a Manager-level one re-aligns whoever holds it.
+      await q("select public.admin_set_user_assignments($1, $2::jsonb)", [u.free, JSON.stringify([{ org_node_id: org.PRG, position_id: pos.Koordinator }])]);
+      await q("reset role");
+      expect(await roleOf(u.free)).toBe("kepala_divisi");
+      await become(q, u.admin);
+      await q("select public.admin_save_node_position($1, $2, 'manager')", [org.PRG, pos.Koordinator]);
+      await q("reset role");
+      expect(await roleOf(u.free)).toBe("manager");
+    });
+  });
+
+  it("only the Super Admin changes positions; a held position cannot be removed; changes are audited", async () => {
     await t.as({ id: u.mgr }, async (q) => {
       await become(q, u.mgr);
       expect(await codeOf(q, "select public.admin_save_node_position($1, $2, 'ceo')", [org.PRG, pos.CEO])).toBe("42501");
@@ -83,39 +121,45 @@ describe("positions per organisation node", () => {
 
     await t.as({ id: u.admin }, async (q) => {
       await become(q, u.admin);
-      // The department may now offer a CEO-level position, and a CEO account can take it.
       expect(await codeOf(q, "select public.admin_save_node_position($1, $2, 'ceo')", [org.PRG, pos.CEO])).toBe("ok");
-      // Staff holders exist, so Staff cannot be turned into a Manager-level position.
-      expect(await codeOf(q, "select public.admin_save_node_position($1, $2, 'manager')", [org.PRG, pos.Staff])).toBe("22023");
-      // Held: refused; free: removed.
       expect(await codeOf(q, "select public.admin_remove_node_position($1, $2)", [org.PRG, pos.Staff])).toBe("23503");
       expect(await codeOf(q, "select public.admin_remove_node_position($1, $2)", [org.PRG, pos.CEO])).toBe("ok");
       expect(await codeOf(q, "select public.admin_remove_node_position($1, $2)", [org.PRG, pos.CEO])).toBe("P0002");
 
       await q("reset role");
 
-      const audit = await q<{ action: string; object_label: string }>("select action, object_label from public.audit_logs where object_type = 'Jabatan' order by id");
+      const audit = await q<{ action: string }>("select action from public.audit_logs where object_type = 'Jabatan' order by id");
 
-      expect(audit.map((r) => r.action)).toEqual(["Tambah jabatan", "Hapus jabatan"]);
+      expect(audit.map((r) => r.action)).toEqual(expect.arrayContaining(["Tambah jabatan", "Hapus jabatan"]));
     });
   });
 
-  it("an account whose role later stops matching its position is listed in the mismatch report, for the Super Admin only", async () => {
-    await t.admin("update public.profiles set role = 'manager' where id = $1", [u.staff]);
-
-    await t.as({ id: u.admin }, async (q) => {
-      await become(q, u.admin);
-
-      const rows = await q<{ full_name: string; account_role: string; position_name: string; position_role: string }>("select * from public.admin_assignment_mismatches()");
-      const row = rows.find((r) => r.position_name === "Staff" && r.account_role === "manager");
-
-      expect(row?.position_role).toBe("staff");
-      expect(rows.some((r) => r.account_role === "notulis")).toBe(false); // a note-taker on a Staff position is consistent
-    });
+  it("accounts whose role is out of step with their position are listed, and the Super Admin can re-align them all (audited)", async () => {
+    await t.admin("update public.profiles set role = 'ceo' where id = $1", [u.staff]);
 
     await t.as({ id: u.mgr }, async (q) => {
       await become(q, u.mgr);
       expect(await codeOf(q, "select * from public.admin_assignment_mismatches()")).toBe("42501");
+      expect(await codeOf(q, "select public.admin_realign_account_roles()")).toBe("42501");
+    });
+
+    await t.as({ id: u.admin }, async (q) => {
+      await become(q, u.admin);
+
+      const rows = await q<{ position_name: string; account_role: string }>("select * from public.admin_assignment_mismatches()");
+
+      expect(rows.some((r) => r.account_role === "ceo" && r.position_name === "Staff")).toBe(true);
+      expect(rows.some((r) => r.account_role === "notulis")).toBe(false); // a note-taker on a Staff position is consistent
+
+      const changed = (await q<{ n: number }>("select public.admin_realign_account_roles() n"))[0].n;
+
+      expect(changed).toBeGreaterThanOrEqual(1);
+      await q("reset role");
+      expect(await roleOf(u.staff)).toBe("staff");
+
+      const audit = await q<{ n: number }>("select count(*)::int n from public.audit_logs where action = 'Ubah role' and summary = 'Role pengguna mengikuti jabatannya.'");
+
+      expect(audit[0].n).toBeGreaterThanOrEqual(1);
     });
   });
 

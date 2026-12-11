@@ -328,6 +328,22 @@
       "versions": [
         "20270103000000"
       ]
+    },
+    {
+      "id": "40",
+      "title": "Role akun mengikuti jabatan",
+      "why": "Keputusan pemilik 2026-12-11 (Tahap B1)",
+      "versions": [
+        "20270104000000"
+      ]
+    },
+    {
+      "id": "41",
+      "title": "Batas umur sesi",
+      "why": "Permintaan pemilik 2026-12-11",
+      "versions": [
+        "20270105000000"
+      ]
     }
   ],
   "migrations": {
@@ -672,6 +688,18 @@
       "purpose": "Jabatan tersedia per node dan terikat role; penugasan hanya memakai jabatan node dan role yang sesuai",
       "needs": [
         "20270102000000"
+      ]
+    },
+    "20270104000000": {
+      "purpose": "Role akun dihitung dari jabatan yang dipegang; role tidak lagi diatur manual selain Super Admin",
+      "needs": [
+        "20270103000000"
+      ]
+    },
+    "20270105000000": {
+      "purpose": "Sesi masuk berakhir setelah beberapa jam sejak masuk; Super Admin dapat mengubah batas",
+      "needs": [
+        "20270104000000"
       ]
     }
   }

@@ -9,7 +9,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, KeyRound, Loader2, Plus, Trash2
 import { useToast } from "@/components/feedback/toast-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { APP_ROLES, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
+import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import {
   MAX_ASSIGNMENTS,
   normalizeEmail,
@@ -246,7 +246,7 @@ export function InviteForm({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="invite-role" className="text-sm font-medium text-slate-700">Peran aplikasi <span className="text-red-500">*</span></label>
+              <label htmlFor="invite-role" className="text-sm font-medium text-slate-700">Hak akses <span className="text-red-500">*</span></label>
               <select
                 id="invite-role"
                 value={role}
@@ -255,13 +255,14 @@ export function InviteForm({
                 aria-invalid={!!errors.role}
                 aria-describedby={errors.role ? "invite-role-error" : undefined}
               >
-                {APP_ROLES.map((r) => (<option key={r} value={r}>{ROLE_LABELS[r]}</option>))}
+                <option value="staff">Mengikuti jabatan (otomatis)</option>
+                <option value="super_admin">{ROLE_LABELS.super_admin}</option>
               </select>
               {errors.role ? (
                 <FieldError id="invite-role-error" message={errors.role} />
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  {role === "super_admin" ? "Super Admin memiliki akses penuh ke seluruh sistem. Berikan seperlunya." : "Menentukan hak akses di aplikasi (bukan jabatan)."}
+                  {role === "super_admin" ? "Super Admin memiliki akses penuh ke seluruh sistem. Berikan seperlunya." : "Hak akses ditentukan oleh jabatan yang dipilih di bawah (jabatan tertinggi yang dipegang)."}
                 </p>
               )}
             </div>

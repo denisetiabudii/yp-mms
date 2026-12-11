@@ -77,7 +77,7 @@ describe("success feedback: exactly one toast, only after the operation succeede
     const ids = h.db.notifications.filter((n) => n.recipientId === "demo-staff").map((n) => n.id);
 
     expect(h.act("demo-staff", (d, a) => setNotificationsRead(d, a, ids, true), "Notifikasi berhasil ditandai sudah dibaca.").ok).toBe(true);
-    expect(h.act("demo-super-admin", (d, a) => setUserRole(d, a, "demo-staff", "manager"), "Role berhasil diperbarui.").ok).toBe(true);
+    expect(h.act("demo-super-admin", (d, a) => setUserRole(d, a, "demo-staff", "super_admin"), "Role berhasil diperbarui.").ok).toBe(true);
     expect(h.act("demo-super-admin", (d, a) => setUserAssignments(d, a, "demo-staff", [{ orgNodeId: "laz-program", positionId: "pos-staff" }]), "Penugasan berhasil ditambahkan.").ok).toBe(true);
     expect(h.act("demo-manager", (d, a) => cancelMeeting(d, a, "mtg-214", "Narasumber berhalangan"), "Rapat berhasil dibatalkan.").ok).toBe(true);
 

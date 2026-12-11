@@ -100,3 +100,19 @@ export async function removeNodePositionAction(nodeId: string, positionId: strin
 
   return save("admin_remove_node_position", { p_node: nodeId, p_position: positionId });
 }
+
+/** Selaraskan role semua akun dengan jabatannya (Tahap B1); fungsi database memeriksa Super Admin dan mengaudit setiap perubahan. */
+export async function realignAccountRolesAction(): Promise<SettingsResult> {
+  const result = await save("admin_realign_account_roles", {});
+
+  if (result.ok) revalidatePath("/users");
+
+  return result;
+}
+
+/** Batas umur sesi masuk (jam). Fungsi database memeriksa Super Admin dan mengaudit. */
+export async function saveSessionMaxHoursAction(hours: number): Promise<SettingsResult> {
+  if (!Number.isInteger(hours) || hours < 1 || hours > 72) return fail("Batas sesi harus 1-72 jam.");
+
+  return save("admin_set_session_max_hours", { p_hours: hours });
+}

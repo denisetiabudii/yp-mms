@@ -1,5 +1,6 @@
 import { ContentSettings } from "@/components/settings/content-settings";
 import { NodePositionSettings, type MismatchView, type NodeOption, type NodePositionView } from "@/components/settings/node-position-settings";
+import { SessionSettings } from "@/components/settings/session-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings } from "@/components/settings/workflow-settings";
 import { parseTemplate } from "@/lib/minute-template";
@@ -13,7 +14,7 @@ import { reviewSlaDays, type CompletionRule } from "@/lib/workflow-settings";
 import { OrganizationView } from "./organization-view";
 import type { AppRole } from "@/lib/auth/roles";
 import type { PositionRole } from "@/lib/node-positions";
-import { removeNodePositionAction, saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveNodePositionAction, saveReviewSlaAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
+import { realignAccountRolesAction, removeNodePositionAction, saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveNodePositionAction, saveReviewSlaAction, saveSessionMaxHoursAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
 
 export const metadata = { title: "Organisasi | YP-MMS" };
 
@@ -24,7 +25,7 @@ export default async function OrganizationPage() {
   // RLS: semua pengguna login boleh membaca struktur; halaman ini dibatasi Super Admin oleh layout.tsx.
   // CATATAN: PostgREST membatasi 1000 baris per permintaan. Bila penugasan melebihi itu,
   // pindahkan penghitungan anggota ke SQL (view/fungsi) agar tetap akurat.
-  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people, nodePositions, mismatchRows] = await Promise.all([
+  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people, nodePositions, mismatchRows, sessionHours] = await Promise.all([
     supabase.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     supabase.from("positions").select("id, name").order("name"),
     supabase.from("user_assignments").select("user_id, org_node_id, position_id"),
@@ -42,6 +43,7 @@ export default async function OrganizationPage() {
     // Jabatan per node (Tahap A). Tabel belum ada (migrasi belum diterapkan): bagian ini tidak ditampilkan.
     supabase.from("node_positions").select("org_node_id, position_id, app_role"),
     supabase.rpc("admin_assignment_mismatches"),
+    supabase.from("app_settings").select("value").eq("key", "session_max_hours").maybeSingle(),
   ]);
 
   const failed = [nodes, positions, assignments, activeProfiles].find((result) => result.error);
@@ -138,8 +140,11 @@ export default async function OrganizationPage() {
           mismatches={mismatches}
           onSave={saveNodePositionAction}
           onRemove={removeNodePositionAction}
+          onRealign={realignAccountRolesAction}
         />
       )}
+      {/* Batas umur sesi: baris pengaturan belum ada (migrasi belum diterapkan) = bagian ini tidak ditampilkan. */}
+      {typeof sessionHours.data?.value === "number" && <SessionSettings hours={sessionHours.data.value} onSave={saveSessionMaxHoursAction} />}
       <ContentSettings
         maxMb={limits.maxMb}
         allowed={limits.allowed}

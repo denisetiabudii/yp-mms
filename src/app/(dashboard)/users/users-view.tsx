@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SuggestSearch } from "@/components/ui/suggest-search";
 import { rankSuggestions } from "@/lib/suggest";
 import { Input } from "@/components/ui/input";
-import { APP_ROLES, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
+import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { normalizeName } from "@/lib/org-validation";
 import { positionsForNode, type NodePositionRow } from "@/lib/node-positions";
 import { formatDateTime } from "@/lib/dates";
@@ -438,8 +438,12 @@ export function UsersView({
                             data-role={roleKey(user.role)}
                             className={`${selectClass} h-8 border-(--role-edge) text-xs font-semibold text-(--role-text)`}
                           >
-                            {APP_ROLES.map((r) => (<option key={r} value={r} data-role={r}>{ROLE_LABELS[r]}</option>))}
+                            <option value={user.role} data-role={user.role}>{ROLE_LABELS[user.role]}</option>
+                            {user.role === "super_admin"
+                              ? <option value="staff">Cabut Super Admin (ikut jabatan)</option>
+                              : <option value="super_admin" data-role="super_admin">Jadikan {ROLE_LABELS.super_admin}</option>}
                           </select>
+                          {user.role !== "super_admin" && <p className="mt-1 text-[11px] text-slate-500">Mengikuti jabatan</p>}
                           {user.role === "super_admin" && (
                             <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700">
                               <ShieldCheck className="size-3" />

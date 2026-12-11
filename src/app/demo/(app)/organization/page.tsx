@@ -6,7 +6,7 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { addOrgNode, removeNodePosition, renameOrgNode, saveMeetingType, saveNodePosition, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
+import { addOrgNode, realignAccountRoles, removeNodePosition, renameOrgNode, saveMeetingType, saveNodePosition, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
 import { assignmentMismatches, nodePositionsOf } from "@/domain/node-positions";
 import { NodePositionSettings } from "@/components/settings/node-position-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
@@ -143,6 +143,7 @@ export default function DemoOrganizationPage() {
           mismatches={assignmentMismatches(db).map((m) => ({ userName: db.profiles.find((p) => p.id === m.userId)?.fullName ?? "?", accountRole: m.accountRole, nodeName: db.orgNodes.find((n) => n.id === m.orgNodeId)?.name ?? "?", positionName: db.positions.find((p) => p.id === m.positionId)?.name ?? "?", positionRole: m.positionRole }))}
           onSave={async (nodeId, positionId, role) => save((d, a) => saveNodePosition(d, a, nodeId, positionId, role))}
           onRemove={async (nodeId, positionId) => save((d, a) => removeNodePosition(d, a, nodeId, positionId))}
+          onRealign={async () => save((d, a) => realignAccountRoles(d, a))}
         />
 
         <WorkflowSettings

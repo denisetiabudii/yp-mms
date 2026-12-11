@@ -100,6 +100,11 @@ Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikas
 
 **Akun uji untuk skenario ini** (dibuat setelah Tahap H siap, di database dev dan Demo): Super Admin Grup, Super Admin Unit A, Super Admin Unit B, CEO, Direktur/Mudir Unit A, Direktur/Mudir Unit B, beberapa Manager di Unit A, tidak ada Manager di Unit B, dan staf biasa pembanding. Panduan uji ditambah bagian skenario ini lengkap dengan langkah dan hasil yang diharapkan.
 
+### 3.2a Status pelaksanaan Tahap B (2026-12-11)
+- **B1 (M57, `20270104000000_role_follows_position`):** role akun diturunkan dari jabatan tertinggi yang dipegang (fungsi `derived_account_role`, pemicu `user_assignments_sync_role`). Role tidak lagi diatur manual selain Super Admin (diberikan atau dicabut). Mengubah role sebuah jabatan menyelaraskan semua pemegangnya. `admin_realign_account_roles()` menyelaraskan akun lama yang rolenya belum mengikuti jabatan (tombol di kartu Jabatan per Unit). Akun lama berrole Notulis atau Pimpinan Rapat pada jabatan setara Staff dibiarkan; akun baru tidak diberi role itu.
+- **Sesi (M58, `20270105000000_session_max_age`):** permintaan pemilik 2026-12-11. Sesi hanya berlaku 8 jam sejak masuk (dapat diubah Super Admin, 1-72 jam); sesudahnya `is_session_valid()` menolak semua permintaan sehingga pengguna wajib masuk lagi. Kata sandi tersimpan sebagai hash bcrypt dengan salt acak di Supabase Auth; aplikasi tidak menyimpan atau mencatat kata sandi.
+- **B2 (belum dikerjakan):** cakupan per penugasan. Saat ini akun dengan beberapa penugasan memakai role tertinggi untuk SEMUA node penugasannya (mis. Manager di departemen A + Staff di departemen B berarti hak Manager juga di B). B2 menyempitkan hak ke node jabatan masing-masing; menyentuh sekitar 30 fungsi inti (my_role, my_org_scope, can_view_meeting, is_eligible_manager, dan seterusnya) sehingga dikerjakan terpisah dengan tes kesetaraan.
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.
@@ -118,7 +123,7 @@ Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikas
 ## 6. Tahapan yang diusulkan (Tahap E dan F ditambahkan 2026-12-11) (masing-masing migrasi dan tes terpisah, disetujui satu per satu)
 
 1. **Tahap A** — `node_positions` + penugasan memilih jabatan per node + validasi tingkat. Role akun masih diisi manual tetapi diperiksa selaras dengan jabatan.
-2. **Tahap B** — role akun dihitung dari penugasan; migrasi data lama dan laporan ketidakselarasan.
+2. **Tahap B** — role akun dihitung dari penugasan; migrasi data lama dan laporan ketidakselarasan. B1 dikerjakan (M57), B2 (cakupan per penugasan) menyusul; lihat 3.2a.
 3. **Tahap C** — `my_admin_scope()`, Super Admin Unit, pembatasan semua fungsi `admin_*` dan audit per unit.
 4. **Tahap D** — Demo, UI, panduan uji, dokumen PRD addendum.
 5. **Tahap E** — anak tidak mengakses data induk (3.6) dan cakupan rapat per node (3.7): pembatasan visibilitas, tabel cakupan rapat, formulir pemilihan node.

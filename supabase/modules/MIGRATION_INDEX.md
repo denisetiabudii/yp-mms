@@ -331,3 +331,19 @@ Keputusan pemilik 2026-12-11 (Tahap A)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 56 | [20270103000000_node_positions.sql](02-organization/migrations/20270103000000_node_positions.sql) | 02-organization | Jabatan tersedia per node dan terikat role; penugasan hanya memakai jabatan node dan role yang sesuai | 20270102000000 |
+
+## Stage 40: Role akun mengikuti jabatan
+
+Keputusan pemilik 2026-12-11 (Tahap B1)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 57 | [20270104000000_role_follows_position.sql](03-user-management/migrations/20270104000000_role_follows_position.sql) | 03-user-management | Role akun dihitung dari jabatan yang dipegang; role tidak lagi diatur manual selain Super Admin | 20270103000000 |
+
+## Stage 41: Batas umur sesi
+
+Permintaan pemilik 2026-12-11
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 58 | [20270105000000_session_max_age.sql](01-auth-session/migrations/20270105000000_session_max_age.sql) | 01-auth-session | Sesi masuk berakhir setelah beberapa jam sejak masuk; Super Admin dapat mengubah batas | 20270104000000 |

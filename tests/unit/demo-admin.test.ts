@@ -53,10 +53,12 @@ describe("users", () => {
 
   it("role and status changes are audited once, with before and after", () => {
     const db = buildSeed();
-    const { db: next } = must(setUserRole(db, actorOf(db, admin), "demo-staff", "manager"));
+    const { db: next } = must(setUserRole(db, actorOf(db, admin), "demo-staff", "super_admin"));
 
     expect(next.audit).toHaveLength(db.audit.length + 1);
-    expect(next.audit.at(-1)).toMatchObject({ action: "Ubah role", objectType: "Pengguna", actorId: admin, changes: [{ field: "Peran", before: "Staff/Karyawan", after: "Manager" }] });
+    expect(next.audit.at(-1)).toMatchObject({ action: "Ubah role", objectType: "Pengguna", actorId: admin, changes: [{ field: "Peran", before: "Staff/Karyawan", after: "Super Admin Grup" }] });
+    // The role follows the position: by hand only Super Admin can be granted or withdrawn.
+    expect(setUserRole(db, actorOf(db, admin), "demo-staff", "manager").ok).toBe(false);
   });
 
   it("display names stay unique (names are only a UI label, ids are the identity)", () => {

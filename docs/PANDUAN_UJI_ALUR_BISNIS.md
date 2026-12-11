@@ -83,7 +83,10 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 ### 1.1 Struktur organisasi
 1. **Organisasi**: tambah Unit, Departemen di bawahnya, Divisi di bawah departemen; ubah nama; nonaktifkan lalu aktifkan lagi.
 2. ☐ Jenis anak mengikuti induk (unit → departemen → divisi). ☐ Menonaktifkan induk ikut menonaktifkan anak. ☐ Tidak bisa mengaktifkan anak di bawah induk nonaktif.
-3. Tambah jabatan. ☐ Jabatan terlihat di daftar dan dapat dipakai saat mengundang.
+3. Tambah jabatan di Master Jabatan. ☐ Jabatan terlihat di daftar.
+4. **Jabatan per Unit** (kartu di bawah struktur): pilih sebuah departemen. ☐ Daftar jabatannya muncul beserta hak aksesnya; CEO tidak ada di departemen, ada di grup. Tambahkan jabatan "CEO" ke departemen itu (hak akses CEO) lalu hapus lagi. ☐ Jabatan yang masih dipegang akun tidak bisa dihapus. ☐ Unit/departemen/divisi yang baru dibuat langsung punya jabatan bawaan sesuai tingkatnya.
+5. **Penugasan yang belum selaras**: ☐ akun lama yang rolenya berbeda dari hak akses jabatannya terdaftar di kartu itu. Klik **Selaraskan role akun dengan jabatan…** dan konfirmasi. ☐ Role akun-akun itu berubah mengikuti jabatan dan tercatat di Audit Log ("Role pengguna mengikuti jabatannya").
+6. **Keamanan Sesi Masuk**: ☐ batas umur sesi tampil (awal 8 jam). Ubah ke 2 lalu simpan. ☐ Nilai di luar 1–72 ditolak. ☐ Akun yang masuk lebih dari batas itu harus masuk lagi pada permintaan berikutnya. Kembalikan ke 8.
 
 ### 1.2 Pengaturan rapat
 1. **Organisasi → Pengaturan**: tambah jenis rapat; ubah SLA tinjauan notulen; atur aturan penyelesaian tindak lanjut per unit (catatan atau bukti / bukti wajib).
@@ -96,7 +99,7 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 3. Nonaktifkan tim. ☐ Tim tidak muncul lagi di form rapat (skenario 2.1).
 
 ### 1.4 Pengguna
-1. Ubah peran satu akun; ubah penugasannya (tambah dan hapus). ☐ Akun itu otomatis keluar dari semua perangkat dan harus masuk lagi. ☐ Riwayat penugasan tercatat.
+1. **Hak akses mengikuti jabatan.** Ubah penugasan sebuah akun Staff menjadi jabatan Manager di sebuah departemen. ☐ Pilihan jabatan hanya yang tersedia di unit/departemen yang dipilih, berlabel "(hak akses: …)". ☐ Role akun berubah menjadi Manager otomatis; kembalikan ke Staff dan role ikut kembali. ☐ Akun yang memegang beberapa jabatan berrole sesuai jabatan tertinggi. ☐ Kolom peran di daftar hanya menawarkan "Jadikan Super Admin" / "Cabut Super Admin"; role lain tidak bisa diubah manual (ubah penugasannya). ☐ Akun itu otomatis keluar dari semua perangkat dan harus masuk lagi. ☐ Riwayat penugasan tercatat.
 2. Nonaktifkan akun Staff. ☐ Akun tidak bisa masuk. Aktifkan lagi.
 3. Coba nonaktifkan **Manager** yang menjadi satu-satunya penanggung jawab rapat Rahasia. ☐ Sistem meminta memilih pengganti lebih dulu.
 4. ☐ Super Admin terakhir yang aktif tidak bisa dinonaktifkan atau diturunkan perannya.

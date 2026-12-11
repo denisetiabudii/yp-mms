@@ -17,7 +17,7 @@ import { isEligibleManager, responsibilityBlockers } from "@/domain/policy";
 import type { AppRole, DemoDb } from "@/domain/types";
 import { PermissionMatrix } from "@/components/users/permission-matrix";
 import { RoleHeader, useOpenSections } from "@/components/ui/role-section";
-import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
+import { ROLE_LABELS } from "@/lib/auth/roles";
 import { subtreeIds } from "@/domain/org-selection";
 import { ROLE_DISPLAY_ORDER, roleKey } from "@/lib/role-identity";
 
@@ -48,8 +48,10 @@ function UserRow({ db, userId, self, run, ask, onSoleManager }: { db: DemoDb; us
         </td>
         <td className="px-3 py-3">
           <select aria-label={`Peran ${profile.fullName}`} data-role={roleKey(profile.role)} className={`${field} border-(--role-edge) font-semibold text-(--role-text)`} value={profile.role} onChange={(e) => run((d, a) => setUserRole(d, a, userId, e.target.value as AppRole), `Peran ${profile.fullName} berhasil diperbarui.`, `peran:${userId}`)}>
-            {APP_ROLES.map((r) => <option key={r} value={r} data-role={r}>{ROLE_LABELS[r]}</option>)}
+            <option value={profile.role} data-role={profile.role}>{ROLE_LABELS[profile.role]}</option>
+            {profile.role === "super_admin" ? <option value="staff">Cabut Super Admin (ikut jabatan)</option> : <option value="super_admin" data-role="super_admin">Jadikan {ROLE_LABELS.super_admin}</option>}
           </select>
+          {profile.role !== "super_admin" && <p className="mt-1 text-[11px] text-slate-500">Mengikuti jabatan</p>}
         </td>
         <td className="px-3 py-3 text-xs text-slate-600">{assignments.length ? assignments.map((a) => <p key={a.id}>{a.positionLabel ?? label(a)}</p>) : <span className="text-slate-400">Tanpa penugasan</span>}</td>
         <td className="px-3 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${status === "Aktif" ? "bg-emerald-50 text-emerald-700" : status === "Diundang" ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-600"}`}>{status}</span></td>

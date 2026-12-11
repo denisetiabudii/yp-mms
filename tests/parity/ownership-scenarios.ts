@@ -70,7 +70,7 @@ export const CONFIDENTIAL: Step[] = [
   { do: "managesAccess", target: "member", expect: true, why: "replacement has authority" },
   { do: "managesAccess", target: "second", expect: false, why: "previous manager lost authority" },
   { do: "deactivate", target: "member", expect: "last_manager", why: "sole manager cannot be deactivated" },
-  { do: "demote", target: "member", expect: "last_manager", why: "sole manager cannot lose the role" },
+  { do: "demote", target: "member", expect: "invalid", why: "the role follows the position and cannot be lowered by hand (losing it needs the assignment removed: see unassign)" },
   { do: "unassign", target: "member", expect: "last_manager", why: "sole manager cannot lose the scope" },
   { do: "add", by: "member", target: "second", expect: "ok", why: "cover before the change" },
   { do: "deactivate", target: "member", expect: "ok", why: "another manager covers" },
