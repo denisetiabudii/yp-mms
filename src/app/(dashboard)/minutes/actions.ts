@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { allowRequest } from "@/lib/rate-limit";
 import { getSessionState } from "@/lib/auth/session";
 import { scheduleDispatch } from "@/lib/integrations/dispatch";
 import { mapMinuteDbError, type MinuteContent } from "@/lib/minute-data/model";
@@ -80,6 +81,7 @@ export async function draftConclusionAction(meetingId: string): Promise<{ ok: tr
   const { aiConfigured, draftConclusion } = await import("@/lib/integrations/ai");
 
   if (!aiConfigured()) return { ok: false, error: "Asisten AI belum diaktifkan di lingkungan ini." };
+  if (!allowRequest(`ai:${session.user.id}`, 5, 10 * 60_000)) return { ok: false, error: "Terlalu banyak permintaan draf AI. Coba lagi beberapa menit lagi." };
 
   const detail = await (await getMeetingQueries()).getById(meetingId);
 

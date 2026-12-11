@@ -307,3 +307,11 @@ Keputusan pemilik 2026-12-10
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 53 | [20261231000000_idle_primary_and_account_names.sql](05-meetings/migrations/20261231000000_idle_primary_and_account_names.sql) | 05-meetings | Tandai penanggung jawab utama yang lama tidak aktif; pengganti menjadi utama; nama akun nonaktif | 20261230000000 |
+
+## Stage 37: Karantina lampiran
+
+Permintaan pemeriksaan keamanan 2026-12-11
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 54 | [20270101000000_attachment_quarantine.sql](05-meetings/migrations/20270101000000_attachment_quarantine.sql) | 05-meetings | Unggahan masuk karantina; hanya yang lulus pemeriksaan isi yang dipindahkan ke bucket utama | 20261231000000 |

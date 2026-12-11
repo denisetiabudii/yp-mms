@@ -20,6 +20,9 @@ export type AttachmentItem = {
   canRemove: boolean;
 };
 
+/** Penampungan unggahan sebelum isinya diperiksa server; tidak dapat dibaca siapa pun. */
+export const QUARANTINE_BUCKET = "attachments-quarantine";
+
 /** Umur URL unduhan (detik). */
 export const SIGNED_URL_SECONDS = 60;
 

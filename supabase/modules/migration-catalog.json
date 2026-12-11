@@ -304,6 +304,14 @@
       "versions": [
         "20261231000000"
       ]
+    },
+    {
+      "id": "37",
+      "title": "Karantina lampiran",
+      "why": "Permintaan pemeriksaan keamanan 2026-12-11",
+      "versions": [
+        "20270101000000"
+      ]
     }
   ],
   "migrations": {
@@ -630,6 +638,12 @@
       "purpose": "Tandai penanggung jawab utama yang lama tidak aktif; pengganti menjadi utama; nama akun nonaktif",
       "needs": [
         "20261230000000"
+      ]
+    },
+    "20270101000000": {
+      "purpose": "Unggahan masuk karantina; hanya yang lulus pemeriksaan isi yang dipindahkan ke bucket utama",
+      "needs": [
+        "20261231000000"
       ]
     }
   }

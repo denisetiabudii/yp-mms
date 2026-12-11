@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Download, FileText, Paperclip, Trash2 } from "lucide-react";
 
 import { attachmentUrlAction, registerAttachmentAction, removeAttachmentAction } from "@/app/(dashboard)/attachments/actions";
-import { formatSize, storagePath, validateFile, type AttachmentItem, type AttachmentKind, type AttachmentLimits } from "@/lib/attachments/model";
+import { formatSize, storagePath, validateFile, type AttachmentItem, type AttachmentKind, type AttachmentLimits, QUARANTINE_BUCKET } from "@/lib/attachments/model";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 const small = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
@@ -34,7 +34,12 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
     setBusy(true);
 
     const path = storagePath(kind, targetId, file.name, crypto.randomUUID());
-    const stored = await supabase.storage.from("attachments").upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+    // Unggah ke karantina; server memeriksa isinya sebelum berkas masuk penyimpanan utama. Bucket karantina belum ada (migrasi
+    // belum diterapkan): unggah ke bucket utama seperti sebelumnya, tetap diperiksa server.
+    const options = { contentType: file.type || "application/octet-stream", upsert: false };
+    let stored = await supabase.storage.from(QUARANTINE_BUCKET).upload(path, file, options);
+
+    if (stored.error && /bucket not found/i.test(stored.error.message)) stored = await supabase.storage.from("attachments").upload(path, file, options);
 
     if (stored.error) {
       setBusy(false);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
 import { SIGNED_URL_SECONDS } from "@/lib/attachments/model";
+import { verifyUploadedFile } from "@/lib/attachments/verify";
 import { UUID_PATTERN } from "@/lib/org-validation";
 import { invalid, registerAttachmentInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -33,6 +34,16 @@ export async function registerAttachmentAction(path: string, name: string, mime:
   const bad = invalid(registerAttachmentInput.safeParse({ path, name, mime, size }));
 
   if (bad) return { ok: false, error: bad };
+
+  // Wewenang diperiksa lebih dulu (dengan sesi pengguna), baru isi berkas diperiksa dengan kunci layanan.
+  const target = /^([ma])\/([0-9a-f-]{36})\/[^/]+$/i.exec(path);
+  const allowed = target ? await supabase.rpc("attachment_can_add", { p_kind: target[1] === "m" ? "meeting" : "action", p_target: target[2] }) : null;
+
+  if (!target || path.includes("..") || allowed?.data !== true) return { ok: false, error: ERRORS["42501"] };
+
+  const content = await verifyUploadedFile(path, name);
+
+  if (!content.ok) return { ok: false, error: content.reason };
 
   const { error } = await supabase.rpc("attachment_register", { p_path: path, p_name: name, p_mime: mime.slice(0, 120) || "application/octet-stream", p_size: Math.trunc(size) });
 
