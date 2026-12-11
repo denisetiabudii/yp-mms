@@ -31,7 +31,7 @@ Variabel: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`. Adaptor sudah ada (`src/
 
 ## 4. Asisten AI — draf kesimpulan notulen (perlu kunci Anthropic)
 
-Isi: `AI_ASSISTANT_ENABLED=true`, `ANTHROPIC_API_KEY=<kunci>`. Model: `claude-opus-5-5`. Isi rapat dikirim ke layanan Anthropic; **minta persetujuan klien** sebelum dipakai dengan data nyata.
+Isi: `AI_ASSISTANT_ENABLED=true` dan kunci penyedia: `AI_PROVIDER=groq` + `GROQ_API_KEY=<kunci>` (model bawaan `openai/gpt-oss-120b`), atau `ANTHROPIC_API_KEY=<kunci>` (model `claude-opus-5-5`). Isi rapat dikirim ke layanan Anthropic; **minta persetujuan klien** sebelum dipakai dengan data nyata.
 
 1. Masuk sebagai **notulis** sebuah rapat Umum/Internal, buka notulennya, isi pembahasan atau keputusan, lalu **Simpan draf**.
 2. Di bawah editor muncul kartu **Asisten AI: draf kesimpulan** → klik **Buat draf**. Dalam beberapa detik muncul 3–6 kalimat.

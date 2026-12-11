@@ -70,7 +70,8 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 | Alamat aplikasi untuk tautan | `NEXT_PUBLIC_SITE_URL` | URL Vercel Anda |
 | E-mail notifikasi | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | resend.com (verifikasi domain pengirim, atau gunakan alamat uji Resend ke e-mail akun Resend Anda) |
 | WhatsApp otomatis | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Meta for Developers → WhatsApp → API Setup (nomor uji gratis; daftarkan nomor penerima Anda di sana) |
-| Asisten AI | `AI_ASSISTANT_ENABLED=true`, `ANTHROPIC_API_KEY` | console.anthropic.com (pasang batas belanja) |
+| Asisten AI (gratis, untuk uji) | `AI_ASSISTANT_ENABLED=true`, `AI_PROVIDER=groq`, `GROQ_API_KEY` | console.groq.com (kuota gratis; nyalakan Zero Data Retention di Data Controls) |
+| Asisten AI (Claude, berbayar) | `AI_ASSISTANT_ENABLED=true`, `ANTHROPIC_API_KEY` | console.anthropic.com (pasang batas belanja) |
 | Pengirim terjadwal | `CRON_SECRET` | String acak panjang buatan Anda |
 
 `SUPABASE_SECRET_KEY` harus sudah terpasang (dipakai undangan dan pengirim notifikasi). Periksa semua di **Organisasi → Kesehatan Sistem**: ☐ semua butir wajib hijau.

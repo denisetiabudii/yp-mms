@@ -76,3 +76,34 @@ describe("env-gated adapters do nothing without configuration", () => {
     expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)).to).toEqual(["a@contoh.test"]);
   });
 });
+
+describe("AI assistant through Groq", () => {
+  const minute = { classification: "Internal" as const, title: "Rapat", agenda: [{ topic: "A", discussion: "Dibahas anggaran." }], decisions: [], obstacles: "", recommendations: "" };
+
+  it("is configured by the Groq key, sends no reasoning back, and never sends confidential minutes", async () => {
+    vi.stubEnv("AI_ASSISTANT_ENABLED", "true"); vi.stubEnv("AI_PROVIDER", "groq"); vi.stubEnv("GROQ_API_KEY", "uji-bukan-kunci"); vi.stubEnv("ANTHROPIC_API_KEY", "");
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+
+    vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+      calls.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
+
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "<think>rahasia</think> Anggaran dibahas." } }] }) };
+    });
+
+    const { draftConclusion, aiConfigured } = await import("@/lib/integrations/ai");
+
+    expect(aiConfigured()).toBe(true);
+    expect(await draftConclusion(minute)).toEqual({ ok: true, text: "Anggaran dibahas." });
+    expect(calls[0].url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(calls[0].body).toMatchObject({ model: "openai/gpt-oss-120b", include_reasoning: false });
+
+    expect(await draftConclusion({ ...minute, classification: "Rahasia" })).toEqual({ ok: false, reason: "confidential" });
+    expect(calls).toHaveLength(1);
+
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 429, json: async () => ({}) }));
+    expect(await draftConclusion(minute)).toEqual({ ok: false, reason: "failed" });
+
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+});

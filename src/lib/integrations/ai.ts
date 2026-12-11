@@ -6,15 +6,59 @@ import Anthropic from "@anthropic-ai/sdk";
  * Asisten rapat AI (PRD FR-020, opsional): menyusun DRAF ringkasan/kesimpulan dari isi notulen. Hasilnya hanya usulan yang
  * ditampilkan kepada notulis; tidak pernah disimpan otomatis, dan notulis tetap yang menulis serta mengajukan notulen.
  *
- * Aktif hanya bila kedua variabel lingkungan server diisi: AI_ASSISTANT_ENABLED=true dan ANTHROPIC_API_KEY=<kunci>.
+ * Dua penyedia, dipilih lewat AI_PROVIDER: "groq" (model terbuka, ada kuota gratis; GROQ_API_KEY, opsional GROQ_MODEL) atau
+ * Claude (bawaan; ANTHROPIC_API_KEY). Aktif hanya bila AI_ASSISTANT_ENABLED=true dan kunci penyedia terpilih diisi.
  * Kunci tidak ada di kode dan tidak pernah dikirim ke peramban. Rapat Rahasia TIDAK pernah dikirim ke layanan AI (diperiksa
  * pemanggil dan di sini). Pemakaian layanan pihak ketiga untuk isi rapat memerlukan persetujuan klien (kebijakan data).
  */
 
 export const AI_MODEL = "claude-opus-5-5";
 
+/** Model Groq bawaan (daftar model produksi Groq, Desember 2026). Ganti lewat GROQ_MODEL bila dihentikan. */
+export const GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b";
+
+const provider = () => (process.env.AI_PROVIDER?.trim().toLowerCase() === "groq" ? "groq" : "anthropic");
+
 export function aiConfigured() {
-  return process.env.AI_ASSISTANT_ENABLED === "true" && !!process.env.ANTHROPIC_API_KEY;
+  return process.env.AI_ASSISTANT_ENABLED === "true" && !!(provider() === "groq" ? process.env.GROQ_API_KEY : process.env.ANTHROPIC_API_KEY);
+}
+
+/** Groq memakai bentuk permintaan "chat completions". Penalaran model tidak diminta ikut dalam jawaban. */
+async function draftWithGroq(prompt: string): Promise<AiResult> {
+  const model = process.env.GROQ_MODEL?.trim() || GROQ_DEFAULT_MODEL;
+
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+      body: JSON.stringify({
+        model,
+        max_completion_tokens: 4000,
+        ...(model.startsWith("openai/gpt-oss") ? { include_reasoning: false, reasoning_effort: "medium" } : { reasoning_format: "hidden" }),
+        messages: [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: prompt },
+        ],
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    if (!response.ok) {
+      console.error("[ai] galat Groq:", response.status);
+
+      return { ok: false, reason: "failed" };
+    }
+
+    const body = (await response.json()) as { choices?: { message?: { content?: string | null }; finish_reason?: string }[] };
+    // Jaga-jaga untuk model yang menyelipkan penalaran di dalam jawaban.
+    const text = (body.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+
+    return text ? { ok: true, text: text.slice(0, 4000) } : { ok: false, reason: "failed" };
+  } catch {
+    console.error("[ai] gagal terhubung ke Groq");
+
+    return { ok: false, reason: "failed" };
+  }
 }
 
 export type MinuteForAi = {
@@ -58,6 +102,7 @@ export async function draftConclusion(m: MinuteForAi): Promise<AiResult> {
 
   if (!m.agenda.some((a) => a.discussion.trim()) && m.decisions.length === 0) return { ok: false, reason: "empty" };
   if (prompt.length > MAX_INPUT_CHARS) return { ok: false, reason: "failed" };
+  if (provider() === "groq") return draftWithGroq(prompt);
 
   try {
     const client = new Anthropic(); // membaca ANTHROPIC_API_KEY dari lingkungan server
