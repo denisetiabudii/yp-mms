@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
+import { isStaleActionError, reloadOnceForStaleAction } from "@/lib/stale-action-error";
+
 /**
  * Galat di dalam halaman dashboard: sidebar dan header tetap tampil,
  * hanya area konten yang diganti. Pesan teknis tidak ditampilkan ke
@@ -22,9 +24,14 @@ export default function DashboardError({
 }) {
   useEffect(() => {
     console.error(error);
+    // Tab usang atau permintaan dialihkan: muat ulang otomatis.
+    reloadOnceForStaleAction(error);
   }, [error]);
 
   function retry() {
+    // Untuk balasan tak dikenal, merender ulang saja tidak cukup: halaman harus dimuat ulang.
+    if (isStaleActionError(error)) return window.location.reload();
+
     const handler = unstable_retry ?? reset;
 
     if (handler) handler();

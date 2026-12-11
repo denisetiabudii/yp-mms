@@ -87,6 +87,20 @@ describe("proxy: protecting every page (default deny)", () => {
     }
   });
 
+  it("redirects a signed-in visitor away from the login PAGE but lets a login form submission through (another tab signed in)", async () => {
+    signedIn({ is_active: true, role: "manager" });
+
+    const page = await updateSession(req("/login"));
+
+    expect(page.status).toBe(307);
+    expect(new URL(page.headers.get("location")!).pathname).toBe("/dashboard");
+
+    const submit = await updateSession(new NextRequest(new URL("/login", "http://localhost:3000"), { method: "POST", headers: { "next-action": "abc" } }));
+
+    expect(submit.status).toBe(200);
+    expect(submit.headers.get("location")).toBeNull();
+  });
+
   it("lets an active user through", async () => {
     signedIn({ is_active: true, session_revoked_at: null });
     const res = await updateSession(req("/dashboard"));

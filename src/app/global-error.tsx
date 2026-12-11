@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { isStaleActionError, reloadOnceForStaleAction } from "@/lib/stale-action-error";
+
 /**
  * Pengaman terakhir: aktif hanya bila root layout itu sendiri gagal.
  * Menggantikan seluruh halaman, jadi wajib memuat <html> dan <body> sendiri
@@ -20,9 +22,14 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error(error);
+    // Tab usang atau permintaan dialihkan: muat ulang otomatis.
+    reloadOnceForStaleAction(error);
   }, [error]);
 
   function retry() {
+    // Untuk balasan tak dikenal, merender ulang saja tidak cukup: halaman harus dimuat ulang.
+    if (isStaleActionError(error)) return window.location.reload();
+
     const handler = unstable_retry ?? reset;
 
     if (handler) handler();

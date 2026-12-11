@@ -175,8 +175,10 @@ export async function updateSession(request: NextRequest) {
     return denied;
   }
 
-  // Pengguna yang sudah login tidak perlu melihat halaman login lagi.
-  if (isAuthenticated && pathname === "/login") {
+  // Pengguna yang sudah login tidak perlu melihat halaman login lagi. HANYA untuk membuka halaman (GET): kiriman formulir masuk
+  // dari tab lain (sesi sudah ada karena tab pertama masuk) diteruskan ke aksinya, bukan dialihkan, karena pengalihan membuat
+  // peramban menerima balasan yang tidak dikenalinya dan aplikasi menampilkan galat.
+  if (isAuthenticated && pathname === "/login" && (request.method === "GET" || request.method === "HEAD")) {
     const dashboardUrl = request.nextUrl.clone();
     dashboardUrl.pathname = "/dashboard";
     dashboardUrl.search = "";
