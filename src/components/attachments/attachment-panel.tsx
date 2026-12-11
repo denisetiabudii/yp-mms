@@ -9,6 +9,8 @@ import { extensionOf, formatSize, isInlineViewable, storagePath, validateFile, t
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 const small = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+/** Waktu unggah (WIB) untuk daftar lampiran, juga di cetakan: pembaca tidak perlu membuka aplikasi untuk mengetahuinya. */
+const whenUploaded = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso)) + " WIB";
 const IMAGE = ["png", "jpg", "jpeg", "webp", "gif"];
 
 /**
@@ -118,7 +120,7 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
   const chosenViewable = !!chosen && isInlineViewable(chosen.name);
 
   return (
-    <section aria-label={title} className="rounded-xl border border-slate-200 bg-white p-5">
+    <section aria-label={title} className={`rounded-xl border border-slate-200 bg-white p-5 ${items.length === 0 ? "print:hidden" : ""}`}>
       <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-800"><Paperclip className="size-4" aria-hidden />{title} ({items.length})</h2>
 
       {items.length === 0 ? (
@@ -127,7 +129,7 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
         <ul className="divide-y divide-slate-100">
           {items.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-slate-400" aria-hidden /><span className="truncate font-medium text-slate-800">{a.fileName}</span><span className="text-xs text-slate-500">{formatSize(a.sizeBytes)} · {a.uploadedBy}</span></span>
+              <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-slate-400" aria-hidden /><span className="truncate font-medium text-slate-800">{a.fileName}</span><span className="text-xs text-slate-500">{formatSize(a.sizeBytes)} · {a.uploadedBy} · {whenUploaded(a.createdAt)}</span></span>
               <span className="flex gap-2 print:hidden">
                 {isInlineViewable(a.fileName) && <button type="button" className={small} disabled={busy} onClick={() => void open(a, true)} aria-label={`Lihat ${a.fileName}`}><Eye className="size-3.5" aria-hidden />Lihat</button>}
                 <button type="button" className={small} disabled={busy} onClick={() => void open(a, false)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>

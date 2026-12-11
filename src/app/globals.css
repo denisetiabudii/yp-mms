@@ -1180,6 +1180,10 @@ textarea:disabled {
   ul, ol { padding-left: 1.2em; }
   nextjs-portal { display: none !important; } /* indikator pengembangan Next.js (tidak ada di produksi) */
 
+  /* Peringatan, galat, dan keterangan status yang muncul di aplikasi bukan isi dokumen. Keterangan yang memang bagian dokumen
+     (mis. "Notulen disetujui oleh …") ditandai data-print-keep. */
+  [role="alert"], [role="note"], [role="status"]:not([data-print-keep]) { display: none !important; }
+
   /* Cetakan hanya berisi dokumen: tombol, penanda lipat, dan kontrol pilihan tidak ikut tercetak. */
   button, [role="button"], summary, input[type="file"], .btn-create, .btn-edit, .btn-danger, .btn-primary, .btn-export { display: none !important; }
 

@@ -13,7 +13,7 @@ export function AiConclusionAssist({ meetingId }: { meetingId: string }) {
   const [copied, setCopied] = React.useState(false);
 
   return (
-    <section aria-labelledby="ai-title" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+    <section aria-labelledby="ai-title" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="ai-title" className="flex items-center gap-1.5 text-base font-semibold"><Sparkles className="size-4 text-violet-600" aria-hidden />Asisten AI: draf kesimpulan</h2>

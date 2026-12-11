@@ -616,7 +616,7 @@ export function MinuteEditor({
       )}
 
       {status === "Disetujui" && !snapshot && (
-        <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" data-print-keep className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <Lock className="mt-0.5 size-4 shrink-0" />
           <span>
             Notulen disetujui oleh <strong>{approvedBy}</strong>
