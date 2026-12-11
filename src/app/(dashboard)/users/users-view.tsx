@@ -16,6 +16,7 @@ import { rankSuggestions } from "@/lib/suggest";
 import { Input } from "@/components/ui/input";
 import { APP_ROLES, ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { normalizeName } from "@/lib/org-validation";
+import { positionsForNode, type NodePositionRow } from "@/lib/node-positions";
 import { formatDateTime } from "@/lib/dates";
 import {
   MAX_ASSIGNMENTS,
@@ -71,6 +72,7 @@ export function UsersView({
   users,
   nodeOptions,
   positions,
+  nodePositions = null,
   selfId,
   recentlyActive,
 }: {
@@ -81,6 +83,8 @@ export function UsersView({
   users: UserVM[];
   nodeOptions: NodeOption[];
   positions: PositionOption[];
+  /** Jabatan yang tersedia per node (Tahap A); null bila belum diaktifkan di database. */
+  nodePositions?: NodePositionRow[] | null;
   selfId: string;
 }) {
   const [pending, startTransition] = React.useTransition();
@@ -622,7 +626,7 @@ export function UsersView({
                                     <select
                                       aria-label={`Unit penugasan ${index + 1}`}
                                       value={item.orgNodeId}
-                                      onChange={(e) => updateItem(item.key, { orgNodeId: e.target.value })}
+                                      onChange={(e) => updateItem(item.key, nodePositions ? { orgNodeId: e.target.value, positionId: "" } : { orgNodeId: e.target.value })}
                                       className={selectClass}
                                     >
                                       <option value="">Pilih unit / departemen…</option>
@@ -641,10 +645,13 @@ export function UsersView({
                                       onChange={(e) => updateItem(item.key, { positionId: e.target.value })}
                                       className={selectClass}
                                     >
-                                      <option value="">Pilih jabatan…</option>
-                                      {positions
-                                        .filter((p) => p.active || p.id === item.positionId)
-                                        .map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+                                      <option value="">{nodePositions && !item.orgNodeId ? "Pilih unit lebih dulu…" : "Pilih jabatan…"}</option>
+                                      {positionsForNode(positions.filter((p) => p.active || p.id === item.positionId), nodePositions, item.orgNodeId)
+                                        .map((p) => {
+                                          const granted = nodePositions?.find((r) => r.nodeId === item.orgNodeId && r.positionId === p.id)?.role;
+
+                                          return (<option key={p.id} value={p.id}>{p.name}{granted ? ` (hak akses: ${ROLE_LABELS[granted]})` : ""}</option>);
+                                        })}
                                     </select>
 
                                     <button

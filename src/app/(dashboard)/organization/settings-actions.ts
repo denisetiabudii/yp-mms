@@ -25,7 +25,7 @@ async function save(fn: string, args: Record<string, unknown>): Promise<Settings
   const { error } = await supabase.rpc(fn, args);
 
   if (error) {
-    if (error.code === "22023" || error.code === "P0002") return fail(error.message);
+    if (error.code === "22023" || error.code === "P0002" || error.code === "23503") return fail(error.message);
     if (error.code === "23505") return fail("Jenis rapat dengan nama atau kode ini sudah ada.");
     if (error.code === "42501") return fail("Anda tidak berwenang melakukan ini.");
 
@@ -86,4 +86,17 @@ export async function setTeamMembersAction(teamId: string, userIds: string[]): P
   if (invalid(teamMembersInput.safeParse({ teamId, userIds }))) return fail("Data tidak valid.");
 
   return save("admin_set_team_members", { p_team: teamId, p_users: userIds });
+}
+
+/** Jabatan per node organisasi (Tahap A): fungsi database memeriksa Super Admin, mengaudit, dan menolak penghapusan jabatan yang masih dipegang. */
+export async function saveNodePositionAction(nodeId: string, positionId: string, role: string): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(nodeId) || !UUID_PATTERN.test(positionId) || !["ceo", "direktur_unit", "manager", "kepala_divisi", "staff"].includes(role)) return fail("Data tidak valid.");
+
+  return save("admin_save_node_position", { p_node: nodeId, p_position: positionId, p_role: role });
+}
+
+export async function removeNodePositionAction(nodeId: string, positionId: string): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(nodeId) || !UUID_PATTERN.test(positionId)) return fail("Data tidak valid.");
+
+  return save("admin_remove_node_position", { p_node: nodeId, p_position: positionId });
 }

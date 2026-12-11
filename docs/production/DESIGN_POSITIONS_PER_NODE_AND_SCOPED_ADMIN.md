@@ -62,6 +62,44 @@ Status: **RANCANGAN, belum disetujui, belum ada yang dikerjakan.** Dibuat 2026-1
 - Penanggung jawab rapat hanya yang layak di node rapat (aturan sekarang tidak berubah).
 - Rapat lintas unit: pimpinan, notulis, dan peserta dari unit lain ditambah lewat pilihan tegas "Tambah dari unit lain" dan diberi label unit asal. **Keputusan terbuka (#5):** apakah itu dibolehkan atau dibatasi ketat per unit.
 
+### 3.6 Anak tidak mengakses data induk (keputusan pemilik 2026-12-11)
+- Akun di node anak (unit, departemen, divisi) tidak dapat melihat atau mengakses data node induknya, untuk semua role, kecuali diberi izin akses oleh pihak induk yang berwenang. Arah akses bawaan hanya ke bawah (induk ke anak), tidak pernah ke atas.
+- Konsekuensi pada aturan sekarang yang perlu dikoreksi: rapat Umum yang saat ini terlihat oleh seluruh anggota unit (termasuk rapat yang dibuat di node induk unit itu) harus dibatasi menurut node tempat orang itu ditugaskan dan turunannya.
+
+### 3.7 Cakupan rapat per node (keputusan pemilik 2026-12-11)
+- Rapat memilih sendiri node yang disertakan, berurutan ke bawah: rapat tingkat grup dapat menyertakan semua unit atau sebagian unit beserta departemen dan divisinya; rapat tingkat unit memilih departemen dan divisinya sendiri; dan seterusnya sampai divisi.
+- Data: tabel cakupan rapat (meeting_nodes: rapat, node) yang menggantikan satu kolom org_node_id sebagai dasar siapa yang boleh melihat dan dipilih sebagai peserta; org_node_id tetap sebagai node pemilik rapat.
+
+### 3.8 Wajib menyertakan minimal tiga pengguna dari induk (keputusan pemilik 2026-12-11)
+- Wewenang induk atas informasi rapat tidak otomatis. Karena itu setiap rapat (Rahasia, Internal, maupun Umum) wajib menyertakan paling sedikit tiga pengguna dari node induk node pemilik rapat, supaya induk tidak kehilangan otoritas. Rapat tingkat grup (tanpa induk) dikecualikan.
+- Penegakan di database (meeting_save dan perubahan peserta) dan di formulir; penghapusan peserta induk yang membuat jumlahnya kurang dari tiga ditolak.
+- **Perlu diputuskan (lihat 7, #8 dan #9):** apakah "induk" berarti induk langsung saja atau seluruh rantai ke atas, apakah ketiga pengguna itu juga mendapat hak lihat dan hak edit atas rapat, dan bagaimana bila node induk memiliki kurang dari tiga pengguna aktif.
+
+### 3.9 Super Admin induk dan Super Admin anak: lihat boleh, ubah perlu persetujuan CEO (keputusan pemilik 2026-12-11)
+- Super Admin induk dapat **melihat** semua pengguna di cakupannya. Ia **tidak dapat mengedit** akun yang berada di bawah pengurusan Super Admin anak (unit yang punya Super Admin Unit): pengelolaan sehari-hari akun itu hanya oleh Super Admin anaknya.
+- Tindakan Super Admin induk atas **Super Admin di bawahnya** (menghapus, menonaktifkan, mencabut jabatan, mengubah role) tidak boleh sewenang-wenang: wajib disertai **bukti persetujuan CEO** (atau pihak berwenang yang ditetapkan).
+- Usul pemilik: memasukkan kata sandi CEO sebagai bukti. **Catatan keamanan:** kata sandi CEO tidak boleh diketik oleh orang lain. Itu berbagi kredensial, tidak membuktikan CEO yang menyetujui, dan membuat Super Admin mampu menyamar sebagai CEO. Usulan pengganti (lebih kuat, tujuannya sama):
+  1. **Persetujuan CEO di dalam aplikasi (disarankan).** Super Admin mengajukan permintaan (tindakan, sasaran, alasan). CEO menerima notifikasi, membuka permintaan, lalu menyetujui dengan **memasukkan kata sandinya sendiri di sesinya sendiri** (verifikasi ulang). Persetujuan terikat pada satu tindakan dan satu sasaran, berlaku singkat (misal 30 menit), sekali pakai, dan dicatat di audit beserta alasan.
+  2. **Kode sekali pakai ke CEO.** Sistem mengirim kode ke e-mail atau WhatsApp CEO; Super Admin menerima kode itu dari CEO secara lisan dan memasukkannya. Sederhana, tetapi kode dapat disalin dan CEO tidak melihat konteks tindakan.
+  3. **Dua persetujuan.** Selain CEO, satu Super Admin Grup lain menyetujui (prinsip empat mata) untuk tindakan tanpa CEO.
+- Berlaku juga untuk: Super Admin Grup lain (tidak ada yang dapat menghapus Super Admin Grup sendirian). CEO yang dinonaktifkan atau tidak tersedia: persetujuan beralih ke pihak berwenang cadangan yang ditetapkan (keputusan #11).
+- Audit: setiap tindakan yang memakai persetujuan mencatat pengaju, penyetuju, tindakan, sasaran, dan waktu; tanpa menyimpan kata sandi apa pun.
+
+### 3.10 Perpindahan personel antar unit lewat permintaan berjenjang (keputusan pemilik 2026-12-11)
+Skenario contoh: Unit B kekurangan Manager, Unit A kelebihan Manager, keduanya di bawah Grup. Tidak ada Super Admin yang memindahkan orang sepihak; setiap langkah memerlukan persetujuan pihak berwenang di tingkatnya.
+
+1. **Permintaan kebutuhan.** Super Admin Unit B mengajukan permintaan ke Super Admin Grup (jabatan dan jumlah yang dibutuhkan, alasan), dengan persetujuan pihak berwenang Unit B (mis. Direktur/Mudir Unit B).
+2. **Pencarian kandidat.** Super Admin Grup melihat daftar pengguna lintas unit (hak lihat, bukan ubah; lihat 3.9) dan memilih unit yang kelebihan, misalnya Unit A.
+3. **Permintaan ke unit sumber.** Super Admin Grup mengirim permintaan ke Super Admin Unit A (siapa, jabatan apa, untuk unit mana).
+4. **Keputusan unit sumber.** Super Admin Unit A menyetujui atau menolak, dengan persetujuan pihak berwenang Unit A (mis. Direktur/Mudir Unit A) dan alasan tercatat. Penolakan mengakhiri permintaan dan memberi tahu semua pihak.
+5. **Izin pemindahan.** Bila disetujui, Unit A memberi izin pemindahan atas persetujuan pihak berwenang yang terkait; izin berlaku terbatas waktu dan untuk satu orang dan satu tujuan.
+6. **Eksekusi.** Super Admin Grup melaksanakan pemindahan (penugasan lama berakhir di Unit A, penugasan baru dibuat di Unit B) dengan persetujuan pihak induk (CEO atau yang berwenang) dan pihak Unit B. Orang yang dipindahkan diberi tahu dan sesinya diakhiri, seperti perubahan penugasan sekarang.
+7. **Jejak.** Seluruh rantai (pengaju, penyetuju tiap tingkat, waktu, alasan) tersimpan sebagai satu catatan permintaan dan di audit log. Rapat dan tugas yang menjadi tanggung jawab orang itu di Unit A diserahkan lebih dulu (mekanisme penggantian penanggung jawab yang sudah ada); pemindahan ditolak bila akan membuat rapat Rahasia tanpa pengelola.
+
+Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikasi dengan verifikasi ulang kata sandi penyetuju sendiri). Tabel baru: permintaan perpindahan (staff_transfer_requests) berstatus bertahap beserta persetujuan per tingkat.
+
+**Akun uji untuk skenario ini** (dibuat setelah Tahap H siap, di database dev dan Demo): Super Admin Grup, Super Admin Unit A, Super Admin Unit B, CEO, Direktur/Mudir Unit A, Direktur/Mudir Unit B, beberapa Manager di Unit A, tidak ada Manager di Unit B, dan staf biasa pembanding. Panduan uji ditambah bagian skenario ini lengkap dengan langkah dan hasil yang diharapkan.
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.
@@ -77,12 +115,16 @@ Status: **RANCANGAN, belum disetujui, belum ada yang dikerjakan.** Dibuat 2026-1
 - Uji: tes RLS dan paritas diperluas; uji lintas unit untuk Super Admin Unit (tidak boleh melihat atau mengubah unit lain).
 - Panduan uji dan PRD addendum diperbarui.
 
-## 6. Tahapan yang diusulkan (masing-masing migrasi dan tes terpisah, disetujui satu per satu)
+## 6. Tahapan yang diusulkan (Tahap E dan F ditambahkan 2026-12-11) (masing-masing migrasi dan tes terpisah, disetujui satu per satu)
 
 1. **Tahap A** — `node_positions` + penugasan memilih jabatan per node + validasi tingkat. Role akun masih diisi manual tetapi diperiksa selaras dengan jabatan.
 2. **Tahap B** — role akun dihitung dari penugasan; migrasi data lama dan laporan ketidakselarasan.
 3. **Tahap C** — `my_admin_scope()`, Super Admin Unit, pembatasan semua fungsi `admin_*` dan audit per unit.
 4. **Tahap D** — Demo, UI, panduan uji, dokumen PRD addendum.
+5. **Tahap E** — anak tidak mengakses data induk (3.6) dan cakupan rapat per node (3.7): pembatasan visibilitas, tabel cakupan rapat, formulir pemilihan node.
+6. **Tahap F** — aturan minimal tiga pengguna dari induk (3.8).
+7. **Tahap G** — persetujuan CEO untuk tindakan atas Super Admin bawahan (3.9); dikerjakan bersama Tahap C.
+8. **Tahap H** — permintaan perpindahan personel antar unit berjenjang (3.10) beserta akun uji dan panduan uji skenarionya.
 
 ## 7. Keputusan yang masih terbuka
 
@@ -94,6 +136,11 @@ Status: **RANCANGAN, belum disetujui, belum ada yang dikerjakan.** Dibuat 2026-1
 | 5 | Rapat lintas unit: peserta dari unit lain boleh lewat "Tambah dari unit lain" | Boleh, berlabel unit asal |
 | 6 | ~~Jabatan tingkat grup melihat rapat Internal seluruh unit~~ | **Diputuskan (butir 7): tidak otomatis** |
 | 7 | ~~Tafsiran kedalaman Super Admin (3.3a)~~ | **Dikonfirmasi pemilik** |
+| 8 | "Induk" pada aturan tiga pengguna: induk langsung saja, atau seluruh rantai ke atas | Induk langsung |
+| 9 | Tiga pengguna induk yang disertakan otomatis mendapat hak lihat saja (bukan edit); bila induk punya kurang dari tiga pengguna aktif | Hak lihat; bila kurang dari tiga, rapat boleh dibuat dengan semua yang ada dan Super Admin diberi tahu |
+| 10 | Bentuk bukti persetujuan CEO untuk tindakan atas Super Admin bawahan | Opsi 1: persetujuan di aplikasi dengan verifikasi ulang kata sandi CEO sendiri |
+| 11 | Penyetuju cadangan bila CEO tidak tersedia | Super Admin Grup lain yang ditetapkan CEO, dengan dua persetujuan |
+| 12 | Persetujuan "pihak berwenang" di tiap tingkat pada perpindahan personel: siapa saja yang ditunjuk (mis. Direktur/Mudir unit terkait dan CEO untuk induk) | Direktur/Mudir unit terkait; CEO untuk grup |
 | 4 | Pemberitahuan ke klien karena menyimpang dari PRD | Ya, sebelum diterapkan di produksi |
 
 ## 8. Risiko

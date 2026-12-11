@@ -6,7 +6,9 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { addOrgNode, renameOrgNode, saveMeetingType, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
+import { addOrgNode, removeNodePosition, renameOrgNode, saveMeetingType, saveNodePosition, saveTeam, setCompletionRule, setOrgNodeActive, setReviewSla, setTeamMembers } from "@/domain/commands/admin";
+import { assignmentMismatches, nodePositionsOf } from "@/domain/node-positions";
+import { NodePositionSettings } from "@/components/settings/node-position-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings, type SettingsResult } from "@/components/settings/workflow-settings";
 import { reviewSlaDays } from "@/lib/workflow-settings";
@@ -125,6 +127,23 @@ export default function DemoOrganizationPage() {
           <h2 className="mb-2 text-sm font-semibold text-slate-700">Jabatan</h2>
           <div className="flex flex-wrap gap-2">{db.positions.map((p) => <span key={p.id} className="rounded-full border border-card-edge bg-card-body px-3 py-1 text-xs text-slate-700">{p.name}</span>)}</div>
         </section>
+
+        {/* Jabatan per node (Tahap A), sama dengan Produksi. */}
+        <NodePositionSettings
+          nodes={(() => {
+            const out: { id: string; label: string; kind: string; isActive: boolean }[] = [];
+            const walk = (parentId: string | null, depth: number) => db.orgNodes.filter((n) => n.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder).forEach((n) => { out.push({ id: n.id, label: `${"— ".repeat(depth)}${n.name}`, kind: n.kind, isActive: n.isActive }); walk(n.id, depth + 1); });
+
+            walk(null, 0);
+
+            return out;
+          })()}
+          positions={db.positions.filter((p) => p.isActive).map((p) => ({ id: p.id, name: p.name }))}
+          rows={nodePositionsOf(db).map((r) => ({ nodeId: r.orgNodeId, positionId: r.positionId, role: r.role, held: db.assignments.filter((a) => a.orgNodeId === r.orgNodeId && a.positionId === r.positionId).length }))}
+          mismatches={assignmentMismatches(db).map((m) => ({ userName: db.profiles.find((p) => p.id === m.userId)?.fullName ?? "?", accountRole: m.accountRole, nodeName: db.orgNodes.find((n) => n.id === m.orgNodeId)?.name ?? "?", positionName: db.positions.find((p) => p.id === m.positionId)?.name ?? "?", positionRole: m.positionRole }))}
+          onSave={async (nodeId, positionId, role) => save((d, a) => saveNodePosition(d, a, nodeId, positionId, role))}
+          onRemove={async (nodeId, positionId) => save((d, a) => removeNodePosition(d, a, nodeId, positionId))}
+        />
 
         <WorkflowSettings
           types={db.meetingTypes.map((t, index) => ({ id: t.id, code: t.id, name: t.name, isActive: t.isActive !== false, sortOrder: t.sortOrder ?? index + 1 }))}

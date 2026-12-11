@@ -19,6 +19,7 @@ import {
 
 import { inviteFieldErrors, inviteFormSchema, inviteInput, type InviteFormValues } from "@/lib/invite-form-schema";
 
+import { positionsForNode, type NodePositionRow } from "@/lib/node-positions";
 import { inviteUserAction } from "./actions";
 import { pendingPrimaryButton as primaryButton, pendingSecondaryButton as secondaryButton } from "@/components/ui/form-styles";
 
@@ -51,10 +52,13 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function InviteForm({
   nodes,
   positions,
+  nodePositions = null,
   configured,
 }: {
   nodes: NodeOption[];
   positions: { id: string; name: string }[];
+  /** Jabatan yang tersedia per node (Tahap A); null bila belum diaktifkan di database. */
+  nodePositions?: NodePositionRow[] | null;
   configured: boolean;
 }) {
   const [pending, startTransition] = React.useTransition();
@@ -276,7 +280,7 @@ export function InviteForm({
                   id={`invite-unit-${index}`}
                   aria-label={`Unit penugasan ${index + 1}`}
                   value={row.orgNodeId}
-                  onChange={(e) => updateRow(row.key, { orgNodeId: e.target.value })}
+                  onChange={(e) => updateRow(row.key, nodePositions ? { orgNodeId: e.target.value, positionId: "" } : { orgNodeId: e.target.value })}
                   className={controlClass}
                   aria-invalid={!!errors.items && !row.orgNodeId}
                   aria-describedby={errors.items && index === 0 ? "invite-items-error" : undefined}
@@ -292,8 +296,12 @@ export function InviteForm({
                   className={controlClass}
                   aria-invalid={!!errors.items && !row.positionId}
                 >
-                  <option value="">Pilih jabatan…</option>
-                  {positions.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+                  <option value="">{nodePositions && !row.orgNodeId ? "Pilih unit lebih dulu…" : "Pilih jabatan…"}</option>
+                  {positionsForNode(positions, nodePositions, row.orgNodeId).map((p) => {
+                    const granted = nodePositions?.find((r) => r.nodeId === row.orgNodeId && r.positionId === p.id)?.role;
+
+                    return (<option key={p.id} value={p.id}>{p.name}{granted ? ` (hak akses: ${ROLE_LABELS[granted]})` : ""}</option>);
+                  })}
                 </select>
 
                 <button

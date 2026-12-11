@@ -1,4 +1,5 @@
 import { ContentSettings } from "@/components/settings/content-settings";
+import { NodePositionSettings, type MismatchView, type NodeOption, type NodePositionView } from "@/components/settings/node-position-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { WorkflowSettings } from "@/components/settings/workflow-settings";
 import { parseTemplate } from "@/lib/minute-template";
@@ -10,7 +11,9 @@ import { createClient } from "@/lib/supabase/server";
 import { reviewSlaDays, type CompletionRule } from "@/lib/workflow-settings";
 
 import { OrganizationView } from "./organization-view";
-import { saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveReviewSlaAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
+import type { AppRole } from "@/lib/auth/roles";
+import type { PositionRole } from "@/lib/node-positions";
+import { removeNodePositionAction, saveAttachmentLimitsAction, saveCompletionRuleAction, saveMeetingTypeAction, saveMinuteTemplateAction, saveNodePositionAction, saveReviewSlaAction, saveTeamAction, setTeamMembersAction } from "./settings-actions";
 
 export const metadata = { title: "Organisasi | YP-MMS" };
 
@@ -21,7 +24,7 @@ export default async function OrganizationPage() {
   // RLS: semua pengguna login boleh membaca struktur; halaman ini dibatasi Super Admin oleh layout.tsx.
   // CATATAN: PostgREST membatasi 1000 baris per permintaan. Bila penugasan melebihi itu,
   // pindahkan penghitungan anggota ke SQL (view/fungsi) agar tetap akurat.
-  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people] = await Promise.all([
+  const [nodes, positions, assignments, activeProfiles, types, sla, rules, templateRows, limits, teams, teamMembers, people, nodePositions, mismatchRows] = await Promise.all([
     supabase.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     supabase.from("positions").select("id, name").order("name"),
     supabase.from("user_assignments").select("user_id, org_node_id, position_id"),
@@ -36,6 +39,9 @@ export default async function OrganizationPage() {
     supabase.from("teams").select("id, name, description, is_active").order("name"),
     supabase.from("team_members").select("team_id, user_id"),
     supabase.from("profiles").select("id, full_name").eq("is_active", true).neq("role", "super_admin").order("full_name"),
+    // Jabatan per node (Tahap A). Tabel belum ada (migrasi belum diterapkan): bagian ini tidak ditampilkan.
+    supabase.from("node_positions").select("org_node_id, position_id, app_role"),
+    supabase.rpc("admin_assignment_mismatches"),
   ]);
 
   const failed = [nodes, positions, assignments, activeProfiles].find((result) => result.error);
@@ -85,12 +91,55 @@ export default async function OrganizationPage() {
 
   if (settingsError) throw new Error(`Gagal memuat pengaturan: ${settingsError.code ?? settingsError.message}`);
 
+  const nodeOptions: NodeOption[] = [];
+  const walk = (parentId: string | null, depth: number) => {
+    rows
+      .filter((r) => r.parent_id === parentId)
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name, "id"))
+      .forEach((r) => {
+        nodeOptions.push({ id: r.id, label: `${"— ".repeat(depth)}${r.name}`, kind: r.kind, isActive: r.is_active });
+        walk(r.id, depth + 1);
+      });
+  };
+
+  walk(null, 0);
+
+  const heldBy = new Map<string, number>();
+
+  assignmentRows.forEach((a) => heldBy.set(`${a.org_node_id}|${a.position_id}`, (heldBy.get(`${a.org_node_id}|${a.position_id}`) ?? 0) + 1));
+
+  const nodePositionRows: NodePositionView[] | null = nodePositions.error
+    ? null
+    : ((nodePositions.data ?? []) as { org_node_id: string; position_id: string; app_role: PositionRole }[]).map((r) => ({
+        nodeId: r.org_node_id,
+        positionId: r.position_id,
+        role: r.app_role,
+        held: heldBy.get(`${r.org_node_id}|${r.position_id}`) ?? 0,
+      }));
+  const mismatches: MismatchView[] = ((mismatchRows.data ?? []) as { full_name: string; account_role: AppRole; node_name: string; position_name: string; position_role: AppRole }[]).map((m) => ({
+    userName: m.full_name,
+    accountRole: m.account_role,
+    nodeName: m.node_name,
+    positionName: m.position_name,
+    positionRole: m.position_role,
+  }));
+
   const ruleOf = new Map(((rules.data ?? []) as { org_node_id: string; rule: CompletionRule }[]).map((r) => [r.org_node_id, r.rule]));
 
   return (
     <div className="space-y-8">
       <p className="text-right text-sm"><a href="/organization/health" className="font-medium text-blue-700 hover:underline">Kesehatan Sistem</a></p>
       <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} />
+      {nodePositionRows && (
+        <NodePositionSettings
+          nodes={nodeOptions}
+          positions={positionRows.map((p) => ({ id: p.id, name: p.name }))}
+          rows={nodePositionRows}
+          mismatches={mismatches}
+          onSave={saveNodePositionAction}
+          onRemove={removeNodePositionAction}
+        />
+      )}
       <ContentSettings
         maxMb={limits.maxMb}
         allowed={limits.allowed}

@@ -1,3 +1,4 @@
+import type { PositionRole } from "@/lib/node-positions";
 import Link from "next/link";
 import { accountLabel } from "@/lib/account-label";
 import { hoursAgoIso } from "@/lib/audit";
@@ -25,11 +26,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
 
   // admin_list_users() hanya mau dijalankan Super Admin (dicek di database); layout.tsx juga membatasi halaman ini.
-  const [users, nodes, positions, assignments] = await Promise.all([
+  const [users, nodes, positions, assignments, nodePositions] = await Promise.all([
     supabase.rpc("admin_list_users"),
     supabase.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     supabase.from("positions").select("id, name, is_active").order("name"),
     supabase.from("user_assignments").select("user_id, org_node_id, position_id"),
+    // Jabatan per node (Tahap A). Tabel belum ada (migrasi belum diterapkan): pilihan jabatan seperti sebelumnya.
+    supabase.from("node_positions").select("org_node_id, position_id, app_role"),
   ]);
 
   const failed = [users, nodes, positions, assignments].find((result) => result.error);
@@ -88,6 +91,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         name: p.name,
         active: p.is_active,
       }))}
+      nodePositions={nodePositions.error ? null : ((nodePositions.data ?? []) as { org_node_id: string; position_id: string; app_role: PositionRole }[]).map((r) => ({ nodeId: r.org_node_id, positionId: r.position_id, role: r.app_role }))}
       selfId={session.status === "ok" ? session.user.id : ""}
     />
     {!viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} onSet={setAuditorAction} />}

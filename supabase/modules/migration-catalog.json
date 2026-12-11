@@ -320,6 +320,14 @@
       "versions": [
         "20270102000000"
       ]
+    },
+    {
+      "id": "39",
+      "title": "Jabatan per node organisasi",
+      "why": "Keputusan pemilik 2026-12-11 (Tahap A)",
+      "versions": [
+        "20270103000000"
+      ]
     }
   ],
   "migrations": {
@@ -658,6 +666,12 @@
       "purpose": "Lampiran notulen hanya oleh notulis selama notulen dapat diisi",
       "needs": [
         "20270101000000"
+      ]
+    },
+    "20270103000000": {
+      "purpose": "Jabatan tersedia per node dan terikat role; penugasan hanya memakai jabatan node dan role yang sesuai",
+      "needs": [
+        "20270102000000"
       ]
     }
   }

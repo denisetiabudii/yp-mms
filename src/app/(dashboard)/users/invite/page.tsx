@@ -1,3 +1,4 @@
+import type { PositionRole } from "@/lib/node-positions";
 import type { OrgRow } from "@/lib/organization";
 import { ADMIN_ROLES } from "@/lib/auth/capabilities";
 import { requireRole } from "@/lib/auth/guards";
@@ -13,9 +14,11 @@ export default async function InviteUserPage() {
   await requireRole(ADMIN_ROLES);
   const supabase = await createClient();
 
-  const [nodes, positions] = await Promise.all([
+  const [nodes, positions, nodePositions] = await Promise.all([
     supabase.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     supabase.from("positions").select("id, name, is_active").eq("is_active", true).order("name"),
+    // Jabatan per node (Tahap A). Tabel belum ada (migrasi belum diterapkan): pilihan jabatan seperti sebelumnya.
+    supabase.from("node_positions").select("org_node_id, position_id, app_role"),
   ]);
 
   const failed = [nodes, positions].find((result) => result.error);
@@ -28,6 +31,7 @@ export default async function InviteUserPage() {
       // Hanya node aktif yang boleh dipilih untuk penugasan baru.
       nodes={buildNodeOptions((nodes.data ?? []) as OrgRow[]).filter((n) => n.active)}
       positions={((positions.data ?? []) as { id: string; name: string }[]).map((p) => ({ id: p.id, name: p.name }))}
+      nodePositions={nodePositions.error ? null : ((nodePositions.data ?? []) as { org_node_id: string; position_id: string; app_role: PositionRole }[]).map((r) => ({ nodeId: r.org_node_id, positionId: r.position_id, role: r.app_role }))}
       configured={isAdminClientConfigured()}
     />
   );

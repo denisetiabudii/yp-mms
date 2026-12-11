@@ -65,6 +65,9 @@ export type OrgNode = {
 
 export type Position = { id: string; name: string; isActive: boolean };
 
+/** Jabatan yang tersedia di sebuah node organisasi dan role aplikasi yang diberikannya (Tahap A; padanan tabel node_positions). */
+export type NodePositionRec = { orgNodeId: string; positionId: string; role: "ceo" | "direktur_unit" | "manager" | "kepala_divisi" | "staff" };
+
 export type Assignment = {
   id: string;
   userId: string;
@@ -309,6 +312,8 @@ export type DemoDb = {
   accounts: DemoAccount[];
   orgNodes: OrgNode[];
   positions: Position[];
+  /** Daftar jabatan per node; bila kosong diturunkan dari struktur dan penugasan (lihat domain/node-positions.ts). */
+  nodePositions?: NodePositionRec[];
   assignments: Assignment[];
   meetingTypes: MeetingType[];
   meetings: MeetingRec[];

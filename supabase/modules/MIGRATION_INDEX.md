@@ -323,3 +323,11 @@ Keputusan pemilik 2026-12-11
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 55 | [20270102000000_attachment_follows_minute_edit.sql](05-meetings/migrations/20270102000000_attachment_follows_minute_edit.sql) | 05-meetings | Lampiran notulen hanya oleh notulis selama notulen dapat diisi | 20270101000000 |
+
+## Stage 39: Jabatan per node organisasi
+
+Keputusan pemilik 2026-12-11 (Tahap A)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 56 | [20270103000000_node_positions.sql](02-organization/migrations/20270103000000_node_positions.sql) | 02-organization | Jabatan tersedia per node dan terikat role; penugasan hanya memakai jabatan node dan role yang sesuai | 20270102000000 |

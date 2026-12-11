@@ -111,6 +111,8 @@ export async function createTestDb(options: { before?: string } = {}) {
     // The "end sessions on profile change" trigger would stamp session_revoked_at on every
     // seeded profile. Its own behaviour is covered by dedicated tests.
     await db.exec("alter table public.profiles disable trigger profiles_end_sessions");
+    // Fixtures place accounts in free combinations (legacy-style data); the position rules of 20270103000000 have their own tests.
+    await db.exec("do $$ begin if exists (select 1 from pg_trigger where tgname = 'user_assignments_position_guard') then alter table public.user_assignments disable trigger user_assignments_position_guard; end if; end $$");
 
     for (const u of users) {
       const id = uuid();
@@ -136,6 +138,7 @@ export async function createTestDb(options: { before?: string } = {}) {
     }
 
     await db.exec("alter table public.profiles enable trigger profiles_end_sessions");
+    await db.exec("do $$ begin if exists (select 1 from pg_trigger where tgname = 'user_assignments_position_guard') then alter table public.user_assignments enable trigger user_assignments_position_guard; end if; end $$");
     return ids;
   }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { nodePositionsOf } from "@/domain/node-positions";
+import { positionsForNode } from "@/lib/node-positions";
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -98,13 +100,17 @@ function UserRow({ db, userId, self, run, ask, onSoleManager }: { db: DemoDb; us
                 ))}
               </ul>
               <div className="flex flex-wrap gap-2">
-                <select aria-label="Unit atau departemen" className={field} value={node} onChange={(e) => setNode(e.target.value)}>
+                <select aria-label="Unit atau departemen" className={field} value={node} onChange={(e) => { setNode(e.target.value); setPosition(""); }}>
                   <option value="">Pilih unit/departemen…</option>
                   {db.orgNodes.filter((n) => n.isActive).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                 </select>
                 <select aria-label="Jabatan" className={field} value={position} onChange={(e) => setPosition(e.target.value)}>
-                  <option value="">Pilih jabatan…</option>
-                  {db.positions.filter((p) => p.isActive).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  <option value="">{node ? "Pilih jabatan…" : "Pilih unit lebih dulu…"}</option>
+                  {positionsForNode(db.positions.filter((p) => p.isActive), nodePositionsOf(db).map((r) => ({ nodeId: r.orgNodeId, positionId: r.positionId, role: r.role })), node).map((p) => {
+                    const granted = nodePositionsOf(db).find((r) => r.orgNodeId === node && r.positionId === p.id)?.role;
+
+                    return <option key={p.id} value={p.id}>{p.name}{granted ? ` (hak akses: ${ROLE_LABELS[granted]})` : ""}</option>;
+                  })}
                 </select>
                 <button type="button" className={`${btn} btn-create`} disabled={!node || !position} onClick={() => { run((d, ac) => setUserAssignments(d, ac, userId, [...keep, { orgNodeId: node, positionId: position }]), "Penugasan berhasil ditambahkan.", `assign:${userId}:${node}:${position}`); setNode(""); setPosition(""); }}>Tambah penugasan</button>
               </div>

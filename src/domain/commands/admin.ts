@@ -7,9 +7,11 @@
  */
 
 import { audit, begin, fail, forbidden, nextId, notFound, ok, byId, notify } from "@/domain/core";
+import { defaultsForNode, nodePositionsOf } from "@/domain/node-positions";
 import { getProfile, isAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnmanaged, responsibilityBlockers } from "@/domain/policy";
 import type { Actor, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
 import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
+import { positionRoleMatches, POSITION_ROLES } from "@/lib/node-positions";
 import { CODE_PATTERN } from "@/lib/org-validation";
 import { normalizeWhatsApp, notificationChannelsSchema } from "@/lib/notification-channels";
 
@@ -272,6 +274,14 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
 
     if (!node || !byId(db.positions, item.positionId)) return fail("invalid", "Unit atau jabatan tidak ditemukan.");
     if (isNew && !node.isActive) return fail("invalid", "Tidak dapat menugaskan ke unit/departemen yang nonaktif.");
+
+    if (isNew) {
+      const row = nodePositionsOf(db).find((r) => r.orgNodeId === item.orgNodeId && r.positionId === item.positionId);
+      const positionName = byId(db.positions, item.positionId)?.name ?? "";
+
+      if (!row) return fail("invalid", `Jabatan "${positionName}" tidak tersedia di "${node.name}". Tambahkan jabatan itu pada struktur node tersebut lebih dulu.`);
+      if (!positionRoleMatches(target.role, row.role)) return fail("invalid", `Jabatan "${positionName}" memberi hak ${ROLE_LABELS[row.role]} sedangkan role akun ini ${ROLE_LABELS[target.role]}. Samakan role akun atau pilih jabatan lain.`);
+    }
   }
 
   const work = begin(db);
@@ -467,6 +477,7 @@ export function addOrgNode(db: DemoDb, actor: Actor, input: { parentId: string; 
   const order = work.db.orgNodes.filter((n) => n.parentId === parent.id).length + 1;
 
   work.db.orgNodes.push({ id, parentId: parent.id, kind: input.kind, name, code, isActive: true, sortOrder: order });
+  if (work.db.nodePositions) work.db.nodePositions.push(...defaultsForNode(work.db, id));
   audit(work, actor, { action: "Buat", objectType: "Organisasi", objectId: id, objectLabel: name, summary: `${input.kind} ditambahkan di bawah ${parent.name}.` });
 
   return ok(work.db, { nodeId: id });
@@ -602,4 +613,59 @@ export function setCompletionRule(db: DemoDb, actor: Actor, unitId: string, rule
   audit(work, actor, { action: "Ubah", objectType: "Pengaturan", objectId: unitId, objectLabel: `Aturan selesai ${unit.name}`, summary: "Aturan penyelesaian tindak lanjut unit diubah.", changes: [{ field: "Aturan", before: null, after: rule }] });
 
   return ok(work.db, { unitId });
+}
+
+/* ------------------------ Jabatan per node organisasi (Tahap A) ------------------------ */
+
+/** Padanan admin_save_node_position: tambah atau ubah jabatan di sebuah node. */
+export function saveNodePosition(db: DemoDb, actor: Actor, nodeId: string, positionId: string, role: string): CommandResult<{ nodeId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const node = byId(db.orgNodes, nodeId);
+  const position = byId(db.positions, positionId);
+
+  if (!node || !node.isActive) return fail("invalid", "Unit atau departemen tidak ditemukan atau tidak aktif.");
+  if (!position || !position.isActive) return fail("invalid", "Jabatan tidak ditemukan atau tidak aktif.");
+  if (!(POSITION_ROLES as readonly string[]).includes(role)) return fail("invalid", "Role jabatan tidak valid.");
+
+  const next = role as (typeof POSITION_ROLES)[number];
+  const rows = nodePositionsOf(db);
+  const old = rows.find((r) => r.orgNodeId === nodeId && r.positionId === positionId);
+
+  if (old && old.role !== next && db.assignments.some((a) => a.orgNodeId === nodeId && a.positionId === positionId && !positionRoleMatches(getProfile(db, a.userId)?.role ?? "staff", next))) {
+    return fail("invalid", "Role jabatan ini tidak dapat diubah karena ada akun pemegangnya yang rolenya tidak cocok dengan role baru.");
+  }
+
+  const work = begin(db);
+
+  work.db.nodePositions = [...rows.filter((r) => !(r.orgNodeId === nodeId && r.positionId === positionId)), { orgNodeId: nodeId, positionId, role: next }];
+  audit(work, actor, { action: old ? "Ubah jabatan" : "Tambah jabatan", objectType: "Jabatan", objectId: `${nodeId}|${positionId}`, objectLabel: `${node.name} · ${position.name}`, summary: `Jabatan di struktur organisasi disimpan (hak: ${ROLE_LABELS[next]}).` });
+
+  return ok(work.db, { nodeId });
+}
+
+/** Padanan admin_remove_node_position: ditolak bila jabatan masih dipegang akun. */
+export function removeNodePosition(db: DemoDb, actor: Actor, nodeId: string, positionId: string): CommandResult<{ nodeId: string }> {
+  const denied = adminOnly(db, actor);
+
+  if (denied) return denied;
+
+  const rows = nodePositionsOf(db);
+  const node = byId(db.orgNodes, nodeId);
+  const position = byId(db.positions, positionId);
+
+  if (!node || !position || !rows.some((r) => r.orgNodeId === nodeId && r.positionId === positionId)) return notFound("Jabatan");
+
+  const held = db.assignments.filter((a) => a.orgNodeId === nodeId && a.positionId === positionId).length;
+
+  if (held > 0) return fail("invalid", `Jabatan ini masih dipegang ${held} akun. Pindahkan penugasannya lebih dulu.`);
+
+  const work = begin(db);
+
+  work.db.nodePositions = rows.filter((r) => !(r.orgNodeId === nodeId && r.positionId === positionId));
+  audit(work, actor, { action: "Hapus jabatan", objectType: "Jabatan", objectId: `${nodeId}|${positionId}`, objectLabel: `${node.name} · ${position.name}`, summary: "Jabatan dihapus dari struktur organisasi." });
+
+  return ok(work.db, { nodeId });
 }
