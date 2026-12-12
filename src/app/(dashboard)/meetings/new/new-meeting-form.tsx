@@ -8,7 +8,7 @@ import { useOrgNodes, usePeople } from "@/components/auth/data-source";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { groupAllPeopleByOrg, type OrgGroup } from "@/domain/org-selection";
+import { groupAllPeopleByOrg, parentQuorumFor, type OrgGroup } from "@/domain/org-selection";
 import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
 import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
 import {
@@ -142,6 +142,12 @@ export function NewMeetingForm({
   // kelompok: orang dari unit yang dipilih tampil lebih dulu, unit lain sesudahnya. Peserta tetap dipilih manual (tidak otomatis).
   const pool = React.useMemo(() => ({ all: PEOPLE }), [PEOPLE]);
   const groups = React.useMemo<OrgGroup[]>(() => groupAllPeopleByOrg(orgNodes, PEOPLE, unitId), [orgNodes, PEOPLE, unitId]);
+  // Tahap F: setiap rapat menyertakan minimal tiga pengguna dari induk node pemilik rapat (semua yang ada bila kurang dari tiga).
+  const quorum = React.useMemo(() => {
+    const owner = departmentId || unitId;
+
+    return owner ? parentQuorumFor(orgNodes, PEOPLE, owner, [...participantIds, leader, notetaker, moderator].filter(Boolean)) : null;
+  }, [orgNodes, PEOPLE, departmentId, unitId, participantIds, leader, notetaker, moderator]);
 
   // Mode ubah: bandingkan dengan data asli untuk tahu apa yang berubah dan apakah alasan wajib.
   const diff = meeting
@@ -698,6 +704,18 @@ export function NewMeetingForm({
                     Tambahkan anggota
                   </button>
                 </div>
+              )}
+              {quorum && (
+                <p role="status" className={`mb-2 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${quorum.included >= quorum.required ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+                  <span>
+                    Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span> (induk): sudah {quorum.included}.
+                  </span>
+                  {quorum.included < quorum.required && (
+                    <button type="button" className="inline-flex h-7 items-center rounded-lg border border-amber-400 bg-white px-2 text-xs font-medium" onClick={() => setManyParticipants(quorum.missingIds.slice(0, quorum.required - quorum.included), true)}>
+                      Tambahkan yang kurang
+                    </button>
+                  )}
+                </p>
               )}
               <OrgPeoplePicker
                 groups={groups}

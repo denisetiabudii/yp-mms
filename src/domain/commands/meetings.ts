@@ -6,7 +6,7 @@
 
 import { CLASSIFICATION_LABEL, MEETING_MODE_LABEL } from "@/domain/labels";
 import { audit, begin, dateOfIso, fail, forbidden, nextId, nextMeetingNumber, notFound, notify, ok, timeOfIso, toIso, byId } from "@/domain/core";
-import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, descendantsOf, getProfile, isWorkflowPerson, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId, canCancelMeeting } from "@/domain/policy";
+import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, descendantsOf, getProfile, isWorkflowPerson, parentQuorum, parentQuorumMessage, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId, canCancelMeeting } from "@/domain/policy";
 import type {
   EndMode,
   Actor,
@@ -160,6 +160,9 @@ export function createMeeting(db: DemoDb, actor: Actor, input: MeetingInput): Co
   const unit = byId(next.orgNodes, unitOf(next, node.id) ?? "");
   const id = nextId(next, "mtg");
   const participantIds = finalParticipantIds(input);
+  const quorum = parentQuorum(next, input.orgNodeId, [...participantIds, input.moderatorId]);
+
+  if (quorum && quorum.included < quorum.required) return fail("invalid", parentQuorumMessage(quorum), "participants");
 
   const meeting: MeetingRec = {
     id,
@@ -307,6 +310,9 @@ export function updateMeeting(db: DemoDb, actor: Actor, meetingId: string, input
   const next = work.db;
   const target = byId(next.meetings, meetingId)!;
   const participantIds = finalParticipantIds(input);
+  const quorum = target.status === "dijadwalkan" ? parentQuorum(next, input.orgNodeId, [...participantIds, input.moderatorId]) : null;
+
+  if (quorum && quorum.included < quorum.required) return fail("invalid", parentQuorumMessage(quorum), "participants");
 
   Object.assign(target, {
     title: input.title.trim(),
@@ -509,6 +515,10 @@ export function saveRoster(db: DemoDb, actor: Actor, meetingId: string, rows: Ro
   }
 
   const kept = new Set(rows.map((r) => r.userId));
+  const setChanged = rows.length !== current.length || current.some((p) => !kept.has(p.userId));
+  const rosterQuorum = setChanged && meeting.status === "dijadwalkan" ? parentQuorum(db, meeting.orgNodeId, [...kept, meeting.leaderId, meeting.notetakerId, meeting.moderatorId]) : null;
+
+  if (rosterQuorum && rosterQuorum.included < rosterQuorum.required) return fail("invalid", parentQuorumMessage(rosterQuorum), "participants");
 
   for (const required of [meeting.leaderId, meeting.notetakerId]) {
     if (required && !kept.has(required)) return fail("invalid", "Pimpinan dan notulis rapat tidak dapat dikeluarkan dari daftar peserta.", "participants");

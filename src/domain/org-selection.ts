@@ -123,3 +123,33 @@ export function reconcileSelection(ids: readonly string[], eligibleIds: Readonly
 
   return { kept, removed };
 }
+
+/**
+ * Kewajiban menyertakan pengguna dari INDUK node pemilik rapat (Tahap F; padanan meeting_parent_quorum di database): minimal tiga, atau semua yang ada
+ * bila kurang dari tiga. null bila tidak ada kewajiban (rapat tanpa induk, atau induk tanpa pengguna). Hanya bantuan tampilan; database dan perintah domain
+ * menegakkannya. `involvedIds` = peserta, pimpinan, notulis, dan moderator.
+ */
+export function parentQuorumFor(
+  nodes: readonly OrgNodeLite[],
+  people: readonly PersonLite[],
+  ownerNodeId: string,
+  involvedIds: readonly string[],
+): { parentName: string; required: number; included: number; missingIds: string[] } | null {
+  const owner = nodes.find((n) => n.id === ownerNodeId);
+  const parent = owner?.parentId ? nodes.find((n) => n.id === owner.parentId) : undefined;
+
+  if (!parent) return null;
+
+  const users = people.filter((p) => p.orgNodeIds.includes(parent.id));
+
+  if (users.length === 0) return null;
+
+  const have = new Set(involvedIds);
+
+  return {
+    parentName: parent.name,
+    required: Math.min(3, users.length),
+    included: users.filter((p) => have.has(p.id)).length,
+    missingIds: users.filter((p) => !have.has(p.id)).map((p) => p.id),
+  };
+}

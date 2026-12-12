@@ -34,7 +34,7 @@ export type Query = <R = Record<string, unknown>>(sql: string, params?: unknown[
  * `approvals`: bila true, persetujuan administrasi (M62) ditegakkan seperti di produksi. Bawaannya TIDAK: uji lain memeriksa aturan fungsi administrasi
  * itu sendiri, jadi require_admin_approval() diganti no-op setelah migrasi. Penegakannya diuji di admin-approvals.test.ts.
  */
-export async function createTestDb(options: { before?: string; approvals?: boolean } = {}) {
+export async function createTestDb(options: { before?: string; approvals?: boolean; quorum?: boolean } = {}) {
   const db = new PGlite();
 
   await db.exec(readFileSync(join(ROOT, "supabase", "modules", "00-platform", "shim.sql"), "utf8"));
@@ -53,6 +53,16 @@ export async function createTestDb(options: { before?: string; approvals?: boole
         if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'require_admin_approval' and pg_get_function_identity_arguments(oid) = 'p_action text, p_args jsonb') then
           create or replace function public.require_admin_approval(p_action text, p_args jsonb) returns void language sql as 'select 1';
         end if;
+      end if;
+    end $$`);
+  }
+
+  // Kewajiban tiga pengguna dari induk (M67) hanya diuji di parent-quorum.test.ts; fixture lain membuat rapat tanpa pengguna induk.
+  if (!options.quorum) {
+    await db.exec(`do $$ begin
+      if exists (select 1 from pg_trigger where tgname = 'meetings_parent_quorum') then
+        alter table public.meetings disable trigger meetings_parent_quorum;
+        alter table public.meeting_participants disable trigger meeting_participants_parent_quorum;
       end if;
     end $$`);
   }

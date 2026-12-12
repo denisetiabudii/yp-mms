@@ -1,0 +1,148 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { createTestDb, type Query, type TestDb } from "./harness";
+
+/** Migration 20270114000000 (Tahap F): every scheduled meeting includes at least three users of its parent node (all of them if fewer exist). */
+describe("parent quorum: at least three users of the parent in every meeting", () => {
+  let t: TestDb;
+  let u: Record<string, string>;
+  let org: Record<string, string>;
+  let type = "";
+
+  beforeAll(async () => {
+    t = await createTestDb({ quorum: true });
+    org = await t.orgNodes();
+    u = await t.seedUsers([
+      { key: "owner", role: "manager", assignments: [[org.PRG, "Manager"]] },
+      // Parent of unit LAZ is the group: four people there.
+      { key: "g1", role: "ceo", assignments: [[org.GRUP, "CEO"]] },
+      { key: "g2", role: "ceo", assignments: [[org.GRUP, "CEO"]] },
+      { key: "g3", role: "ceo", assignments: [[org.GRUP, "CEO"]] },
+      { key: "g4", role: "ceo", assignments: [[org.GRUP, "CEO"]] },
+      // Parent of department PRG is unit LAZ: two people there.
+      { key: "d1", role: "direktur_unit", assignments: [[org.LAZ, "Direktur"]] },
+      { key: "d2", role: "staff", assignments: [[org.LAZ, "Staff"]] },
+      { key: "member", role: "staff", assignments: [[org.PRG, "Staff"]] },
+      { key: "admin", role: "super_admin" },
+    ]);
+    type = (await t.admin<{ id: string }>("select id from public.meeting_types where code = 'rutin'"))[0].id;
+  }, 120_000);
+
+  afterAll(async () => {
+    await t.db.close();
+  });
+
+  /** Runs `work` (as the owner) and then forces the deferred check; returns "ok" or the SQLSTATE of the refusal. */
+  const attempt = async (q: Query, work: () => Promise<void>) => {
+    await q("savepoint a");
+    try {
+      await work();
+      await q("set constraints all immediate");
+      await q("set constraints all deferred");
+      await q("release savepoint a");
+
+      return "ok";
+    } catch (error) {
+      await q("rollback to savepoint a");
+      await q("set constraints all deferred");
+
+      return (error as { code?: string }).code ?? "?";
+    }
+  };
+  const meeting = async (q: Query, node: string, cls: string, leader: string, extra: { notetaker?: string; status?: string } = {}) =>
+    (await q<{ id: string }>(
+      `insert into public.meetings (title, meeting_type_id, org_node_id, classification, status, starts_at, ends_at, leader_id, notetaker_id, created_by)
+       values ('Uji induk', $1, $2, $3::text::public.meeting_classification, $4::text::public.meeting_status, now() + interval '1 day', now() + interval '1 day 2 hours', $5, $6, $5) returning id`,
+      [type, node, cls, extra.status ?? "dijadwalkan", leader, extra.notetaker ?? null],
+    ))[0].id;
+  const join = (q: Query, id: string, ...keys: string[]) => Promise.all(keys.map((k) => q("insert into public.meeting_participants (meeting_id, user_id) values ($1, $2)", [id, u[k]]))).then(() => undefined);
+
+  it("a unit meeting needs three of the four group users; leader and notetaker count", async () => {
+    await t.as({ id: u.owner }, async (q) => {
+      await q("reset role");
+      expect(await attempt(q, async () => { const id = await meeting(q, org.LAZ, "umum", u.owner); await join(q, id, "g1", "g2"); })).toBe("22023");
+      expect(await attempt(q, async () => { const id = await meeting(q, org.LAZ, "umum", u.owner); await join(q, id, "g1", "g2", "g3"); })).toBe("ok");
+
+      // The leader and the note-taker count as included.
+      expect(await attempt(q, async () => { const id = await meeting(q, org.LAZ, "umum", u.g1, { notetaker: u.g2 }); await join(q, id, "g3"); })).toBe("ok");
+      expect(await attempt(q, async () => { await meeting(q, org.LAZ, "umum", u.owner); })).toBe("22023");
+    });
+  });
+
+  it("with fewer than three users in the parent all of them are required, in any classification; none means no requirement", async () => {
+    await t.as({ id: u.owner }, async (q) => {
+      await q("reset role");
+
+      // Department PRG: the parent unit LAZ has two users (d1, d2).
+      for (const cls of ["umum", "internal", "rahasia"]) {
+        const create = async (...keys: string[]) => {
+          const id = await meeting(q, org.PRG, cls, u.owner);
+
+          if (cls === "rahasia") await q("insert into public.meeting_managers (meeting_id, user_id, is_primary) values ($1, $2, true)", [id, u.owner]);
+          await join(q, id, ...keys);
+        };
+
+        expect(await attempt(q, () => create("d1")), `${cls} with one`).toBe("22023");
+        expect(await attempt(q, () => create("d1", "d2")), `${cls} with both`).toBe("ok");
+      }
+
+      // A division under a department where nobody is assigned: no requirement.
+      const dept = (await t.admin<{ id: string }>("insert into public.org_nodes (parent_id, kind, name, code) values ($1, 'departemen', 'Departemen Kosong', null) returning id", [org.LAZ]))[0].id;
+      const division = (await t.admin<{ id: string }>("insert into public.org_nodes (parent_id, kind, name, code) values ($1, 'divisi', 'Divisi Uji Induk', null) returning id", [dept]))[0].id;
+
+      expect(await attempt(q, async () => { await meeting(q, division, "umum", u.owner); })).toBe("ok");
+    });
+  });
+
+  it("only users who are active and not Super Admins count; removing one below the quorum is refused", async () => {
+    await t.as({ id: u.owner }, async (q) => {
+      await q("reset role");
+      // One of the two unit users is switched off: only one remains, so one is required.
+      await q("update public.profiles set is_active = false where id = $1", [u.d2]);
+      expect(await attempt(q, async () => { const id = await meeting(q, org.PRG, "umum", u.owner); await join(q, id, "d1"); })).toBe("ok");
+      expect(await attempt(q, async () => { await meeting(q, org.PRG, "umum", u.owner); })).toBe("22023");
+      await q("update public.profiles set is_active = true where id = $1", [u.d2]);
+
+      // A compliant meeting: dropping a parent participant is refused; the same change after the meeting was cancelled or finished is not checked.
+      const id = await meeting(q, org.PRG, "umum", u.owner);
+
+      await join(q, id, "d1", "d2");
+      await q("set constraints all immediate");
+      await q("set constraints all deferred");
+      expect(await attempt(q, async () => { await q("delete from public.meeting_participants where meeting_id = $1 and user_id = $2", [id, u.d2]); })).toBe("22023");
+      expect(await attempt(q, async () => {
+        await q("update public.meetings set status = 'dibatalkan', cancelled_at = now(), cancel_reason = 'Dibatalkan untuk uji' where id = $1", [id]);
+        await q("delete from public.meeting_participants where meeting_id = $1 and user_id = $2", [id, u.d2]);
+      })).toBe("ok");
+    });
+  });
+
+  it("changing the node, the leader or the note-taker of a compliant meeting is checked again", async () => {
+    await t.as({ id: u.owner }, async (q) => {
+      await q("reset role");
+
+      const id = await meeting(q, org.PRG, "umum", u.d1);
+
+      await join(q, id, "d2");
+      await q("set constraints all immediate");
+      await q("set constraints all deferred");
+      // d1 (leader) is a parent user; handing the lead to someone else leaves only d2.
+      expect(await attempt(q, async () => { await q("update public.meetings set leader_id = $2 where id = $1", [id, u.member]); })).toBe("22023");
+      // Moving the meeting to unit level changes the parent to the group (four users there).
+      expect(await attempt(q, async () => { await q("update public.meetings set org_node_id = $2 where id = $1", [id, org.LAZ]); })).toBe("22023");
+    });
+  });
+
+  it("the parent users can be listed and the quorum read by clients", async () => {
+    await t.as({ id: u.owner }, async (q) => {
+      await q("reset role");
+
+      const id = await meeting(q, org.PRG, "umum", u.owner);
+
+      await q("set local role authenticated");
+      await q("select set_config('request.jwt.claim.sub', $1, true)", [u.owner]);
+      expect((await q<{ n: number }>("select cardinality(public.parent_node_users($1)) n", [org.PRG]))[0].n).toBe(2);
+      expect((await q<{ required: number; included: number }>("select required, included from public.meeting_parent_quorum($1)", [id]))[0]).toEqual({ required: 2, included: 0 });
+    });
+  });
+});

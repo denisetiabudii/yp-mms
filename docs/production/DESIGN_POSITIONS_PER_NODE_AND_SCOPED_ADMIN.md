@@ -128,6 +128,14 @@ Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikas
 - **Dampak yang perlu diketahui:** rapat Umum milik unit yang sebelumnya terlihat seluruh unit kini hanya terlihat yang bertugas di node unit itu atau di node yang disertakan; peserta yang diundang tetap melihatnya.
 - **Belum:** pilihan orang pada formulir rapat (penanggung jawab, notulis, peserta) yang dibatasi per node (menunggu keputusan #5 rapat lintas unit), dan pemilihan cakupan langsung di formulir pembuatan rapat (sekarang setelah rapat dibuat).
 
+### 3.8a Status pelaksanaan Tahap F (2026-12-12, M67 `20270114000000_parent_quorum`)
+Keputusan #8 dan #9 diputuskan dengan saran di dokumen ini (pemilik meminta lanjut tanpa jawaban terpisah); dapat dikoreksi:
+- **Induk = induk langsung** node pemilik rapat (departemen → unit, unit → grup, divisi → departemen). Rapat tingkat grup dikecualikan (pembuatan rapat memang dibatasi unit/departemen/divisi).
+- **"Pengguna dari induk"** = akun aktif bukan Super Admin yang bertugas langsung di node induk. Yang dihitung disertakan: peserta, pimpinan, notulis, moderator. Hak mereka hanya sebagai peserta (melihat); tidak ada hak ubah. Pada rapat Rahasia mereka ikut terlihat karena mereka terlibat.
+- **Bila induk punya kurang dari tiga pengguna aktif**, yang wajib adalah SEMUA yang ada; bila tidak ada, tidak ada kewajiban. (Contoh dev: grup punya dua CEO, jadi rapat tingkat unit wajib menyertakan keduanya.)
+- **Penegakan:** di database lewat pemicu kendala tertunda (diperiksa di akhir transaksi) pada rapat berstatus "dijadwalkan"; berlaku saat rapat dibuat atau diubah (peserta, pimpinan, notulis, moderator, node). Rapat yang sudah berjalan, selesai, atau dibatalkan tidak diperiksa; rapat lama tidak diubah. Mengubah hanya kehadiran peserta tidak memicu pemeriksaan.
+- **Formulir rapat** menampilkan kewajiban dan tombol "Tambahkan yang kurang"; Demo memakai aturan yang sama.
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.
@@ -164,8 +172,8 @@ Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikas
 | 5 | Rapat lintas unit: peserta dari unit lain boleh lewat "Tambah dari unit lain" | Boleh, berlabel unit asal |
 | 6 | ~~Jabatan tingkat grup melihat rapat Internal seluruh unit~~ | **Diputuskan (butir 7): tidak otomatis** |
 | 7 | ~~Tafsiran kedalaman Super Admin (3.3a)~~ | **Dikonfirmasi pemilik** |
-| 8 | "Induk" pada aturan tiga pengguna: induk langsung saja, atau seluruh rantai ke atas | Induk langsung |
-| 9 | Tiga pengguna induk yang disertakan otomatis mendapat hak lihat saja (bukan edit); bila induk punya kurang dari tiga pengguna aktif | Hak lihat; bila kurang dari tiga, rapat boleh dibuat dengan semua yang ada dan Super Admin diberi tahu |
+| 8 | ~~"Induk" pada aturan tiga pengguna~~ | **Diputuskan: induk langsung** |
+| 9 | ~~Hak tiga pengguna induk; induk kurang dari tiga~~ | **Diputuskan: hak lihat sebagai peserta; kurang dari tiga = semua yang ada** |
 | 10 | Bentuk bukti persetujuan CEO untuk tindakan atas Super Admin bawahan | Opsi 1: persetujuan di aplikasi dengan verifikasi ulang kata sandi CEO sendiri |
 | 11 | Penyetuju cadangan bila CEO tidak tersedia | Super Admin Grup lain yang ditetapkan CEO, dengan dua persetujuan |
 | 12 | Persetujuan "pihak berwenang" di tiap tingkat pada perpindahan personel: siapa saja yang ditunjuk (mis. Direktur/Mudir unit terkait dan CEO untuk induk) | Direktur/Mudir unit terkait; CEO untuk grup |

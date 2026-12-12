@@ -411,3 +411,11 @@ Keputusan pemilik 2026-12-12 (Tahap E)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 66 | [20270113000000_meeting_scope_nodes.sql](05-meetings/migrations/20270113000000_meeting_scope_nodes.sql) | 05-meetings | Rapat Umum menurut cakupan penugasan (turun ke anak) dan node yang disertakan rapat | 20270112000000 |
+
+## Stage 50: Minimal tiga pengguna dari induk di setiap rapat
+
+Keputusan pemilik 2026-12-12 (Tahap F)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 67 | [20270114000000_parent_quorum.sql](05-meetings/migrations/20270114000000_parent_quorum.sql) | 05-meetings | Setiap rapat terjadwal wajib menyertakan paling sedikit tiga pengguna dari induk node pemilik rapat | 20270113000000 |

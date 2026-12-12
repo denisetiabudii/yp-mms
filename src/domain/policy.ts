@@ -131,6 +131,37 @@ export function myUnitIds(db: DemoDb, userId: string): Set<string> {
   return units;
 }
 
+/* --------------------- Minimal tiga pengguna dari induk (Tahap F) --------------------- */
+
+/** Akun aktif (bukan Super Admin) yang bertugas langsung di induk node p_node. Padanan parent_node_users(). */
+export function parentNodeUsers(db: DemoDb, nodeId: string): string[] {
+  const parent = byId(db.orgNodes, nodeId)?.parentId;
+
+  if (!parent) return [];
+
+  return [...new Set(db.assignments.filter((a) => a.orgNodeId === parent && isWorkflowPerson(db, a.userId)).map((a) => a.userId))];
+}
+
+/** Hanya uji: uji lain membuat rapat tanpa pengguna induk, jadi penegakan dimatikan oleh tests/setup/quorum-off.ts dan dinyalakan kembali di uji khususnya. */
+export const parentQuorumSwitch = { enforced: true };
+
+/** Kewajiban menyertakan pengguna induk (padanan meeting_parent_quorum); null bila tidak ada kewajiban. */
+export function parentQuorum(db: DemoDb, orgNodeId: string, involved: readonly (string | null | undefined)[]): { parentName: string; required: number; included: number; missing: string[] } | null {
+  if (!parentQuorumSwitch.enforced) return null;
+
+  const users = parentNodeUsers(db, orgNodeId);
+
+  if (users.length === 0) return null;
+
+  const have = new Set(involved.filter((x): x is string => !!x));
+  const included = users.filter((u) => have.has(u));
+
+  return { parentName: byId(db.orgNodes, byId(db.orgNodes, orgNodeId)?.parentId)?.name ?? "induk", required: Math.min(3, users.length), included: included.length, missing: users.filter((u) => !have.has(u)) };
+}
+
+export const parentQuorumMessage = (q: { parentName: string; required: number; included: number }) =>
+  `Rapat ini wajib menyertakan minimal ${q.required} pengguna dari "${q.parentName}" (baru ${q.included}). Tambahkan sebagai peserta.`;
+
 /* --------------------- Super Admin bertingkat (Tahap C) --------------------- */
 
 /** Node cakupan Super Admin Unit/turunan; null untuk Super Admin Grup dan akun lain. Padanan admin_scopes. */

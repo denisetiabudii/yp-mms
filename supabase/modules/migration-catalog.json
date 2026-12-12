@@ -408,6 +408,14 @@
       "versions": [
         "20270113000000"
       ]
+    },
+    {
+      "id": "50",
+      "title": "Minimal tiga pengguna dari induk di setiap rapat",
+      "why": "Keputusan pemilik 2026-12-12 (Tahap F)",
+      "versions": [
+        "20270114000000"
+      ]
     }
   ],
   "migrations": {
@@ -812,6 +820,12 @@
       "purpose": "Rapat Umum menurut cakupan penugasan (turun ke anak) dan node yang disertakan rapat",
       "needs": [
         "20270112000000"
+      ]
+    },
+    "20270114000000": {
+      "purpose": "Setiap rapat terjadwal wajib menyertakan paling sedikit tiga pengguna dari induk node pemilik rapat",
+      "needs": [
+        "20270113000000"
       ]
     }
   }

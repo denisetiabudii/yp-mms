@@ -145,6 +145,15 @@ Butuh: unit "[UJI-H] Unit A" dengan Departemen A1 (akun uji skenario mutasi), se
 5. Hapus centang lalu simpan. ☐ Rapat kembali hanya terlihat node pemiliknya dan induknya.
 6. ☐ **Pohon Hak Akses** menjelaskan hal yang sama untuk node mana pun.
 
+### 1.4f Minimal tiga pengguna dari induk di setiap rapat
+Pakai unit "[UJI-H] Unit A" dengan Departemen A1 (Direktur Unit A adalah satu-satunya pengguna di node Unit A, jadi untuk rapat departemen yang wajib hanya dia) dan akun CEO (grup punya dua CEO, jadi rapat unit wajib menyertakan keduanya).
+1. Sebagai **Manager A1**, buka **Rapat → Buat rapat** untuk Departemen A1. ☐ Di bagian Peserta muncul pemberitahuan "Wajib menyertakan minimal N pengguna dari [Unit A] (induk): sudah 0". Simpan tanpa menambahkan. ☐ Ditolak dengan pesan yang sama.
+2. Klik **Tambahkan yang kurang**. ☐ Direktur Unit A masuk ke peserta; pemberitahuan menjadi hijau. ☐ Rapat tersimpan. ☐ Direktur Unit A melihat rapat itu (juga bila klasifikasinya Rahasia, karena ia terlibat).
+3. Sebagai **Direktur Unit A**, buat rapat milik Unit A. ☐ Wajib menyertakan CEO (dua orang, karena grup hanya punya dua). ☐ Tombol "Tambahkan yang kurang" memilihnya.
+4. Ubah rapat Departemen A1 dan hapus Direktur Unit A dari peserta. ☐ Ditolak. ☐ Mengubah hanya status kehadiran tidak ditolak.
+5. Batalkan rapat. ☐ Peserta induk boleh dihapus dari rapat yang sudah dibatalkan atau selesai (tidak diperiksa).
+6. ☐ Rapat lama yang dibuat sebelum aturan ini tidak berubah; kewajiban baru berlaku saat peserta, pimpinan, notulis, moderator, atau node-nya diubah.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 
