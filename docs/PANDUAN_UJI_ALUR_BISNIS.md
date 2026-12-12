@@ -155,6 +155,10 @@ Pakai unit "[UJI-H] Unit A" dengan Departemen A1 (Direktur Unit A adalah satu-sa
 5. Batalkan rapat. ☐ Peserta induk boleh dihapus dari rapat yang sudah dibatalkan atau selesai (tidak diperiksa).
 6. ☐ Rapat lama yang dibuat sebelum aturan ini tidak berubah; kewajiban baru berlaku saat peserta, pimpinan, notulis, moderator, atau node-nya diubah.
 
+### 1.4g Dropdown orang per node
+1. Buka **Rapat → Buat rapat**, pilih Unit A. ☐ Dropdown Pimpinan, Notulis, Moderator, dan Pemilik agenda berisi kelompok per node (Unit A dan departemennya lebih dulu, lalu unit lain, lalu "Tanpa penempatan"). ☐ Tiap orang muncul sekali. ☐ Pilih orang dari unit lain tetap bisa.
+2. Ganti ke Unit B. ☐ Urutan kelompok berubah: Unit B di atas.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

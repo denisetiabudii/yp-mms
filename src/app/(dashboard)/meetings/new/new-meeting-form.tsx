@@ -9,6 +9,7 @@ import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScopeCheckboxList } from "@/components/meetings/meeting-scope-card";
+import { PersonOptions } from "@/components/meetings/person-options";
 import { groupAllPeopleByOrg, parentQuorumFor, type OrgGroup } from "@/domain/org-selection";
 import { scopeOptionsBelow } from "@/lib/scope-options";
 import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
@@ -641,11 +642,7 @@ export function NewMeetingForm({
                   className={controlClass}
                 >
                   <option value="">{unitId ? "Pilih pimpinan…" : "Pilih unit dahulu"}</option>
-                  {pool.all.map((p) => (
-                    <option key={p.id} value={p.name}>
-                      {p.name} — {p.position}
-                    </option>
-                  ))}
+                  <PersonOptions groups={groups} all={pool.all} option={(p) => <option value={p.name}>{p.name} — {p.position}</option>} />
                 </select>
               </Field>
 
@@ -661,22 +658,14 @@ export function NewMeetingForm({
                   className={controlClass}
                 >
                   <option value="">Belum ditetapkan</option>
-                  {pool.all.map((p) => (
-                    <option key={p.id} value={p.name}>
-                      {p.name} — {p.position}
-                    </option>
-                  ))}
+                  <PersonOptions groups={groups} all={pool.all} option={(p) => <option value={p.name}>{p.name} — {p.position}</option>} />
                 </select>
               </Field>
 
               <Field id="field-moderator" label="Moderator" hint="Opsional. Hanya bila rapat memerlukan moderator.">
                 <select id="field-moderator" value={moderator} onChange={(e) => setModerator(e.target.value)} className={controlClass}>
                   <option value="">Tanpa moderator</option>
-                  {pool.all.map((p) => (
-                    <option key={p.id} value={p.name}>
-                      {p.name} — {p.position}
-                    </option>
-                  ))}
+                  <PersonOptions groups={groups} all={pool.all} option={(p) => <option value={p.name}>{p.name} — {p.position}</option>} />
                 </select>
               </Field>
             </div>
@@ -780,11 +769,7 @@ export function NewMeetingForm({
                   className={controlClass}
                 >
                   <option value="">Pemilik agenda</option>
-                  {pool.all.map((p) => (
-                    <option key={p.id} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
+                  <PersonOptions groups={groups} all={pool.all} option={(p) => <option value={p.name}>{p.name}</option>} />
                 </select>
 
                 <Input

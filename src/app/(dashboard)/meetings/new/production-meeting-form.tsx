@@ -12,6 +12,7 @@ import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meet
 import { closeWorkDraftAction, saveWorkDraftAction } from "@/app/(dashboard)/work-drafts/actions";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { ScopeCheckboxList } from "@/components/meetings/meeting-scope-card";
+import { PersonOptions } from "@/components/meetings/person-options";
 import { saveMeetingScopeAction } from "@/app/(dashboard)/meetings/scope-actions";
 import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -281,6 +282,17 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
     return groupAllPeopleByOrg(nodes, matching.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
   }, [directory, filter, participantIds, unitId]);
+
+  // Pilihan orang pada dropdown (pimpinan, notulis, moderator, pemilik agenda): dikelompokkan per node, tanpa saringan pencarian peserta.
+  const pickGroups = React.useMemo(() => {
+    const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
+      { id: u.id, name: u.name, kind: "unit", parentId: null },
+      ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? u.id })),
+    ]);
+
+    return groupAllPeopleByOrg(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
+  }, [directory, unitId]);
+  const personOption = (p: { id: string; label: string }) => <option key={p.id} value={p.id}>{p.label}</option>;
 
   // Tahap F: rapat wajib menyertakan minimal tiga pengguna dari induk node penyelenggara (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
   const quorum = React.useMemo(() => {
@@ -584,19 +596,19 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
         <Field id="field-leader" label="Pimpinan rapat" required error={errors.leader}>
           <select id="field-leader" className={control} value={leaderId} onChange={(e) => setLeaderId(e.target.value)} aria-invalid={!!errors.leader}>
             <option value="">Pilih pimpinan…</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <PersonOptions groups={pickGroups} all={people} option={personOption} />
           </select>
         </Field>
         <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
           <select id="field-notetaker" className={control} value={notetakerId} onChange={(e) => setNotetakerId(e.target.value)}>
             <option value="">Belum ditetapkan</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <PersonOptions groups={pickGroups} all={people} option={personOption} />
           </select>
         </Field>
         <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
           <select id="field-moderator" className={control} value={moderatorId} onChange={(e) => setModeratorId(e.target.value)}>
             <option value="">Tanpa moderator</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <PersonOptions groups={pickGroups} all={people} option={personOption} />
           </select>
         </Field>
       </div>
@@ -659,7 +671,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
             <input id={index === 0 ? "field-agenda" : undefined} aria-invalid={index === 0 && !!errors.agenda} aria-describedby={index === 0 && errors.agenda ? "field-agenda-error" : undefined} aria-label={`Topik agenda ${index + 1}`} className={control} placeholder="Topik" value={a.topic} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, topic: e.target.value } : x)))} maxLength={200} />
             <select aria-label={`Pemilik agenda ${index + 1}`} className={control} value={a.ownerId} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, ownerId: e.target.value } : x)))}>
               <option value="">Tanpa pemilik</option>
-              {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              <PersonOptions groups={pickGroups} all={people} option={personOption} />
             </select>
             <input aria-label={`Durasi agenda ${index + 1} (menit)`} className={control} inputMode="numeric" placeholder="Menit" value={a.duration} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, duration: e.target.value.replace(/\D/g, "") } : x)))} />
             <button type="button" className={secondary} aria-label={`Hapus agenda ${index + 1}`} disabled={agenda.length === 1} onClick={() => setAgenda((cur) => cur.filter((x) => x.key !== a.key))}><Trash2 className="size-4" /></button>
