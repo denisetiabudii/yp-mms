@@ -10,7 +10,7 @@ import { DemoFeatureGuard } from "@/components/demo/feature-guard";
 import { useDemoDb } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { canCreateAnyMeeting } from "@/domain/capabilities";
-import { createMeeting } from "@/domain/commands/meetings";
+import { createMeeting, setMeetingScopeNodes } from "@/domain/commands/meetings";
 
 /** Hanya terima tanggal nyata berformat YYYY-MM-DD (mis. dari kalender). */
 function validDate(value: string | null) {
@@ -32,6 +32,13 @@ function Inner() {
   function onSave(payload: MeetingFormPayload): MeetingFormResult {
     const input = meetingPayloadToInput(source?.people ?? [], payload);
     const result = act((db, actor) => createMeeting(db, actor, input), { success: "Rapat berhasil dibuat.", dedupeKey: `create-meeting:${input.title}|${input.date}|${input.startTime}` });
+
+    if (result.ok && payload.scopeNodes?.length) {
+      const meetingId = result.data.meetingId;
+
+      // Cakupan dipilih di formulir: disimpan setelah rapat ada; gagal tidak membatalkan rapat.
+      act((db, actor) => setMeetingScopeNodes(db, actor, meetingId, payload.scopeNodes ?? []), { success: "Cakupan rapat berhasil disimpan." });
+    }
 
     return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
   }

@@ -15,7 +15,8 @@ import { DatabaseMeetingDetail } from "./database-meeting-detail";
 import { DatabaseActionNotes } from "./database-action-notes";
 import { MeetingDetailView } from "./meeting-detail-view";
 import { MeetingShare } from "@/components/meetings/meeting-share";
-import { MeetingScopeCard, type ScopeNodeOption } from "@/components/meetings/meeting-scope-card";
+import { MeetingScopeCard } from "@/components/meetings/meeting-scope-card";
+import { scopeOptionsBelow, type ScopeNodeOption } from "@/lib/scope-options";
 
 import { saveMeetingScopeAction } from "../scope-actions";
 
@@ -93,15 +94,7 @@ export default async function MeetingDetailPage({ params }: Props) {
     if (owner && owner.classification !== "rahasia") {
       const nodes = await supabase.from("org_nodes").select("id, parent_id, kind, name, is_active, sort_order");
       const rows = (nodes.data ?? []) as { id: string; parent_id: string | null; kind: string; name: string; is_active: boolean; sort_order: number }[];
-      const KIND: Record<string, string> = { unit: "Unit", departemen: "Departemen", divisi: "Divisi", grup: "Grup" };
-      const options: ScopeNodeOption[] = [];
-      const walk = (parent: string, depth: number) =>
-        rows.filter((r) => r.parent_id === parent && r.is_active).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, "id")).forEach((r) => {
-          options.push({ id: r.id, name: r.name, depth, kindLabel: KIND[r.kind] ?? r.kind });
-          walk(r.id, depth + 1);
-        });
-
-      walk(owner.org_node_id as string, 0);
+      const options = scopeOptionsBelow(rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, parentId: r.parent_id, isActive: r.is_active, sortOrder: r.sort_order })), owner.org_node_id as string);
       scopeCard = { ownerName: rows.find((r) => r.id === owner.org_node_id)?.name ?? "node pemilik", options, selected: (owner.scope_nodes ?? []) as string[] };
     }
   }

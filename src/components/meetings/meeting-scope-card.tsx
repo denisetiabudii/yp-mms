@@ -5,9 +5,28 @@ import { useRouter } from "next/navigation";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 
-export type ScopeNodeOption = { id: string; name: string; depth: number; kindLabel: string };
+import type { ScopeNodeOption } from "@/lib/scope-options";
+
+export type { ScopeNodeOption };
 
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
+
+/** Daftar centang node di bawah pemilik rapat (berjenjang). Dipakai kartu cakupan dan formulir pembuatan rapat. */
+export function ScopeCheckboxList({ options, chosen, onToggle }: { options: ScopeNodeOption[]; chosen: string[]; onToggle: (id: string) => void }) {
+  return (
+    <ul className="space-y-1">
+      {options.map((o) => (
+        <li key={o.id} style={{ marginLeft: o.depth * 16 }}>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={chosen.includes(o.id)} onChange={() => onToggle(o.id)} className="size-4 rounded border-slate-300" />
+            <span>{o.name}</span>
+            <span className="text-xs text-slate-400">{o.kindLabel}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Cakupan rapat per node (Tahap E): rapat yang dimiliki sebuah unit atau departemen dapat menyertakan departemen dan divisi di bawahnya. Yang bertugas di node
@@ -42,17 +61,7 @@ export function MeetingScopeCard({ ownerName, options, selected, onSave }: {
 
       {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
 
-      <ul className="space-y-1">
-        {options.map((o) => (
-          <li key={o.id} style={{ marginLeft: o.depth * 16 }}>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={chosen.includes(o.id)} onChange={() => toggle(o.id)} className="size-4 rounded border-slate-300" />
-              <span>{o.name}</span>
-              <span className="text-xs text-slate-400">{o.kindLabel}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
+      <ScopeCheckboxList options={options} chosen={chosen} onToggle={toggle} />
 
       <button
         type="button"

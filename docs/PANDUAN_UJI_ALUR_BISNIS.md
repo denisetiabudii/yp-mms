@@ -144,6 +144,7 @@ Butuh: unit "[UJI-H] Unit A" dengan Departemen A1 (akun uji skenario mutasi), se
 4. Rapat **Rahasia**: ☐ kartu Cakupan tidak muncul / menolak (Rahasia tidak memakai cakupan node); ☐ tetap hanya terlihat oleh yang terlibat atau diberi izin.
 5. Hapus centang lalu simpan. ☐ Rapat kembali hanya terlihat node pemiliknya dan induknya.
 6. ☐ **Pohon Hak Akses** menjelaskan hal yang sama untuk node mana pun.
+7. **Cakupan di formulir pembuatan rapat:** buka **Rapat → Buat rapat**, pilih Unit A (tanpa departemen). ☐ Muncul kotak "Cakupan rapat (opsional)" berisi departemen/divisi di bawah Unit A, berjenjang. Pilih Departemen A1 lalu simpan. ☐ Rapat langsung terlihat oleh Manager A1 tanpa perlu membuka kartu cakupan. ☐ Pilih klasifikasi **Rahasia**: kotak hilang. ☐ Pilih departemen sebagai penyelenggara: kotak hanya memuat divisi di bawahnya. ☐ Mengubah rapat yang sudah ada tidak menampilkan kotak ini (ubah lewat kartu di halaman rapat).
 
 ### 1.4f Minimal tiga pengguna dari induk di setiap rapat
 Pakai unit "[UJI-H] Unit A" dengan Departemen A1 (Direktur Unit A adalah satu-satunya pengguna di node Unit A, jadi untuk rapat departemen yang wajib hanya dia) dan akun CEO (grup punya dua CEO, jadi rapat unit wajib menyertakan keduanya).

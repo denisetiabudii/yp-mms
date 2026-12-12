@@ -8,7 +8,9 @@ import { useOrgNodes, usePeople } from "@/components/auth/data-source";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ScopeCheckboxList } from "@/components/meetings/meeting-scope-card";
 import { groupAllPeopleByOrg, parentQuorumFor, type OrgGroup } from "@/domain/org-selection";
+import { scopeOptionsBelow } from "@/lib/scope-options";
 import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
 import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
 import {
@@ -54,6 +56,8 @@ export type MeetingFormPayload = {
   participantIds: string[];
   agenda: { topic: string; owner: string; duration: string }[];
   reason: string;
+  /** Cakupan rapat (Tahap E): departemen/divisi di bawah node pemilik yang ikut menyertakan rapat. Hanya saat membuat. */
+  scopeNodes?: string[];
 };
 
 export type MeetingFormResult = { ok: true; meetingId: string } | { ok: false; message: string; field?: string };
@@ -131,6 +135,9 @@ export function NewMeetingForm({
   );
 
   const [errors, setErrors] = React.useState<FormErrors>({});
+  const [scopeIds, setScopeIds] = React.useState<string[]>([]);
+  const scopeOptions = React.useMemo(() => scopeOptionsBelow(orgNodes, departmentId || unitId), [orgNodes, departmentId, unitId]);
+  const scopeValid = React.useMemo(() => (classification === "Rahasia" ? [] : scopeIds.filter((id) => scopeOptions.some((o) => o.id === id))), [scopeIds, scopeOptions, classification]);
   const [saved, setSaved] = React.useState(false);
   const [reason, setReason] = React.useState("");
 
@@ -237,7 +244,7 @@ export function NewMeetingForm({
 
     if (onSave) {
       // Mode Demo: perintah bisnis memvalidasi ulang, memeriksa kewenangan, dan mencatat audit/notifikasi.
-      const outcome = onSave({ title, purpose, typeId, unitId, departmentId, date, startTime, endTime: effectiveEndTime, endMode, mode, location, link, leader, notetaker, moderator, classification, participantIds, agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })), reason });
+      const outcome = onSave({ title, purpose, typeId, unitId, departmentId, date, startTime, endTime: effectiveEndTime, endMode, mode, location, link, leader, notetaker, moderator, classification, participantIds, agenda: agenda.map((a) => ({ topic: a.topic, owner: a.owner, duration: a.duration })), reason, ...(meeting ? {} : { scopeNodes: scopeValid }) });
 
       if (!outcome.ok) {
         const field = (outcome.field as string | undefined) ?? meetingErrorField(outcome.message);
@@ -472,6 +479,14 @@ export function NewMeetingForm({
                 ))}
               </select>
             </Field>
+
+            {!meeting && classification !== "Rahasia" && scopeOptions.length > 0 && (
+              <fieldset className="space-y-2 rounded-lg border border-slate-200 px-4 py-3 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium text-slate-700">Cakupan rapat (opsional)</legend>
+                <p className="text-xs text-slate-600">Centang departemen atau divisi di bawah penyelenggara yang ikut menyertakan rapat ini, supaya yang bertugas di sana dapat melihatnya. Tanpa centang, hanya penyelenggara dan induknya yang melihat. Dapat diubah nanti di halaman rapat.</p>
+                <ScopeCheckboxList options={scopeOptions} chosen={scopeValid} onToggle={(id) => setScopeIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))} />
+              </fieldset>
+            )}
 
             <div className="rounded-lg border border-dashed border-blue-200 bg-blue-50/50 px-4 py-3 sm:col-span-2">
               <p className="text-xs text-slate-500">{meeting ? "Nomor rapat" : "Pratinjau nomor rapat"}</p>

@@ -8,7 +8,8 @@ import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { addMeetingManager, advanceMeeting, assignNotetaker, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, setMeetingScopeNodes, transferMeetingManager } from "@/domain/commands/meetings";
-import { MeetingScopeCard, type ScopeNodeOption } from "@/components/meetings/meeting-scope-card";
+import { MeetingScopeCard } from "@/components/meetings/meeting-scope-card";
+import { scopeOptionsBelow } from "@/lib/scope-options";
 import { addActionNote } from "@/domain/commands/actions";
 import { canCreateAction, canManageAccess, canManageMeeting, isEligibleManager, responsibleManagers } from "@/domain/policy";
 
@@ -36,18 +37,7 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
 
   if (!db || !session || !meeting) return null;
 
-  const KIND_LABEL: Record<string, string> = { unit: "Unit", departemen: "Departemen", divisi: "Divisi", grup: "Grup" };
-  const scopeOptions: ScopeNodeOption[] = [];
-  const walkScope = (parent: string, depth: number) =>
-    db.orgNodes
-      .filter((n) => n.parentId === parent && n.isActive)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .forEach((n) => {
-        scopeOptions.push({ id: n.id, name: n.name, depth, kindLabel: KIND_LABEL[n.kind] ?? n.kind });
-        walkScope(n.id, depth + 1);
-      });
-
-  walkScope(meeting.orgNodeId, 0);
+  const scopeOptions = scopeOptionsBelow(db.orgNodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind, parentId: n.parentId, isActive: n.isActive, sortOrder: n.sortOrder })), meeting.orgNodeId);
 
   const manager = canManageMeeting(db, session.actor, meeting);
   const leader = meeting.leaderId === session.actor.id;

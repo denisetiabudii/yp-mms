@@ -11,6 +11,9 @@ import { useToast } from "@/components/feedback/toast-provider";
 import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meetings/actions";
 import { closeWorkDraftAction, saveWorkDraftAction } from "@/app/(dashboard)/work-drafts/actions";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
+import { ScopeCheckboxList } from "@/components/meetings/meeting-scope-card";
+import { saveMeetingScopeAction } from "@/app/(dashboard)/meetings/scope-actions";
+import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
@@ -257,6 +260,14 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   }
 
   const unit = directory.units.find((u) => u.id === unitId);
+  // Cakupan rapat (Tahap E): departemen/divisi di bawah node pemilik yang ikut menyertakan rapat. Hanya saat membuat; rapat Rahasia tidak memakainya.
+  const [scopeIds, setScopeIds] = React.useState<string[]>([]);
+  const ownerNode = subId || unitId;
+  const scopeOptions = React.useMemo(
+    () => (unit ? scopeOptionsBelow([{ id: unit.id, name: unit.name, kind: "unit", parentId: null }, ...unit.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? unit.id }))], ownerNode) : []),
+    [unit, ownerNode],
+  );
+  const scopeValid = React.useMemo(() => scopeIds.filter((id) => scopeOptions.some((o) => o.id === id)), [scopeIds, scopeOptions]);
   const [filter, setFilter] = React.useState("");
   const effectiveEnd = endMode === "open" ? "" : end;
 
@@ -395,6 +406,14 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
       if (result.ok) {
         finishDraft();
+
+        // Cakupan dipilih di formulir: disimpan setelah rapat ada. Gagal tidak membatalkan rapat; pengelola dapat mengubahnya di halaman rapat.
+        if (scopeValid.length > 0 && classification !== "rahasia") {
+          const scoped = await saveMeetingScopeAction(result.data.meetingId, scopeValid);
+
+          if (!scoped.ok) toast.error(`Rapat dibuat, tetapi cakupan belum tersimpan: ${scoped.error}`);
+        }
+
         setCreated(result.data.meetingId);
         // Konfirmasi dari URL: tetap ada walaupun halaman dirender ulang server setelah penyimpanan.
         router.replace(`/meetings/new?created=${result.data.meetingId}`);
@@ -480,6 +499,13 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
             {unit?.sub.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
+        {!meeting && classification !== "rahasia" && scopeOptions.length > 0 && (
+          <fieldset className="space-y-2 rounded-lg border border-card-edge px-4 py-3 sm:col-span-2">
+            <legend className="px-1 text-sm font-medium text-slate-700">Cakupan rapat (opsional)</legend>
+            <p className="text-xs text-slate-600">Centang departemen atau divisi di bawah penyelenggara yang ikut menyertakan rapat ini, supaya yang bertugas di sana dapat melihatnya. Tanpa centang, hanya penyelenggara dan induknya yang melihat. Dapat diubah nanti di halaman rapat.</p>
+            <ScopeCheckboxList options={scopeOptions} chosen={scopeValid} onToggle={(id) => setScopeIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))} />
+          </fieldset>
+        )}
         <div className="rounded-lg border border-dashed border-card-edge bg-card-body px-4 py-3 sm:col-span-2">
           <p className="text-xs text-slate-500">Nomor rapat</p>
           <p className="mt-1 font-mono text-sm font-semibold text-blue-800">{meeting ? meeting.number || "Belum bernomor" : "(otomatis)"}</p>
