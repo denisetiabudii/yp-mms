@@ -12,6 +12,11 @@ describe("notification titles follow the message, not only the stored kind", () 
     ["undangan", 'Anda ditetapkan sebagai notulis rapat "A".', "Anda ditetapkan sebagai notulis"],
     ["permintaan", "Ada permintaan akses sementara yang menunggu keputusan Anda.", "Permintaan akses sementara"],
     ["permintaan", "Penanggung jawab utama Budi dinonaktifkan. 2 rapat perlu koordinasi agar aksesnya tidak hilang: A, B.", "Rapat perlu koordinasi akses"],
+    ["permintaan", 'Ada permintaan persetujuan yang menunggu keputusan Anda: Ubah node organisasi "A" menjadi "B"', "Permintaan persetujuan menunggu Anda"],
+    ["permintaan", "Permintaan persetujuan disetujui (berlaku 30 menit): Ubah node organisasi A", "Permintaan persetujuan disetujui"],
+    ["permintaan", "Permintaan persetujuan ditolak: Ubah node organisasi A", "Permintaan persetujuan ditolak"],
+    ["permintaan", "Anda ditunjuk sebagai wakil penyetuju perubahan administrasi di Unit A (menu Persetujuan Admin).", "Anda menjadi wakil penyetuju unit"],
+    ["permintaan", "Penunjukan Anda sebagai wakil penyetuju di Unit A dicabut.", "Penunjukan wakil penyetuju dicabut"],
   ] as const)("%s: %s", (kind, message, title) => {
     expect(notificationTitle(kind, message)).toBe(title);
   });

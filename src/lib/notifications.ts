@@ -68,6 +68,12 @@ const TITLE_BY_MESSAGE: readonly [NotificationKind, RegExp, string][] = [
   ["permintaan", /^Penyerahan draf Anda ditolak/, "Penyerahan draf ditolak"],
   ["permintaan", /^Penyerahan draf perubahan rapat .* ditarik/, "Penyerahan draf ditarik"],
   ["permintaan", /^Penanggung jawab utama /, "Rapat perlu koordinasi akses"],
+  // Persetujuan tindakan administrasi (M61, M62, M73): tanpa ini semua berjudul sama dan hanya dapat dibedakan dengan membuka satu per satu.
+  ["permintaan", /^Ada permintaan persetujuan yang menunggu/, "Permintaan persetujuan menunggu Anda"],
+  ["permintaan", /^Permintaan persetujuan disetujui/, "Permintaan persetujuan disetujui"],
+  ["permintaan", /^Permintaan persetujuan ditolak/, "Permintaan persetujuan ditolak"],
+  ["permintaan", /^Anda ditunjuk sebagai wakil penyetuju/, "Anda menjadi wakil penyetuju unit"],
+  ["permintaan", /^Penunjukan Anda sebagai wakil penyetuju/, "Penunjukan wakil penyetuju dicabut"],
 ];
 
 export function notificationTitle(kind: NotificationKind, message: string): string {

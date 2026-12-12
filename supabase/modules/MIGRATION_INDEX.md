@@ -467,3 +467,11 @@ Keputusan #12 (2026-12-12)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 73 | [20270120000000_unit_approvers.sql](03-user-management/migrations/20270120000000_unit_approvers.sql) | 03-user-management | Wakil penyetuju per unit: Direktur/Mudir atau CEO menunjuk wakil yang menyetujui perubahan di dalam unit | 20270119000000 |
+
+## Stage 57: Notifikasi akses dapat ditandai dibaca
+
+Temuan uji browser 2026-12-12
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 74 | [20270121000000_notifications_read_access_kind.sql](08-notifications/migrations/20270121000000_notifications_read_access_kind.sql) | 08-notifications | Notifikasi berjenis akses (tanpa rapat terkait) kini dapat ditandai dibaca | 20270120000000 |

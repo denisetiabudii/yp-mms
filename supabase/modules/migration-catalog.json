@@ -464,6 +464,14 @@
       "versions": [
         "20270120000000"
       ]
+    },
+    {
+      "id": "57",
+      "title": "Notifikasi akses dapat ditandai dibaca",
+      "why": "Temuan uji browser 2026-12-12",
+      "versions": [
+        "20270121000000"
+      ]
     }
   ],
   "migrations": {
@@ -910,6 +918,12 @@
       "purpose": "Wakil penyetuju per unit: Direktur/Mudir atau CEO menunjuk wakil yang menyetujui perubahan di dalam unit",
       "needs": [
         "20270119000000"
+      ]
+    },
+    "20270121000000": {
+      "purpose": "Notifikasi berjenis akses (tanpa rapat terkait) kini dapat ditandai dibaca",
+      "needs": [
+        "20270120000000"
       ]
     }
   }

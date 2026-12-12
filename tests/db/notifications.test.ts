@@ -228,6 +228,23 @@ describe("notifications", () => {
     });
   });
 
+  it("access-kind notifications (no meeting or action behind them) can be marked read and unread by their recipient only (M74)", async () => {
+    await inTx(async (q) => {
+      await q("reset role");
+      await q("select public.notify_request(array[$1::uuid], 'Ada permintaan persetujuan yang menunggu keputusan Anda: uji')", [u.staff]);
+
+      const id = (await q<{ id: string }>("select id from public.notifications where recipient_id = $1 and entity_type = 'akses'", [u.staff]))[0].id;
+      const set = async (read: boolean) => (await q<{ n: number }>("select public.notifications_set_read($1::text[], $2) as n", [`{${id}}`, read]))[0].n;
+
+      await become(q, u.other);
+      expect(await set(true), "somebody else's notification").toBe(0);
+      await become(q, u.staff);
+      expect(await set(true)).toBe(1);
+      expect(await set(true), "already read").toBe(0);
+      expect(await set(false)).toBe(1);
+    });
+  });
+
   it("derived reminder read state is stored per user, only for a visible meeting", async () => {
     await inTx(async (q) => {
       const id = await create(q);
