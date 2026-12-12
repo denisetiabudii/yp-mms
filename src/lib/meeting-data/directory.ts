@@ -14,7 +14,7 @@ export type DirectoryOrgRow = { id: string; parent_id: string | null; kind: "gru
 export type DirectoryTypeRow = { code: string; name: string; is_active: boolean; sort_order: number | null };
 export type DirectoryPersonRow = { id: string; full_name: string; position_label: string | null };
 
-export type DirectoryUnit = { id: string; name: string; sub: { id: string; name: string; kind: "departemen" | "divisi"; parentId?: string | null }[] };
+export type DirectoryUnit = { id: string; name: string; /** Induk unit (grup), untuk menghitung kewajiban pengguna induk pada rapat (Tahap F). Tidak dapat dipilih sebagai penyelenggara. */ parent?: { id: string; name: string }; sub: { id: string; name: string; kind: "departemen" | "divisi"; parentId?: string | null }[] };
 export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[] };
 /** Tim/komite (PRD §6): kelompok orang untuk mengundang peserta sekaligus. Tidak memberi hak akses. */
 export type DirectoryTeam = { id: string; name: string; memberIds: string[] };
@@ -49,6 +49,7 @@ export function buildDirectory(orgRows: readonly DirectoryOrgRow[], typeRows: re
     units: units.map((u) => ({
       id: u.id,
       name: u.name,
+      ...(u.parent_id && byId.get(u.parent_id) ? { parent: { id: u.parent_id, name: byId.get(u.parent_id)!.name } } : {}),
       sub: orgRows
         .filter((n) => (n.kind === "departemen" || n.kind === "divisi") && n.is_active && unitOf(n) === u.id)
         .sort(order)

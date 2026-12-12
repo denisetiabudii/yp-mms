@@ -17,7 +17,7 @@ import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
-import { groupAllPeopleByOrg, type OrgNodeLite } from "@/domain/org-selection";
+import { groupAllPeopleByOrg, parentQuorumFor, type OrgNodeLite } from "@/domain/org-selection";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
 import { meetingFormSchema, needsChangeReason, type MeetingFormValues } from "@/lib/meeting-data/form-schema";
 import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
@@ -281,6 +281,19 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
     return groupAllPeopleByOrg(nodes, matching.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
   }, [directory, filter, participantIds, unitId]);
+
+  // Tahap F: rapat wajib menyertakan minimal tiga pengguna dari induk node penyelenggara (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
+  const quorum = React.useMemo(() => {
+    if (!ownerNode) return null;
+
+    const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
+      ...(u.parent ? [{ id: u.parent.id, name: u.parent.name, kind: "grup", parentId: null }] : []),
+      { id: u.id, name: u.name, kind: "unit", parentId: u.parent?.id ?? null },
+      ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? u.id })),
+    ]);
+
+    return parentQuorumFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId].filter(Boolean));
+  }, [directory, ownerNode, participantIds, leaderId, notetakerId, moderatorId]);
 
   // Peserta yang akunnya nonaktif tidak ada di daftar pilihan: tetap disebut namanya dari data rapat.
   const nameOf = (id: string) => {
@@ -609,6 +622,16 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
                   Tambahkan anggota
                 </button>
               </div>
+            )}
+            {quorum && (
+              <p role="status" className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${quorum.included >= quorum.required ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+                <span>Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span> (induk): sudah {quorum.included}.</span>
+                {quorum.included < quorum.required && (
+                  <button type="button" className="inline-flex h-7 items-center rounded-lg border border-amber-400 bg-white px-2 text-xs font-medium" onClick={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}>
+                    Tambahkan yang kurang
+                  </button>
+                )}
+              </p>
             )}
             <OrgPeoplePicker
               groups={groups}

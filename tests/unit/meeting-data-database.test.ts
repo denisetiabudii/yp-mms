@@ -31,6 +31,13 @@ describe("production directory (organization, types, people by stable ID)", () =
     expect(d.people).toEqual([{ id: U(10), name: "Budi", position: "Manager Program", orgNodeIds: [] }, { id: U(11), name: "Citra", position: "", orgNodeIds: [] }]);
   });
 
+  it("carries each unit's parent group and sub-node parents so the form can count parent users (Tahap F)", () => {
+    const d = buildDirectory(org, [], []);
+
+    expect(d.units[0]!.parent).toEqual({ id: U(1), name: "Grup" });
+    expect(d.units[0]!.sub.map((x) => x.parentId)).toEqual([U(2), U(3)]);
+  });
+
   it("identity is the ID: duplicate names are distinguished by position in the label only", () => {
     const labels = labelPeople([{ id: U(1), name: "Sari", position: "Manager Program" }, { id: U(2), name: "Sari", position: "Staff Keuangan" }, { id: U(3), name: "Budi", position: "Staff" }]);
 
