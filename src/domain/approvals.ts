@@ -5,7 +5,7 @@
  */
 
 import { audit, begin, fail, forbidden, nextId, notFound, ok, byId } from "@/domain/core";
-import { adminNodes, adminScopeNode, getProfile, isAdmin, isGroupAdmin, roleScope } from "@/domain/policy";
+import { adminNodes, adminScopeNode, descendantsOf, getProfile, isAdmin, isGroupAdmin, roleScope } from "@/domain/policy";
 import type { Actor, AdminApprovalRec, CommandResult, DemoDb } from "@/domain/types";
 import { approvalActionLabel } from "@/lib/admin-approval";
 import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
@@ -170,6 +170,9 @@ export function canApproveFor(db: DemoDb, userId: string, requesterId: string | 
     if (scopeNodes.every((n) => mine.has(n))) return true;
   }
 
+  // Wakil penyetuju unit (keputusan #12): seluruh node terdampak harus berada di dalam unit yang ia wakili.
+  if (!ceoOnly && scopeNodes.length > 0 && (db.unitApprovers ?? []).some((d) => d.userId === userId && unitApproverEligible(db, userId, d.orgNodeId) && scopeNodes.every((n) => descendantsOf(db, [d.orgNodeId]).has(n)))) return true;
+
   const covered = db.profiles.some((p) => p.isActive && (p.role === "ceo" || (db.approvalDelegates ?? []).includes(p.id)));
 
   return !covered && profile.role === "super_admin" && !adminScopeNode(db, userId);
@@ -179,7 +182,7 @@ export function canApproveFor(db: DemoDb, userId: string, requesterId: string | 
 export const isApproverAccount = (db: DemoDb, userId: string) => {
   const p = getProfile(db, userId);
 
-  return !!p && p.isActive && (p.role === "ceo" || p.role === "direktur_unit" || (db.approvalDelegates ?? []).includes(userId) || (p.role === "super_admin" && !adminScopeNode(db, userId)));
+  return !!p && p.isActive && (p.role === "ceo" || p.role === "direktur_unit" || isUnitApprover(db, userId) || (db.approvalDelegates ?? []).includes(userId) || (p.role === "super_admin" && !adminScopeNode(db, userId)));
 };
 
 /**
@@ -273,6 +276,82 @@ export function setApprovalDelegate(db: DemoDb, actor: Actor, userId: string, on
 
   work.db.approvalDelegates = [...current];
   audit(work, actor, { action: on ? "Tunjuk wakil penyetuju" : "Cabut wakil penyetuju", objectType: "Pengguna", objectId: userId, objectLabel: target.fullName, summary: on ? "Ditunjuk CEO sebagai wakil penyetuju tindakan administrasi." : "Penunjukan wakil penyetuju dicabut." });
+
+  return ok(work.db, { userId });
+}
+
+/** Padanan unit_approver_eligible: aktif, berole Direktur/Mudir, Manager, atau Kepala Divisi, dan bertugas di unit itu atau di bawahnya. */
+export function unitApproverEligible(db: DemoDb, userId: string, unitId: string): boolean {
+  const p = getProfile(db, userId);
+
+  if (!p || !p.isActive || !["direktur_unit", "manager", "kepala_divisi"].includes(p.role)) return false;
+
+  const within = descendantsOf(db, [unitId]);
+
+  return db.assignments.some((a) => a.userId === userId && within.has(a.orgNodeId));
+}
+
+/** Padanan is_unit_approver(): wakil penyetuju sebuah unit yang masih sah. */
+export const isUnitApprover = (db: DemoDb, userId: string) => (db.unitApprovers ?? []).some((d) => d.userId === userId && unitApproverEligible(db, userId, d.orgNodeId));
+
+const isApprovalChief = (db: DemoDb, userId: string) => {
+  const p = getProfile(db, userId);
+
+  return !!p && p.isActive && (p.role === "ceo" || (db.approvalDelegates ?? []).includes(userId));
+};
+
+/** Padanan unit_approver_units() + unit_approver_candidates(): unit yang boleh diatur pemanggil beserta calon dan wakilnya. */
+export function unitApproverOverview(db: DemoDb, actor: Actor) {
+  const me = getProfile(db, actor.id);
+
+  if (!me || !me.isActive) return [];
+
+  const mine = me.role === "direktur_unit" ? roleScope(db, actor.id, ["direktur_unit"]) : new Set<string>();
+
+  return db.orgNodes
+    .filter((n) => n.kind === "unit" && n.isActive && (isApprovalChief(db, actor.id) || mine.has(n.id)))
+    .map((unit) => ({
+      id: unit.id,
+      name: unit.name,
+      candidates: db.profiles
+        .filter((p) => p.id !== actor.id && unitApproverEligible(db, p.id, unit.id))
+        .map((p) => ({
+          id: p.id,
+          name: p.fullName,
+          roleLabel: ROLE_LABELS[p.role],
+          position: [...new Set(db.assignments.filter((a) => a.userId === p.id && descendantsOf(db, [unit.id]).has(a.orgNodeId)).map((a) => byId(db.positions, a.positionId)?.name ?? ""))].filter(Boolean).join(", "),
+          isApprover: (db.unitApprovers ?? []).some((d) => d.userId === p.id && d.orgNodeId === unit.id),
+        })),
+    }));
+}
+
+/** Padanan admin_set_unit_approver: Direktur/Mudir unit itu atau CEO/wakil CEO menunjuk atau mencabut wakil penyetuju unit. */
+export function setUnitApprover(db: DemoDb, actor: Actor, unitId: string, userId: string, on: boolean): CommandResult<{ userId: string }> {
+  const unit = byId(db.orgNodes, unitId);
+
+  if (!unit || unit.kind !== "unit" || !unit.isActive || !unitApproverOverview(db, actor).some((u) => u.id === unitId)) return forbidden();
+
+  const person = getProfile(db, userId);
+
+  if (!person || userId === actor.id) return fail("invalid", "Pengguna tidak valid.");
+  if (on && !unitApproverEligible(db, userId, unitId)) return fail("invalid", "Wakil penyetuju harus pengguna aktif berole Direktur/Mudir, Manager, atau Kepala Divisi yang bertugas di unit ini atau di bawahnya.");
+
+  const has = (db.unitApprovers ?? []).some((d) => d.userId === userId && d.orgNodeId === unitId);
+
+  if (has === on) return ok(db, { userId });
+
+  const work = begin(db);
+
+  work.db.unitApprovers = on
+    ? [...(work.db.unitApprovers ?? []), { userId, orgNodeId: unitId, designatedBy: actor.id }]
+    : (work.db.unitApprovers ?? []).filter((d) => !(d.userId === userId && d.orgNodeId === unitId));
+  audit(work, actor, {
+    action: on ? "Tunjuk penyetuju unit" : "Cabut penyetuju unit",
+    objectType: "Persetujuan",
+    objectId: userId,
+    objectLabel: person.fullName,
+    summary: `${on ? "Ditunjuk sebagai wakil penyetuju perubahan di " : "Penunjukan wakil penyetuju perubahan dicabut di "}${unit.name}.`,
+  });
 
   return ok(work.db, { userId });
 }

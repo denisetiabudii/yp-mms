@@ -104,7 +104,7 @@
 
   <rect class="step" x="810" y="304" width="400" height="118"/>
   <text x="826" y="328" class="t" font-weight="700">② Penyetuju ditentukan menurut kewenangan</text>
-  <text x="826" y="348" class="s">• Perubahan di dalam satu unit → Direktur/Mudir unit itu</text>
+  <text x="826" y="348" class="s">• Di dalam satu unit → Direktur/Mudir atau wakil penyetuju unit</text>
   <text x="826" y="366" class="s">• Tingkat grup, menambah/menonaktifkan unit, Super Admin,</text>
   <text x="826" y="382" class="s">  Auditor, pengaturan, master jabatan, tim → CEO atau Wakil CEO</text>
   <text x="826" y="400" class="s">• Tanpa CEO/wakil → Super Admin Grup lain (empat mata)</text>

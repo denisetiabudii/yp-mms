@@ -17,6 +17,12 @@ export const ADMIN_ROLES: readonly AppRole[] = ["super_admin"];
 /** Persetujuan perubahan hak akses: pemohon (Super Admin) dan penyetuju (CEO, serta Direktur/Mudir Unit untuk perubahan di unitnya). */
 export const APPROVAL_ROLES: readonly AppRole[] = ["super_admin", "ceo", "direktur_unit"];
 
+/**
+ * Halaman Persetujuan Administrasi dapat dibuka juga oleh Manager dan Kepala Divisi, karena mereka dapat ditunjuk menjadi wakil penyetuju sebuah unit (keputusan #12).
+ * Penunjukan bukan role, jadi proxy hanya menyaring role; halaman memeriksa penunjukannya (is_unit_approver) dan basis data tetap penegak akhir.
+ */
+export const APPROVAL_PAGE_ROLES: readonly AppRole[] = [...APPROVAL_ROLES, "manager", "kepala_divisi"];
+
 export function canCreateMeeting(role: AppRole | null | undefined) {
   return !!role && MEETING_MANAGER_ROLES.includes(role);
 }

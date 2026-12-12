@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronRight, Minus, Plus, ShieldCheck } from "lucide-react";
 
 import { ROLE_LABELS } from "@/lib/auth/roles";
-import { buildAccessTree, KIND_LABEL, type Holder, type TreeInput, type TreeNode } from "@/lib/access-tree";
+import { buildAccessTree, DIAGRAM_BOX, KIND_LABEL, layoutDiagram, type Holder, type TreeInput, type TreeNode } from "@/lib/access-tree";
 
 const KIND_TONE: Record<TreeNode["kind"], string> = {
   grup: "bg-violet-100 text-violet-800",
@@ -30,6 +30,125 @@ function PersonList({ holders, empty }: { holders: Holder[]; empty: string }) {
   );
 }
 
+const KIND_FILL: Record<TreeNode["kind"], { fill: string; stroke: string; tag: string }> = {
+  grup: { fill: "#f5f3ff", stroke: "#7c3aed", tag: "#6d28d9" },
+  unit: { fill: "#eff6ff", stroke: "#2563eb", tag: "#1d4ed8" },
+  departemen: { fill: "#f0fdf4", stroke: "#16a34a", tag: "#15803d" },
+  divisi: { fill: "#fffbeb", stroke: "#d97706", tag: "#b45309" },
+};
+
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/**
+ * Diagram pohon struktur yang HIDUP: dibangun dari data organisasi saat halaman dibuka, jadi unit, departemen, atau divisi baru otomatis muncul (induk di tengah
+ * anak-anaknya; lebar mengikuti jumlah node). Klik node untuk memilihnya (rincian di bawah); tombol +/- pada node meluas atau meringkas turunannya.
+ */
+function StructureDiagram({ model, expanded, selected, onSelect, onToggle }: {
+  model: ReturnType<typeof buildAccessTree>;
+  expanded: Set<string>;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onToggle: (id: string) => void;
+}) {
+  const layout = React.useMemo(() => layoutDiagram(model, expanded), [model, expanded]);
+  const box = React.useRef<HTMLDivElement>(null);
+  const [scale, setScale] = React.useState(1);
+  const pad = 16;
+  const fit = React.useCallback(() => {
+    const available = box.current?.clientWidth ?? 0;
+
+    if (available > 0) setScale(Math.max(0.35, Math.min(1, available / (layout.width + pad * 2))));
+  }, [layout.width]);
+
+  React.useEffect(() => { fit(); }, [fit]);
+
+  const details = React.useMemo(() => new Map(layout.nodes.map((n) => [n.node.id, model.detail(n.node.id)])), [layout, model]);
+  const { w, h } = DIAGRAM_BOX;
+
+  return (
+    <section aria-labelledby="diagram-title" className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 id="diagram-title" className="text-base font-semibold text-slate-800">Diagram struktur</h2>
+        <span className="text-xs text-slate-500">otomatis mengikuti data organisasi · klik node untuk rincian · +/- meluas atau meringkas</span>
+        <span className="ml-auto flex items-center gap-1">
+          <button type="button" aria-label="Perkecil" onClick={() => setScale((v) => Math.max(0.35, +(v - 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50"><Minus className="size-4" /></button>
+          <button type="button" aria-label="Perbesar" onClick={() => setScale((v) => Math.min(1.6, +(v + 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50"><Plus className="size-4" /></button>
+          <button type="button" onClick={fit} className="rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">Muat</button>
+        </span>
+      </div>
+
+      <div ref={box} className="overflow-auto rounded-lg border border-slate-100 bg-slate-50/50" style={{ maxHeight: "70vh" }}>
+        <svg role="group" aria-label="Pohon struktur organisasi" width={(layout.width + pad * 2) * scale} height={(layout.height + pad * 2) * scale} viewBox={`${-pad} ${-pad} ${layout.width + pad * 2} ${layout.height + pad * 2}`} className="block">
+          <defs>
+            <marker id="tree-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb" /></marker>
+          </defs>
+
+          {layout.edges.map((e) => {
+            const mid = (e.y1 + e.y2) / 2;
+
+            return <path key={`${e.from}-${e.to}`} d={`M${e.x1},${e.y1 + 10} V${mid} H${e.x2} V${e.y2 - 2}`} fill="none" stroke="#2563eb" strokeWidth={1.8} strokeLinejoin="round" markerEnd="url(#tree-arrow)" />;
+          })}
+
+          {layout.nodes.map((n) => {
+            const d = details.get(n.node.id);
+            const c = model.counts(n.node.id);
+            const tone = KIND_FILL[n.node.kind];
+            const ownAdmin = d?.admin.kind === "unit" && d.admin.node === n.node.name;
+            const warn = (d?.warnings.length ?? 0) > 0;
+            const isSelected = selected === n.node.id;
+
+            return (
+              <g key={n.node.id} transform={`translate(${n.x},${n.y})`} opacity={n.node.isActive ? 1 : 0.55}>
+                <g
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${KIND_LABEL[n.node.kind]} ${n.node.name}${n.node.isActive ? "" : " (nonaktif)"}, ${c.direct} akun langsung, ${c.total} termasuk turunan`}
+                  aria-pressed={isSelected}
+                  onClick={() => onSelect(n.node.id)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(n.node.id); } }}
+                  className="cursor-pointer outline-none"
+                >
+                  <rect width={w} height={h} rx={10} fill={tone.fill} stroke={isSelected ? "#0f172a" : tone.stroke} strokeWidth={isSelected ? 3 : 1.8} strokeDasharray={n.node.isActive ? undefined : "6 4"} />
+                  <text x={12} y={20} fontSize={10} fontWeight={700} fill={tone.tag}>{KIND_LABEL[n.node.kind].toUpperCase()}{n.node.code ? ` · ${n.node.code}` : ""}</text>
+                  <text x={12} y={42} fontSize={14} fontWeight={700} fill="#0f172a">{clip(n.node.name, 24)}<title>{n.node.name}</title></text>
+                  <text x={12} y={62} fontSize={11} fill="#475569">{c.direct} akun · {c.total} dgn turunan</text>
+                  <text x={12} y={78} fontSize={10.5} fill={ownAdmin ? "#047857" : "#64748b"}>{ownAdmin ? `✓ Super Admin: ${clip(d?.admin.name ?? "", 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "diurus Super Admin Grup/induk"}</text>
+                  {warn && <text x={w - 18} y={20} fontSize={14} fill="#d97706" aria-label="Ada peringatan"><title>{d?.warnings.join(" ")}</title>⚠</text>}
+                </g>
+                {n.hasChildren && (
+                  <g role="button" tabIndex={0} aria-label={`${n.expanded ? "Ringkas" : "Luaskan"} ${n.node.name}`} aria-expanded={n.expanded} onClick={() => onToggle(n.node.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(n.node.id); } }} className="cursor-pointer outline-none">
+                    <circle cx={w / 2} cy={h} r={9} fill="#fff" stroke={tone.stroke} strokeWidth={1.6} />
+                    <text x={w / 2} y={h + 4.5} textAnchor="middle" fontSize={14} fontWeight={700} fill={tone.stroke}>{n.expanded ? "−" : "+"}</text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Keterangan warna">
+        {(Object.keys(KIND_FILL) as TreeNode["kind"][]).map((k) => (
+          <li key={k} className="flex items-center gap-1.5"><span className="inline-block size-3 rounded border-2" style={{ background: KIND_FILL[k].fill, borderColor: KIND_FILL[k].stroke }} />{KIND_LABEL[k]}</li>
+        ))}
+        <li className="flex items-center gap-1.5"><span className="inline-block h-0 w-5 border-t-2 border-blue-600" />hak turun ke anak</li>
+        <li>✓ punya Super Admin Unit sendiri · ⚠ ada peringatan · garis putus-putus = nonaktif</li>
+      </ul>
+
+      <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-800">Jalur persetujuan semua tindakan Super Admin</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Super Admin menyimpan perubahan (akun, penugasan, jabatan, organisasi, pengaturan, tim, dan seterusnya): sistem menolak dan mengajukan permintaan otomatis.</li>
+          <li>Penyetuju menurut kewenangan: di dalam satu unit, Direktur/Mudir atau wakil penyetuju unit itu; tingkat grup, unit itu sendiri, Super Admin, pengaturan global, dan master jabatan: CEO atau wakilnya; tanpa CEO/wakil: Super Admin Grup lain (empat mata).</li>
+          <li>Penyetuju memasukkan kata sandinya sendiri (verifikasi ulang).</li>
+          <li>Persetujuan berlaku 30 menit, sekali pakai, terikat pada isi perubahan yang tepat.</li>
+          <li>Super Admin mengulang perubahan; terlaksana dan tercatat di audit.</li>
+        </ol>
+      </details>
+    </section>
+  );
+}
+
 /**
  * Pohon Hak Akses: struktur grup sampai divisi yang dapat diklik. Memilih sebuah node menampilkan jabatan dan pemegangnya, siapa yang memperoleh hak karena
  * wewenang induk, siapa yang dapat melihat dan mengelola rapat di sana, pengurus administrasinya, dan siapa penyetuju perubahan hak akses menurut kewenangan.
@@ -40,6 +159,11 @@ export function AccessTree({ input, initialSelected }: { input: TreeInput; initi
   const [open, setOpen] = React.useState<Set<string>>(() => new Set(model.roots.map((r) => r.id)));
   const [selected, setSelected] = React.useState<string | null>(initialSelected ?? model.roots[0]?.id ?? null);
   const detail = selected ? model.detail(selected) : null;
+  const [view, setView] = React.useState<"diagram" | "daftar">("diagram");
+  // Diagram: node yang diluaskan; bawaan semua node terbuka sehingga seluruh pohon terlihat, dan node BARU ikut terbuka otomatis (yang diciutkan pengguna diingat).
+  const [collapsedInDiagram, setCollapsed] = React.useState<Set<string>>(() => new Set());
+  const diagramExpanded = React.useMemo(() => new Set(input.nodes.filter((n) => !collapsedInDiagram.has(n.id)).map((n) => n.id)), [input.nodes, collapsedInDiagram]);
+  const toggleDiagram = (id: string) => setCollapsed((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const toggle = (id: string) => setOpen((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const expandAll = () => setOpen(new Set(input.nodes.map((n) => n.id)));
@@ -75,8 +199,7 @@ export function AccessTree({ input, initialSelected }: { input: TreeInput; initi
     );
   };
 
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+  const listSection = (
       <section aria-labelledby="tree-title" className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="tree-title" className="text-base font-semibold text-slate-800">Struktur</h2>
@@ -89,6 +212,9 @@ export function AccessTree({ input, initialSelected }: { input: TreeInput; initi
         <ul className="space-y-0.5">{model.roots.map((r) => renderNode(r, 0))}</ul>
       </section>
 
+  );
+
+  const detailSection = (
       <section aria-labelledby="detail-title" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
         {!detail ? (
           <p className="text-sm text-slate-500">Pilih sebuah node pada pohon.</p>
@@ -166,6 +292,29 @@ export function AccessTree({ input, initialSelected }: { input: TreeInput; initi
           </>
         )}
       </section>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Tampilan pohon" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm">
+        {(["diagram", "daftar"] as const).map((v) => (
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-md px-3 py-1.5 font-medium ${view === v ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
+            {v === "diagram" ? "Diagram" : "Daftar"}
+          </button>
+        ))}
+      </div>
+
+      {view === "diagram" ? (
+        <div className="space-y-4">
+          <StructureDiagram model={model} expanded={diagramExpanded} selected={selected} onSelect={setSelected} onToggle={toggleDiagram} />
+          {detailSection}
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          {listSection}
+          {detailSection}
+        </div>
+      )}
     </div>
   );
 }

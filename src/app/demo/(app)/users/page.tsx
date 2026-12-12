@@ -19,6 +19,9 @@ import { PermissionMatrix } from "@/components/users/permission-matrix";
 import { RoleHeader, useOpenSections } from "@/components/ui/role-section";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { subtreeIds } from "@/domain/org-selection";
+import { UnitOverview } from "@/components/users/unit-overview";
+import { UnitTreeNavigator } from "@/components/users/unit-tree-navigator";
+import { buildUnitOverview, scopeTitle, usersInScope, type OverviewInput } from "@/lib/users-overview";
 import { ROLE_DISPLAY_ORDER, roleKey } from "@/lib/role-identity";
 
 const field = "h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs";
@@ -159,6 +162,8 @@ function DemoUsersInner() {
   const [search, setSearch] = React.useState(initialQ);
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [unitFilter, setUnitFilter] = React.useState("all");
+  // Tampilan awal per unit (sama dengan Produksi): null = pilih unit dahulu; daftar hanya memuat pilihan itu.
+  const [scope, setScope] = React.useState<string | null>(null);
   const sections = useOpenSections(() => true);
   const [handover, setHandover] = React.useState<string | null>(null);
 
@@ -166,11 +171,19 @@ function DemoUsersInner() {
 
   const blockers = handover ? responsibilityBlockers(db, handover).map((m) => ({ meetingId: m.id, candidates: db.profiles.filter((p) => p.id !== handover && isEligibleManager(db, p.id, m)).map((p) => ({ id: p.id, name: p.fullName })) })) : [];
 
+  const overviewInput: OverviewInput = {
+    nodes: db.orgNodes.map((n) => ({ id: n.id, parentId: n.parentId, kind: n.kind, name: n.name, code: n.code, isActive: n.isActive })),
+    users: db.profiles.map((p) => ({ id: p.id, name: p.fullName, role: p.role, status: !p.isActive ? "Nonaktif" : p.accountStatus === "diundang" ? "Diundang" : "Aktif", assignments: db.assignments.filter((a) => a.userId === p.id).map((a) => ({ orgNodeId: a.orgNodeId, positionId: a.positionId })) })),
+    positionNames: new Map(db.positions.map((p) => [p.id, p.name])),
+    scopes: (db.adminScopes ?? []).map((x) => ({ userId: x.userId, nodeId: x.orgNodeId })),
+  };
+  const scopeName = scope ? scopeTitle(overviewInput, scope) : null;
+  const scopeIds = scope && scopeName ? new Set(usersInScope(overviewInput, scope).map((u) => u.id)) : null;
   const keyword = search.trim().toLowerCase();
   const unitScope = unitFilter === "all" ? null : subtreeIds(db.orgNodes, unitFilter);
   const matches = db.profiles.filter((p) => {
     const email = (db.accounts.find((a) => a.userId === p.id)?.email ?? "").toLowerCase();
-    const inUnit = !unitScope || db.assignments.some((a) => a.userId === p.id && unitScope.has(a.orgNodeId));
+    const inUnit = (!unitScope || db.assignments.some((a) => a.userId === p.id && unitScope.has(a.orgNodeId))) && (!scopeIds || scopeIds.has(p.id));
 
     return (!keyword || `${p.fullName} ${email} ${p.employeeNo ?? ""}`.toLowerCase().includes(keyword)) && (roleFilter === "all" || p.role === roleFilter) && inUnit;
   });
@@ -178,9 +191,32 @@ function DemoUsersInner() {
   const membersOf = (rk: string) => matches.filter((p) => roleKey(p.role) === rk);
   const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && rk !== "unknown"));
 
+  if (!scopeName && !keyword) {
+    return (
+      <DemoAdminOnly>
+        <div className="space-y-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Pengguna &amp; Hak Akses</h1>
+              <p className="text-sm text-muted-foreground">Klik sebuah unit pada pohon untuk melihat nama dan jabatan penggunanya. Daftar hanya memuat unit yang dipilih supaya tidak tercampur.</p>
+            </div>
+            <Link href="/demo/users/invite" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-create">Undang Pengguna</Link>
+          </div>
+          <input aria-label="Cari pengguna di semua unit" type="search" placeholder="Cari nama, email, NOID di semua unit…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-full max-w-md rounded-lg border border-slate-200 bg-white px-3 text-sm" />
+          <UnitTreeNavigator input={overviewInput} onSelect={(id) => setScope(id)} />
+          <UnitOverview cards={buildUnitOverview(overviewInput).filter((c) => c.kind === "super_admin" || c.kind === "belum")} onSelect={(card) => setScope(card.key)} />
+        </div>
+      </DemoAdminOnly>
+    );
+  }
+
   return (
     <DemoAdminOnly>
       <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <button type="button" onClick={() => { setScope(null); setSearch(""); setUnitFilter("all"); setRoleFilter("all"); }} className="font-medium text-blue-700 hover:underline">← Semua unit</button>
+          {scopeName ? <span className="rounded-lg bg-slate-100 px-3 py-1 font-semibold text-slate-800">{scopeName} · {scopeIds?.size ?? 0} akun</span> : <span className="text-slate-500">Hasil pencarian di semua unit</span>}
+        </div>
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Pengguna &amp; Hak Akses</h1>

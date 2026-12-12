@@ -456,6 +456,14 @@
       "versions": [
         "20270119000000"
       ]
+    },
+    {
+      "id": "56",
+      "title": "Penyetuju per unit",
+      "why": "Keputusan #12 (2026-12-12)",
+      "versions": [
+        "20270120000000"
+      ]
     }
   ],
   "migrations": {
@@ -896,6 +904,12 @@
       "purpose": "Master jabatan Kepala Divisi dibuat ulang bila tidak ada dan ditawarkan di setiap node",
       "needs": [
         "20270118000000"
+      ]
+    },
+    "20270120000000": {
+      "purpose": "Wakil penyetuju per unit: Direktur/Mudir atau CEO menunjuk wakil yang menyetujui perubahan di dalam unit",
+      "needs": [
+        "20270119000000"
       ]
     }
   }

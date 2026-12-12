@@ -33,9 +33,9 @@ describe("every protected page enforces access on the server before reading data
 
   it.each(all.filter((p) => !OPEN_TO_SIGNED_IN.has(p)))("%s", (rel) => {
     const text = read(rel);
-    const guard = text.search(/await (requireRole|requireWorkflow|requireAuditReader)\(/);
+    const guard = text.search(/await (requireRole|requireWorkflow|requireAuditReader|requireApprover)\(/);
 
-    expect(guard, `${rel} has no requireRole/requireWorkflow/requireAuditReader`).toBeGreaterThan(-1);
+    expect(guard, `${rel} has no requireRole/requireWorkflow/requireAuditReader/requireApprover`).toBeGreaterThan(-1);
     // The check comes before any database access in the page.
     const firstData = text.search(/createClient\(|loadWorkflowData\(|getMeetingQueries\(|loadSearch|\.rpc\(|\.from\(/);
 
@@ -94,8 +94,8 @@ describe("the proxy answers HTTP 403 from one route map, before any page code ru
     }
   });
 
-  it("the approval page is for Super Admin (requesters), the CEO and unit Directors (approvers) only", () => {
-    for (const role of APP_ROLES) expect(routeAccess(APPROVAL_ROUTE_PREFIX, role), role).toBe(["super_admin", "ceo", "direktur_unit"].includes(role) ? "allow" : "forbidden");
+  it("the approval page is for Super Admin, the CEO, unit Directors, and Managers/Heads of Division (the page checks the unit-approver designation)", () => {
+    for (const role of APP_ROLES) expect(routeAccess(APPROVAL_ROUTE_PREFIX, role), role).toBe(["super_admin", "ceo", "direktur_unit", "manager", "kepala_divisi"].includes(role) ? "allow" : "forbidden");
   });
 
   it("look-alike paths are not caught, and routes shared by every role stay open", () => {

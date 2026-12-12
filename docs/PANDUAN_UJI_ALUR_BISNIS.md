@@ -184,6 +184,23 @@ Gambar jalurnya ada di `docs/diagram/POHON_STRUKTUR_DAN_PERSETUJUAN.svg`. Pakai 
 4. **Organisasi → Pengaturan**: ubah batas tinjauan notulen, batas sesi, jenis rapat; **Tim**: simpan tim dan anggotanya. ☐ Semua meminta persetujuan CEO/wakil.
 5. **Pengguna**: ubah nama atau NOID akun yang sudah berjalan. ☐ Meminta persetujuan. ☐ Undang pengguna baru: nama/NOID terisi tanpa persetujuan (penugasannya tetap meminta).
 
+### 1.4l Wakil penyetuju per unit
+Pakai akun Direktur Unit A, Manager A1 (di Unit A), akun CEO, dan Super Admin Grup.
+1. Masuk sebagai **Direktur Unit A** → **Persetujuan Admin**. ☐ Muncul kartu "Wakil penyetuju unit" untuk Unit A saja, berisi Direktur/Manager/Koordinator di Unit A (bukan dirinya, bukan staf, bukan orang unit lain). Klik **Tunjuk sebagai wakil** pada Manager A1. ☐ Manager A1 menerima pemberitahuan.
+2. Sebagai **Super Admin Grup**, ubah nama sebuah departemen di Unit A. ☐ Permintaan muncul di Persetujuan Admin **Manager A1** (menu itu kini tampil baginya). Setujui dengan kata sandi Manager A1. ☐ Perubahan dapat diulang dalam 30 menit.
+3. Sebagai Super Admin Grup, ajukan penonaktifan **unit** atau tambah unit baru, atau ubah pengaturan sistem. ☐ Permintaan TIDAK muncul bagi Manager A1 (hanya CEO/wakil). ☐ Perubahan di Unit B tidak muncul bagi Manager A1.
+4. Sebagai Direktur Unit A, **Cabut** penunjukan Manager A1. ☐ Menu Persetujuan Admin Manager A1 hilang. ☐ Nonaktifkan Manager A1 atau ubah rolenya: wewenangnya berhenti.
+5. ☐ Akun Super Admin tidak dapat menunjuk wakil penyetuju; CEO dapat untuk unit mana pun.
+
+### 1.4m Pohon struktur sebagai tampilan awal Pengguna & Hak Akses
+1. Masuk sebagai **Super Admin Grup** → **Pengguna & Hak Akses**. ☐ Tampilan awal berupa **pohon struktur** (grup → unit → departemen → divisi), tiap kotak menunjukkan jumlah akun dan Super Admin Unit-nya. ☐ Di bawahnya ada kartu **Super Admin** dan **Belum ditugaskan** bila ada isinya. ☐ Kotak pencarian di atas mencari di semua unit.
+2. Klik sebuah **unit**. ☐ Daftar pengguna hanya memuat orang di unit itu dan turunannya (nama, jabatan, status), dengan tombol "← Semua unit". ☐ Tidak ada pengguna unit lain. Fungsi ubah/nonaktifkan seperti sebelumnya.
+3. Klik **departemen** atau **divisi**: ☐ hanya orang di node itu dan turunannya. Klik **grup**: ☐ hanya yang bertugas di tingkat grup (mis. CEO).
+4. **Buat unit baru** (butuh persetujuan, lihat 1.4k) lalu buka lagi halaman ini. ☐ Kotak unit baru muncul otomatis di pohon (tanpa perubahan apa pun).
+5. Tombol **+/−** pada kotak meluas atau meringkas turunannya; **Muat/+/−** di pojok mengatur ukuran. ☐ Cari nama (mis. dari pencarian global): ☐ daftar semua unit tampil dengan keterangan "Hasil pencarian di semua unit".
+6. Masuk sebagai **Super Admin Unit A**. ☐ Langsung masuk ke daftar Unit A (tanpa tampilan awal bila hanya ada satu unit), tanpa tombol "← Semua unit".
+7. **Organisasi → Pohon Hak Akses**: ☐ tab **Diagram** (baru, bawaan) dan **Daftar**; diagram sama-sama otomatis mengikuti data, klik node menampilkan rincian wewenang di bawahnya.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

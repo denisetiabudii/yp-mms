@@ -169,3 +169,75 @@ export function buildAccessTree(input: TreeInput) {
 
   return { roots, children: (id: string) => (children.get(id) ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "id")), detail, counts, roleLabel: (r: AppRole) => ROLE_LABELS[r] };
 }
+
+/* ------------------------------ Tata letak diagram ------------------------------ */
+
+export const DIAGRAM_BOX = { w: 208, h: 94, gapX: 22, gapY: 54 } as const;
+
+export type DiagramNode = { node: TreeNode; x: number; y: number; w: number; h: number; depth: number; hasChildren: boolean; expanded: boolean };
+export type DiagramEdge = { from: string; to: string; x1: number; y1: number; x2: number; y2: number };
+export type DiagramLayout = { nodes: DiagramNode[]; edges: DiagramEdge[]; width: number; height: number };
+
+/**
+ * Tata letak diagram pohon dari data organisasi yang HIDUP: setiap node anak otomatis mendapat tempat, induk berada di tengah anak-anaknya, dan lebar diagram
+ * mengikuti jumlah node. Node yang diciutkan (tidak ada di \`expanded\`) menyembunyikan turunannya. Murni, dipakai Produksi dan Demo, dan mudah diuji.
+ */
+export function layoutDiagram(model: Pick<ReturnType<typeof buildAccessTree>, "roots" | "children">, expanded: ReadonlySet<string>): DiagramLayout {
+  const { w, h, gapX, gapY } = DIAGRAM_BOX;
+  const nodes: DiagramNode[] = [];
+  const edges: DiagramEdge[] = [];
+  const seen = new Set<string>();
+
+  const visible = (n: TreeNode) => (expanded.has(n.id) ? model.children(n.id) : []);
+  const widthOf = (n: TreeNode, guard: Set<string>): number => {
+    if (guard.has(n.id)) return w;
+
+    const kids = visible(n);
+
+    if (kids.length === 0) return w;
+
+    const next = new Set(guard).add(n.id);
+
+    return Math.max(w, kids.reduce((sum, k) => sum + widthOf(k, next), 0) + gapX * (kids.length - 1));
+  };
+
+  const place = (n: TreeNode, left: number, depth: number): { cx: number } => {
+    seen.add(n.id);
+
+    const span = widthOf(n, new Set());
+    const kids = visible(n).filter((k) => !seen.has(k.id));
+    let cursor = left + (span - (kids.length === 0 ? w : kids.reduce((s, k) => s + widthOf(k, new Set([n.id])), 0) + gapX * (kids.length - 1))) / 2;
+    const centers: { id: string; cx: number }[] = [];
+
+    for (const k of kids) {
+      const kidSpan = widthOf(k, new Set([n.id]));
+      const placed = place(k, cursor, depth + 1);
+
+      centers.push({ id: k.id, cx: placed.cx });
+      cursor += kidSpan + gapX;
+    }
+
+    const cx = centers.length > 0 ? (centers[0].cx + centers[centers.length - 1].cx) / 2 : left + span / 2;
+    const y = depth * (h + gapY);
+
+    nodes.push({ node: n, x: cx - w / 2, y, w, h, depth, hasChildren: model.children(n.id).length > 0, expanded: expanded.has(n.id) });
+
+    for (const c of centers) edges.push({ from: n.id, to: c.id, x1: cx, y1: y + h, x2: c.cx, y2: (depth + 1) * (h + gapY) });
+
+    return { cx };
+  };
+
+  let left = 0;
+
+  for (const r of model.roots) {
+    const span = widthOf(r, new Set());
+
+    place(r, left, 0);
+    left += span + gapX;
+  }
+
+  const width = Math.max(w, ...nodes.map((n) => n.x + n.w));
+  const height = Math.max(h, ...nodes.map((n) => n.y + n.h));
+
+  return { nodes, edges, width, height };
+}

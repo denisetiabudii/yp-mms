@@ -77,7 +77,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // Notifikasi terjadwal (pengingat, tenggat) dibuat penjadwal basis data; salinannya dikirim setelah halaman dimuat.
   if (dispatchEnabled()) await scheduleDispatch(await appOrigin());
   // Penugasan khusus Auditor (PRD §13) membuka menu Audit Log tanpa mengubah role.
-  const granted = access.auditor ? ["/audit-log"] : [];
+  const granted = [...(access.auditor ? ["/audit-log"] : []), ...(access.unitApprover ? ["/persetujuan-admin"] : [])];
 
   return (
     <ToastProvider variant="modal">

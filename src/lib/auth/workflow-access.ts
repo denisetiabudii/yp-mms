@@ -14,10 +14,10 @@ import { createClient } from "@/lib/supabase/server";
  *  - Membuat rapat: role pengelola (Direktur, Manager, Kepala Divisi) DAN punya penugasan organisasi (cakupan).
  *  - Auditor: penugasan khusus dari Super Admin untuk membaca Audit Log (bukan role).
  */
-export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; createMeeting: boolean; auditor: boolean }> => {
+export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; createMeeting: boolean; auditor: boolean; unitApprover: boolean }> => {
   const session = await getSessionState();
 
-  if (session.status !== "ok") return { workflow: false, createMeeting: false, auditor: false };
+  if (session.status !== "ok") return { workflow: false, createMeeting: false, auditor: false, unitApprover: false };
 
   const { id, role } = session.user;
   const supabase = await createClient();
@@ -40,5 +40,14 @@ export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; cre
     auditor = !result.error && result.data === true;
   }
 
-  return { workflow, createMeeting, auditor };
+  // Wakil penyetuju unit (keputusan #12): Manager atau Kepala Divisi yang ditunjuk membuka menu Persetujuan Admin. Direktur/Mudir dan CEO sudah punya menu itu lewat role.
+  let unitApprover = false;
+
+  if (role === "manager" || role === "kepala_divisi") {
+    const result = await supabase.rpc("is_unit_approver");
+
+    unitApprover = !result.error && result.data === true;
+  }
+
+  return { workflow, createMeeting, auditor, unitApprover };
 });

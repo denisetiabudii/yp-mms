@@ -363,6 +363,8 @@ export type DemoDb = {
   adminApprovals?: AdminApprovalRec[];
   /** Wakil penyetuju yang ditunjuk CEO (padanan approval_delegates). */
   approvalDelegates?: string[];
+  /** Wakil penyetuju per unit (keputusan #12): padanan public.approval_unit_delegates. */
+  unitApprovers?: { userId: string; orgNodeId: string; designatedBy: string }[];
   staffTransfers?: StaffTransferRec[];
   /** Hanya uji: mematikan penegakan persetujuan (padanan harness DB `approvals: false`). */
   approvalsOff?: boolean;

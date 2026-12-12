@@ -6,7 +6,8 @@ import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { clockIso } from "@/domain/core";
 import { decideAdminApproval, requestAdminApproval, setApprovalDelegate } from "@/domain/commands/admin";
-import { canApproveFor, isApproverAccount } from "@/domain/approvals";
+import { canApproveFor, isApproverAccount, setUnitApprover, unitApproverOverview } from "@/domain/approvals";
+import { UnitApproverSettings } from "@/components/settings/unit-approver-settings";
 import { adminScopeNode, getProfile } from "@/domain/policy";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { approvalActionLabel, type ApprovalTarget } from "@/lib/admin-approval";
@@ -56,6 +57,7 @@ export default function DemoApprovalsPage() {
         onRequest={async (action, targetId, reason) => run((d, a) => requestAdminApproval(d, a, action, { user: targetId }, reason), "Permintaan diajukan.")}
         onDecide={async (id, approve, password) => (password.length === 0 ? { ok: false, error: "Kata sandi diperlukan." } : run((d, a) => decideAdminApproval(d, a, id, approve), approve ? "Permintaan disetujui." : "Permintaan ditolak."))}
       />
+      <UnitApproverSettings units={unitApproverOverview(db, me)} onSet={async (unitId, userId, on) => run((d, a) => setUnitApprover(d, a, unitId, userId, on), on ? "Wakil penyetuju ditunjuk." : "Penunjukan wakil dicabut.")} />
     </div>
   );
 }

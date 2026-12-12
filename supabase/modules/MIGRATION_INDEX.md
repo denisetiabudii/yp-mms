@@ -459,3 +459,11 @@ Permintaan pemilik 2026-12-12
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 72 | [20270119000000_restore_kepala_divisi_position.sql](02-organization/migrations/20270119000000_restore_kepala_divisi_position.sql) | 02-organization | Master jabatan Kepala Divisi dibuat ulang bila tidak ada dan ditawarkan di setiap node | 20270118000000 |
+
+## Stage 56: Penyetuju per unit
+
+Keputusan #12 (2026-12-12)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 73 | [20270120000000_unit_approvers.sql](03-user-management/migrations/20270120000000_unit_approvers.sql) | 03-user-management | Wakil penyetuju per unit: Direktur/Mudir atau CEO menunjuk wakil yang menyetujui perubahan di dalam unit | 20270119000000 |

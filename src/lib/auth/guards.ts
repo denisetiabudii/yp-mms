@@ -2,6 +2,7 @@ import "server-only";
 
 import { forbidden, redirect } from "next/navigation";
 
+import { APPROVAL_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { getFeatureAccess } from "@/lib/auth/workflow-access";
@@ -38,6 +39,19 @@ export async function requireWorkflow() {
 
   if (session.status !== "ok") redirect("/login");
   if (!(await getFeatureAccess()).workflow) forbidden();
+
+  return session.user;
+}
+
+/**
+ * Persetujuan Administrasi: Super Admin, CEO, Direktur/Mudir, atau Manager/Kepala Divisi yang ditunjuk wakil penyetuju sebuah unit (keputusan #12).
+ * Penunjukan bukan role; basis data tetap penegak akhir (admin_approver_eligible).
+ */
+export async function requireApprover() {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") redirect("/login");
+  if (!APPROVAL_ROLES.includes(session.user.role) && !(await getFeatureAccess()).unitApprover) forbidden();
 
   return session.user;
 }

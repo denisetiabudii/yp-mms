@@ -95,3 +95,17 @@ export async function setApprovalDelegateAction(userId: string, on: boolean): Pr
 
   return { ok: true };
 }
+
+/** Direktur/Mudir unit (atau CEO) menunjuk atau mencabut wakil penyetuju sebuah unit (fungsi database memeriksa wewenang dan kelayakan). */
+export async function setUnitApproverAction(unitId: string, userId: string, on: boolean): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(unitId) || !UUID_PATTERN.test(userId) || typeof on !== "boolean") return fail("Data tidak valid.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_unit_approver", { p_unit: unitId, p_user: userId, p_on: on });
+
+  if (error) return fail(mapError(error));
+
+  revalidatePath("/persetujuan-admin");
+
+  return { ok: true };
+}
