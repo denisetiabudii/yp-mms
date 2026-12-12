@@ -222,7 +222,7 @@ describe("minute drafts", () => {
   it.each([
     ["internal", ["notetaker", "leader", "staff", "mgr"], ["outsider", "admin", "colleague"]],
     ["rahasia", ["notetaker", "leader", "staff"], ["outsider", "admin", "colleague"]],
-    ["umum", ["notetaker", "colleague", "staff", "outsider"], ["admin"]], // unit-wide: outsider is another department of the same unit
+    ["umum", ["notetaker", "colleague", "staff"], ["admin", "outsider"]], // by assignment scope (Tahap E): the outsider is another department and no longer sees it
   ])("a %s meeting's draft and history are readable exactly by those who can view the meeting", async (cls, can, cannot) => {
     await inTx(async (q) => {
       const id = await create(q, cls);

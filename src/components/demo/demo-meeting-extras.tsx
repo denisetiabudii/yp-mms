@@ -7,7 +7,8 @@ import { useDataSource } from "@/components/auth/data-source";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
-import { addMeetingManager, advanceMeeting, assignNotetaker, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, transferMeetingManager } from "@/domain/commands/meetings";
+import { addMeetingManager, advanceMeeting, assignNotetaker, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, setMeetingScopeNodes, transferMeetingManager } from "@/domain/commands/meetings";
+import { MeetingScopeCard, type ScopeNodeOption } from "@/components/meetings/meeting-scope-card";
 import { addActionNote } from "@/domain/commands/actions";
 import { canCreateAction, canManageAccess, canManageMeeting, isEligibleManager, responsibleManagers } from "@/domain/policy";
 
@@ -34,6 +35,19 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
   const meeting = db?.meetings.find((m) => m.id === meetingId);
 
   if (!db || !session || !meeting) return null;
+
+  const KIND_LABEL: Record<string, string> = { unit: "Unit", departemen: "Departemen", divisi: "Divisi", grup: "Grup" };
+  const scopeOptions: ScopeNodeOption[] = [];
+  const walkScope = (parent: string, depth: number) =>
+    db.orgNodes
+      .filter((n) => n.parentId === parent && n.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .forEach((n) => {
+        scopeOptions.push({ id: n.id, name: n.name, depth, kindLabel: KIND_LABEL[n.kind] ?? n.kind });
+        walkScope(n.id, depth + 1);
+      });
+
+  walkScope(meeting.orgNodeId, 0);
 
   const manager = canManageMeeting(db, session.actor, meeting);
   const leader = meeting.leaderId === session.actor.id;
@@ -250,6 +264,19 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
       )}
 
       {confirm.dialog}
+      {scopeOptions.length > 0 && manager && meeting.classification !== "rahasia" && (
+        <MeetingScopeCard
+          key={(meeting.scopeNodes ?? []).join(",")}
+          ownerName={db.orgNodes.find((n) => n.id === meeting.orgNodeId)?.name ?? "node pemilik"}
+          options={scopeOptions}
+          selected={meeting.scopeNodes ?? []}
+          onSave={async (ids) => {
+            const result = act((d, a) => setMeetingScopeNodes(d, a, meetingId, ids), { success: "Cakupan rapat berhasil disimpan.", dedupeKey: `scope:${meetingId}` });
+
+            return result.ok ? { ok: true } : { ok: false, error: result.error.message };
+          }}
+        />
+      )}
     </div>
   );
 }

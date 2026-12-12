@@ -122,6 +122,12 @@ Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikas
 - **Aplikasi:** halaman Mutasi Personel (Produksi dan Demo); setiap langkah yang belum disetujui mengajukan permintaan persetujuan otomatis.
 - **Akun uji (dev):** unit "[UJI-H] Unit A" dan "[UJI-H] Unit B", Super Admin Unit A dan B, Direktur A dan B, tiga Manager di Unit A, staf di Unit B (tanpa Manager); kata sandi di `.local/TEST_ACCOUNTS.local.md` (tidak masuk Git).
 
+### 3.6a Status pelaksanaan Tahap E (2026-12-12, M66 `20270113000000_meeting_scope_nodes`)
+- **Hak turun ke anak, tidak naik ke induk.** Rapat Umum kini terlihat menurut CAKUPAN PENUGASAN (node penugasan dan turunannya), bukan seluruh unit. Staf departemen tidak lagi melihat rapat Umum milik unit (induknya) maupun departemen saudara; staf di node unit melihat rapat departemen di bawahnya. Rapat Internal tetap menurut cakupan role (sudah turun ke anak). Rapat Rahasia tidak berubah.
+- **Cakupan rapat per node (3.7):** kolom `meetings.scope_nodes` berisi node turunan dari node pemilik yang disertakan rapat; pengelola mengaturnya lewat kartu "Cakupan rapat" di halaman detail rapat (`meeting_set_scope_nodes`). Yang bertugas di node yang disertakan ikut melihat rapat (Umum dan Internal sesuai aturan masing-masing). Rapat Rahasia tidak memakai cakupan node. Kosong = hanya node pemilik. Rapat di tingkat grup belum didukung (pembuatan rapat dibatasi unit/departemen/divisi karena penomoran rapat memerlukan unit).
+- **Dampak yang perlu diketahui:** rapat Umum milik unit yang sebelumnya terlihat seluruh unit kini hanya terlihat yang bertugas di node unit itu atau di node yang disertakan; peserta yang diundang tetap melihatnya.
+- **Belum:** pilihan orang pada formulir rapat (penanggung jawab, notulis, peserta) yang dibatasi per node (menunggu keputusan #5 rapat lintas unit), dan pemilihan cakupan langsung di formulir pembuatan rapat (sekarang setelah rapat dibuat).
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.

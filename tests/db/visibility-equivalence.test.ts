@@ -61,7 +61,7 @@ describe("meeting visibility: new context-based rules equal the previous definit
       }
     }
 
-    // The previous definition (20261213000000), kept only as the reference for this test.
+    // The previous definition (20261213000000) with the Tahap E change (20270113000000): Umum by assignment scope, not by whole unit. Kept only as the reference for this test.
     await t.db.exec(`
       create function public.ref_can_view_meeting_v1(p_meeting uuid) returns boolean language sql stable security definer set search_path = '' as $$
         select coalesce((select m.deleted_at is null and public.is_workflow_user() and (
@@ -69,8 +69,8 @@ describe("meeting visibility: new context-based rules equal the previous definit
           or exists (select 1 from public.meeting_participants mp where mp.meeting_id = m.id and mp.user_id = (select auth.uid()))
           or exists (select 1 from public.meeting_access ma where ma.meeting_id = m.id and ma.user_id = (select auth.uid()))
           or public.can_manage_access(m.id)
-          or (m.classification = 'umum' and public.org_node_unit(m.org_node_id) in (select public.my_unit_ids()))
-          or (m.classification = 'internal' and public.my_role() in ('ceo', 'direktur_unit', 'manager', 'kepala_divisi') and m.org_node_id in (select public.my_org_scope()))
+          or (m.classification = 'umum' and (m.org_node_id in (select public.my_org_scope()) or m.scope_nodes && array(select public.my_org_scope())))
+          or (m.classification = 'internal' and public.my_role() in ('ceo', 'direktur_unit', 'manager', 'kepala_divisi') and (m.org_node_id in (select public.my_org_scope()) or m.scope_nodes && array(select public.my_org_scope())))
           or exists (select 1 from public.temp_access ta where ta.meeting_id = m.id and ta.requester_id = (select auth.uid()) and ta.status = 'approved' and ta.expires_at > now()))
           from public.meetings m where m.id = p_meeting), false)
       $$;

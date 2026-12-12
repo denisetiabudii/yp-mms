@@ -128,6 +128,8 @@ export type MeetingRec = {
   purpose: string | null;
   meetingTypeId: string;
   orgNodeId: string;
+  /** Node turunan dari node pemilik yang disertakan rapat (padanan meetings.scope_nodes); kosong = hanya node pemilik. */
+  scopeNodes?: string[];
   classification: Classification;
   status: MeetingStatus;
   mode: MeetingMode;

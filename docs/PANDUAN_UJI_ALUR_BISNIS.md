@@ -136,6 +136,15 @@ Akun uji (lihat `.local/TEST_ACCOUNTS.local.md`): Super Admin Grup, CEO, Super A
 5. ☐ Audit Log mencatat kebutuhan, calon, keputusan unit sumber, setiap persetujuan, dan mutasi. ☐ Pohon Hak Akses menampilkan Manager itu di Unit B dan tidak lagi di Unit A. ☐ Bila Manager itu penanggung jawab tunggal rapat Rahasia, pelaksanaan ditolak sampai tanggung jawab dialihkan.
 6. **Membatalkan.** ☐ Pemohon atau Super Admin Grup dapat membatalkan permintaan yang belum selesai; Super Admin Unit lain tidak.
 
+### 1.4e Hak turun ke anak dan cakupan rapat per node
+Butuh: unit "[UJI-H] Unit A" dengan Departemen A1 (akun uji skenario mutasi), serta akun staf di unit dan di departemen. Pakai akun Manager A1 (Departemen A1) dan Direktur Unit A.
+1. Sebagai **Direktur Unit A**, buat rapat **Umum** milik Unit A ([UJI] judulnya). ☐ Staf yang bertugas langsung di Unit A melihatnya di kalender. ☐ **Manager A1** (di departemen di bawahnya) **tidak** melihatnya, walau satu unit: anak tidak melihat rapat milik induknya.
+2. Di halaman detail rapat itu, kartu **Cakupan rapat** → centang **Departemen A1** → **Simpan cakupan**. ☐ Manager A1 sekarang melihat rapat itu. ☐ Departemen lain di Unit A yang tidak dicentang tetap tidak melihat. ☐ Audit Log mencatat "Ubah cakupan".
+3. Buat rapat Umum milik **Departemen A1** (sebagai Manager A1). ☐ Direktur Unit A (induknya) melihatnya; ☐ staf departemen saudara tidak.
+4. Rapat **Rahasia**: ☐ kartu Cakupan tidak muncul / menolak (Rahasia tidak memakai cakupan node); ☐ tetap hanya terlihat oleh yang terlibat atau diberi izin.
+5. Hapus centang lalu simpan. ☐ Rapat kembali hanya terlihat node pemiliknya dan induknya.
+6. ☐ **Pohon Hak Akses** menjelaskan hal yang sama untuk node mana pun.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

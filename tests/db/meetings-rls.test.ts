@@ -134,8 +134,8 @@ describe("meetings: can_view_meeting and RLS", () => {
       expect(await visibleTo("outsider")).toEqual([]);
     });
 
-    it("a manager of another department in the same unit sees umum but not internal/rahasia (cross-department)", async () => {
-      expect(await visibleTo("mgrKeu")).toEqual([UMUM]);
+    it("a manager of another department in the same unit sees none of this department's meetings (rights go down, not sideways)", async () => {
+      expect(await visibleTo("mgrKeu")).toEqual([]);
     });
 
     it("a unit director sees umum and internal within their scope, but never rahasia", async () => {

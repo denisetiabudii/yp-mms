@@ -15,6 +15,9 @@ import { DatabaseMeetingDetail } from "./database-meeting-detail";
 import { DatabaseActionNotes } from "./database-action-notes";
 import { MeetingDetailView } from "./meeting-detail-view";
 import { MeetingShare } from "@/components/meetings/meeting-share";
+import { MeetingScopeCard, type ScopeNodeOption } from "@/components/meetings/meeting-scope-card";
+
+import { saveMeetingScopeAction } from "../scope-actions";
 
 export const metadata = { title: "Detail Rapat | YP-MMS" };
 
@@ -80,6 +83,29 @@ export default async function MeetingDetailPage({ params }: Props) {
   const isPrimary = hasPrimaryRules ? primaryCheck.data === true : canManageAccess;
   const eligible = supabase && isPrimary && hasPrimaryRules ? await supabase.rpc("meeting_eligible_grantees", { p_meeting: meeting.id }) : null;
   const eligibleGrantees = (eligible?.data ?? []) as string[];
+  // Cakupan rapat per node (Tahap E): hanya pengelola, bukan rapat Rahasia, dan setelah migrasi diterapkan (kolom scope_nodes ada).
+  let scopeCard: { ownerName: string; options: ScopeNodeOption[]; selected: string[] } | null = null;
+
+  if (isDb && canManage && supabase) {
+    const ownerQuery = await supabase.from("meetings").select("org_node_id, scope_nodes, classification").eq("id", meeting.id).maybeSingle();
+    const owner = ownerQuery.error ? null : ownerQuery.data;
+
+    if (owner && owner.classification !== "rahasia") {
+      const nodes = await supabase.from("org_nodes").select("id, parent_id, kind, name, is_active, sort_order");
+      const rows = (nodes.data ?? []) as { id: string; parent_id: string | null; kind: string; name: string; is_active: boolean; sort_order: number }[];
+      const KIND: Record<string, string> = { unit: "Unit", departemen: "Departemen", divisi: "Divisi", grup: "Grup" };
+      const options: ScopeNodeOption[] = [];
+      const walk = (parent: string, depth: number) =>
+        rows.filter((r) => r.parent_id === parent && r.is_active).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, "id")).forEach((r) => {
+          options.push({ id: r.id, name: r.name, depth, kindLabel: KIND[r.kind] ?? r.kind });
+          walk(r.id, depth + 1);
+        });
+
+      walk(owner.org_node_id as string, 0);
+      scopeCard = { ownerName: rows.find((r) => r.id === owner.org_node_id)?.name ?? "node pemilik", options, selected: (owner.scope_nodes ?? []) as string[] };
+    }
+  }
+
   const canNote = canNoteRes?.data === true;
   const noteList = (noteRows?.data ?? []) as { id: string; text: string; decision_id: string | null; created_by: string }[];
   const authors = noteList.length ? new Map((await loadActionPeople()).map((p) => [p.id, p.full_name])) : new Map<string, string>();
@@ -91,6 +117,7 @@ export default async function MeetingDetailPage({ params }: Props) {
         <DatabaseMeetingDetail meeting={meeting} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
       {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
+      {scopeCard && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}
       {notesClient && (canNote || noteList.length > 0) && (
         <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />
       )}

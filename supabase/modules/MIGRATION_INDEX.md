@@ -403,3 +403,11 @@ Keputusan pemilik 2026-12-11 (Tahap H)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 65 | [20270112000000_staff_transfers.sql](03-user-management/migrations/20270112000000_staff_transfers.sql) | 03-user-management | Kebutuhan, calon, pelepasan, dan eksekusi perpindahan personel antar unit dengan empat persetujuan berwenang | 20270111000000 |
+
+## Stage 49: Anak tidak melihat data induk; cakupan rapat per node
+
+Keputusan pemilik 2026-12-12 (Tahap E)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 66 | [20270113000000_meeting_scope_nodes.sql](05-meetings/migrations/20270113000000_meeting_scope_nodes.sql) | 05-meetings | Rapat Umum menurut cakupan penugasan (turun ke anak) dan node yang disertakan rapat | 20270112000000 |

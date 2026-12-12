@@ -6,7 +6,7 @@
 
 import { CLASSIFICATION_LABEL, MEETING_MODE_LABEL } from "@/domain/labels";
 import { audit, begin, dateOfIso, fail, forbidden, nextId, nextMeetingNumber, notFound, notify, ok, timeOfIso, toIso, byId } from "@/domain/core";
-import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, getProfile, isWorkflowPerson, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId, canCancelMeeting } from "@/domain/policy";
+import { canCreateMeetingAt, canManageAccess, canManageMeeting, canViewMeeting, descendantsOf, getProfile, isWorkflowPerson, isEligibleManager, LAST_MANAGER_MESSAGE, responsibleManagers, unitOf, hasPrimaryManager, isPrimaryManager, primaryManagerId, canCancelMeeting } from "@/domain/policy";
 import type {
   EndMode,
   Actor,
@@ -674,6 +674,33 @@ export function revokeMeetingAccess(db: DemoDb, actor: Actor, meetingId: string,
     summary: `Akses ${getProfile(work.db, userId)?.fullName ?? userId} ke rapat dicabut.`,
     changes: [{ field: "Izin akses", before: getProfile(work.db, userId)?.fullName ?? userId, after: null }],
   });
+
+  return ok(work.db, { meetingId });
+}
+
+/** Padanan meeting_set_scope_nodes: node turunan yang disertakan rapat (pengelola rapat). Rapat Rahasia tidak memakai cakupan node. */
+export function setMeetingScopeNodes(db: DemoDb, actor: Actor, meetingId: string, nodeIds: string[]): CommandResult<{ meetingId: string }> {
+  const meeting = byId(db.meetings, meetingId);
+
+  if (!meeting || meeting.deletedAt || !canViewMeeting(db, actor, meeting)) return notFound("Rapat");
+  if (!canManageMeeting(db, actor, meeting)) return forbidden();
+
+  const nodes = [...new Set(nodeIds)];
+  const below = descendantsOf(db, [meeting.orgNodeId]);
+
+  below.delete(meeting.orgNodeId);
+
+  if (nodes.length > 50) return fail("invalid", "Terlalu banyak node.");
+  if (nodes.some((n) => !below.has(n))) return fail("invalid", "Cakupan rapat hanya boleh berisi node di bawah node pemilik rapat.");
+  if (nodes.some((n) => byId(db.orgNodes, n)?.isActive === false)) return fail("invalid", "Node nonaktif tidak dapat disertakan.");
+  if (meeting.classification === "rahasia" && nodes.length > 0) return fail("invalid", "Rapat Rahasia tidak memakai cakupan node.");
+  if (JSON.stringify([...(meeting.scopeNodes ?? [])].sort()) === JSON.stringify([...nodes].sort())) return ok(db, { meetingId });
+
+  const work = begin(db);
+  const rec = byId(work.db.meetings, meetingId)!;
+
+  rec.scopeNodes = nodes;
+  audit(work, actor, { action: "Ubah cakupan", objectType: "Rapat", objectId: meetingId, objectLabel: meeting.title, summary: "Node yang disertakan rapat diubah.", changes: [{ field: "Jumlah node disertakan", before: String((meeting.scopeNodes ?? []).length), after: String(nodes.length) }] });
 
   return ok(work.db, { meetingId });
 }

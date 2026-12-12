@@ -400,6 +400,14 @@
       "versions": [
         "20270112000000"
       ]
+    },
+    {
+      "id": "49",
+      "title": "Anak tidak melihat data induk; cakupan rapat per node",
+      "why": "Keputusan pemilik 2026-12-12 (Tahap E)",
+      "versions": [
+        "20270113000000"
+      ]
     }
   ],
   "migrations": {
@@ -798,6 +806,12 @@
       "purpose": "Kebutuhan, calon, pelepasan, dan eksekusi perpindahan personel antar unit dengan empat persetujuan berwenang",
       "needs": [
         "20270111000000"
+      ]
+    },
+    "20270113000000": {
+      "purpose": "Rapat Umum menurut cakupan penugasan (turun ke anak) dan node yang disertakan rapat",
+      "needs": [
+        "20270112000000"
       ]
     }
   }

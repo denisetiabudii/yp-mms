@@ -220,14 +220,19 @@ export function canViewMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): b
   if (db.accessGrants.some((g) => g.meetingId === meeting.id && g.userId === actor.id)) return true;
   if (isResponsibleManager(db, actor.id, meeting)) return true;
 
+  // Hak turun ke anak, tidak naik ke induk (Tahap E): menurut cakupan PENUGASAN (node penugasan dan turunannya), ditambah node yang disertakan rapat.
   if (meeting.classification === "umum") {
-    const unit = unitOf(db, meeting.orgNodeId);
+    const mine = orgScope(db, actor.id);
 
-    return !!unit && myUnitIds(db, actor.id).has(unit);
+    return mine.has(meeting.orgNodeId) || (meeting.scopeNodes ?? []).some((n) => mine.has(n));
   }
 
   if (meeting.classification === "internal") {
-    return SCOPE_ROLES.includes(profile.role) && roleScope(db, actor.id, SCOPE_ROLES).has(meeting.orgNodeId);
+    if (!SCOPE_ROLES.includes(profile.role)) return false;
+
+    const mine = roleScope(db, actor.id, SCOPE_ROLES);
+
+    return mine.has(meeting.orgNodeId) || (meeting.scopeNodes ?? []).some((n) => mine.has(n));
   }
 
   return false;
