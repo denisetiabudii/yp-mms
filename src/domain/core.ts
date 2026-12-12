@@ -80,6 +80,22 @@ function isConfidentialObject(db: DemoDb, objectId: string | null | undefined): 
   return db.meetings.some((m) => m.id === meetingId && m.classification === "rahasia");
 }
 
+/** Node yang disentuh kejadian: penugasan pelaku, penugasan akun sasaran, node pemilik rapat sasaran, dan node sasaran. Padanan pemicu audit_logs_scope. */
+function auditScopeNodes(db: DemoDb, actorId: string, objectId: string | null | undefined): string[] {
+  const nodes = new Set<string>(db.assignments.filter((a) => a.userId === actorId).map((a) => a.orgNodeId));
+
+  if (objectId) {
+    db.assignments.filter((a) => a.userId === objectId).forEach((a) => nodes.add(a.orgNodeId));
+
+    const meeting = db.meetings.find((m) => m.id === objectId);
+
+    if (meeting) nodes.add(meeting.orgNodeId);
+    if (db.orgNodes.some((n) => n.id === objectId)) nodes.add(objectId);
+  }
+
+  return [...nodes];
+}
+
 export function audit(
   work: Work,
   actor: Actor,
@@ -101,6 +117,7 @@ export function audit(
     summary: secret ? entry.summary.split(/\.?\s*Alasan:/)[0].replace(/\.?$/, ".") : entry.summary,
     changes: secret ? null : (entry.changes ?? null),
     outcome: "berhasil",
+    scopeNodes: auditScopeNodes(work.db, actor.id, entry.objectId),
   });
 }
 

@@ -416,6 +416,14 @@
       "versions": [
         "20270114000000"
       ]
+    },
+    {
+      "id": "51",
+      "title": "Audit log per unit",
+      "why": "Keputusan pemilik 2026-12-12 (audit per unit untuk Super Admin Unit)",
+      "versions": [
+        "20270115000000"
+      ]
     }
   ],
   "migrations": {
@@ -826,6 +834,12 @@
       "purpose": "Setiap rapat terjadwal wajib menyertakan paling sedikit tiga pengguna dari induk node pemilik rapat",
       "needs": [
         "20270113000000"
+      ]
+    },
+    "20270115000000": {
+      "purpose": "Audit log per unit: kejadian membawa node yang disentuh; Super Admin Unit membaca audit di unitnya",
+      "needs": [
+        "20270114000000"
       ]
     }
   }

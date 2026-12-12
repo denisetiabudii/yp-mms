@@ -159,6 +159,13 @@ Pakai unit "[UJI-H] Unit A" dengan Departemen A1 (Direktur Unit A adalah satu-sa
 1. Buka **Rapat → Buat rapat**, pilih Unit A. ☐ Dropdown Pimpinan, Notulis, Moderator, dan Pemilik agenda berisi kelompok per node (Unit A dan departemennya lebih dulu, lalu unit lain, lalu "Tanpa penempatan"). ☐ Tiap orang muncul sekali. ☐ Pilih orang dari unit lain tetap bisa.
 2. Ganti ke Unit B. ☐ Urutan kelompok berubah: Unit B di atas.
 
+### 1.4h Audit log per unit
+Pakai akun Admin Unit A dan Admin Unit B (akun uji skenario mutasi), serta Super Admin Grup.
+1. Sebagai **Manager A1**, ubah satu rapat atau profil sederhana, lalu sebagai **Staf Unit B** lakukan satu perubahan. Sebagai **Super Admin Grup**, ubah nama akun salah satu staf Unit A.
+2. Masuk sebagai **Admin Unit A**, buka **Audit Log**. ☐ Muncul keterangan "Menampilkan kejadian yang menyentuh [Unit A] dan unit di bawahnya". ☐ Terlihat kejadian Manager A1 dan perubahan akun staf Unit A oleh Super Admin Grup. ☐ Kejadian Staf Unit B tidak terlihat. ☐ Pengaturan global (mis. batas sesi) tidak terlihat.
+3. Masuk sebagai **Admin Unit B**. ☐ Hanya kejadian Unit B. ☐ Tombol Unduh CSV hanya memuat baris yang tampil.
+4. Masuk sebagai **Super Admin Grup**. ☐ Semua kejadian terlihat. ☐ Kejadian lama (sebelum fitur ini) hanya terlihat di sini, bukan oleh Admin Unit.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

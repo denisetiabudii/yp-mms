@@ -136,6 +136,11 @@ Keputusan #8 dan #9 diputuskan dengan saran di dokumen ini (pemilik meminta lanj
 - **Penegakan:** di database lewat pemicu kendala tertunda (diperiksa di akhir transaksi) pada rapat berstatus "dijadwalkan"; berlaku saat rapat dibuat atau diubah (peserta, pimpinan, notulis, moderator, node). Rapat yang sudah berjalan, selesai, atau dibatalkan tidak diperiksa; rapat lama tidak diubah. Mengubah hanya kehadiran peserta tidak memicu pemeriksaan.
 - **Formulir rapat** menampilkan kewajiban dan tombol "Tambahkan yang kurang"; Demo memakai aturan yang sama.
 
+### 3.8b Audit log per unit (2026-12-12, M68 `20270115000000_audit_per_unit`)
+- Kolom `audit_logs.scope_nodes` mencatat node yang disentuh kejadian SAAT kejadian (penugasan pelaku, penugasan akun sasaran, node pemilik rapat sasaran, node sasaran); tidak berubah bila orang dipindahkan. Baris lama tidak diubah (audit hanya-tambah), jadi hanya terlihat oleh Super Admin Grup dan Auditor.
+- **Super Admin Unit** membaca baris yang node-nya beririsan dengan node yang ia kelola (cakupan beserta turunannya) dan boleh mengekspor CSV (hanya baris yang boleh ia baca; ekspor tetap dicatat). **Super Admin Grup dan Auditor** membaca semuanya. Akun lain tidak membaca apa pun.
+- Disengaja: kejadian tanpa pelaku atau sasaran bernode (pengaturan global, aksi sistem) hanya terlihat oleh Super Admin Grup dan Auditor. Tindakan Super Admin Grup terhadap akun di sebuah unit TERLIHAT oleh Super Admin Unit itu (lewat akun sasaran).
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.

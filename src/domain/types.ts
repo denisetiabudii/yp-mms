@@ -340,6 +340,8 @@ export type AuditRec = {
   summary: string;
   changes: AuditChange[] | null;
   outcome: "berhasil";
+  /** Node organisasi yang disentuh kejadian, dicatat saat kejadian (padanan audit_logs.scope_nodes). Kosong = hanya Super Admin Grup dan Auditor. */
+  scopeNodes?: string[];
 };
 
 /** Tim/komite lintas unit (PRD §6). Tidak memberi hak akses; padanan public.teams + public.team_members. */

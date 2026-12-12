@@ -57,7 +57,7 @@ type Props = {
 };
 
 export default async function AuditLogPage({ searchParams }: Props) {
-  await requireAuditReader();
+  const reader = await requireAuditReader();
   const filters = parseAuditFilters(await searchParams);
   const range = auditRange(filters);
   const hasFilter = !!(filters.q || filters.action || filters.object || filters.role || filters.from || filters.to || filters.since);
@@ -125,6 +125,11 @@ export default async function AuditLogPage({ searchParams }: Props) {
           <p className="text-sm text-muted-foreground">
             Jejak aktivitas penting: siapa, melakukan apa, pada objek apa, dan kapan. Waktu dalam WIB.
           </p>
+          {reader.role === "super_admin" && reader.adminScope && (
+            <p className="mt-1 text-xs text-slate-600">
+              Menampilkan kejadian yang menyentuh <span className="font-medium">{reader.adminScope.nodeName || "unit Anda"}</span> dan unit di bawahnya. Kejadian tingkat grup dan pengaturan global hanya terlihat oleh Super Admin Grup.
+            </p>
+          )}
         </div>
 
         {total > 0 && !range.invalid ? (

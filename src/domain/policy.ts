@@ -465,6 +465,19 @@ export function isAuditor(db: DemoDb, actor: Actor): boolean {
   return !!profile?.isActive && profile.role !== "super_admin" && (db.auditViewers ?? []).some((v) => v.userId === actor.id);
 }
 
+/**
+ * Kejadian audit yang boleh dibaca pelaku: Super Admin Grup dan Auditor membaca semuanya; Super Admin Unit hanya kejadian yang menyentuh node yang ia kelola
+ * (padanan audit_in_my_scope); akun lain tidak ada. Kejadian tanpa node hanya terlihat oleh Super Admin Grup dan Auditor.
+ */
+export function auditVisibleTo(db: DemoDb, actor: Actor, entry: { scopeNodes?: string[] }): boolean {
+  if (isAuditor(db, actor) || isGroupAdmin(db, actor)) return true;
+  if (!isAdmin(db, actor)) return false;
+
+  const mine = adminNodes(db, actor);
+
+  return (entry.scopeNodes ?? []).some((n) => mine.has(n));
+}
+
 /** Boleh membaca dan mengekspor Audit Log: Super Admin atau Auditor. Padanan kebijakan audit_logs_select_admin. */
 export function canReadAuditLog(db: DemoDb, actor: Actor): boolean {
   return isAdmin(db, actor) || isAuditor(db, actor);

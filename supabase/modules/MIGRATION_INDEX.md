@@ -419,3 +419,11 @@ Keputusan pemilik 2026-12-12 (Tahap F)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 67 | [20270114000000_parent_quorum.sql](05-meetings/migrations/20270114000000_parent_quorum.sql) | 05-meetings | Setiap rapat terjadwal wajib menyertakan paling sedikit tiga pengguna dari induk node pemilik rapat | 20270113000000 |
+
+## Stage 51: Audit log per unit
+
+Keputusan pemilik 2026-12-12 (audit per unit untuk Super Admin Unit)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 68 | [20270115000000_audit_per_unit.sql](05-meetings/migrations/20270115000000_audit_per_unit.sql) | 05-meetings | Audit log per unit: kejadian membawa node yang disentuh; Super Admin Unit membaca audit di unitnya | 20270114000000 |

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { decideAdminApproval, removeNodeAdmin, requestAdminApproval, setApprovalDelegate, setNodeAdmin, setReviewSla, setUnitAdminDepth, setUserActive, setUserAssignments, updateUserProfile, addOrgNode, setUserRole, setAuditor, realignAccountRoles } from "@/domain/commands/admin";
 import { canApproveFor } from "@/domain/approvals";
-import { canAdminUser, canViewAdminUser, isGroupAdmin, nodeHasScopedAdmin } from "@/domain/policy";
+import { auditVisibleTo, canAdminUser, canViewAdminUser, isGroupAdmin, nodeHasScopedAdmin } from "@/domain/policy";
 import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
 
@@ -179,5 +179,33 @@ describe("demo: approval of every access-right change (Tahap G / M62)", () => {
 
     expect(setUserAssignments(approved.db, group, plain.id, [{ ...items[0], positionId: db.positions.find((p) => p.name === "Manager")!.id }]).ok).toBe(false); // different change
     expect(setUserAssignments(approved.db, group, plain.id, items).ok).toBe(true);
+  });
+});
+
+describe("audit log per unit (demo)", () => {
+  it("a unit Super Admin sees only events that touch its unit; the group Super Admin sees all", () => {
+    const { db, spare } = world();
+    const unitAdmin: Actor = { id: spare.id, role: "super_admin" };
+    const withAdmin = must(setNodeAdmin(db, group, spare.id, "laz")).db;
+    const staffInLaz = withAdmin.assignments.find((a) => a.orgNodeId === "laz" && a.userId !== spare.id)!.userId;
+    const staffElsewhere = withAdmin.assignments.find((a) => !["laz"].includes(a.orgNodeId) && !withAdmin.orgNodes.some((n) => n.id === a.orgNodeId && n.parentId === "laz") && a.userId !== spare.id)!;
+    const mk = (actorId: string, objectId: string | null, scopeNodes: string[]) => ({ id: `t${Math.random()}`, at: "2026-12-12T00:00:00.000Z", actorId, actorName: "x", actorRole: null, action: "Ubah", objectType: "Pengguna", objectId, objectLabel: "x", summary: "x", changes: null, outcome: "berhasil" as const, scopeNodes });
+    const inLaz = mk(staffInLaz, null, ["laz"]);
+    const elsewhere = mk(staffElsewhere.userId, null, [staffElsewhere.orgNodeId]);
+    const global = mk(group.id, null, []);
+
+    expect([inLaz, elsewhere, global].map((e) => auditVisibleTo(withAdmin, unitAdmin, e))).toEqual([true, false, false]);
+    expect([inLaz, elsewhere, global].map((e) => auditVisibleTo(withAdmin, group, e))).toEqual([true, true, true]);
+    expect(auditVisibleTo(withAdmin, { id: staffInLaz, role: "staff" }, inLaz)).toBe(false);
+  });
+
+  it("new audit entries carry the nodes they touched", () => {
+    const { db, spare } = world();
+    const staffInLaz = db.assignments.find((a) => a.orgNodeId === "laz" && a.userId !== spare.id)!.userId;
+    const after = must(updateUserProfile(db, group, staffInLaz, { fullName: "Nama Baru Uji", employeeNo: "" })).db;
+    const last = after.audit[after.audit.length - 1];
+
+    expect(last.objectId).toBe(staffInLaz);
+    expect(last.scopeNodes).toContain("laz"); // via the target account's assignment, although the actor (group Super Admin) has none there
   });
 });

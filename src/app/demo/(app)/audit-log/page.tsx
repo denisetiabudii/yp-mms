@@ -4,7 +4,8 @@ import * as React from "react";
 import { Download } from "lucide-react";
 
 import { DemoAuditReaderOnly } from "@/components/demo/admin-guard";
-import { useDemoDb } from "@/components/demo/use-demo";
+import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
+import { auditVisibleTo, isGroupAdmin } from "@/domain/policy";
 import { clockIso } from "@/domain/core";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { AUDIT_SINCE_OPTIONS, auditTerm, csvCell } from "@/lib/audit";
@@ -23,6 +24,7 @@ const stamp = (iso: string) => `${formatDate(iso.slice(0, 10))} ${iso.slice(11, 
  */
 export default function DemoAuditLogPage() {
   const db = useDemoDb();
+  const session = useDemoSession();
   const [q, setQ] = React.useState("");
   const [action, setAction] = React.useState("all");
   const [object, setObject] = React.useState("all");
@@ -39,20 +41,23 @@ export default function DemoAuditLogPage() {
     // "Sekarang" di Mode Demo = jam simulasi (bukan jam perangkat), agar rentang relatif konsisten dengan data demo.
     const now = db ? Date.parse(clockIso(db)) : 0;
 
-    return withinLastHours([...(db?.audit ?? [])].reverse(), now, hoursOfRange(since))
+    return withinLastHours([...(db && session ? db.audit.filter((e) => auditVisibleTo(db, session.actor, e)) : [])].reverse(), now, hoursOfRange(since))
       .filter((e) => roleFilter === "all" || (roleFilter === "unknown" ? !e.actorRole : e.actorRole === roleFilter))
       .filter((e) => actor === "all" || e.actorId === actor)
       .filter((e) => (action === "all" || e.action === action) && (object === "all" || e.objectType === object))
       .filter((e) => !from || e.at.slice(0, 10) >= from)
       .filter((e) => !to || e.at.slice(0, 10) <= to)
       .filter((e) => !keyword || [e.actorName, e.objectLabel, e.summary, e.action].join(" ").toLowerCase().includes(keyword));
-  }, [db, q, action, object, from, to, since, roleFilter, actor]);
+  }, [db, session, q, action, object, from, to, since, roleFilter, actor]);
 
-  if (!db) return null;
+  if (!db || !session) return null;
 
-  const actions = Array.from(new Set(db.audit.map((e) => e.action))).sort();
-  const objects = Array.from(new Set(db.audit.map((e) => e.objectType))).sort();
-  const actors = Array.from(new Map(db.audit.map((e) => [e.actorId, e.actorName])).entries()).sort((a, b) => a[1].localeCompare(b[1], "id"));
+  const visible = db.audit.filter((e) => auditVisibleTo(db, session.actor, e));
+  const unitOnly = !isGroupAdmin(db, session.actor) && !!db.adminScopes?.some((x) => x.userId === session.actor.id);
+
+  const actions = Array.from(new Set(visible.map((e) => e.action))).sort();
+  const objects = Array.from(new Set(visible.map((e) => e.objectType))).sort();
+  const actors = Array.from(new Map(visible.map((e) => [e.actorId, e.actorName])).entries()).sort((a, b) => a[1].localeCompare(b[1], "id"));
   const reset = () => setShown({});
 
   function exportCsv() {
@@ -74,7 +79,7 @@ export default function DemoAuditLogPage() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Audit Log</h1>
-            <p className="text-sm text-muted-foreground">Riwayat aktivitas pada data demo ({db.audit.length} peristiwa). Terpisah dari audit log produksi.</p>
+            <p className="text-sm text-muted-foreground">Riwayat aktivitas pada data demo ({visible.length} peristiwa{unitOnly ? " di unit Anda" : ""}). Terpisah dari audit log produksi.</p>
           </div>
           <button type="button" onClick={exportCsv} disabled={rows.length === 0} className="inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium btn-export"><Download className="size-4" />Ekspor CSV ({rows.length})</button>
         </div>
