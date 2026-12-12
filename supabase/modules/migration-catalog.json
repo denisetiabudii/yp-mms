@@ -432,6 +432,14 @@
       "versions": [
         "20270116000000"
       ]
+    },
+    {
+      "id": "53",
+      "title": "Rapat tingkat grup",
+      "why": "Keputusan pemilik 2026-12-12 (rapat tingkat grup)",
+      "versions": [
+        "20270117000000"
+      ]
     }
   ],
   "migrations": {
@@ -854,6 +862,12 @@
       "purpose": "Peringatan global (akses sementara, penanggung jawab utama tidak tersedia atau tidak aktif) hanya ke Super Admin Grup",
       "needs": [
         "20270115000000"
+      ]
+    },
+    "20270117000000": {
+      "purpose": "Grup induk dapat memiliki rapat; hak membuat tetap pada role pengelola yang bertugas di grup",
+      "needs": [
+        "20270116000000"
       ]
     }
   }

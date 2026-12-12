@@ -10,6 +10,7 @@ import { meetingPayloadToInput } from "@/components/demo/demo-bridge";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { meetingLockMessage, updateMeeting } from "@/domain/commands/meetings";
+import { canCreateMeetingAt } from "@/domain/policy";
 import { selectMeetingDetail } from "@/domain/selectors";
 
 function Blocked({ id, title, text }: { id: string; title: string; text: string }) {
@@ -47,6 +48,9 @@ export default function DemoEditMeetingPage({ params }: { params: Promise<{ id: 
 
   if (lock) return <Blocked id={id} title="Rapat tidak dapat diubah" text={lock} />;
 
+  const group = db!.orgNodes.find((n) => n.kind === "grup" && n.isActive);
+  const groupNode = group && (rec.orgNodeId === group.id || canCreateMeetingAt(db!, session!.actor, group.id)) ? { id: group.id, name: group.name } : undefined;
+
   function onSave(payload: MeetingFormPayload): MeetingFormResult {
     const input = meetingPayloadToInput(source?.people ?? [], payload);
     const result = act((d, a) => updateMeeting(d, a, id, input), { success: "Perubahan rapat berhasil disimpan.", dedupeKey: `update-meeting:${id}` });
@@ -54,5 +58,5 @@ export default function DemoEditMeetingPage({ params }: { params: Promise<{ id: 
     return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
   }
 
-  return <NewMeetingForm key={id} initialDate="" meeting={detail.meeting} onSave={onSave} types={db!.meetingTypes.filter((t) => t.isActive !== false || t.id === rec.meetingTypeId)} teams={(db!.teams ?? []).filter((t) => t.isActive)} />;
+  return <NewMeetingForm key={id} initialDate="" meeting={detail.meeting} onSave={onSave} groupNode={groupNode} types={db!.meetingTypes.filter((t) => t.isActive !== false || t.id === rec.meetingTypeId)} teams={(db!.teams ?? []).filter((t) => t.isActive)} />;
 }

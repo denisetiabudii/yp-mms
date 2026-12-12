@@ -18,7 +18,7 @@ export type DirectoryUnit = { id: string; name: string; /** Induk unit (grup), u
 export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[] };
 /** Tim/komite (PRD §6): kelompok orang untuk mengundang peserta sekaligus. Tidak memberi hak akses. */
 export type DirectoryTeam = { id: string; name: string; memberIds: string[] };
-export type MeetingDirectory = { units: DirectoryUnit[]; types: { code: string; name: string }[]; people: DirectoryPerson[]; teams?: DirectoryTeam[] };
+export type MeetingDirectory = { units: DirectoryUnit[]; /** Grup induk, hanya bila pengguna boleh membuat rapat tingkat grup (can_create_meeting_at). */ group?: { id: string; name: string }; types: { code: string; name: string }[]; people: DirectoryPerson[]; teams?: DirectoryTeam[] };
 
 /** Gabungkan tim dengan anggotanya; anggota yang tidak dapat dipilih pembuat rapat diabaikan (database tetap memeriksa ulang). */
 export function buildTeams(teams: readonly { id: string; name: string }[], members: readonly { team_id: string; user_id: string }[], selectable: ReadonlySet<string>): DirectoryTeam[] {
@@ -123,5 +123,10 @@ export async function loadMeetingDirectory(client: DirectoryClient): Promise<Dir
   // Tim hanya kemudahan memilih: bila belum tersedia (migrasi belum diterapkan), formulir tetap berjalan tanpa tim.
   const teamList = teams.error || members.error ? [] : buildTeams((teams.data ?? []) as { id: string; name: string }[], (members.data ?? []) as { team_id: string; user_id: string }[], new Set(directory.people.map((p) => p.id)));
 
-  return { ok: true, directory: teamList.length ? { ...directory, teams: teamList } : directory };
+  // Rapat tingkat grup: hanya ditawarkan bila pengguna berwenang membuatnya (role pengelola yang bertugas di grup). Basis data tetap memeriksa ulang.
+  const groupRow = ((org.data ?? []) as DirectoryOrgRow[]).find((n) => n.kind === "grup" && n.is_active);
+  const groupAllowed = groupRow ? await client.rpc("can_create_meeting_at", { p_node: groupRow.id }) : null;
+  const withGroup = groupRow && groupAllowed && !groupAllowed.error && groupAllowed.data === true ? { ...directory, group: { id: groupRow.id, name: groupRow.name } } : directory;
+
+  return { ok: true, directory: teamList.length ? { ...withGroup, teams: teamList } : withGroup };
 }

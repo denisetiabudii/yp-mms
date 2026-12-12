@@ -277,12 +277,12 @@ export function roleOf(db: DemoDb, actor: Actor): AppRole | null {
   return getProfile(db, actor.id)?.role ?? null;
 }
 
-/** Boleh membuat rapat di node tertentu: role pengelola, node aktif bertipe unit/departemen/divisi, dalam cakupan. */
+/** Boleh membuat rapat di node tertentu: role pengelola, node aktif (grup, unit, departemen, atau divisi), dalam cakupan role. Padanan can_create_meeting_at(). */
 export function canCreateMeetingAt(db: DemoDb, actor: Actor, orgNodeId: string): boolean {
   const role = roleOf(db, actor);
   const node = byId(db.orgNodes, orgNodeId);
 
-  if (!role || !isActiveUser(db, actor.id) || !node || !node.isActive || node.kind === "grup") return false;
+  if (!role || !isActiveUser(db, actor.id) || !node || !node.isActive) return false;
 
   return MEETING_MANAGER_ROLES.includes(role) && roleScope(db, actor.id, MEETING_MANAGER_ROLES).has(orgNodeId);
 }

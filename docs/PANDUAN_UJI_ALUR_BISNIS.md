@@ -170,6 +170,12 @@ Pakai akun Admin Unit A dan Admin Unit B (akun uji skenario mutasi), serta Super
 1. Sebagai staf yang punya pekerjaan tertunda di rapat yang tidak bisa dibuka, ajukan akses sementara (lihat 1.x akses sementara). ☐ **Super Admin Grup** menerima pemberitahuan "permintaan akses sementara". ☐ **Admin Unit A** dan **Admin Unit B** tidak menerima.
 2. Nonaktifkan akun yang menjadi penanggung jawab utama sebuah rapat. ☐ Pemberitahuan koordinasi hanya diterima Super Admin Grup.
 
+### 1.4j Rapat tingkat grup
+Butuh satu akun role pengelola (Manager/Direktur/Koordinator) yang ditugaskan di node grup (buat lewat Pengguna: penugasan di grup dengan jabatan Manager).
+1. Masuk sebagai akun itu, **Rapat → Buat rapat**. ☐ Isian unit penyelenggara memuat "[nama grup] (tingkat grup)". Akun CEO dan manajer unit biasa **tidak** melihat pilihan itu.
+2. Pilih tingkat grup. ☐ Kotak **Cakupan rapat** memuat semua unit beserta departemen dan divisinya. ☐ Pemberitahuan pengguna induk tidak muncul. Pilih satu unit lalu simpan. ☐ Nomor rapat berbentuk YP/GRP/UMUM/….
+3. ☐ Staf di unit yang dipilih melihat rapat (klasifikasi Umum); staf unit lain tidak. ☐ Departemen di bawah unit terpilih tidak otomatis melihat sebelum dicentang.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

@@ -82,6 +82,7 @@ export function NewMeetingForm({
   onSave,
   types = MEETING_TYPES,
   teams = [],
+  groupNode,
 }: {
   initialDate: string;
   /** Tim/komite (PRD §6): mengundang anggota sekaligus. Hanya anggota yang dapat dipilih pada formulir ini yang ditambahkan. */
@@ -89,6 +90,8 @@ export function NewMeetingForm({
   /** Jenis rapat yang dapat dipilih (dapat ditambah Super Admin). */
   types?: readonly { id: string; name: string }[];
   meeting?: Meeting;
+  /** Grup induk, hanya bila pengguna boleh membuat rapat tingkat grup (Demo). */
+  groupNode?: { id: string; name: string };
   /** Mode Demo: simpan lewat perintah bisnis. Tanpa ini, formulir tetap prototipe (hanya validasi). */
   onSave?: (payload: MeetingFormPayload) => MeetingFormResult;
 }) {
@@ -446,6 +449,7 @@ export function NewMeetingForm({
                 className={controlClass}
               >
                 <option value="">Pilih unit…</option>
+                {groupNode ? <option value={groupNode.id}>{groupNode.name} (tingkat grup)</option> : null}
                 {UNITS.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}

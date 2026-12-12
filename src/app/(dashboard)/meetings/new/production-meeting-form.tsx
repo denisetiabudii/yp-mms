@@ -56,6 +56,7 @@ function initialValues(meeting: Meeting | undefined, directory: MeetingDirectory
   if (!meeting) return null;
 
   const node = meeting.orgNodeId ?? "";
+  const isGroup = !!directory.group && node === directory.group.id;
   const parent = directory.units.find((u) => u.id === node || u.sub.some((x) => x.id === node));
 
   return {
@@ -64,7 +65,7 @@ function initialValues(meeting: Meeting | undefined, directory: MeetingDirectory
     typeCode: meeting.typeId,
     unitId: parent?.id ?? node,
     subId: parent && parent.id !== node ? node : "",
-    unknownUnit: parent ? "" : node,
+    unknownUnit: parent || isGroup ? "" : node,
     classification: meeting.classification.toLowerCase() as DbClassification,
     mode: meeting.mode.toLowerCase() as DbMode,
     location: meeting.location,
@@ -98,7 +99,7 @@ function Field({ id, label, required, error, children }: { id: string; label: st
 function applyDraft(base: ReturnType<typeof initialValues>, draft: MeetingDraftPayload, directory: MeetingDirectory, initialDate: string) {
   const knownPeople = new Set(directory.people.map((p) => p.id));
   const person = (id: string) => (knownPeople.has(id) ? id : "");
-  const unit = directory.units.find((u) => u.id === draft.unitId) ? draft.unitId : "";
+  const unit = directory.units.find((u) => u.id === draft.unitId) || (!!directory.group && directory.group.id === draft.unitId) ? draft.unitId : "";
   const sub = unit && directory.units.find((u) => u.id === unit)?.sub.some((x) => x.id === draft.subId) ? draft.subId : "";
 
   return {
@@ -265,8 +266,15 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   const [scopeIds, setScopeIds] = React.useState<string[]>([]);
   const ownerNode = subId || unitId;
   const scopeOptions = React.useMemo(
-    () => (unit ? scopeOptionsBelow([{ id: unit.id, name: unit.name, kind: "unit", parentId: null }, ...unit.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? unit.id }))], ownerNode) : []),
-    [unit, ownerNode],
+    () =>
+      scopeOptionsBelow(
+        [
+          ...(directory.group ? [{ id: directory.group.id, name: directory.group.name, kind: "grup", parentId: null }] : []),
+          ...directory.units.flatMap((u) => [{ id: u.id, name: u.name, kind: "unit", parentId: directory.group?.id ?? null }, ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? u.id }))]),
+        ],
+        ownerNode,
+      ),
+    [directory, ownerNode],
   );
   const scopeValid = React.useMemo(() => scopeIds.filter((id) => scopeOptions.some((o) => o.id === id)), [scopeIds, scopeOptions]);
   const [filter, setFilter] = React.useState("");
@@ -514,6 +522,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
         <Field id="field-unit" label="Unit penyelenggara" required error={errors.unitId}>
           <select id="field-unit" className={control} value={unitId} onChange={(e) => { setUnitId(e.target.value); setSubId(""); }} aria-invalid={!!errors.unitId} aria-describedby={errors.unitId ? "field-unit-error" : undefined}>
             <option value="">Pilih unit…</option>
+            {directory.group ? <option value={directory.group.id}>{directory.group.name} (tingkat grup)</option> : null}
             {directory.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             {init?.unknownUnit ? <option value={init.unknownUnit}>Unit saat ini (tidak aktif)</option> : null}
           </select>

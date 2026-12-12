@@ -327,8 +327,9 @@ describe("meetings: can_view_meeting and RLS", () => {
       await expect(base({ ends: "2026-12-01T08:00:00Z" })).rejects.toThrow(/meetings_time_order/);
     });
 
-    it("rejects a meeting owned by the root group", async () => {
-      await expect(base({ node: org.GRUP })).rejects.toThrow(/bukan grup/i);
+    it("accepts a meeting owned by the root group at table level (the right to create is checked elsewhere)", async () => {
+      await expect(base({ node: org.GRUP })).resolves.toBeDefined();
+      await t.admin("delete from public.meetings where org_node_id = $1", [org.GRUP]);
     });
 
     it("rejects a meeting in an inactive department", async () => {

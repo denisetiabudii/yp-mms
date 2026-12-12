@@ -63,6 +63,22 @@ describe("production directory (organization, types, people by stable ID)", () =
     expect(await loadMeetingDirectory(dirClient({ people: { data: null, error: { code: "42501" }, }, types: { data: null, error: { code: "42P01" } } }))).toEqual({ ok: false, reason: "not_enabled" });
     expect(await loadMeetingDirectory(dirClient({ org: { data: null, error: { code: "08006" } } }))).toEqual({ ok: false, reason: "error" });
   });
+
+  it("offers the group as a meeting owner only when the database says the user may create there", async () => {
+    const withAnswer = (answer: unknown, error: { code: string } | null = null): DirectoryClient => ({
+      from: (table) => ({ select: async () => (table === "org_nodes" ? { data: org, error: null } : { data: [], error: null }) as never }),
+      rpc: async (fn: string) => (fn === "can_create_meeting_at" ? { data: answer, error } : { data: [], error: null }) as never,
+    });
+    const group = async (client: DirectoryClient) => {
+      const r = await loadMeetingDirectory(client);
+
+      return r.ok ? r.directory.group : "failed";
+    };
+
+    expect(await group(withAnswer(true))).toEqual({ id: U(1), name: "Grup" });
+    expect(await group(withAnswer(false))).toBeUndefined();
+    expect(await group(withAnswer(null, { code: "42883" }))).toBeUndefined(); // database without the function: no group option, no failure
+  });
 });
 
 describe("module availability probe", () => {

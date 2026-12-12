@@ -144,6 +144,11 @@ Keputusan #8 dan #9 diputuskan dengan saran di dokumen ini (pemilik meminta lanj
 ### 3.8c Peringatan global hanya untuk Super Admin Grup (2026-12-12, M69 `20270116000000_global_alerts_group_admins`)
 Tiga pemberitahuan yang selama ini dikirim ke SEMUA akun super_admin kini hanya ke Super Admin Grup (`group_admin_ids()`), karena hanya Super Admin Grup yang berwenang menindaklanjutinya sejak M60: permintaan akses sementara yang menunggu keputusan; penanggung jawab utama dinonaktifkan atau tidak lagi berperan pengelola; penanggung jawab utama tidak membuka aplikasi lebih dari batas hari. Pemberitahuan yang sudah terkirim tidak diubah. Mode Demo tidak memiliki ketiga pemberitahuan ini.
 
+### 3.8d Rapat tingkat grup (2026-12-12, M70 `20270117000000_group_level_meetings`)
+- Grup induk dapat memiliki rapat (sebelumnya ditolak). **Hak membuat tidak berubah:** role pengelola (Direktur/Mudir, Manager, Kepala Divisi/Koordinator) yang BERTUGAS di grup, dengan node grup dalam cakupan role-nya. CEO tidak otomatis boleh (sama seperti di unit); manajer unit tidak naik ke grup.
+- Nomor rapat memakai kode "GRP". Rapat Umum dilihat yang bertugas di grup; unit, departemen, dan divisi di bawahnya melihat bila dipilih pada **cakupan rapat** (rapat tingkat grup menyertakan semua unit atau sebagian unit beserta turunannya). Kewajiban tiga pengguna induk tidak berlaku (grup tidak punya induk).
+- UI: pilihan "[Grup] (tingkat grup)" pada isian unit penyelenggara hanya muncul bagi yang berwenang (Produksi: `can_create_meeting_at`; Demo: `canCreateMeetingAt`). Orang yang bertugas langsung di grup tampil pada kelompok "Di luar unit (mis. pimpinan grup)".
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.

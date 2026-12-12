@@ -435,3 +435,11 @@ Keputusan pemilik 2026-12-12 (sisa Tahap C)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 69 | [20270116000000_global_alerts_group_admins.sql](05-meetings/migrations/20270116000000_global_alerts_group_admins.sql) | 05-meetings | Peringatan global (akses sementara, penanggung jawab utama tidak tersedia atau tidak aktif) hanya ke Super Admin Grup | 20270115000000 |
+
+## Stage 53: Rapat tingkat grup
+
+Keputusan pemilik 2026-12-12 (rapat tingkat grup)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 70 | [20270117000000_group_level_meetings.sql](05-meetings/migrations/20270117000000_group_level_meetings.sql) | 05-meetings | Grup induk dapat memiliki rapat; hak membuat tetap pada role pengelola yang bertugas di grup | 20270116000000 |
