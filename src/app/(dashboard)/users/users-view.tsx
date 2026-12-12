@@ -74,6 +74,7 @@ export function UsersView({
   positions,
   nodePositions = null,
   groupAdmin = true,
+  scoped = false,
   selfId,
   recentlyActive,
 }: {
@@ -88,6 +89,8 @@ export function UsersView({
   nodePositions?: NodePositionRow[] | null;
   /** Super Admin Unit tidak mengubah role (Super Admin) akun. */
   groupAdmin?: boolean;
+  /** Daftar sudah dibatasi pada satu unit (tampilan awal per unit): bagian peran yang kosong disembunyikan. */
+  scoped?: boolean;
   selfId: string;
 }) {
   const [pending, startTransition] = React.useTransition();
@@ -137,7 +140,7 @@ export function UsersView({
   const filtersActive = !!keyword || role !== "all" || unit !== "all" || status !== "all";
   const membersOf = (rk: string) => filtered.filter((u) => roleKey(u.role) === rk);
   // Tanpa filter: semua role tampil (termasuk yang kosong). Dengan filter: hanya role yang punya hasil.
-  const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && rk !== "unknown"));
+  const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && !scoped && rk !== "unknown"));
 
   /** Jalankan Server Action; hasilnya dimuat ulang dari server lewat revalidatePath. */
   function run(action: () => Promise<ActionResult>, onSuccess: () => void, onError: (message: string) => void) {

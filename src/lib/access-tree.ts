@@ -241,3 +241,17 @@ export function layoutDiagram(model: Pick<ReturnType<typeof buildAccessTree>, "r
 
   return { nodes, edges, width, height };
 }
+
+/**
+ * Keadaan awal diagram: bila pohon besar (lebih dari \`limit\` node), hanya grup dan unit yang terbuka supaya seluruh pohon muat dan terbaca; departemen dan divisi
+ * dibuka dengan tombol +. Pohon kecil terbuka seluruhnya. Mengembalikan id node yang DICIUTKAN.
+ */
+export function defaultCollapsed(model: Pick<ReturnType<typeof buildAccessTree>, "roots" | "children">, total: number, limit = 12): Set<string> {
+  const collapsed = new Set<string>();
+
+  if (total <= limit) return collapsed;
+
+  for (const root of model.roots) for (const unit of model.children(root.id)) if (model.children(unit.id).length > 0) collapsed.add(unit.id);
+
+  return collapsed;
+}

@@ -189,7 +189,7 @@ function DemoUsersInner() {
   });
   const filtersActive = !!keyword || roleFilter !== "all" || unitFilter !== "all";
   const membersOf = (rk: string) => matches.filter((p) => roleKey(p.role) === rk);
-  const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && rk !== "unknown"));
+  const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && !scopeName && rk !== "unknown"));
 
   if (!scopeName && !keyword) {
     return (

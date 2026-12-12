@@ -65,7 +65,8 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
       email: typeof claims.email === "string" ? claims.email : "",
       fullName: profile.full_name,
       role,
-      roleLabel: ROLE_LABELS[role],
+      // Super Admin Unit tidak boleh tampil sebagai "Super Admin Grup" (label role akun): sebut unitnya.
+      roleLabel: adminScope ? `Super Admin Unit${adminScope.nodeName ? ` · ${adminScope.nodeName}` : ""}` : ROLE_LABELS[role],
       passwordSet: passwordError ? true : passwordSet === true,
       adminScope,
     },

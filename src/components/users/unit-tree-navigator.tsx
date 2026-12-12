@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Minus, Plus } from "lucide-react";
 
-import { DIAGRAM_BOX, KIND_LABEL, layoutDiagram } from "@/lib/access-tree";
+import { defaultCollapsed, DIAGRAM_BOX, KIND_LABEL, layoutDiagram } from "@/lib/access-tree";
 import { usersInScope, type OverviewInput, type OverviewNode } from "@/lib/users-overview";
 
 const FILL: Record<OverviewNode["kind"], { fill: string; stroke: string; tag: string }> = {
@@ -35,8 +35,8 @@ export function UnitTreeNavigator({ input, onSelect }: { input: OverviewInput; o
     return { roots: sorted(kids.get(null)), children: (id: string) => sorted(kids.get(id)) };
   }, [input.nodes]);
 
-  // Bawaan semua node terbuka (seluruh pohon terlihat); yang diciutkan pengguna diingat, node baru ikut terbuka.
-  const [collapsed, setCollapsed] = React.useState<Set<string>>(() => new Set());
+  // Pohon kecil terbuka seluruhnya; pohon besar hanya sampai unit (departemen dan divisi dibuka dengan +) supaya muat dan terbaca. Yang diciutkan pengguna diingat, node baru ikut terbuka.
+  const [collapsed, setCollapsed] = React.useState<Set<string>>(() => defaultCollapsed(model, input.nodes.length));
   const expanded = React.useMemo(() => new Set(input.nodes.filter((n) => !collapsed.has(n.id)).map((n) => n.id)), [input.nodes, collapsed]);
   const layout = React.useMemo(() => layoutDiagram(model, expanded), [model, expanded]);
   const stats = React.useMemo(
@@ -61,7 +61,7 @@ export function UnitTreeNavigator({ input, onSelect }: { input: OverviewInput; o
   const fit = React.useCallback(() => {
     const available = box.current?.clientWidth ?? 0;
 
-    if (available > 0) setScale(Math.max(0.35, Math.min(1, available / (layout.width + pad * 2))));
+    if (available > 0) setScale(Math.max(0.5, Math.min(1, available / (layout.width + pad * 2))));
   }, [layout.width]);
 
   React.useEffect(() => { fit(); }, [fit]);

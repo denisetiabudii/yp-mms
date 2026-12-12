@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAccessTree, DIAGRAM_BOX, layoutDiagram, type TreeInput, type TreeNode } from "@/lib/access-tree";
+import { buildAccessTree, defaultCollapsed, DIAGRAM_BOX, layoutDiagram, type TreeInput, type TreeNode } from "@/lib/access-tree";
 
 const node = (id: string, parentId: string | null, kind: TreeNode["kind"]): TreeNode => ({ id, parentId, kind, name: id.toUpperCase(), code: null, isActive: true });
 const base = (extra: TreeNode[] = []): TreeInput => ({
@@ -59,5 +59,18 @@ describe("diagram layout grows with the organisation", () => {
     const orphan = layout(base([node("x", "missing-parent", "unit")]));
 
     expect(orphan.nodes.map((n) => n.node.id)).toContain("x"); // an orphan is a root of its own
+  });
+});
+
+describe("default view of a big tree", () => {
+  it("a small tree is fully open; a big one opens only to the units", () => {
+    const small = buildAccessTree(base());
+
+    expect(defaultCollapsed(small, 5).size).toBe(0);
+
+    const many = Array.from({ length: 14 }, (_, i) => node(`x${i}`, "u1", "departemen"));
+    const big = buildAccessTree(base(many));
+
+    expect([...defaultCollapsed(big, 19)]).toEqual(["u1"]); // the unit with departments is collapsed; the group stays open
   });
 });

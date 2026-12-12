@@ -4,7 +4,7 @@ import * as React from "react";
 import { ChevronDown, ChevronRight, Minus, Plus, ShieldCheck } from "lucide-react";
 
 import { ROLE_LABELS } from "@/lib/auth/roles";
-import { buildAccessTree, DIAGRAM_BOX, KIND_LABEL, layoutDiagram, type Holder, type TreeInput, type TreeNode } from "@/lib/access-tree";
+import { buildAccessTree, defaultCollapsed, DIAGRAM_BOX, KIND_LABEL, layoutDiagram, type Holder, type TreeInput, type TreeNode } from "@/lib/access-tree";
 
 const KIND_TONE: Record<TreeNode["kind"], string> = {
   grup: "bg-violet-100 text-violet-800",
@@ -57,7 +57,7 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle }: {
   const fit = React.useCallback(() => {
     const available = box.current?.clientWidth ?? 0;
 
-    if (available > 0) setScale(Math.max(0.35, Math.min(1, available / (layout.width + pad * 2))));
+    if (available > 0) setScale(Math.max(0.5, Math.min(1, available / (layout.width + pad * 2))));
   }, [layout.width]);
 
   React.useEffect(() => { fit(); }, [fit]);
@@ -161,7 +161,7 @@ export function AccessTree({ input, initialSelected }: { input: TreeInput; initi
   const detail = selected ? model.detail(selected) : null;
   const [view, setView] = React.useState<"diagram" | "daftar">("diagram");
   // Diagram: node yang diluaskan; bawaan semua node terbuka sehingga seluruh pohon terlihat, dan node BARU ikut terbuka otomatis (yang diciutkan pengguna diingat).
-  const [collapsedInDiagram, setCollapsed] = React.useState<Set<string>>(() => new Set());
+  const [collapsedInDiagram, setCollapsed] = React.useState<Set<string>>(() => defaultCollapsed(model, input.nodes.length));
   const diagramExpanded = React.useMemo(() => new Set(input.nodes.filter((n) => !collapsedInDiagram.has(n.id)).map((n) => n.id)), [input.nodes, collapsedInDiagram]);
   const toggleDiagram = (id: string) => setCollapsed((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 

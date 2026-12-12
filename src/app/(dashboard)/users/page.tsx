@@ -135,6 +135,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       key={`${initialSearch}|${scopeKey}`}
       initialSearch={initialSearch}
       users={shown}
+      scoped={!!scopeName}
       nodeOptions={buildNodeOptions((nodes.data ?? []) as OrgRow[])}
       positions={((positions.data ?? []) as { id: string; name: string; is_active: boolean }[]).map((p) => ({
         id: p.id,
