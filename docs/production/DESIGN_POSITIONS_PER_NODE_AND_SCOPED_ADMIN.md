@@ -117,6 +117,11 @@ Bentuk persetujuan pihak berwenang memakai mekanisme 3.9 (persetujuan di aplikas
 - **Pohon Hak Akses** (halaman Organisasi → Pohon Hak Akses): visual yang dapat diklik per node (grup sampai divisi): jabatan dan pemegangnya, wewenang turunan dari induk, siapa dapat melihat dan mengelola rapat, pengurus administrasi, dan penyetuju perubahan di node itu.
 - **Jabatan Notulis** (M63): tersedia lagi di setiap node (hak akses Staff). Penunjukan notulis rapat tetap per rapat.
 
+### 3.10a Status pelaksanaan Tahap H (2026-12-12)
+- **M65 (`20270112000000_staff_transfers`):** tabel `staff_transfers` dan fungsi `transfer_open`, `transfer_nominate`, `transfer_source_decide`, `transfer_execute`, `transfer_cancel`, `transfer_list`, `transfer_candidates`. Empat persetujuan memakai mekanisme persetujuan yang sama (kata sandi penyetuju sendiri, 30 menit, sekali pakai): kebutuhan (Direktur unit tujuan), pelepasan (Direktur unit sumber), pelaksanaan oleh pihak induk (CEO atau wakil) dan oleh pihak unit tujuan (Direktur unit tujuan). Unit tanpa Super Admin aktif sendiri diurus Super Admin Grup. Pelaksanaan menolak bila akun adalah penanggung jawab tunggal rapat Rahasia.
+- **Aplikasi:** halaman Mutasi Personel (Produksi dan Demo); setiap langkah yang belum disetujui mengajukan permintaan persetujuan otomatis.
+- **Akun uji (dev):** unit "[UJI-H] Unit A" dan "[UJI-H] Unit B", Super Admin Unit A dan B, Direktur A dan B, tiga Manager di Unit A, staf di Unit B (tanpa Manager); kata sandi di `.local/TEST_ACCOUNTS.local.md` (tidak masuk Git).
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.

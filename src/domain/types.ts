@@ -73,7 +73,7 @@ export type AdminScopeRec = { userId: string; orgNodeId: string; appointedBy: st
 /** Persetujuan tindakan terhadap Super Admin (padanan admin_approvals). */
 export type AdminApprovalRec = {
   id: string;
-  action: "cabut_super_admin" | "nonaktifkan_akun" | "aktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin" | "tunjuk_admin" | "ubah_penugasan" | "ubah_role_akun" | "ubah_jabatan_node" | "selaraskan_role" | "ubah_kedalaman_admin" | "atur_auditor" | "akses_rapat_admin" | "penanggung_jawab_rapat";
+  action: "cabut_super_admin" | "nonaktifkan_akun" | "aktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin" | "tunjuk_admin" | "ubah_penugasan" | "ubah_role_akun" | "ubah_jabatan_node" | "selaraskan_role" | "ubah_kedalaman_admin" | "atur_auditor" | "akses_rapat_admin" | "penanggung_jawab_rapat" | "mutasi_butuh" | "mutasi_lepas" | "mutasi_eksekusi_induk" | "mutasi_eksekusi_tujuan";
   targetUserId: string | null;
   requestedBy: string;
   approverId: string | null;
@@ -87,6 +87,23 @@ export type AdminApprovalRec = {
   scopeNodes: string[];
   ceoOnly: boolean;
   summary: string;
+};
+
+/** Perpindahan personel antar unit (padanan staff_transfers, migrasi 20270112000000). */
+export type StaffTransferRec = {
+  id: string;
+  status: "dicari" | "menunggu_sumber" | "disetujui_sumber" | "selesai" | "ditolak_sumber" | "dibatalkan";
+  destNodeId: string;
+  positionId: string;
+  needNote: string;
+  requestedBy: string;
+  userId: string | null;
+  sourceNodeId: string | null;
+  nominateNote: string | null;
+  sourceNote: string | null;
+  sourceDecidedBy: string | null;
+  createdAt: string;
+  executedAt: string | null;
 };
 
 /** Jabatan yang tersedia di sebuah node organisasi dan role aplikasi yang diberikannya (Tahap A; padanan tabel node_positions). */
@@ -342,6 +359,7 @@ export type DemoDb = {
   adminApprovals?: AdminApprovalRec[];
   /** Wakil penyetuju yang ditunjuk CEO (padanan approval_delegates). */
   approvalDelegates?: string[];
+  staffTransfers?: StaffTransferRec[];
   /** Hanya uji: mematikan penegakan persetujuan (padanan harness DB `approvals: false`). */
   approvalsOff?: boolean;
   assignments: Assignment[];

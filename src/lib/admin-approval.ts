@@ -26,6 +26,10 @@ const ALL_LABELS: Record<string, string> = {
   atur_auditor: "Mengatur penugasan Auditor",
   akses_rapat_admin: "Memberi izin akses rapat",
   penanggung_jawab_rapat: "Menetapkan penanggung jawab rapat",
+  mutasi_butuh: "Mengajukan kebutuhan personel antar unit",
+  mutasi_lepas: "Melepas personel ke unit lain",
+  mutasi_eksekusi_induk: "Melaksanakan perpindahan personel (pihak induk)",
+  mutasi_eksekusi_tujuan: "Melaksanakan perpindahan personel (pihak unit tujuan)",
 };
 
 export const approvalActionLabel = (action: string) => ALL_LABELS[action] ?? action;

@@ -78,6 +78,23 @@ export function describeApproval(db: DemoDb, action: string, raw: Record<string,
       args = { user: userId, on: raw.on === true };
       summary = `${raw.on === true ? "Beri" : "Cabut"} penugasan Auditor ${name ?? "?"}`;
       break;
+    case "mutasi_butuh":
+      args = { dest: nodeIdOf(raw.dest), position: raw.position ?? null };
+      scope = raw.dest ? [String(raw.dest)] : [];
+      summary = `Kebutuhan personel: ${byId(db.positions, raw.position as string)?.name ?? "?"} untuk ${byId(db.orgNodes, raw.dest as string)?.name ?? "?"}`;
+      break;
+    case "mutasi_lepas":
+    case "mutasi_eksekusi_induk":
+    case "mutasi_eksekusi_tujuan": {
+      const t = (db.staffTransfers ?? []).find((x) => x.id === raw.transfer);
+      const who = t?.userId ? getProfile(db, t.userId)?.fullName : undefined;
+
+      args = { transfer: raw.transfer ?? null };
+      scope = action === "mutasi_lepas" && t?.sourceNodeId ? [t.sourceNodeId] : action === "mutasi_eksekusi_tujuan" && t ? [t.destNodeId] : [];
+      ceoOnly = action === "mutasi_eksekusi_induk";
+      summary = `${action === "mutasi_lepas" ? "Lepas" : action === "mutasi_eksekusi_induk" ? "Laksanakan perpindahan (induk)" : "Laksanakan perpindahan (tujuan)"} ${who ?? "?"} dari ${byId(db.orgNodes, t?.sourceNodeId)?.name ?? "?"} ke ${byId(db.orgNodes, t?.destNodeId)?.name ?? "?"}`;
+      break;
+    }
     default:
       break;
   }
@@ -88,6 +105,7 @@ export function describeApproval(db: DemoDb, action: string, raw: Record<string,
   return { targetUserId: userId, args, scopeNodes: scope, ceoOnly, summary };
 }
 
+const nodeIdOf = (v: unknown) => (typeof v === "string" ? v : null);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Padanan admin_approver_eligible. */

@@ -395,3 +395,11 @@ Laporan pemilik 2026-12-12
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 64 | [20270111000000_restore_notulis_position.sql](02-organization/migrations/20270111000000_restore_notulis_position.sql) | 02-organization | Master jabatan Notulis dibuat ulang bila hilang dan ditawarkan di setiap node | 20270110000000 |
+
+## Stage 48: Perpindahan personel antar unit
+
+Keputusan pemilik 2026-12-11 (Tahap H)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 65 | [20270112000000_staff_transfers.sql](03-user-management/migrations/20270112000000_staff_transfers.sql) | 03-user-management | Kebutuhan, calon, pelepasan, dan eksekusi perpindahan personel antar unit dengan empat persetujuan berwenang | 20270111000000 |

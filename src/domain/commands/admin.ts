@@ -80,7 +80,7 @@ export function setUserRole(db: DemoDb, actor: Actor, userId: string, role: AppR
 }
 
 /** Padanan resync_account_role: role akun mengikuti jabatannya; dicatat di audit. Mengembalikan true bila berubah. */
-function alignRole(work: ReturnType<typeof begin>, actor: Actor, userId: string): boolean {
+export function alignRole(work: ReturnType<typeof begin>, actor: Actor, userId: string): boolean {
   const next = roleToAlign(work.db, userId);
 
   if (!next) return false;

@@ -11,7 +11,7 @@ import type { AppRole } from "@/lib/auth/roles";
  *  - `/audit-log`: Super Admin ATAU penugasan Auditor (PRD §13). Penugasan bukan role, jadi proxy tidak dapat memutuskannya;
  *    halaman dan rute ekspor memeriksa lewat requireAuditReader, dan RLS audit_logs tetap penegak akhir.
  */
-export const ADMIN_ROUTE_PREFIXES = ["/users", "/organization", "/shared-meetings"] as const;
+export const ADMIN_ROUTE_PREFIXES = ["/users", "/organization", "/shared-meetings", "/mutasi-personel"] as const;
 export const AUDIT_ROUTE_PREFIX = "/audit-log";
 /** Persetujuan Administrasi: Super Admin (pemohon) dan CEO (penyetuju); role lain ditolak. */
 export const APPROVAL_ROUTE_PREFIX = "/persetujuan-admin";

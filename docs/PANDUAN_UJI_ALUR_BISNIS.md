@@ -127,6 +127,15 @@ Butuh: akun Super Admin Grup, CEO, satu Direktur/Mudir unit, dan akun biasa.
 6. **Organisasi → Pohon Hak Akses**: ☐ pohon grup sampai divisi tampil; klik sebuah node. ☐ Tampil jabatan dan pemegangnya, wewenang yang turun dari induk, siapa dapat melihat/mengelola rapat, pengurus administrasi, dan penyetuju. ☐ Peringatan muncul untuk unit tanpa Direktur atau tanpa pengelola rapat. ☐ Sebagai Super Admin Unit, hanya subpohon unitnya yang tampil.
 7. ☐ Jabatan **Notulis** tersedia di pilihan jabatan setiap unit/departemen/divisi (hak akses Staff).
 
+### 1.4d Mutasi personel antar unit (skenario Unit B kekurangan Manager)
+Akun uji (lihat `.local/TEST_ACCOUNTS.local.md`): Super Admin Grup, CEO, Super Admin Unit A, Super Admin Unit B, Direktur Unit A, Direktur Unit B, dan tiga Manager di Unit A. Unit B punya staf tetapi tidak punya Manager. Setiap langkah di bawah minta persetujuan; permintaan diajukan otomatis dan dilihat penyetujunya di **Persetujuan Admin**.
+1. **Kebutuhan.** Masuk sebagai Super Admin Unit B → **Mutasi Personel** → ajukan kebutuhan "Manager" untuk Unit B. ☐ Ditolak dengan pesan perlu persetujuan; permintaan terajukan. Masuk sebagai **Direktur Unit B** → setujui. ☐ Direktur Unit A tidak melihat permintaan itu. Kembali sebagai Super Admin Unit B, ajukan lagi. ☐ Kebutuhan tercatat (status "Mencari calon").
+2. **Calon.** Masuk sebagai Super Admin Grup → Mutasi Personel. ☐ Super Admin Unit tidak punya tombol ini. Pilih unit sumber **Unit A**, pilih satu Manager, tulis catatan, ajukan. ☐ Status "Menunggu keputusan unit sumber".
+3. **Keputusan unit sumber.** ☐ Super Admin Grup dan Super Admin Unit B tidak dapat memutuskan. Masuk sebagai Super Admin Unit A: **Tolak** dengan catatan (uji satu kali; status "Ditolak unit sumber" dan selesai). Ulangi dengan kebutuhan baru, lalu **Setujui pelepasan**. ☐ Ditolak sampai **Direktur Unit A** menyetujui permintaannya di Persetujuan Admin; ☐ Direktur Unit B tidak dapat menyetujuinya. Setelah disetujui, ulangi "Setujui pelepasan". ☐ Status "Disetujui unit sumber, siap dilaksanakan".
+4. **Pelaksanaan.** Sebagai Super Admin Grup klik **Laksanakan perpindahan**. ☐ Ditolak sampai dua persetujuan ada: **CEO atau wakilnya** (pihak induk) dan **Direktur Unit B** (pihak tujuan). ☐ Direktur Unit A tidak dapat menyetujui keduanya. Setelah keduanya, laksanakan lagi. ☐ Manager itu berpindah: penugasannya di Unit A berakhir dan ia menjadi Manager di Unit B; sesinya berakhir dan ia diberi tahu. ☐ Mengulang pelaksanaan ditolak.
+5. ☐ Audit Log mencatat kebutuhan, calon, keputusan unit sumber, setiap persetujuan, dan mutasi. ☐ Pohon Hak Akses menampilkan Manager itu di Unit B dan tidak lagi di Unit A. ☐ Bila Manager itu penanggung jawab tunggal rapat Rahasia, pelaksanaan ditolak sampai tanggung jawab dialihkan.
+6. **Membatalkan.** ☐ Pemohon atau Super Admin Grup dapat membatalkan permintaan yang belum selesai; Super Admin Unit lain tidak.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

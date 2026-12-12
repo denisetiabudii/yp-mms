@@ -47,7 +47,7 @@ describe("every protected page enforces access on the server before reading data
   });
 
   it("admin pages use the shared administrator roles; the menu uses the same constant", () => {
-    for (const rel of ["users/page.tsx", "users/invite/page.tsx", "organization/page.tsx", "shared-meetings/page.tsx", "shared-meetings/[id]/page.tsx"]) expect(read(rel), rel).toContain("requireRole(ADMIN_ROLES)");
+    for (const rel of ["users/page.tsx", "users/invite/page.tsx", "organization/page.tsx", "shared-meetings/page.tsx", "shared-meetings/[id]/page.tsx", "mutasi-personel/page.tsx"]) expect(read(rel), rel).toContain("requireRole(ADMIN_ROLES)");
     // PRD §13: Audit Log = Super Admin OR the Auditor designation, decided on the server (layout, page and export route).
     for (const rel of ["audit-log/page.tsx", "audit-log/layout.tsx"]) expect(read(rel), rel).toContain("await requireAuditReader()");
     expect(readFileSync(join(process.cwd(), "src", "lib", "auth", "guards.ts"), "utf8")).toMatch(/requireAuditReader[\s\S]*role !== "super_admin" && !\(await getFeatureAccess\(\)\)\.auditor\) forbidden\(\)/);

@@ -73,13 +73,13 @@ describe("navigation follows the same decision", () => {
     const flagged = allItems.filter((item) => item.workflow).map((item) => item.url).sort();
 
     expect(flagged).toEqual([...WORKFLOW_ROUTES].sort());
-    expect(allItems.filter((item) => !item.workflow && !item.demoOnly).map((item) => item.url)).toEqual(["/organization", "/users", "/shared-meetings", "/persetujuan-admin", "/audit-log"]);
+    expect(allItems.filter((item) => !item.workflow && !item.demoOnly).map((item) => item.url)).toEqual(["/organization", "/users", "/shared-meetings", "/mutasi-personel", "/persetujuan-admin", "/audit-log"]);
   });
 
   it("Super Admin without workflow sees only administration; without the flag the role list alone gives 12 items (no Laporan)", () => {
     // Production adds "Rapat Dibagikan" (PRD §5: meetings explicitly shared with Super Admin, read-only).
-    expect(visibleFor("super_admin", true)).toEqual(["/organization", "/users", "/shared-meetings", "/persetujuan-admin", "/audit-log"]);
-    expect(visibleFor("super_admin", false)).toHaveLength(14);
+    expect(visibleFor("super_admin", true)).toEqual(["/organization", "/users", "/shared-meetings", "/mutasi-personel", "/persetujuan-admin", "/audit-log"]);
+    expect(visibleFor("super_admin", false)).toHaveLength(15);
   });
 
   it("other roles are unaffected by the flag; Laporan is limited to the PRD 13 roles", () => {
