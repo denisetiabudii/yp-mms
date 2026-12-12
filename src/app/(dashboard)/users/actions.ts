@@ -149,12 +149,13 @@ export async function updateUserProfileAction(userId: string, fullName: string, 
 
   if (problem) return fail(problem);
 
-  const { error } = await ctx.supabase.rpc("admin_update_user", {
+  const { error } = await rpcGated(ctx.supabase, "admin_update_user", {
     p_user: userId,
     p_full_name: normalizeName(fullName),
     p_employee_no: employeeNo.trim() || null,
   });
 
+  if (error?.code === "YP403") return fail(error.message ?? "Perubahan ini perlu persetujuan pihak berwenang.");
   if (error) return fail(mapUserDbError(error));
 
   refresh();

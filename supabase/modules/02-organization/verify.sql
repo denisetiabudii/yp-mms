@@ -157,9 +157,14 @@ begin
   perform pg_temp.bt_user('dir', 'direktur_unit', 'LAZ', 'Direktur');
   perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
 
-  -- hak tulis: hanya Super Admin
+  -- hak tulis: hanya Super Admin, dan sejak M71 setiap perubahan struktur wajib persetujuan pihak berwenang (alur persetujuannya diuji di tests/db/admin-approvals.test.ts)
   v_state := pg_temp.bt_try('admin', format('insert into public.org_nodes (parent_id, kind, name, code, sort_order) values (%L, ''unit'', ''Unit Uji'', ''UJI'', 99)', (select id from public.org_nodes where kind = 'grup')));
-  r := pg_temp.bt_r(r, 'Super Admin dapat menambah unit', v_state = '', v_state);
+  r := pg_temp.bt_r(r, 'Super Admin tanpa persetujuan tidak dapat menambah unit (YP403)', v_state = 'YP403', v_state);
+  insert into public.admin_approvals (action, target_user, requested_by, reason, status, decided_at, expires_at, args, scope_nodes, ceo_only, summary)
+    select 'tambah_node', d.target_user, pg_temp.bt_id('admin'), 'verifikasi modul', 'disetujui', now(), now() + interval '30 minutes', d.args, d.scope_nodes, d.ceo_only, d.summary
+      from public.approval_descriptor('tambah_node', jsonb_build_object('parent', (select id from public.org_nodes where kind = 'grup'), 'name', 'Unit Uji', 'code', 'UJI')) d;
+  v_state := pg_temp.bt_try('admin', format('insert into public.org_nodes (parent_id, kind, name, code, sort_order) values (%L, ''unit'', ''Unit Uji'', ''UJI'', 99)', (select id from public.org_nodes where kind = 'grup')));
+  r := pg_temp.bt_r(r, 'Super Admin dengan persetujuan dapat menambah unit', v_state = '', v_state);
   v_state := pg_temp.bt_try('staff', format('insert into public.org_nodes (parent_id, kind, name, code, sort_order) values (%L, ''unit'', ''Unit Staf'', ''STF'', 98)', (select id from public.org_nodes where kind = 'grup')));
   r := pg_temp.bt_r(r, 'staf tidak dapat menambah unit (42501)', v_state = '42501', v_state);
 
@@ -212,7 +217,7 @@ begin
   v_n := pg_temp.bt_scalar('staff', 'with u as (update public.app_settings set description = description where key = ''minute_review_sla_days'' returning 1) select count(*) from u');
   r := pg_temp.bt_r(r, 'staf tidak dapat mengubah pengaturan (0 baris)', v_n = 0, v_n::text);
   v_n := pg_temp.bt_scalar('admin', 'with u as (update public.app_settings set description = description where key = ''minute_review_sla_days'' returning 1) select count(*) from u');
-  r := pg_temp.bt_r(r, 'Super Admin dapat mengubah pengaturan (1 baris)', v_n = 1, v_n::text);
+  r := pg_temp.bt_r(r, 'Super Admin tidak menulis pengaturan langsung (0 baris; hanya lewat fungsi yang digerbang, M71)', v_n = 0, v_n::text);
 
   return r;
 end

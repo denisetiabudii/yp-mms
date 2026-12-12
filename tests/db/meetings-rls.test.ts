@@ -283,7 +283,7 @@ describe("meetings: can_view_meeting and RLS", () => {
   });
 
   describe("meeting types", () => {
-    it("every active user can read them, only a super admin can change them", async () => {
+    it("every active user can read them; nobody writes directly (changes go through the approval-gated function)", async () => {
       const read = await t.as({ id: u.outsider }, (q) => q("select * from public.meeting_types"));
       expect(read).toHaveLength(5);
 
@@ -294,8 +294,9 @@ describe("meetings: can_view_meeting and RLS", () => {
       expect(names).toEqual([]);
       const insertDenied = await t.asExpectError({ id: u.staffPrg }, "insert into public.meeting_types (code, name) values ('palsu', 'Rapat Palsu')");
       expect(insertDenied.message).toMatch(/row-level security/i);
-      const ok = await t.as({ id: u.admin }, (q) => q("update public.meeting_types set name = 'Rapat Rutin Mingguan' where code = 'rutin' returning id"));
-      expect(ok).toHaveLength(1);
+      // Sejak M71 tidak ada tulis langsung, bahkan untuk Super Admin: perubahan hanya lewat admin_save_meeting_type (digerbang persetujuan).
+      const direct = await t.as({ id: u.admin }, (q) => q("update public.meeting_types set name = 'Rapat Rutin Mingguan' where code = 'rutin' returning id"));
+      expect(direct).toEqual([]);
     });
 
     it("a deactivated user cannot read them", async () => {

@@ -176,6 +176,14 @@ Butuh satu akun role pengelola (Manager/Direktur/Koordinator) yang ditugaskan di
 2. Pilih tingkat grup. ☐ Kotak **Cakupan rapat** memuat semua unit beserta departemen dan divisinya. ☐ Pemberitahuan pengguna induk tidak muncul. Pilih satu unit lalu simpan. ☐ Nomor rapat berbentuk YP/GRP/UMUM/….
 3. ☐ Staf di unit yang dipilih melihat rapat (klasifikasi Umum); staf unit lain tidak. ☐ Departemen di bawah unit terpilih tidak otomatis melihat sebelum dicentang.
 
+### 1.4k Persetujuan untuk semua tindakan Super Admin (Tahap I)
+Gambar jalurnya ada di `docs/diagram/POHON_STRUKTUR_DAN_PERSETUJUAN.svg`. Pakai Super Admin Grup dan akun CEO (serta Direktur Unit A).
+1. **Organisasi → Struktur**: tambah satu departemen di bawah Unit A. ☐ Muncul pesan "perlu persetujuan; permintaan sudah diajukan". ☐ Di **Persetujuan Administrasi** muncul permintaan "Menambah node organisasi" yang dapat disetujui **Direktur Unit A** (juga CEO). Setujui dengan kata sandi penyetuju. ☐ Ulangi penambahan dalam 30 menit: berhasil; ulangi lagi: minta persetujuan baru (sekali pakai).
+2. Tambah **unit** baru atau nonaktifkan sebuah unit. ☐ Hanya CEO/wakil yang dapat menyetujui (Direktur unit tidak).
+3. Ubah nama node, nonaktifkan departemen, tambah dan hapus jabatan di master jabatan. ☐ Tiap tindakan meminta persetujuan terpisah, terikat isi perubahan (nama lain = persetujuan baru).
+4. **Organisasi → Pengaturan**: ubah batas tinjauan notulen, batas sesi, jenis rapat; **Tim**: simpan tim dan anggotanya. ☐ Semua meminta persetujuan CEO/wakil.
+5. **Pengguna**: ubah nama atau NOID akun yang sudah berjalan. ☐ Meminta persetujuan. ☐ Undang pengguna baru: nama/NOID terisi tanpa persetujuan (penugasannya tetap meminta).
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

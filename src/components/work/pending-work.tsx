@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { AlertTriangle, FileClock } from "lucide-react";
+import { FileClock } from "lucide-react";
 
 import { HANDOFF_STATUS_LABEL, type AccountNotice, type DraftSummary, type HandoffInboxRow, type MyHandoff } from "@/lib/work-drafts/model";
 
-import { DraftActions, HandoffRowActions, NoticeAck } from "./pending-work-actions";
+import { DraftActions, HandoffRowActions, NoticeCard } from "./pending-work-actions";
 
 const when = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso)) + " WIB";
 
@@ -16,14 +16,7 @@ export function PendingWork({ drafts, notices, handoffs = [], inbox = [] }: { dr
   return (
     <section aria-label="Pekerjaan belum selesai" className="mb-6 space-y-3">
       {notices.map((n) => (
-        <div key={n.id} role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <div className="flex-1 space-y-2">
-            <p>{n.message}</p>
-            <p className="text-xs text-amber-800">{when(n.createdAt)}</p>
-          </div>
-          <NoticeAck id={n.id} />
-        </div>
+        <NoticeCard key={n.id} id={n.id} message={n.message} when={when(n.createdAt)} />
       ))}
 
       {inbox.length > 0 && (

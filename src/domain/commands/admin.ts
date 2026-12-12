@@ -200,6 +200,10 @@ export function updateUserProfile(db: DemoDb, actor: Actor, userId: string, inpu
 
   if (changes.length === 0) return ok(db, { userId });
 
+  const needed = gate(work, actor, "ubah_profil_akun", { user: userId, name, employee_no: no });
+
+  if (needed) return needed;
+
   profile.fullName = name;
   profile.employeeNo = no;
   profile.updatedAt = work.now;
@@ -431,6 +435,10 @@ export function saveTeam(db: DemoDb, actor: Actor, input: { id: string | null; n
   if ((db.teams ?? []).some((t) => t.id !== input.id && sameName(t.name, name))) return fail("duplicate", "Nama tim sudah dipakai.", "name");
 
   const work = begin(db);
+  const teamNeeded = gate(work, actor, "simpan_tim", { team: input.id, name, description, active: input.isActive });
+
+  if (teamNeeded) return teamNeeded;
+
   const teams = [...(work.db.teams ?? [])];
 
   if (input.id === null) {
@@ -481,6 +489,9 @@ export function setTeamMembers(db: DemoDb, actor: Actor, teamId: string, userIds
   const added = ids.filter((id) => !team.memberIds.includes(id)).length;
   const removed = team.memberIds.filter((id) => !ids.includes(id)).length;
   const work = begin(db);
+  const membersNeeded = gate(work, actor, "anggota_tim", { team: teamId, users: ids });
+
+  if (membersNeeded) return membersNeeded;
 
   work.db.teams = (work.db.teams ?? []).map((t) => (t.id === teamId ? { ...t, memberIds: ids } : t));
   if (added + removed > 0) {
@@ -526,6 +537,10 @@ export function addOrgNode(db: DemoDb, actor: Actor, input: { parentId: string; 
   if (conflict) return conflict;
 
   const work = begin(db);
+  const addNeeded = gate(work, actor, "tambah_node", { parent: parent.id, name, code });
+
+  if (addNeeded) return addNeeded;
+
   const id = nextId(work.db, "org");
   const order = work.db.orgNodes.filter((n) => n.parentId === parent.id).length + 1;
 
@@ -558,6 +573,10 @@ export function renameOrgNode(db: DemoDb, actor: Actor, nodeId: string, input: {
   if (node.name === name && node.code === code) return ok(db, { nodeId });
 
   const work = begin(db);
+  const renameNeeded = gate(work, actor, "ubah_node", { node: nodeId, name, code });
+
+  if (renameNeeded) return renameNeeded;
+
   const target = byId(work.db.orgNodes, nodeId)!;
   const changes = [
     ...(target.name !== name ? [{ field: "Nama", before: target.name, after: name }] : []),
@@ -588,6 +607,9 @@ export function setOrgNodeActive(db: DemoDb, actor: Actor, nodeId: string, activ
   if (active && parent && !parent.isActive) return fail("invalid", "Aktifkan induknya terlebih dahulu.");
 
   const work = begin(db);
+  const activeNeeded = gate(work, actor, "aktif_node", { node: nodeId, active });
+
+  if (activeNeeded) return activeNeeded;
 
   const setActive = (id: string, value: boolean) => {
     const n = byId(work.db.orgNodes, id)!;
@@ -628,6 +650,10 @@ export function saveMeetingType(db: DemoDb, actor: Actor, input: { id: string | 
   if (!input.isActive && !db.meetingTypes.some((t) => t.id !== input.id && t.isActive !== false)) return fail("invalid", "Minimal satu jenis rapat harus aktif.", "name");
 
   const work = begin(db);
+  const typeNeeded = gate(work, actor, "simpan_jenis_rapat", { id: input.id, code: input.id ? null : input.code, name, active: input.isActive, sort: input.sortOrder });
+
+  if (typeNeeded) return typeNeeded;
+
   const typeId = input.id ?? input.code;
   const next = { id: typeId, name, isActive: input.isActive, sortOrder: input.sortOrder };
 
@@ -644,6 +670,10 @@ export function setReviewSla(db: DemoDb, actor: Actor, days: number): CommandRes
   if (!Number.isInteger(days) || days < 1 || days > 30) return fail("invalid", "Batas tinjauan harus 1-30 hari.", "days");
 
   const work = begin(db);
+  const slaNeeded = gate(work, actor, "ubah_pengaturan", { setting: "minute_review_sla_days", value: days });
+
+  if (slaNeeded) return slaNeeded;
+
   const before = work.db.settings.reviewSlaDays;
 
   work.db.settings = { ...work.db.settings, reviewSlaDays: days };
@@ -663,6 +693,9 @@ export function setCompletionRule(db: DemoDb, actor: Actor, unitId: string, rule
   if (rule !== "note_or_evidence" && rule !== "evidence_required") return fail("invalid", "Aturan tidak dikenal.", "rule");
 
   const work = begin(db);
+  const ruleNeeded = gate(work, actor, "ubah_pengaturan", { setting: "aturan_selesai", value: { unit: unitId, rule } });
+
+  if (ruleNeeded) return ruleNeeded;
 
   work.db.settings = { ...work.db.settings, completionRules: { ...work.db.settings.completionRules, [unitId]: rule } };
   audit(work, actor, { action: "Ubah", objectType: "Pengaturan", objectId: unitId, objectLabel: `Aturan selesai ${unit.name}`, summary: "Aturan penyelesaian tindak lanjut unit diubah.", changes: [{ field: "Aturan", before: null, after: rule }] });

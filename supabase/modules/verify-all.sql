@@ -274,9 +274,14 @@ begin
   perform pg_temp.bt_user('dir', 'direktur_unit', 'LAZ', 'Direktur');
   perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
 
-  -- hak tulis: hanya Super Admin
+  -- hak tulis: hanya Super Admin, dan sejak M71 setiap perubahan struktur wajib persetujuan pihak berwenang (alur persetujuannya diuji di tests/db/admin-approvals.test.ts)
   v_state := pg_temp.bt_try('admin', format('insert into public.org_nodes (parent_id, kind, name, code, sort_order) values (%L, ''unit'', ''Unit Uji'', ''UJI'', 99)', (select id from public.org_nodes where kind = 'grup')));
-  r := pg_temp.bt_r(r, 'Super Admin dapat menambah unit', v_state = '', v_state);
+  r := pg_temp.bt_r(r, 'Super Admin tanpa persetujuan tidak dapat menambah unit (YP403)', v_state = 'YP403', v_state);
+  insert into public.admin_approvals (action, target_user, requested_by, reason, status, decided_at, expires_at, args, scope_nodes, ceo_only, summary)
+    select 'tambah_node', d.target_user, pg_temp.bt_id('admin'), 'verifikasi modul', 'disetujui', now(), now() + interval '30 minutes', d.args, d.scope_nodes, d.ceo_only, d.summary
+      from public.approval_descriptor('tambah_node', jsonb_build_object('parent', (select id from public.org_nodes where kind = 'grup'), 'name', 'Unit Uji', 'code', 'UJI')) d;
+  v_state := pg_temp.bt_try('admin', format('insert into public.org_nodes (parent_id, kind, name, code, sort_order) values (%L, ''unit'', ''Unit Uji'', ''UJI'', 99)', (select id from public.org_nodes where kind = 'grup')));
+  r := pg_temp.bt_r(r, 'Super Admin dengan persetujuan dapat menambah unit', v_state = '', v_state);
   v_state := pg_temp.bt_try('staff', format('insert into public.org_nodes (parent_id, kind, name, code, sort_order) values (%L, ''unit'', ''Unit Staf'', ''STF'', 98)', (select id from public.org_nodes where kind = 'grup')));
   r := pg_temp.bt_r(r, 'staf tidak dapat menambah unit (42501)', v_state = '42501', v_state);
 
@@ -329,7 +334,7 @@ begin
   v_n := pg_temp.bt_scalar('staff', 'with u as (update public.app_settings set description = description where key = ''minute_review_sla_days'' returning 1) select count(*) from u');
   r := pg_temp.bt_r(r, 'staf tidak dapat mengubah pengaturan (0 baris)', v_n = 0, v_n::text);
   v_n := pg_temp.bt_scalar('admin', 'with u as (update public.app_settings set description = description where key = ''minute_review_sla_days'' returning 1) select count(*) from u');
-  r := pg_temp.bt_r(r, 'Super Admin dapat mengubah pengaturan (1 baris)', v_n = 1, v_n::text);
+  r := pg_temp.bt_r(r, 'Super Admin tidak menulis pengaturan langsung (0 baris; hanya lewat fungsi yang digerbang, M71)', v_n = 0, v_n::text);
 
   return r;
 end
@@ -480,6 +485,10 @@ begin
 
   -- perubahan organisasi tercatat (pelaku dari sesi), dan jejak ekspor
   select count(*) into v_a from public.audit_logs;
+  -- Menambah unit wajib persetujuan (M71): dipasang lebih dulu seolah-olah sudah disetujui; alur persetujuannya diuji di tests/db/admin-approvals.test.ts.
+  insert into public.admin_approvals (action, target_user, requested_by, reason, status, decided_at, expires_at, args, scope_nodes, ceo_only, summary)
+    select 'tambah_node', d.target_user, pg_temp.bt_id('admin'), 'verifikasi modul', 'disetujui', now(), now() + interval '30 minutes', d.args, d.scope_nodes, d.ceo_only, d.summary
+      from public.approval_descriptor('tambah_node', jsonb_build_object('parent', (select id from public.org_nodes where kind = 'grup'), 'name', 'Unit Audit Uji', 'code', 'AUD')) d;
   perform pg_temp.bt_become('admin');
   insert into public.org_nodes (parent_id, kind, name, code, sort_order) values ((select id from public.org_nodes where kind = 'grup'), 'unit', 'Unit Audit Uji', 'AUD', 96) returning id into v_unit;
   reset role;
@@ -516,7 +525,7 @@ select pg_temp.q('05-meetings', 'structure', 'indeks unik nomor rapat dan indeks
 select pg_temp.q('05-meetings', 'structure', 'fungsi hak: can_view_meeting, can_create_meeting_at, can_manage_meeting, is_meeting_leader, org_node_unit, my_unit_ids', $$ (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids')) = 6 $$);
 select pg_temp.q('05-meetings', 'structure', 'lima fungsi tulis dan dua fungsi direktori ada', $$ (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('meeting_create','meeting_update','meeting_cancel','meeting_set_roster','meeting_set_attendance','assignable_people','visible_people')) = 7 $$);
 select pg_temp.q('05-meetings', 'structure', 'trigger: guard, versi, moderator, peserta, audit akses', $$ (select count(*) from pg_trigger where not tgisinternal and tgname in ('meetings_guard','meetings_bump_version','meetings_moderator_guard','meeting_participants_guard','meeting_access_audit')) = 5 $$);
-select pg_temp.q('05-meetings', 'structure', 'kebijakan RLS: hanya SELECT pada rapat/peserta/agenda/akses; tiga pada meeting_types', $$ (select count(*) from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd = 'SELECT') = 5 and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd <> 'SELECT') and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'meeting_types') = 3 $$);
+select pg_temp.q('05-meetings', 'structure', 'kebijakan RLS: hanya SELECT pada rapat/peserta/agenda/akses dan pada meeting_types (ubah lewat fungsi yang digerbang, M71)', $$ (select count(*) from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd = 'SELECT') = 5 and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('meetings','meeting_participants','meeting_agendas','meeting_access') and cmd <> 'SELECT') and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'meeting_types') = 1 $$);
 select pg_temp.q('05-meetings', 'structure', 'klien tidak punya hak tulis langsung pada tabel rapat; anon tidak punya akses', $$ not has_table_privilege('authenticated', 'public.meetings', 'insert') and not has_table_privilege('authenticated', 'public.meetings', 'update') and not has_table_privilege('authenticated', 'public.meetings', 'delete') and not has_table_privilege('authenticated', 'public.meeting_participants', 'insert') and not has_table_privilege('anon', 'public.meetings', 'select') $$);
 select pg_temp.q('05-meetings', 'structure', 'fungsi tulis dan direktori: authenticated boleh, anon tidak; helper internal tidak dapat dipanggil klien', $$ has_function_privilege('authenticated', 'public.meeting_create(uuid,text,text,text,uuid,public.meeting_classification,public.meeting_mode,text,text,timestamptz,timestamptz,uuid,uuid,uuid,uuid[],jsonb)', 'execute') and not has_function_privilege('anon', 'public.meeting_cancel(uuid,integer,text)', 'execute') and not has_function_privilege('anon', 'public.assignable_people()', 'execute') and not has_function_privilege('authenticated', 'public.meeting_assert_active(uuid,text)', 'execute') and not has_function_privilege('authenticated', 'public.person_position_label(uuid)', 'execute') $$);
 select pg_temp.q('05-meetings', 'structure', 'semua fungsi SECURITY DEFINER bermodul ini memakai search_path kosong', $$ not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and (p.proname like 'meeting\_%' escape '\' or p.proname in ('can_view_meeting','can_create_meeting_at','can_manage_meeting','is_meeting_leader','org_node_unit','my_unit_ids','meetings_guard','meetings_moderator_guard','assignable_people','visible_people','person_position_label')) and not coalesce(p.proconfig @> array['search_path=""'], false)) $$);

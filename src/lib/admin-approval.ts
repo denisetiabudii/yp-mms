@@ -30,6 +30,17 @@ const ALL_LABELS: Record<string, string> = {
   mutasi_lepas: "Melepas personel ke unit lain",
   mutasi_eksekusi_induk: "Melaksanakan perpindahan personel (pihak induk)",
   mutasi_eksekusi_tujuan: "Melaksanakan perpindahan personel (pihak unit tujuan)",
+  tambah_node: "Menambah node organisasi",
+  ubah_node: "Mengubah nama atau kode node organisasi",
+  aktif_node: "Mengaktifkan atau menonaktifkan node organisasi",
+  tambah_jabatan_master: "Menambah jabatan pada master jabatan",
+  ubah_jabatan_master: "Mengubah jabatan pada master jabatan",
+  hapus_jabatan_master: "Menghapus jabatan dari master jabatan",
+  ubah_pengaturan: "Mengubah pengaturan sistem",
+  simpan_jenis_rapat: "Menyimpan jenis rapat",
+  simpan_tim: "Menyimpan tim atau komite",
+  anggota_tim: "Mengubah anggota tim atau komite",
+  ubah_profil_akun: "Mengubah nama atau NOID akun",
 };
 
 export const approvalActionLabel = (action: string) => ALL_LABELS[action] ?? action;

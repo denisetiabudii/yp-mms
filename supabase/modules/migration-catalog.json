@@ -440,6 +440,14 @@
       "versions": [
         "20270117000000"
       ]
+    },
+    {
+      "id": "54",
+      "title": "Persetujuan untuk semua tindakan Super Admin",
+      "why": "Keputusan pemilik 2026-12-12 (Tahap I)",
+      "versions": [
+        "20270118000000"
+      ]
     }
   ],
   "migrations": {
@@ -868,6 +876,12 @@
       "purpose": "Grup induk dapat memiliki rapat; hak membuat tetap pada role pengelola yang bertugas di grup",
       "needs": [
         "20270116000000"
+      ]
+    },
+    "20270118000000": {
+      "purpose": "Organisasi, master jabatan, pengaturan, tim, dan profil akun kini wajib persetujuan pihak berwenang",
+      "needs": [
+        "20270117000000"
       ]
     }
   }

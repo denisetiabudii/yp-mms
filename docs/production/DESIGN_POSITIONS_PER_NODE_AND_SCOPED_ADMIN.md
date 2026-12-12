@@ -149,6 +149,19 @@ Tiga pemberitahuan yang selama ini dikirim ke SEMUA akun super_admin kini hanya 
 - Nomor rapat memakai kode "GRP". Rapat Umum dilihat yang bertugas di grup; unit, departemen, dan divisi di bawahnya melihat bila dipilih pada **cakupan rapat** (rapat tingkat grup menyertakan semua unit atau sebagian unit beserta turunannya). Kewajiban tiga pengguna induk tidak berlaku (grup tidak punya induk).
 - UI: pilihan "[Grup] (tingkat grup)" pada isian unit penyelenggara hanya muncul bagi yang berwenang (Produksi: `can_create_meeting_at`; Demo: `canCreateMeetingAt`). Orang yang bertugas langsung di grup tampil pada kelompok "Di luar unit (mis. pimpinan grup)".
 
+### 3.8e Tahap I: persetujuan untuk SEMUA tindakan Super Admin (2026-12-12, M71 `20270118000000_approval_all_admin_actions`)
+Keputusan pemilik: Super Admin tidak boleh terlalu kuat, jadi bukan hanya hak akses yang digerbang (M62), melainkan semua tindakan, termasuk organisasi. Ditambahkan 11 jenis tindakan; penyetuju tetap menurut kewenangan:
+| Tindakan | Penyetuju |
+|---|---|
+| Tambah, ubah nama/kode, aktif/nonaktif node organisasi | Di dalam satu unit: Direktur/Mudir unit itu. Menyentuh unit itu sendiri (menyentuh grup): CEO atau wakil. |
+| Tambah, ubah, hapus jabatan pada master jabatan | CEO atau wakil |
+| Pengaturan sistem (batas sesi, tinjauan notulen, hari idle, batas lampiran, aturan penyelesaian, template notulen), jenis rapat | CEO atau wakil |
+| Simpan tim/komite, ubah anggota tim | CEO atau wakil |
+| Ubah nama/NOID akun | Penyetuju akun itu (Direktur/Mudir unitnya); akun yang baru dibuat lewat undangan (<= 5 menit) dilengkapi tanpa persetujuan |
+- Tulis langsung ke `org_nodes` dan `positions` digerbang pemicu yang berjalan sebagai pemanggil (hanya penulisan langsung oleh Super Admin; penulisan di dalam fungsi definer dan penurunan berantai tidak ikut). Non-admin tetap mendapat penolakan RLS biasa. Kebijakan tulis langsung pada `app_settings` dan `meeting_types` dicabut (hanya lewat fungsi yang digerbang).
+- Tidak digerbang (disengaja): keputusan akses sementara (alur permintaan sendiri) dan pembuatan undangan akun (tanpa hak sampai penugasan, yang digerbang).
+- Gambar ringkasan struktur dan jalur persetujuan: `docs/diagram/POHON_STRUKTUR_DAN_PERSETUJUAN.svg` (dan .png).
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.

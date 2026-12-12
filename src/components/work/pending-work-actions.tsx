@@ -2,19 +2,50 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
 
 import { acceptHandoffAction, closeWorkDraftAction, markNoticesReadAction, rejectHandoffAction, requestTempAccessAction, submitHandoffAction, withdrawHandoffAction } from "@/app/(dashboard)/work-drafts/actions";
 
 const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
 
-export function NoticeAck({ id }: { id: string }) {
-  const router = useRouter();
-  const [pending, start] = React.useTransition();
+/**
+ * Pemberitahuan akun: kartu hilang SEGERA saat "Mengerti" diklik (tanpa menunggu server dan render ulang dasbor); penandaan dibaca dikirim di latar dan
+ * server menyegarkan halaman sendiri (revalidatePath). Bila gagal, kartu kembali dengan pesan galat.
+ */
+export function NoticeCard({ id, message, when }: { id: string; message: string; when: string }) {
+  const [hidden, setHidden] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  if (hidden) return null;
 
   return (
-    <button type="button" className={small} disabled={pending} onClick={() => start(async () => { await markNoticesReadAction([id]); router.refresh(); })}>
-      Mengerti
-    </button>
+    <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+      <div className="flex-1 space-y-2">
+        <p>{message}</p>
+        <p className="text-xs text-amber-800">{when}</p>
+        {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+      </div>
+      <button
+        type="button"
+        className={small}
+        onClick={() => {
+          setHidden(true);
+          setError("");
+          void markNoticesReadAction([id]).then((r) => {
+            if (!r.ok) {
+              setHidden(false);
+              setError(r.error);
+            }
+          }, () => {
+            setHidden(false);
+            setError("Belum tersimpan. Coba lagi.");
+          });
+        }}
+      >
+        Mengerti
+      </button>
+    </div>
   );
 }
 

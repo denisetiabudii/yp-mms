@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { writeGated } from "@/lib/admin-rpc";
 import { getSessionState } from "@/lib/auth/session";
 import {
   UUID_PATTERN,
@@ -26,6 +27,8 @@ const CHILD_OF: Record<DbKind, DbKind> = {
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
 const NOT_FOUND = "Data tidak ditemukan atau Anda tidak berwenang.";
+/** Pesan galat: permintaan persetujuan (YP403) ditampilkan apa adanya; selain itu dipetakan. */
+const dbMessage = (error: { code?: string; message?: string }) => (error.code === "YP403" ? (error.message ?? "Perubahan ini perlu persetujuan pihak berwenang.") : mapOrgDbError(error));
 
 /**
  * Server Action adalah endpoint publik: setiap aksi memeriksa sendiri bahwa
@@ -69,15 +72,17 @@ export async function addOrgNodeAction(parentId: string, name: string, code: str
     .limit(1)
     .maybeSingle();
 
-  const { error } = await supabase.from("org_nodes").insert({
-    parent_id: parentId,
-    kind,
-    name: normalizeName(name),
-    code: needsCode && code.trim() ? code.trim() : null,
-    sort_order: (last?.sort_order ?? 0) + 1,
-  });
+  const { error } = await writeGated(supabase, () =>
+    supabase.from("org_nodes").insert({
+      parent_id: parentId,
+      kind,
+      name: normalizeName(name),
+      code: needsCode && code.trim() ? code.trim() : null,
+      sort_order: (last?.sort_order ?? 0) + 1,
+    }),
+  );
 
-  if (error) return fail(mapOrgDbError(error));
+  if (error) return fail(dbMessage(error));
 
   // TODO: catat ke audit_logs (tabel dibuat di tahap audit) — aktor, aksi "Buat", objek Organisasi.
   revalidatePath("/organization");
@@ -106,9 +111,9 @@ export async function renameOrgNodeAction(id: string, name: string, code: string
   if (needsCode) patch.code = code.trim() || null;
 
   // .select("id") agar pembaruan yang diam-diam ditolak RLS (0 baris) terdeteksi.
-  const { data, error } = await supabase.from("org_nodes").update(patch).eq("id", id).select("id");
+  const { data, error } = await writeGated(supabase, () => supabase.from("org_nodes").update(patch).eq("id", id).select("id"));
 
-  if (error) return fail(mapOrgDbError(error));
+  if (error) return fail(dbMessage(error));
   if (!data || data.length === 0) return fail(NOT_FOUND);
 
   revalidatePath("/organization");
@@ -123,9 +128,9 @@ export async function setOrgNodeActiveAction(id: string, active: boolean): Promi
   if (!supabase) return fail("Anda tidak berwenang melakukan ini.");
   if (!UUID_PATTERN.test(id) || typeof active !== "boolean") return fail("Data tidak valid.");
 
-  const { data, error } = await supabase.from("org_nodes").update({ is_active: active }).eq("id", id).select("id");
+  const { data, error } = await writeGated(supabase, () => supabase.from("org_nodes").update({ is_active: active }).eq("id", id).select("id"));
 
-  if (error) return fail(mapOrgDbError(error));
+  if (error) return fail(dbMessage(error));
   if (!data || data.length === 0) return fail(NOT_FOUND);
 
   revalidatePath("/organization");
@@ -142,9 +147,9 @@ export async function addPositionAction(name: string): Promise<ActionResult> {
 
   if (problem) return fail(problem);
 
-  const { error } = await supabase.from("positions").insert({ name: normalizeName(name) });
+  const { error } = await writeGated(supabase, () => supabase.from("positions").insert({ name: normalizeName(name) }));
 
-  if (error) return fail(mapOrgDbError(error));
+  if (error) return fail(dbMessage(error));
 
   revalidatePath("/organization");
 
@@ -158,11 +163,11 @@ export async function removePositionAction(id: string): Promise<ActionResult> {
   if (!supabase) return fail("Anda tidak berwenang melakukan ini.");
   if (!UUID_PATTERN.test(id)) return fail("Data tidak valid.");
 
-  const { data, error } = await supabase.from("positions").delete().eq("id", id).select("id");
+  const { data, error } = await writeGated(supabase, () => supabase.from("positions").delete().eq("id", id).select("id"));
 
   // Basis data menolak (restrict) bila jabatan masih dipakai; penugasan tidak pernah ikut terhapus.
   if (error?.code === "23503") return fail("Jabatan masih dipakai penugasan pengguna sehingga tidak dapat dihapus. Pindahkan penugasannya terlebih dahulu.");
-  if (error) return fail(mapOrgDbError(error));
+  if (error) return fail(dbMessage(error));
   if (!data || data.length === 0) return fail(NOT_FOUND);
 
   revalidatePath("/organization");

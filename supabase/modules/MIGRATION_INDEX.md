@@ -443,3 +443,11 @@ Keputusan pemilik 2026-12-12 (rapat tingkat grup)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 70 | [20270117000000_group_level_meetings.sql](05-meetings/migrations/20270117000000_group_level_meetings.sql) | 05-meetings | Grup induk dapat memiliki rapat; hak membuat tetap pada role pengelola yang bertugas di grup | 20270116000000 |
+
+## Stage 54: Persetujuan untuk semua tindakan Super Admin
+
+Keputusan pemilik 2026-12-12 (Tahap I)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 71 | [20270118000000_approval_all_admin_actions.sql](03-user-management/migrations/20270118000000_approval_all_admin_actions.sql) | 03-user-management | Organisasi, master jabatan, pengaturan, tim, dan profil akun kini wajib persetujuan pihak berwenang | 20270117000000 |

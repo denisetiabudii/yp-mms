@@ -175,6 +175,10 @@ begin
 
   -- perubahan organisasi tercatat (pelaku dari sesi), dan jejak ekspor
   select count(*) into v_a from public.audit_logs;
+  -- Menambah unit wajib persetujuan (M71): dipasang lebih dulu seolah-olah sudah disetujui; alur persetujuannya diuji di tests/db/admin-approvals.test.ts.
+  insert into public.admin_approvals (action, target_user, requested_by, reason, status, decided_at, expires_at, args, scope_nodes, ceo_only, summary)
+    select 'tambah_node', d.target_user, pg_temp.bt_id('admin'), 'verifikasi modul', 'disetujui', now(), now() + interval '30 minutes', d.args, d.scope_nodes, d.ceo_only, d.summary
+      from public.approval_descriptor('tambah_node', jsonb_build_object('parent', (select id from public.org_nodes where kind = 'grup'), 'name', 'Unit Audit Uji', 'code', 'AUD')) d;
   perform pg_temp.bt_become('admin');
   insert into public.org_nodes (parent_id, kind, name, code, sort_order) values ((select id from public.org_nodes where kind = 'grup'), 'unit', 'Unit Audit Uji', 'AUD', 96) returning id into v_unit;
   reset role;

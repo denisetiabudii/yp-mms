@@ -73,7 +73,7 @@ export type AdminScopeRec = { userId: string; orgNodeId: string; appointedBy: st
 /** Persetujuan tindakan terhadap Super Admin (padanan admin_approvals). */
 export type AdminApprovalRec = {
   id: string;
-  action: "cabut_super_admin" | "nonaktifkan_akun" | "aktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin" | "tunjuk_admin" | "ubah_penugasan" | "ubah_role_akun" | "ubah_jabatan_node" | "selaraskan_role" | "ubah_kedalaman_admin" | "atur_auditor" | "akses_rapat_admin" | "penanggung_jawab_rapat" | "mutasi_butuh" | "mutasi_lepas" | "mutasi_eksekusi_induk" | "mutasi_eksekusi_tujuan";
+  action: "cabut_super_admin" | "nonaktifkan_akun" | "aktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin" | "tunjuk_admin" | "ubah_penugasan" | "ubah_role_akun" | "ubah_jabatan_node" | "selaraskan_role" | "ubah_kedalaman_admin" | "atur_auditor" | "akses_rapat_admin" | "penanggung_jawab_rapat" | "mutasi_butuh" | "mutasi_lepas" | "mutasi_eksekusi_induk" | "mutasi_eksekusi_tujuan" | "tambah_node" | "ubah_node" | "aktif_node" | "tambah_jabatan_master" | "ubah_jabatan_master" | "hapus_jabatan_master" | "ubah_pengaturan" | "simpan_jenis_rapat" | "simpan_tim" | "anggota_tim" | "ubah_profil_akun";
   targetUserId: string | null;
   requestedBy: string;
   approverId: string | null;

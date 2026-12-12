@@ -53,6 +53,56 @@ export function describeApproval(db: DemoDb, action: string, raw: Record<string,
       ceoOnly = raw.role === "super_admin";
       summary = `Ubah role akun ${name ?? "?"} menjadi ${ROLE_LABELS[raw.role as AppRole] ?? "?"}`;
       break;
+    case "tambah_node": {
+      const parent = typeof raw.parent === "string" ? raw.parent : null;
+      const nm = String(raw.name ?? "").trim();
+
+      args = { parent, name: nm, code: String(raw.code ?? "").trim() || null };
+      scope = parent ? [parent] : [];
+      summary = `Tambah node organisasi "${nm}" di ${byId(db.orgNodes, parent)?.name ?? "?"}`;
+      break;
+    }
+    case "ubah_node":
+    case "aktif_node": {
+      const own = nodeId ? byId(db.orgNodes, nodeId) : undefined;
+      const parent = own?.kind === "unit" ? own.parentId : null;
+
+      scope = [nodeId, parent].filter((x): x is string => !!x);
+
+      if (action === "ubah_node") {
+        args = { node: nodeId, name: String(raw.name ?? "").trim(), code: String(raw.code ?? "").trim() || null };
+        summary = `Ubah node organisasi ${own?.name ?? "?"} menjadi "${String(raw.name ?? "").trim()}"`;
+      } else {
+        args = { node: nodeId, active: raw.active === true };
+        summary = `${raw.active === true ? "Aktifkan" : "Nonaktifkan"} node organisasi ${own?.name ?? "?"}${raw.active === true ? "" : " (dan seluruh turunannya)"}`;
+      }
+
+      break;
+    }
+    case "ubah_pengaturan":
+      args = { setting: String(raw.setting ?? ""), value: raw.value ?? null };
+      summary = `Ubah pengaturan sistem: ${String(raw.setting ?? "")} menjadi ${JSON.stringify(raw.value ?? null).slice(0, 120)}`;
+      break;
+    case "simpan_jenis_rapat":
+      args = { id: raw.id ?? null, code: raw.code ?? null, name: String(raw.name ?? "").trim(), active: raw.active ?? null, sort: raw.sort ?? null };
+      summary = `${raw.id ? "Ubah" : "Tambah"} jenis rapat "${String(raw.name ?? "").trim()}"`;
+      break;
+    case "simpan_tim":
+      args = { team: raw.team ?? null, name: String(raw.name ?? "").trim(), description: String(raw.description ?? "").trim() || null, active: raw.active ?? null };
+      summary = `${raw.team ? "Ubah" : "Buat"} tim/komite "${String(raw.name ?? "").trim()}"`;
+      break;
+    case "anggota_tim": {
+      const users = [...((raw.users as string[] | undefined) ?? [])].sort();
+
+      args = { team: raw.team ?? null, users };
+      summary = `Ubah anggota tim ${(db.teams ?? []).find((t) => t.id === raw.team)?.name ?? "?"} (${users.length} anggota)`;
+      break;
+    }
+    case "ubah_profil_akun":
+      args = { user: userId, name: String(raw.name ?? "").trim(), employee_no: String(raw.employee_no ?? "").trim() || null };
+      scope = held(userId);
+      summary = `Ubah nama/NOID akun ${name ?? "?"} menjadi "${String(raw.name ?? "").trim()}"`;
+      break;
     case "ubah_jabatan_node":
       args = { node: nodeId, position: raw.position ?? null, role: raw.role ?? null };
       scope = nodeId ? [nodeId] : [];

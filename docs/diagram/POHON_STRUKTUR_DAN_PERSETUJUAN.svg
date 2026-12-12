@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 900" width="1240" height="900" font-family="Segoe UI, Arial, sans-serif">
+  <title>Pohon struktur organisasi, hak akses, dan jalur persetujuan YP-MMS</title>
+  <desc>Grup induk, unit, departemen, dan divisi dengan jabatan di tiap node; hak turun ke anak, tidak naik ke induk; jalur persetujuan semua tindakan Super Admin; aturan rapat.</desc>
+  <defs>
+    <marker id="down" viewBox="0 0 10 10" refX="5" refY="10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0 L5,10 L10,0 z" fill="#2563eb"/></marker>
+    <marker id="next" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <marker id="bad" viewBox="0 0 10 10" refX="5" refY="0" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,10 L5,0 L10,10 z" fill="#dc2626"/></marker>
+    <style>
+      .t{font-size:13px;fill:#0f172a}.s{font-size:11px;fill:#475569}.h{font-size:15px;font-weight:700;fill:#0f172a}.w{font-size:12px;font-weight:600;fill:#fff}
+      .box{fill:#fff;stroke:#94a3b8;stroke-width:1.5;rx:10}.grp{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:10}.unit{fill:#f0fdf4;stroke:#16a34a;stroke-width:1.8;rx:10}.dept{fill:#fefce8;stroke:#ca8a04;stroke-width:1.6;rx:10}.div{fill:#fdf2f8;stroke:#db2777;stroke-width:1.5;rx:10}
+      .adm{fill:#fff7ed;stroke:#ea580c;stroke-width:1.4;rx:8}.step{fill:#f8fafc;stroke:#64748b;stroke-width:1.4;rx:10}.ok{fill:#ecfdf5;stroke:#059669;stroke-width:1.6;rx:10}
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="900" fill="#ffffff"/>
+  <text x="30" y="38" font-size="22" font-weight="700" fill="#0f172a">YP-MMS: pohon struktur, hak akses, dan jalur persetujuan</text>
+  <text x="30" y="60" class="s">Satu gambar untuk memahami jalurnya. Warna menandai tingkat; panah biru = hak turun; panah merah putus-putus = tidak naik tanpa izin.</text>
+
+  <!-- ============== POHON ============== -->
+  <text x="30" y="96" class="h">1. Pohon struktur dan jabatan per node</text>
+
+  <!-- Grup -->
+  <rect class="grp" x="250" y="110" width="330" height="86"/>
+  <text x="415" y="134" text-anchor="middle" class="h">GRUP INDUK</text>
+  <text x="415" y="154" text-anchor="middle" class="s">Jabatan: CEO · Direktur · Manager · Koordinator · Staff</text>
+  <text x="415" y="172" text-anchor="middle" class="s">Super Admin Grup: mengurus seluruh pohon</text>
+  <text x="415" y="188" text-anchor="middle" class="s">dan semua unit yang belum punya Super Admin sendiri</text>
+
+  <!-- Unit A, Unit B -->
+  <rect class="unit" x="60" y="268" width="330" height="86"/>
+  <text x="225" y="292" text-anchor="middle" class="h">UNIT A</text>
+  <text x="225" y="312" text-anchor="middle" class="s">Jabatan: Direktur/Mudir · Manager · Koordinator · Staff</text>
+  <text x="225" y="330" text-anchor="middle" class="s">Super Admin Unit A (kedalaman: unit saja atau sampai divisi)</text>
+  <text x="225" y="346" text-anchor="middle" class="s">ditunjuk Super Admin Grup, dengan persetujuan CEO</text>
+
+  <rect class="unit" x="440" y="268" width="330" height="86" stroke-dasharray="7 5"/>
+  <text x="605" y="292" text-anchor="middle" class="h">UNIT B (tanpa Super Admin Unit)</text>
+  <text x="605" y="312" text-anchor="middle" class="s">Jabatan: Direktur/Mudir · Manager · Koordinator · Staff</text>
+  <text x="605" y="330" text-anchor="middle" class="s">Diurus langsung oleh Super Admin Grup</text>
+  <text x="605" y="346" text-anchor="middle" class="s">(pengguna, penugasan, struktur, audit, koordinasi rapat)</text>
+
+  <!-- Departemen -->
+  <rect class="dept" x="60" y="436" width="150" height="70"/>
+  <text x="135" y="460" text-anchor="middle" class="h">Dept. A1</text>
+  <text x="135" y="478" text-anchor="middle" class="s">Manager · Koordinator</text>
+  <text x="135" y="494" text-anchor="middle" class="s">Staff · Notulis</text>
+  <rect class="dept" x="240" y="436" width="150" height="70"/>
+  <text x="315" y="460" text-anchor="middle" class="h">Dept. A2</text>
+  <text x="315" y="478" text-anchor="middle" class="s">Manager · Koordinator</text>
+  <text x="315" y="494" text-anchor="middle" class="s">Staff · Notulis</text>
+  <rect class="dept" x="500" y="436" width="170" height="70"/>
+  <text x="585" y="460" text-anchor="middle" class="h">Dept. B1</text>
+  <text x="585" y="478" text-anchor="middle" class="s">Manager · Koordinator</text>
+  <text x="585" y="494" text-anchor="middle" class="s">Staff · Notulis</text>
+
+  <!-- Divisi -->
+  <rect class="div" x="60" y="584" width="150" height="62"/>
+  <text x="135" y="608" text-anchor="middle" class="h">Divisi A1-x</text>
+  <text x="135" y="626" text-anchor="middle" class="s">Koordinator · Staff</text>
+  <text x="135" y="640" text-anchor="middle" class="s">(bila sampai divisi)</text>
+
+  <!-- panah turun -->
+  <g stroke="#2563eb" stroke-width="2.4" fill="none" marker-end="url(#down)">
+    <path d="M330,196 L225,268"/>
+    <path d="M500,196 L605,268"/>
+    <path d="M150,354 L135,436"/>
+    <path d="M300,354 L315,436"/>
+    <path d="M605,354 L585,436"/>
+    <path d="M135,506 L135,584"/>
+  </g>
+  <text x="356" y="236" class="s" fill="#2563eb" font-weight="700">hak turun ke anak</text>
+
+  <!-- panah naik terlarang -->
+  <g stroke="#dc2626" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#bad)">
+    <path d="M44,430 L44,360"/>
+    <path d="M410,440 L410,360"/>
+  </g>
+  <text x="44" y="418" class="s" fill="#dc2626" transform="rotate(-90 36 420)" font-weight="700">anak tidak melihat data induk</text>
+  <text x="418" y="408" class="s" fill="#dc2626" font-weight="700">kecuali diberi izin</text>
+  <text x="418" y="422" class="s" fill="#dc2626" font-weight="700">atau disertakan rapatnya</text>
+
+  <!-- ============== RAPAT ============== -->
+  <text x="30" y="690" class="h">3. Aturan rapat</text>
+  <rect class="box" x="30" y="704" width="740" height="150"/>
+  <text x="46" y="728" class="t" font-size="12">• Rapat dimiliki satu node (grup, unit, departemen, divisi); pembuatnya Direktur/Manager/Koordinator di node itu.</text>
+  <text x="46" y="750" class="t" font-size="12">• Rapat memilih node yang DISERTAKAN ke bawah (cakupan rapat): yang bertugas di sana ikut melihat.</text>
+  <text x="46" y="772" class="t" font-size="12">• Setiap rapat wajib menyertakan minimal 3 pengguna dari INDUK node pemilik (semua yang ada bila kurang).</text>
+  <text x="46" y="794" class="t" font-size="12">• Rahasia: hanya yang terlibat/diberi izin. Internal: menurut role dan cakupan. Umum: menurut penugasan.</text>
+  <text x="46" y="816" class="t" font-size="12">• Pimpinan, notulis, moderator, peserta dipilih dari dropdown yang dikelompokkan per node.</text>
+  <text x="46" y="838" class="s">Peringatan global (akses sementara, penanggung jawab tidak tersedia) hanya sampai ke Super Admin Grup.</text>
+
+  <!-- ============== PERSETUJUAN ============== -->
+  <text x="810" y="96" class="h">2. Jalur persetujuan semua tindakan Super Admin</text>
+
+  <rect class="adm" x="810" y="110" width="400" height="76"/>
+  <text x="826" y="132" class="t" font-weight="700">Tindakan yang digerbang</text>
+  <text x="826" y="150" class="s">akun, penugasan, role, jabatan per node, Super Admin, Auditor,</text>
+  <text x="826" y="166" class="s">koordinasi rapat, mutasi, organisasi, master jabatan,</text>
+  <text x="826" y="182" class="s">pengaturan, jenis rapat, tim/komite, nama/NOID akun</text>
+
+  <rect class="step" x="810" y="214" width="400" height="62"/>
+  <text x="826" y="238" class="t" font-weight="700">① Super Admin menyimpan perubahan</text>
+  <text x="826" y="258" class="s">Sistem menolak dan mengajukan permintaan otomatis (kode YP403).</text>
+
+  <rect class="step" x="810" y="304" width="400" height="118"/>
+  <text x="826" y="328" class="t" font-weight="700">② Penyetuju ditentukan menurut kewenangan</text>
+  <text x="826" y="348" class="s">• Perubahan di dalam satu unit → Direktur/Mudir unit itu</text>
+  <text x="826" y="366" class="s">• Tingkat grup, menambah/menonaktifkan unit, Super Admin,</text>
+  <text x="826" y="382" class="s">  Auditor, pengaturan, master jabatan, tim → CEO atau Wakil CEO</text>
+  <text x="826" y="400" class="s">• Tanpa CEO/wakil → Super Admin Grup lain (empat mata)</text>
+  <text x="826" y="414" class="s">• Pemohon tidak pernah menyetujui permintaannya sendiri</text>
+
+  <rect class="step" x="810" y="450" width="400" height="62"/>
+  <text x="826" y="474" class="t" font-weight="700">③ Penyetuju memasukkan kata sandinya sendiri</text>
+  <text x="826" y="494" class="s">Verifikasi ulang di sesinya sendiri (maksimal 5 menit sebelumnya).</text>
+
+  <rect class="step" x="810" y="540" width="400" height="62"/>
+  <text x="826" y="564" class="t" font-weight="700">④ Persetujuan terbit</text>
+  <text x="826" y="584" class="s">Berlaku 30 menit, sekali pakai, terikat pada ISI perubahan yang tepat.</text>
+
+  <rect class="ok" x="810" y="630" width="400" height="62"/>
+  <text x="826" y="654" class="t" font-weight="700">⑤ Super Admin mengulang perubahan</text>
+  <text x="826" y="674" class="s">Terlaksana, dan tercatat di audit (siapa meminta, siapa menyetujui).</text>
+
+  <g stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#next)">
+    <path d="M1010,186 L1010,212"/>
+    <path d="M1010,276 L1010,302"/>
+    <path d="M1010,422 L1010,448"/>
+    <path d="M1010,512 L1010,538"/>
+    <path d="M1010,602 L1010,628"/>
+  </g>
+
+  <!-- ============== AUDIT ============== -->
+  <rect class="box" x="810" y="722" width="400" height="132"/>
+  <text x="826" y="746" class="t" font-weight="700">Audit log per unit</text>
+  <text x="826" y="766" class="s">• Super Admin Grup dan Auditor: melihat semua kejadian.</text>
+  <text x="826" y="784" class="s">• Super Admin Unit: hanya kejadian yang menyentuh unitnya</text>
+  <text x="826" y="800" class="s">  (pelaku di unitnya, akun/rapat/node sasaran di unitnya).</text>
+  <text x="826" y="818" class="s">• Kejadian global (pengaturan) hanya Super Admin Grup/Auditor.</text>
+  <text x="826" y="838" class="s">• Kata sandi disimpan sebagai hash + salt; sesi login dibatasi umur.</text>
+
+  <text x="30" y="884" class="s">Sumber aturan: docs/production/DESIGN_POSITIONS_PER_NODE_AND_SCOPED_ADMIN.md. Diagram ini ringkasan visual; bila berbeda, dokumen rancangan yang berlaku.</text>
+</svg>

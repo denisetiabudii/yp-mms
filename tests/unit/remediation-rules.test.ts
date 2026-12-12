@@ -100,7 +100,8 @@ describe("one attendance rule for every screen", () => {
 });
 
 describe("Super Admin settings (Demo)", () => {
-  const db = buildSeed();
+  // Persetujuan semua tindakan Super Admin (M71) diuji di demo-approval-all-actions.test.ts; di sini yang diuji batas dan kewenangan.
+  const db: DemoDb = { ...buildSeed(), approvalsOff: true };
   const unit = db.orgNodes.find((n) => n.kind === "unit")!.id;
 
   it("only Super Admin may change them, within limits", () => {
