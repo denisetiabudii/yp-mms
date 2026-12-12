@@ -108,7 +108,12 @@ export function groupAllPeopleByOrg(nodes: readonly OrgNodeLite[], people: reado
   const rest = people.filter((p) => !placed.has(p.id));
 
   if (rest.length > 0) {
-    groups.push({ nodeId: "tanpa-unit", label: "Di luar unit (mis. pimpinan grup)", kind: "", depth: 0, people: [...rest].sort((a, b) => a.name.localeCompare(b.name, "id")) });
+    // Rapat tingkat grup (penyelenggara bukan unit mana pun): orang yang bertugas di grup tampil PERTAMA, bukan di ujung daftar.
+    const groupLevel = !!preferredUnitId && !units.some((u) => u.id === preferredUnitId);
+    const bucket: OrgGroup = { nodeId: "tanpa-unit", label: groupLevel ? "Tingkat grup (pimpinan grup)" : "Di luar unit (mis. pimpinan grup)", kind: "", depth: 0, people: [...rest].sort((a, b) => a.name.localeCompare(b.name, "id")) };
+
+    if (groupLevel) groups.unshift(bucket);
+    else groups.push(bucket);
   }
 
   return groups;
