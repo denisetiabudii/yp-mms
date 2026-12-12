@@ -83,6 +83,7 @@ export function NewMeetingForm({
   types = MEETING_TYPES,
   teams = [],
   groupNode,
+  allowedNodeIds,
 }: {
   initialDate: string;
   /** Tim/komite (PRD §6): mengundang anggota sekaligus. Hanya anggota yang dapat dipilih pada formulir ini yang ditambahkan. */
@@ -92,6 +93,8 @@ export function NewMeetingForm({
   meeting?: Meeting;
   /** Grup induk, hanya bila pengguna boleh membuat rapat tingkat grup (Demo). */
   groupNode?: { id: string; name: string };
+  /** Node yang boleh menjadi penyelenggara bagi pengguna ini (Demo: canCreateMeetingAt); kosong = tanpa penyaringan. */
+  allowedNodeIds?: string[];
   /** Mode Demo: simpan lewat perintah bisnis. Tanpa ini, formulir tetap prototipe (hanya validasi). */
   onSave?: (payload: MeetingFormPayload) => MeetingFormResult;
 }) {
@@ -145,7 +148,10 @@ export function NewMeetingForm({
   const [saved, setSaved] = React.useState(false);
   const [reason, setReason] = React.useState("");
 
-  const departments = DEPARTMENTS.filter((d) => d.unitId === unitId);
+  const allowed = allowedNodeIds && !meeting ? new Set(allowedNodeIds) : null;
+  const departments = DEPARTMENTS.filter((d) => d.unitId === unitId && (!allowed || allowed.has(d.id)));
+  const visibleUnits = UNITS.filter((u) => !allowed || allowed.has(u.id) || DEPARTMENTS.some((d) => d.unitId === u.id && allowed.has(d.id)));
+  const unitIsChoice = !allowed || !unitId || allowed.has(unitId);
   const effectiveEndTime = endMode === "open" ? "" : endTime;
 
   // Pilihan orang: semua pengguna aktif. PRD bagian 7 tidak membatasi pimpinan, notulis, atau peserta pada unit rapat
@@ -450,7 +456,7 @@ export function NewMeetingForm({
               >
                 <option value="">Pilih unit…</option>
                 {groupNode ? <option value={groupNode.id}>{groupNode.name} (tingkat grup)</option> : null}
-                {UNITS.map((u) => (
+                {visibleUnits.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}
                   </option>
@@ -475,7 +481,7 @@ export function NewMeetingForm({
                 className={`${controlClass} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400`}
               >
                 <option value="">
-                  {unitId ? "Seluruh unit / tanpa departemen" : "Pilih unit dahulu"}
+                  {!unitId ? "Pilih unit dahulu" : unitIsChoice ? "Seluruh unit / tanpa departemen" : "Pilih departemen…"}
                 </option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>

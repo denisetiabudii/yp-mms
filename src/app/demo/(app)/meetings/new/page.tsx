@@ -30,6 +30,7 @@ function Inner() {
   const db = useDemoDb();
   const session = useDemoSession();
   const group = db?.orgNodes.find((n) => n.kind === "grup" && n.isActive);
+  const allowedNodeIds = db && session ? db.orgNodes.filter((n) => canCreateMeetingAt(db, session.actor, n.id)).map((n) => n.id) : undefined;
   const groupNode = db && session && group && canCreateMeetingAt(db, session.actor, group.id) ? { id: group.id, name: group.name } : undefined;
   const types = db?.meetingTypes.filter((t) => t.isActive !== false);
 
@@ -47,7 +48,7 @@ function Inner() {
     return result.ok ? { ok: true, meetingId: result.data.meetingId } : { ok: false, message: result.error.message, field: result.error.field };
   }
 
-  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} groupNode={groupNode} types={types} teams={(db?.teams ?? []).filter((t) => t.isActive)} />;
+  return <NewMeetingForm key={initialDate} initialDate={initialDate} onSave={onSave} groupNode={groupNode} allowedNodeIds={allowedNodeIds} types={types} teams={(db?.teams ?? []).filter((t) => t.isActive)} />;
 }
 
 export default function DemoNewMeetingPage() {

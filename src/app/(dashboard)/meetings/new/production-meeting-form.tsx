@@ -16,7 +16,7 @@ import { PersonOptions } from "@/components/meetings/person-options";
 import { saveMeetingScopeAction } from "@/app/(dashboard)/meetings/scope-actions";
 import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { labelPeople, type MeetingDirectory } from "@/lib/meeting-data/directory";
+import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { groupAllPeopleByOrg, parentQuorumFor, type OrgNodeLite } from "@/domain/org-selection";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
@@ -262,6 +262,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   }
 
   const unit = directory.units.find((u) => u.id === unitId);
+  // Penyelenggara dibatasi pada node yang boleh dipakai pengguna (cakupan role pengelola); penyelenggara rapat yang sedang diubah selalu ikut.
+  const choices = React.useMemo(() => organizerChoices(directory, [meeting?.orgNodeId ?? ""]), [directory, meeting?.orgNodeId]);
+  const subChoices = choices.subsOf(unitId);
+  const unitIsChoice = !unit || choices.unitSelectable(unit.id);
   // Cakupan rapat (Tahap E): departemen/divisi di bawah node pemilik yang ikut menyertakan rapat. Hanya saat membuat; rapat Rahasia tidak memakainya.
   const [scopeIds, setScopeIds] = React.useState<string[]>([]);
   const ownerNode = subId || unitId;
@@ -389,6 +393,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
   function submit() {
     setServerError("");
+
+    if (unit && !unitIsChoice && !subId) {
+      showServerError("Pilih departemen atau divisi penyelenggara: Anda tidak dapat membuat rapat atas nama seluruh unit ini.");
+
+      return;
+    }
 
     const input: MeetingWrite = {
       title,
@@ -520,17 +530,17 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
           </select>
         </Field>
         <Field id="field-unit" label="Unit penyelenggara" required error={errors.unitId}>
-          <select id="field-unit" className={control} value={unitId} onChange={(e) => { setUnitId(e.target.value); setSubId(""); }} aria-invalid={!!errors.unitId} aria-describedby={errors.unitId ? "field-unit-error" : undefined}>
+          <select id="field-unit" className={control} value={unitId} onChange={(e) => { const next = e.target.value; const subs = choices.subsOf(next); setUnitId(next); setSubId(!choices.unitSelectable(next) && subs.length === 1 ? subs[0].id : ""); }} aria-invalid={!!errors.unitId} aria-describedby={errors.unitId ? "field-unit-error" : undefined}>
             <option value="">Pilih unit…</option>
             {directory.group ? <option value={directory.group.id}>{directory.group.name} (tingkat grup)</option> : null}
-            {directory.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            {choices.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             {init?.unknownUnit ? <option value={init.unknownUnit}>Unit saat ini (tidak aktif)</option> : null}
           </select>
         </Field>
         <Field id="field-sub" label="Departemen/divisi">
-          <select id="field-sub" className={control} value={subId} onChange={(e) => setSubId(e.target.value)} disabled={!unit || unit.sub.length === 0}>
-            <option value="">{unit ? "Seluruh unit / tanpa departemen" : "Pilih unit dahulu"}</option>
-            {unit?.sub.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <select id="field-sub" className={control} value={subId} onChange={(e) => setSubId(e.target.value)} disabled={!unit || subChoices.length === 0}>
+            <option value="">{!unit ? "Pilih unit dahulu" : unitIsChoice ? "Seluruh unit / tanpa departemen" : "Pilih departemen/divisi…"}</option>
+            {subChoices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
         {!meeting && classification !== "rahasia" && scopeOptions.length > 0 && (

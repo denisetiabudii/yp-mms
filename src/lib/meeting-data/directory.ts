@@ -18,7 +18,22 @@ export type DirectoryUnit = { id: string; name: string; /** Induk unit (grup), u
 export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[] };
 /** Tim/komite (PRD §6): kelompok orang untuk mengundang peserta sekaligus. Tidak memberi hak akses. */
 export type DirectoryTeam = { id: string; name: string; memberIds: string[] };
-export type MeetingDirectory = { units: DirectoryUnit[]; /** Grup induk, hanya bila pengguna boleh membuat rapat tingkat grup (can_create_meeting_at). */ group?: { id: string; name: string }; types: { code: string; name: string }[]; people: DirectoryPerson[]; teams?: DirectoryTeam[] };
+export type MeetingDirectory = { units: DirectoryUnit[]; /** Node (unit, departemen, divisi) yang boleh menjadi penyelenggara rapat bagi pengguna ini (cakupan role pengelolanya). Kosong/undefined = tidak disaring; basis data tetap menegakkan. */ creatableNodes?: string[]; /** Grup induk, hanya bila pengguna boleh membuat rapat tingkat grup (can_create_meeting_at). */ group?: { id: string; name: string }; types: { code: string; name: string }[]; people: DirectoryPerson[]; teams?: DirectoryTeam[] };
+
+/**
+ * Pilihan penyelenggara pada formulir rapat, dibatasi pada yang boleh dipakai pengguna: unit yang dirinya atau salah satu turunannya boleh jadi penyelenggara, dan di dalam
+ * unit hanya node yang boleh. `keep` (mis. penyelenggara rapat yang sedang diubah) selalu ikut. Tanpa `creatableNodes` tidak ada penyaringan (basis data tetap menegakkan).
+ * `unitSelectable` = unit itu sendiri boleh jadi penyelenggara ("Seluruh unit"); bila tidak, pengguna wajib memilih departemen/divisi.
+ */
+export function organizerChoices(directory: MeetingDirectory, keep: readonly string[] = []) {
+  const allowed = directory.creatableNodes ? new Set([...directory.creatableNodes, ...keep.filter(Boolean)]) : null;
+
+  return {
+    units: directory.units.filter((u) => !allowed || allowed.has(u.id) || u.sub.some((x) => allowed.has(x.id))),
+    subsOf: (unitId: string) => (directory.units.find((u) => u.id === unitId)?.sub ?? []).filter((x) => !allowed || allowed.has(x.id)),
+    unitSelectable: (unitId: string) => !allowed || allowed.has(unitId),
+  };
+}
 
 /** Gabungkan tim dengan anggotanya; anggota yang tidak dapat dipilih pembuat rapat diabaikan (database tetap memeriksa ulang). */
 export function buildTeams(teams: readonly { id: string; name: string }[], members: readonly { team_id: string; user_id: string }[], selectable: ReadonlySet<string>): DirectoryTeam[] {
@@ -102,13 +117,15 @@ export interface DirectoryClient {
 }
 
 export async function loadMeetingDirectory(client: DirectoryClient): Promise<DirectoryResult> {
-  const [org, types, people, placements, teams, members] = await Promise.all([
+  const [org, types, people, placements, teams, members, scope] = await Promise.all([
     client.from("org_nodes").select("id, parent_id, kind, name, code, is_active, sort_order"),
     client.from("meeting_types").select("code, name, is_active, sort_order"),
     client.rpc("assignable_people"),
     client.rpc("assignable_people_nodes"),
     client.from("teams").select("id, name"),
     client.from("team_members").select("team_id, user_id"),
+    // Cakupan role pengelola pengguna: hanya node ini yang dapat menjadi penyelenggara rapat (can_create_meeting_at memakai cakupan yang sama).
+    client.rpc("my_role_scope", { p_roles: ["direktur_unit", "manager", "kepala_divisi"] }),
   ]);
 
   // Prioritas galat: "belum diaktifkan" mengalahkan yang lain; lalu "tidak berwenang"; lalu galat umum.
@@ -126,7 +143,10 @@ export async function loadMeetingDirectory(client: DirectoryClient): Promise<Dir
   // Rapat tingkat grup: hanya ditawarkan bila pengguna berwenang membuatnya (role pengelola yang bertugas di grup). Basis data tetap memeriksa ulang.
   const groupRow = ((org.data ?? []) as DirectoryOrgRow[]).find((n) => n.kind === "grup" && n.is_active);
   const groupAllowed = groupRow ? await client.rpc("can_create_meeting_at", { p_node: groupRow.id }) : null;
-  const withGroup = groupRow && groupAllowed && !groupAllowed.error && groupAllowed.data === true ? { ...directory, group: { id: groupRow.id, name: groupRow.name } } : directory;
+  const known = new Set(((org.data ?? []) as DirectoryOrgRow[]).filter((n) => n.kind !== "grup" && n.is_active).map((n) => n.id));
+  const creatable = !scope.error && Array.isArray(scope.data) ? (scope.data as unknown[]).filter((id): id is string => typeof id === "string" && known.has(id)) : undefined;
+  const withScope = creatable ? { ...directory, creatableNodes: creatable } : directory;
+  const withGroup = groupRow && groupAllowed && !groupAllowed.error && groupAllowed.data === true ? { ...withScope, group: { id: groupRow.id, name: groupRow.name } } : withScope;
 
   return { ok: true, directory: teamList.length ? { ...withGroup, teams: teamList } : withGroup };
 }

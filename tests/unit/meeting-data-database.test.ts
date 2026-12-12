@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { detectMeetingModule, resetMeetingModuleMemo, type ProbeClient } from "@/lib/meeting-data/availability";
 import { createDatabaseMeetingQueries, mapMeetingRow, unitAndDepartment, wibDateTime, MEETING_SELECT, type MeetingRow, type PersonName, type ReaderClient } from "@/lib/meeting-data/database";
-import { buildDirectory, classifyDirectoryError, labelPeople, loadMeetingDirectory, type DirectoryClient, type DirectoryOrgRow } from "@/lib/meeting-data/directory";
+import { buildDirectory, classifyDirectoryError, labelPeople, loadMeetingDirectory, organizerChoices, type DirectoryClient, type DirectoryOrgRow } from "@/lib/meeting-data/directory";
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
@@ -78,6 +78,45 @@ describe("production directory (organization, types, people by stable ID)", () =
     expect(await group(withAnswer(true))).toEqual({ id: U(1), name: "Grup" });
     expect(await group(withAnswer(false))).toBeUndefined();
     expect(await group(withAnswer(null, { code: "42883" }))).toBeUndefined(); // database without the function: no group option, no failure
+  });
+});
+
+describe("organizer choices follow the user's creation scope", () => {
+  const directory = buildDirectory(org, [], []);
+
+  it("without scope data nothing is filtered (the database still enforces)", () => {
+    const all = organizerChoices(directory);
+
+    expect(all.units.map((u) => u.name)).toEqual(["LAZ", "Wakaf"]);
+    expect(all.unitSelectable(U(2))).toBe(true);
+  });
+
+  it("a manager of one department sees its unit, only that department and its divisions, and must pick one (not the whole unit)", () => {
+    const choices = organizerChoices({ ...directory, creatableNodes: [U(3), U(4)] });
+
+    expect(choices.units.map((u) => u.name)).toEqual(["LAZ"]); // Wakaf has nothing for this user
+    expect(choices.subsOf(U(2)).map((s) => s.name)).toEqual(["Program", "Divisi Lapangan"]);
+    expect(choices.unitSelectable(U(2))).toBe(false);
+  });
+
+  it("a unit-level manager may host the whole unit; the meeting being edited is always kept", () => {
+    expect(organizerChoices({ ...directory, creatableNodes: [U(2), U(3), U(4)] }).unitSelectable(U(2))).toBe(true);
+    expect(organizerChoices({ ...directory, creatableNodes: [U(3)] }, [U(5)]).units.map((u) => u.name)).toEqual(["LAZ", "Wakaf"]);
+  });
+
+  it("the loader fills creatableNodes from my_role_scope, ignores unknown ids, and leaves it unset when the function is missing", async () => {
+    const client = (scope: { data: unknown; error: { code: string } | null }): DirectoryClient => ({
+      from: (table) => ({ select: async () => (table === "org_nodes" ? { data: org, error: null } : { data: [], error: null }) as never }),
+      rpc: async (fn: string) => (fn === "my_role_scope" ? scope : { data: [], error: null }) as never,
+    });
+    const load = async (scope: { data: unknown; error: { code: string } | null }) => {
+      const r = await loadMeetingDirectory(client(scope));
+
+      return r.ok ? r.directory.creatableNodes : "failed";
+    };
+
+    expect(await load({ data: [U(3), U(99), U(1)], error: null })).toEqual([U(3)]); // unknown id and the group are dropped
+    expect(await load({ data: null, error: { code: "42883" } })).toBeUndefined();
   });
 });
 
