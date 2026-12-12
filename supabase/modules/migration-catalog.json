@@ -448,6 +448,14 @@
       "versions": [
         "20270118000000"
       ]
+    },
+    {
+      "id": "55",
+      "title": "Pulihkan master jabatan Kepala Divisi",
+      "why": "Permintaan pemilik 2026-12-12",
+      "versions": [
+        "20270119000000"
+      ]
     }
   ],
   "migrations": {
@@ -882,6 +890,12 @@
       "purpose": "Organisasi, master jabatan, pengaturan, tim, dan profil akun kini wajib persetujuan pihak berwenang",
       "needs": [
         "20270117000000"
+      ]
+    },
+    "20270119000000": {
+      "purpose": "Master jabatan Kepala Divisi dibuat ulang bila tidak ada dan ditawarkan di setiap node",
+      "needs": [
+        "20270118000000"
       ]
     }
   }

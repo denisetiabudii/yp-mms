@@ -451,3 +451,11 @@ Keputusan pemilik 2026-12-12 (Tahap I)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 71 | [20270118000000_approval_all_admin_actions.sql](03-user-management/migrations/20270118000000_approval_all_admin_actions.sql) | 03-user-management | Organisasi, master jabatan, pengaturan, tim, dan profil akun kini wajib persetujuan pihak berwenang | 20270117000000 |
+
+## Stage 55: Pulihkan master jabatan Kepala Divisi
+
+Permintaan pemilik 2026-12-12
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 72 | [20270119000000_restore_kepala_divisi_position.sql](02-organization/migrations/20270119000000_restore_kepala_divisi_position.sql) | 02-organization | Master jabatan Kepala Divisi dibuat ulang bila tidak ada dan ditawarkan di setiap node | 20270118000000 |
