@@ -427,3 +427,11 @@ Keputusan pemilik 2026-12-12 (audit per unit untuk Super Admin Unit)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 68 | [20270115000000_audit_per_unit.sql](05-meetings/migrations/20270115000000_audit_per_unit.sql) | 05-meetings | Audit log per unit: kejadian membawa node yang disentuh; Super Admin Unit membaca audit di unitnya | 20270114000000 |
+
+## Stage 52: Peringatan global hanya untuk Super Admin Grup
+
+Keputusan pemilik 2026-12-12 (sisa Tahap C)
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 69 | [20270116000000_global_alerts_group_admins.sql](05-meetings/migrations/20270116000000_global_alerts_group_admins.sql) | 05-meetings | Peringatan global (akses sementara, penanggung jawab utama tidak tersedia atau tidak aktif) hanya ke Super Admin Grup | 20270115000000 |

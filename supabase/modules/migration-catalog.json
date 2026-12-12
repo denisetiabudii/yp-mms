@@ -424,6 +424,14 @@
       "versions": [
         "20270115000000"
       ]
+    },
+    {
+      "id": "52",
+      "title": "Peringatan global hanya untuk Super Admin Grup",
+      "why": "Keputusan pemilik 2026-12-12 (sisa Tahap C)",
+      "versions": [
+        "20270116000000"
+      ]
     }
   ],
   "migrations": {
@@ -840,6 +848,12 @@
       "purpose": "Audit log per unit: kejadian membawa node yang disentuh; Super Admin Unit membaca audit di unitnya",
       "needs": [
         "20270114000000"
+      ]
+    },
+    "20270116000000": {
+      "purpose": "Peringatan global (akses sementara, penanggung jawab utama tidak tersedia atau tidak aktif) hanya ke Super Admin Grup",
+      "needs": [
+        "20270115000000"
       ]
     }
   }

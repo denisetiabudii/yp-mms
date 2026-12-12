@@ -141,6 +141,9 @@ Keputusan #8 dan #9 diputuskan dengan saran di dokumen ini (pemilik meminta lanj
 - **Super Admin Unit** membaca baris yang node-nya beririsan dengan node yang ia kelola (cakupan beserta turunannya) dan boleh mengekspor CSV (hanya baris yang boleh ia baca; ekspor tetap dicatat). **Super Admin Grup dan Auditor** membaca semuanya. Akun lain tidak membaca apa pun.
 - Disengaja: kejadian tanpa pelaku atau sasaran bernode (pengaturan global, aksi sistem) hanya terlihat oleh Super Admin Grup dan Auditor. Tindakan Super Admin Grup terhadap akun di sebuah unit TERLIHAT oleh Super Admin Unit itu (lewat akun sasaran).
 
+### 3.8c Peringatan global hanya untuk Super Admin Grup (2026-12-12, M69 `20270116000000_global_alerts_group_admins`)
+Tiga pemberitahuan yang selama ini dikirim ke SEMUA akun super_admin kini hanya ke Super Admin Grup (`group_admin_ids()`), karena hanya Super Admin Grup yang berwenang menindaklanjutinya sejak M60: permintaan akses sementara yang menunggu keputusan; penanggung jawab utama dinonaktifkan atau tidak lagi berperan pengelola; penanggung jawab utama tidak membuka aplikasi lebih dari batas hari. Pemberitahuan yang sudah terkirim tidak diubah. Mode Demo tidak memiliki ketiga pemberitahuan ini.
+
 ## 4. Migrasi data lama (usulan)
 
 1. Buat `node_positions` dari pasangan (node penugasan, jabatan) yang sudah ada; role diisi dari `profiles.role` akun yang memegangnya.

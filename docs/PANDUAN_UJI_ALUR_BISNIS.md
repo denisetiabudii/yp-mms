@@ -166,6 +166,10 @@ Pakai akun Admin Unit A dan Admin Unit B (akun uji skenario mutasi), serta Super
 3. Masuk sebagai **Admin Unit B**. ☐ Hanya kejadian Unit B. ☐ Tombol Unduh CSV hanya memuat baris yang tampil.
 4. Masuk sebagai **Super Admin Grup**. ☐ Semua kejadian terlihat. ☐ Kejadian lama (sebelum fitur ini) hanya terlihat di sini, bukan oleh Admin Unit.
 
+### 1.4i Peringatan global hanya ke Super Admin Grup
+1. Sebagai staf yang punya pekerjaan tertunda di rapat yang tidak bisa dibuka, ajukan akses sementara (lihat 1.x akses sementara). ☐ **Super Admin Grup** menerima pemberitahuan "permintaan akses sementara". ☐ **Admin Unit A** dan **Admin Unit B** tidak menerima.
+2. Nonaktifkan akun yang menjadi penanggung jawab utama sebuah rapat. ☐ Pemberitahuan koordinasi hanya diterima Super Admin Grup.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 
