@@ -49,14 +49,14 @@ describe("canonical migration sources and assembly", () => {
 
     expect(all.map((m: { version: string }) => m.version)).toEqual([...all.map((m: { version: string }) => m.version)].sort());
     expect(new Set(all.map((m: { version: string }) => m.version)).size).toBe(all.length);
-    expect(all).toHaveLength(63);
+    expect(all).toHaveLength(64);
 
     const byModule: Record<string, string[]> = {};
 
     for (const m of all) (byModule[m.module] ??= []).push(m.name);
     expect(byModule).toEqual({
       "01-auth-session": ["auth_profiles", "login_attempts", "account_security", "session_revocation", "recoverable_work_and_account_notices", "access_request_alerts_and_auto_expiry", "draft_handoff", "system_health", "session_max_age"],
-      "02-organization": ["org_structure", "inactive_account_reads", "assignment_history", "teams_committees", "node_positions", "notulis_position"],
+      "02-organization": ["org_structure", "inactive_account_reads", "assignment_history", "teams_committees", "node_positions", "notulis_position", "restore_notulis_position"],
       "03-user-management": ["user_admin_functions", "role_follows_position", "scoped_super_admin", "admin_approvals", "approvals_all_access_changes"],
       "04-audit-security": ["audit_password_delete", "audit_org_export", "audit_metadata_and_sessions", "audit_client_context", "audit_actor_model"],
       "05-meetings": ["meeting_core_schema", "meeting_mutations", "meeting_directory", "meeting_access_audit_neutral_label", "meeting_edit_roster", "meeting_conflict_code", "meeting_lifecycle", "meeting_notetaker", "meeting_access", "meeting_managers", "meeting_manager_invariant", "meeting_numbering", "attendance_note", "attendance_rules", "meeting_parity", "attachments", "indexed_search", "scalable_visibility", "meeting_perf", "visible_people_context_once", "primary_manager_edit_grants", "primary_cancel_and_coordination", "admin_coordination_and_candidates", "idle_primary_and_account_names", "attachment_quarantine", "attachment_follows_minute_edit", "role_scope_per_assignment"],
@@ -84,7 +84,7 @@ describe("migration runner: planning and safety", () => {
   const all = listMigrations() as { version: string; checksum: string; file: string }[];
 
   it("plans everything on an empty database, nothing when everything is applied", () => {
-    expect(planMigrations([]).pending).toHaveLength(63);
+    expect(planMigrations([]).pending).toHaveLength(64);
     expect(planMigrations(all.map((m) => ({ version: m.version, checksum: m.checksum }))).pending).toHaveLength(0);
   });
 
@@ -96,16 +96,16 @@ describe("migration runner: planning and safety", () => {
 });
 
 describe("fresh PostgreSQL installation from the repository", () => {
-  it("applies the platform contract and all 63 migrations with one runner and nothing else", async () => {
+  it("applies the platform contract and all 64 migrations with one runner and nothing else", async () => {
     const { db, result } = await freshDb();
 
-    expect(result.applied).toHaveLength(63);
+    expect(result.applied).toHaveLength(64);
     expect(result.baselined).toEqual([]);
     expect(result.pending).toEqual([]);
 
     const tracked = (await db.query("select version from yp_meta.migrations order by version")).rows as { version: string }[];
 
-    expect(tracked).toHaveLength(63);
+    expect(tracked).toHaveLength(64);
 
     // idempotent: a second run applies nothing
     const again = await migrate(executorOf(db));
@@ -175,7 +175,7 @@ describe("fresh PostgreSQL installation from the repository", () => {
 });
 
 describe("controlled upgrade of an existing database", () => {
-  it("baselines the already-applied migrations (1-7) without executing them, applies 8-63, keeps all data, and leaves other old objects byte-identical", async () => {
+  it("baselines the already-applied migrations (1-7) without executing them, applies 8-64, keeps all data, and leaves other old objects byte-identical", async () => {
     const db = new PGlite();
 
     await db.exec(readFileSync(join(MODULES, "00-platform", "shim.sql"), "utf8"));
@@ -216,7 +216,7 @@ describe("controlled upgrade of an existing database", () => {
     const result = await migrate(executorOf(db), { baselineThrough: "20261115000000" });
 
     expect(result.baselined).toHaveLength(7);
-    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql", "notifications.sql", "minute_drafts.sql", "meeting_access.sql", "inactive_account_reads.sql", "session_revocation.sql", "meeting_managers.sql", "meeting_manager_invariant.sql", "minute_workflow.sql", "action_items.sql", "meeting_numbering.sql", "assignment_history.sql", "attendance_note.sql", "authority_boundaries.sql", "attendance_rules.sql", "audit_metadata_and_sessions.sql", "meeting_parity.sql", "requirements_completion.sql", "audit_client_context.sql", "audit_actor_model.sql", "recoverable_work_and_account_notices.sql", "access_request_alerts_and_auto_expiry.sql", "draft_handoff.sql", "attachments.sql", "indexed_search.sql", "templates_and_prd_entities.sql", "scheduled_notifications.sql", "system_health.sql", "scalable_visibility.sql", "scalable_action_visibility.sql", "prd_business_rules.sql", "teams_committees.sql", "notification_channels.sql", "meeting_perf.sql", "visible_people_context_once.sql", "primary_manager_edit_grants.sql", "primary_cancel_and_coordination.sql", "admin_coordination_and_candidates.sql", "idle_primary_and_account_names.sql", "attachment_quarantine.sql", "attachment_follows_minute_edit.sql", "node_positions.sql", "role_follows_position.sql", "session_max_age.sql", "role_scope_per_assignment.sql", "scoped_super_admin.sql", "admin_approvals.sql", "approvals_all_access_changes.sql", "notulis_position.sql"]);
+    expect(result.applied.map((f: string) => f.replace(/^\d+_/, ""))).toEqual(["meeting_core_schema.sql", "meeting_mutations.sql", "meeting_directory.sql", "meeting_access_audit_neutral_label.sql", "meeting_edit_roster.sql", "meeting_conflict_code.sql", "meeting_lifecycle.sql", "meeting_notetaker.sql", "notifications.sql", "minute_drafts.sql", "meeting_access.sql", "inactive_account_reads.sql", "session_revocation.sql", "meeting_managers.sql", "meeting_manager_invariant.sql", "minute_workflow.sql", "action_items.sql", "meeting_numbering.sql", "assignment_history.sql", "attendance_note.sql", "authority_boundaries.sql", "attendance_rules.sql", "audit_metadata_and_sessions.sql", "meeting_parity.sql", "requirements_completion.sql", "audit_client_context.sql", "audit_actor_model.sql", "recoverable_work_and_account_notices.sql", "access_request_alerts_and_auto_expiry.sql", "draft_handoff.sql", "attachments.sql", "indexed_search.sql", "templates_and_prd_entities.sql", "scheduled_notifications.sql", "system_health.sql", "scalable_visibility.sql", "scalable_action_visibility.sql", "prd_business_rules.sql", "teams_committees.sql", "notification_channels.sql", "meeting_perf.sql", "visible_people_context_once.sql", "primary_manager_edit_grants.sql", "primary_cancel_and_coordination.sql", "admin_coordination_and_candidates.sql", "idle_primary_and_account_names.sql", "attachment_quarantine.sql", "attachment_follows_minute_edit.sql", "node_positions.sql", "role_follows_position.sql", "session_max_age.sql", "role_scope_per_assignment.sql", "scoped_super_admin.sql", "admin_approvals.sql", "approvals_all_access_changes.sql", "notulis_position.sql", "restore_notulis_position.sql"]);
     expect(result.pending).toEqual([]);
     expect(await fingerprint()).toEqual(before); // old functions, policies, columns, RLS flags, data: untouched
     const guarded = await db.query(`select count(*)::int n from pg_policies where schemaname = 'public' and policyname in (${tightened}) and qual like '%is_session_valid%'`);

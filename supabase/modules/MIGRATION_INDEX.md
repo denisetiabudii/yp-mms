@@ -387,3 +387,11 @@ Laporan pemilik 2026-12-12
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 63 | [20270110000000_notulis_position.sql](02-organization/migrations/20270110000000_notulis_position.sql) | 02-organization | Notulis kembali sebagai jabatan (hak akses Staff) di setiap node; penunjukan notulis tetap per rapat | 20270109000000 |
+
+## Stage 47: Pulihkan master jabatan Notulis
+
+Laporan pemilik 2026-12-12
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 64 | [20270111000000_restore_notulis_position.sql](02-organization/migrations/20270111000000_restore_notulis_position.sql) | 02-organization | Master jabatan Notulis dibuat ulang bila hilang dan ditawarkan di setiap node | 20270110000000 |

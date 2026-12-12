@@ -384,6 +384,14 @@
       "versions": [
         "20270110000000"
       ]
+    },
+    {
+      "id": "47",
+      "title": "Pulihkan master jabatan Notulis",
+      "why": "Laporan pemilik 2026-12-12",
+      "versions": [
+        "20270111000000"
+      ]
     }
   ],
   "migrations": {
@@ -770,6 +778,12 @@
       "purpose": "Notulis kembali sebagai jabatan (hak akses Staff) di setiap node; penunjukan notulis tetap per rapat",
       "needs": [
         "20270109000000"
+      ]
+    },
+    "20270111000000": {
+      "purpose": "Master jabatan Notulis dibuat ulang bila hilang dan ditawarkan di setiap node",
+      "needs": [
+        "20270110000000"
       ]
     }
   }
