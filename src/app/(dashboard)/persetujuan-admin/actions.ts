@@ -35,7 +35,7 @@ export async function requestApprovalAction(action: string, targetId: string, re
   if (reason.trim().length < 5 || reason.trim().length > 300) return fail("Alasan harus 5–300 karakter.");
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_request_approval", { p_action: action, p_target: targetId, p_reason: reason });
+  const { error } = await supabase.rpc("admin_request_approval", { p_action: action, p_args: { user: targetId }, p_reason: reason });
 
   if (error) return fail(mapError(error));
 
@@ -74,6 +74,20 @@ export async function decideApprovalAction(id: string, approve: boolean, passwor
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_decide_approval", { p_id: id, p_approve: approve });
+
+  if (error) return fail(mapError(error));
+
+  revalidatePath("/persetujuan-admin");
+
+  return { ok: true };
+}
+
+/** CEO menunjuk atau mencabut wakil penyetuju (fungsi database memeriksa bahwa pemanggil adalah CEO aktif). */
+export async function setApprovalDelegateAction(userId: string, on: boolean): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(userId) || typeof on !== "boolean") return fail("Data tidak valid.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_approval_delegate", { p_user: userId, p_on: on });
 
   if (error) return fail(mapError(error));
 

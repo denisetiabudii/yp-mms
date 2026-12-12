@@ -73,8 +73,8 @@ export type AdminScopeRec = { userId: string; orgNodeId: string; appointedBy: st
 /** Persetujuan tindakan terhadap Super Admin (padanan admin_approvals). */
 export type AdminApprovalRec = {
   id: string;
-  action: "cabut_super_admin" | "nonaktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin";
-  targetUserId: string;
+  action: "cabut_super_admin" | "nonaktifkan_akun" | "aktifkan_akun" | "hapus_akun" | "ubah_cakupan_admin" | "tunjuk_admin" | "ubah_penugasan" | "ubah_role_akun" | "ubah_jabatan_node" | "selaraskan_role" | "ubah_kedalaman_admin" | "atur_auditor" | "akses_rapat_admin" | "penanggung_jawab_rapat";
+  targetUserId: string | null;
   requestedBy: string;
   approverId: string | null;
   reason: string;
@@ -82,6 +82,11 @@ export type AdminApprovalRec = {
   createdAt: string;
   decidedAt: string | null;
   expiresAt: string | null;
+  /** Isi perubahan yang disetujui (bentuk baku), node terdampak, apakah khusus CEO/wakil, dan ringkasan untuk penyetuju (M62). */
+  args: Record<string, unknown>;
+  scopeNodes: string[];
+  ceoOnly: boolean;
+  summary: string;
 };
 
 /** Jabatan yang tersedia di sebuah node organisasi dan role aplikasi yang diberikannya (Tahap A; padanan tabel node_positions). */
@@ -335,6 +340,10 @@ export type DemoDb = {
   nodePositions?: NodePositionRec[];
   adminScopes?: AdminScopeRec[];
   adminApprovals?: AdminApprovalRec[];
+  /** Wakil penyetuju yang ditunjuk CEO (padanan approval_delegates). */
+  approvalDelegates?: string[];
+  /** Hanya uji: mematikan penegakan persetujuan (padanan harness DB `approvals: false`). */
+  approvalsOff?: boolean;
   assignments: Assignment[];
   meetingTypes: MeetingType[];
   meetings: MeetingRec[];
@@ -377,7 +386,13 @@ export type DemoDb = {
 /** Pelaku sebuah perintah. Identitas = id pengguna, bukan nama. */
 export type Actor = { id: string; role: AppRole };
 
-export type CommandError = { code: string; message: string; field?: string };
+export type CommandError = {
+  code: string;
+  message: string;
+  field?: string;
+  /** Perubahan hak akses butuh persetujuan: tindakan dan argumen agar permintaan dapat diajukan otomatis (padanan YP403 di database). */
+  approval?: { action: string; args: Record<string, unknown> };
+};
 
 /** Hasil seragam perintah bisnis; bentuknya sama dengan pola ActionResult yang sudah dipakai halaman admin. */
 export type CommandResult<T = void> =

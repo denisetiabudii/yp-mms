@@ -368,6 +368,22 @@
       "versions": [
         "20270108000000"
       ]
+    },
+    {
+      "id": "45",
+      "title": "Persetujuan semua perubahan hak akses",
+      "why": "Keputusan pemilik 2026-12-12",
+      "versions": [
+        "20270109000000"
+      ]
+    },
+    {
+      "id": "46",
+      "title": "Jabatan Notulis tersedia di setiap node",
+      "why": "Laporan pemilik 2026-12-12",
+      "versions": [
+        "20270110000000"
+      ]
     }
   ],
   "migrations": {
@@ -742,6 +758,18 @@
       "purpose": "Mencabut, menonaktifkan, menghapus, atau mengubah cakupan Super Admin memerlukan persetujuan CEO dengan verifikasi kata sandi sendiri",
       "needs": [
         "20270107000000"
+      ]
+    },
+    "20270109000000": {
+      "purpose": "Semua perubahan hak akses oleh Super Admin wajib persetujuan menurut kewenangan (Direktur unit, CEO, wakil CEO)",
+      "needs": [
+        "20270108000000"
+      ]
+    },
+    "20270110000000": {
+      "purpose": "Notulis kembali sebagai jabatan (hak akses Staff) di setiap node; penunjukan notulis tetap per rapat",
+      "needs": [
+        "20270109000000"
       ]
     }
   }

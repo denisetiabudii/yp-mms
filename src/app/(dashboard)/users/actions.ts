@@ -1,5 +1,6 @@
 "use server";
 
+import { rpcGated } from "@/lib/admin-rpc";
 import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { revalidatePath } from "next/cache";
 
@@ -56,7 +57,7 @@ export async function updateUserRoleAction(userId: string, role: string): Promis
   // Mencegah mengunci diri sendiri secara tidak sengaja.
   if (userId === ctx.selfId) return fail("Anda tidak dapat mengubah peran akun sendiri.");
 
-  const { error } = await ctx.supabase.rpc("admin_set_user_role", { p_user: userId, p_role: role });
+  const { error } = await rpcGated(ctx.supabase, "admin_set_user_role", { p_user: userId, p_role: role });
 
   if (error) return fail(mapUserDbError(error));
 
@@ -73,7 +74,7 @@ export async function setUserActiveAction(userId: string, active: boolean): Prom
   if (!UUID_PATTERN.test(userId) || typeof active !== "boolean") return fail("Data tidak valid.");
   if (userId === ctx.selfId && !active) return fail("Anda tidak dapat menonaktifkan akun sendiri.");
 
-  const { error } = await ctx.supabase.rpc("admin_set_user_active", { p_user: userId, p_active: active });
+  const { error } = await rpcGated(ctx.supabase, "admin_set_user_active", { p_user: userId, p_active: active });
 
   if (error) return fail(mapUserDbError(error));
 
@@ -126,7 +127,7 @@ export async function deactivateWithReplacementAction(userId: string, replacemen
   if (!UUID_PATTERN.test(userId) || !Array.isArray(replacements) || replacements.length > 500 || !replacements.every((r) => UUID_PATTERN.test(r?.meetingId ?? "") && UUID_PATTERN.test(r?.userId ?? ""))) return fail("Data tidak valid.");
   if (userId === ctx.selfId) return fail("Anda tidak dapat menonaktifkan akun sendiri.");
 
-  const { error } = await ctx.supabase.rpc("admin_deactivate_with_replacement", { p_user: userId, p_replacements: replacements.map((r) => ({ meeting_id: r.meetingId, user_id: r.userId })) });
+  const { error } = await rpcGated(ctx.supabase, "admin_deactivate_with_replacement", { p_user: userId, p_replacements: replacements.map((r) => ({ meeting_id: r.meetingId, user_id: r.userId })) });
 
   if (error) return fail(mapUserDbError(error));
 
@@ -174,7 +175,7 @@ export async function setUserAssignmentsAction(userId: string, items: Assignment
 
   // Hanya dua field yang diteruskan (bukan objek mentah dari klien).
   const clean = items.map((item) => ({ org_node_id: item.org_node_id, position_id: item.position_id }));
-  const { data: changed, error } = await ctx.supabase.rpc("admin_set_user_assignments", { p_user: userId, p_items: clean });
+  const { data: changed, error } = await rpcGated(ctx.supabase, "admin_set_user_assignments", { p_user: userId, p_items: clean });
 
   if (error) return fail(mapUserDbError(error));
 
@@ -212,7 +213,7 @@ export async function deleteUserAction(userId: string, typedConfirmation: string
     return fail("Konfirmasi tidak cocok. Ketik email akun persis seperti yang tertera.");
   }
 
-  const { error } = await ctx.supabase.rpc("admin_delete_user", { p_user: userId });
+  const { error } = await rpcGated(ctx.supabase, "admin_delete_user", { p_user: userId });
 
   if (error) return fail(mapUserDbError(error, "delete"));
 
@@ -231,7 +232,7 @@ export async function setAuditorAction(userId: string, on: boolean): Promise<Act
   if (!ctx) return fail(NOT_ALLOWED);
   if (!UUID_PATTERN.test(userId ?? "") || typeof on !== "boolean") return fail("Data tidak valid.");
 
-  const { error } = await ctx.supabase.rpc("admin_set_auditor", { p_user: userId, p_on: on });
+  const { error } = await rpcGated(ctx.supabase, "admin_set_auditor", { p_user: userId, p_on: on });
 
   if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? "Penugasan Auditor belum diaktifkan di lingkungan ini." : mapUserDbError(error));
 

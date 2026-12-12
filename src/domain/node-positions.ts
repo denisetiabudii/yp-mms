@@ -8,10 +8,10 @@ import type { AppRole, DemoDb, NodePositionRec, OrgKind } from "@/domain/types";
 import { defaultPositionRole, positionRoleMatches, POSITION_ROLES, type PositionRole } from "@/lib/node-positions";
 
 const BY_KIND: Record<OrgKind, string[]> = {
-  grup: ["ceo", "direktur", "manager", "kepala divisi", "koordinator", "staff"],
-  unit: ["direktur", "mudir", "manager", "kepala divisi", "koordinator", "staff"],
-  departemen: ["manager", "kepala divisi", "koordinator", "staff"],
-  divisi: ["kepala divisi", "koordinator", "staff"],
+  grup: ["ceo", "direktur", "manager", "kepala divisi", "koordinator", "staff", "notulis"],
+  unit: ["direktur", "mudir", "manager", "kepala divisi", "koordinator", "staff", "notulis"],
+  departemen: ["manager", "kepala divisi", "koordinator", "staff", "notulis"],
+  divisi: ["kepala divisi", "koordinator", "staff", "notulis"],
 };
 
 const RANK: Record<PositionRole, number> = { ceo: 1, direktur_unit: 2, manager: 3, kepala_divisi: 4, staff: 5 };

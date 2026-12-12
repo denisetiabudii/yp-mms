@@ -5,8 +5,10 @@ import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { useDemoAction } from "@/components/demo/use-demo-action";
 import { clockIso } from "@/domain/core";
-import { decideAdminApproval, canApprove, requestAdminApproval } from "@/domain/commands/admin";
+import { decideAdminApproval, requestAdminApproval, setApprovalDelegate } from "@/domain/commands/admin";
+import { canApproveFor, isApproverAccount } from "@/domain/approvals";
 import { adminScopeNode, getProfile } from "@/domain/policy";
+import { ROLE_LABELS } from "@/lib/auth/roles";
 import { approvalActionLabel, type ApprovalTarget } from "@/lib/admin-approval";
 
 export default function DemoApprovalsPage() {
@@ -40,16 +42,18 @@ export default function DemoApprovalsPage() {
       <ApprovalCenter
         demo
         canRequest={isSuperAdmin}
-        canDecide={canApprove(db, me.id, null)}
+        canDecide={isApproverAccount(db, me.id)}
         targets={targets}
         pending={approvals
-          .filter((a) => a.status === "menunggu" && canApprove(db, me.id, a.requestedBy))
-          .map((a) => ({ id: a.id, actionLabel: approvalActionLabel(a.action), targetName: name(a.targetUserId), requesterName: name(a.requestedBy), reason: a.reason, createdAt: a.createdAt }))}
+          .filter((a) => a.status === "menunggu" && canApproveFor(db, me.id, a.requestedBy, a.scopeNodes, a.ceoOnly))
+          .map((a) => ({ id: a.id, actionLabel: approvalActionLabel(a.action), targetName: name(a.targetUserId), requesterName: name(a.requestedBy), reason: a.reason, createdAt: a.createdAt, summary: a.summary ?? "" }))}
         mine={approvals
           .filter((a) => a.requestedBy === me.id)
-          .map((a) => ({ id: a.id, actionLabel: approvalActionLabel(a.action), targetName: name(a.targetUserId), reason: a.reason, status: a.status === "disetujui" && a.expiresAt && Date.parse(a.expiresAt) <= now ? "kedaluwarsa" : a.status, createdAt: a.createdAt, expiresAt: a.expiresAt, approverName: a.approverId ? name(a.approverId) : null }))
+          .map((a) => ({ id: a.id, actionLabel: approvalActionLabel(a.action), targetName: name(a.targetUserId), reason: a.reason, status: a.status === "disetujui" && a.expiresAt && Date.parse(a.expiresAt) <= now ? "kedaluwarsa" : a.status, createdAt: a.createdAt, expiresAt: a.expiresAt, approverName: a.approverId ? name(a.approverId) : null, summary: a.summary ?? "" }))
           .reverse()}
-        onRequest={async (action, targetId, reason) => run((d, a) => requestAdminApproval(d, a, action, targetId, reason), "Permintaan diajukan.")}
+        delegates={me.role === "ceo" ? db.profiles.filter((p) => p.isActive && p.id !== me.id && ["ceo", "direktur_unit"].includes(p.role)).map((p) => ({ id: p.id, name: p.fullName, roleLabel: ROLE_LABELS[p.role], isDelegate: (db.approvalDelegates ?? []).includes(p.id) })) : undefined}
+        onDelegate={async (userId, on) => run((d, a) => setApprovalDelegate(d, a, userId, on), on ? "Wakil ditunjuk." : "Wakil dicabut.")}
+        onRequest={async (action, targetId, reason) => run((d, a) => requestAdminApproval(d, a, action, { user: targetId }, reason), "Permintaan diajukan.")}
         onDecide={async (id, approve, password) => (password.length === 0 ? { ok: false, error: "Kata sandi diperlukan." } : run((d, a) => decideAdminApproval(d, a, id, approve), approve ? "Permintaan disetujui." : "Permintaan ditolak."))}
       />
     </div>

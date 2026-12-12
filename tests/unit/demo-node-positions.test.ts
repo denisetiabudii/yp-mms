@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { addOrgNode, realignAccountRoles, removeNodePosition, saveNodePosition, setUserAssignments, setUserRole } from "@/domain/commands/admin";
 import { assignmentMismatches, nodePositionsOf } from "@/domain/node-positions";
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
+
+/** Uji ini memeriksa aturan perintahnya sendiri; penegakan persetujuan administrasi (M62) dimatikan dan diuji di demo-scoped-admin.test.ts. */
+const buildSeed = (): ReturnType<typeof seedWithApprovals> => ({ ...seedWithApprovals(), approvalsOff: true });
 import { positionsForNode, positionRoleMatches } from "@/lib/node-positions";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
 
@@ -106,7 +109,7 @@ describe("demo: positions per organisation node (Tahap A)", () => {
 
     const added = must(addOrgNode(db, admin, { parentId: department.id, kind: "divisi", name: "Divisi Baru", code: "" }));
 
-    expect(names(added.db, added.data.nodeId)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Staff:staff"].sort());
+    expect(names(added.db, added.data.nodeId)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Notulis:staff", "Staff:staff"].sort());
   });
 
   it("role matching and the mismatch report", () => {

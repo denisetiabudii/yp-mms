@@ -350,6 +350,14 @@ select pg_temp.q('03-user-management', 'structure', 'trigger perlindungan Super 
 select pg_temp.q('03-user-management', 'structure', 'fungsi admin_*: authenticated boleh, anon tidak', $$ has_function_privilege('authenticated', 'public.admin_set_user_role(uuid,public.app_role)', 'execute') and not has_function_privilege('anon', 'public.admin_set_user_role(uuid,public.app_role)', 'execute') and not has_function_privilege('anon', 'public.admin_list_users()', 'execute') and not has_function_privilege('anon', 'public.admin_delete_user(uuid)', 'execute') $$);
 select pg_temp.q('03-user-management', 'structure', 'semua fungsi admin_* SECURITY DEFINER dengan search_path kosong', $$ not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%' escape '\' and (not p.prosecdef or not coalesce(p.proconfig @> array['search_path=""'], false))) $$);
 
+-- Semua perubahan hak akses oleh Super Admin wajib persetujuan (M62). Pemeriksaan di bawah menguji fungsinya, jadi persetujuan dipasang lebih dulu
+-- (seolah-olah sudah disetujui penyetuju berwenang); alur persetujuannya sendiri diuji di tests/db/admin-approvals.test.ts.
+create or replace function pg_temp.bt_approve(p_requester text, p_action text, p_args jsonb) returns void language sql as $f$
+  insert into public.admin_approvals (action, target_user, requested_by, reason, status, decided_at, expires_at, args, scope_nodes, ceo_only, summary)
+  select p_action, d.target_user, pg_temp.bt_id(p_requester), 'verifikasi modul', 'disetujui', now(), now() + interval '30 minutes', d.args, d.scope_nodes, d.ceo_only, d.summary
+    from public.approval_descriptor(p_action, p_args) d;
+$f$;
+
 create or replace function pg_temp.suite_users() returns jsonb language plpgsql as $suite$
 declare
   r jsonb := '[]'; v_n bigint; v_state text; v_role text; v_active boolean; v_others int; v_target uuid; v_items jsonb; v_audit_before bigint; v_audit_after bigint;
@@ -374,21 +382,25 @@ begin
   v_n := pg_temp.bt_scalar('admin', 'select count(*) from public.admin_list_users()');
   r := pg_temp.bt_r(r, 'Super Admin melihat daftar pengguna', v_n >= 3, v_n::text);
   select count(*) into v_audit_before from public.audit_logs;
+  perform pg_temp.bt_approve('admin', 'ubah_role_akun', jsonb_build_object('user', v_target, 'role', 'notulis'));
   v_state := pg_temp.bt_try('admin', format('select public.admin_set_user_role(%L, ''notulis'')', v_target));
   select role::text into v_role from public.profiles where id = v_target;
   r := pg_temp.bt_r(r, 'Super Admin mengubah peran', v_state = '' and v_role = 'notulis', v_state || '/' || coalesce(v_role, ''));
   select count(*) into v_audit_after from public.audit_logs;
-  r := pg_temp.bt_r(r, 'perubahan peran menulis satu baris audit (transaksi yang sama)', v_audit_after = v_audit_before + 1, v_audit_before || '->' || v_audit_after);
+  r := pg_temp.bt_r(r, 'perubahan peran menulis audit perubahan dan pemakaian persetujuan (transaksi yang sama)', v_audit_after = v_audit_before + 2, v_audit_before || '->' || v_audit_after);
   r := pg_temp.bt_r(r, 'perubahan peran mencabut sesi lama pengguna', (select session_revoked_at is not null from public.profiles where id = v_target), '');
 
   -- nonaktif dan aktif kembali
+  perform pg_temp.bt_approve('admin', 'nonaktifkan_akun', jsonb_build_object('user', v_target));
   v_state := pg_temp.bt_try('admin', format('select public.admin_set_user_active(%L, false)', v_target));
   select is_active into v_active from public.profiles where id = v_target;
   r := pg_temp.bt_r(r, 'Super Admin menonaktifkan pengguna', v_state = '' and v_active = false, v_state);
+  perform pg_temp.bt_approve('admin', 'aktifkan_akun', jsonb_build_object('user', v_target));
   perform pg_temp.bt_try('admin', format('select public.admin_set_user_active(%L, true)', v_target));
 
   -- penugasan: format valid diterima; ganda ditolak
   v_items := jsonb_build_array(jsonb_build_object('org_node_id', (select id from public.org_nodes where code = 'PRG'), 'position_id', (select id from public.positions where name = 'Staff')));
+  perform pg_temp.bt_approve('admin', 'ubah_penugasan', jsonb_build_object('user', v_target, 'items', v_items));
   v_state := pg_temp.bt_try('admin', format('select public.admin_set_user_assignments(%L, %L::jsonb)', v_target, v_items::text));
   v_n := (select count(*) from public.user_assignments where user_id = v_target);
   r := pg_temp.bt_r(r, 'penugasan ditetapkan', v_state = '' and v_n = 1, v_state || '/' || v_n);
@@ -408,9 +420,10 @@ begin
   v_state := pg_temp.bt_try('admin', format('select public.admin_delete_user(%L)', pg_temp.bt_id('admin')));
   r := pg_temp.bt_r(r, 'Super Admin tidak dapat menghapus akunnya sendiri', v_state <> '', v_state);
   select count(*) into v_audit_before from public.audit_logs;
+  perform pg_temp.bt_approve('admin', 'hapus_akun', jsonb_build_object('user', pg_temp.bt_id('mgr')));
   v_state := pg_temp.bt_try('admin', format('select public.admin_delete_user(%L)', pg_temp.bt_id('mgr')));
   select count(*) into v_audit_after from public.audit_logs;
-  r := pg_temp.bt_r(r, 'hapus akun lain berhasil dan menulis audit', v_state = '' and v_audit_after = v_audit_before + 1, v_state || '/' || v_audit_before || '->' || v_audit_after);
+  r := pg_temp.bt_r(r, 'hapus akun lain berhasil dan menulis audit (penghapusan dan pemakaian persetujuan)', v_state = '' and v_audit_after = v_audit_before + 2, v_state || '/' || v_audit_before || '->' || v_audit_after);
 
   return r;
 end

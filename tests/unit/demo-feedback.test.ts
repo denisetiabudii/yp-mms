@@ -10,7 +10,10 @@ import { advanceMeeting, cancelMeeting, createMeeting, grantMeetingAccess, revok
 import { setUserActive, setUserAssignments, setUserRole } from "@/domain/commands/admin";
 import { setNotificationsRead } from "@/domain/commands/notifications";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
+
+/** Uji ini memeriksa aturan perintahnya sendiri; penegakan persetujuan administrasi (M62) dimatikan dan diuji di demo-scoped-admin.test.ts. */
+const buildSeed = (): ReturnType<typeof seedWithApprovals> => ({ ...seedWithApprovals(), approvalsOff: true });
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");

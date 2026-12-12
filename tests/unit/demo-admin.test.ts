@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { addOrgNode, decideAdminApproval, inviteUser, requestAdminApproval, renameOrgNode, setOrgNodeActive, setUserActive, setUserAssignments, setUserRole, updateOwnName, updateUserProfile } from "@/domain/commands/admin";
+import { addOrgNode, inviteUser, renameOrgNode, setOrgNodeActive, setUserActive, setUserAssignments, setUserRole, updateOwnName, updateUserProfile } from "@/domain/commands/admin";
 import { cancelMeeting, createMeeting, type MeetingInput } from "@/domain/commands/meetings";
 import { setNotificationsRead } from "@/domain/commands/notifications";
 import { reviewMinute } from "@/domain/commands/minutes";
 import { selectNotifications } from "@/domain/notification-selectors";
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
+
+/** Uji ini memeriksa aturan perintahnya sendiri; penegakan persetujuan administrasi (M62) dimatikan dan diuji di demo-scoped-admin.test.ts. */
+const buildSeed = (): ReturnType<typeof seedWithApprovals> => ({ ...seedWithApprovals(), approvalsOff: true });
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
 
 const actorOf = (db: DemoDb, id: string): Actor => ({ id, role: db.profiles.find((p) => p.id === id)!.role });
@@ -46,15 +49,10 @@ describe("users", () => {
     expect(setUserActive(db, a, admin, false).ok).toBe(false); // own account
 
     const second = must(setUserRole(db, a, "demo-staff", "super_admin")).db;
-    const other = actorOf(second, "demo-staff");
 
-    // Acting against a Super Admin needs a CEO approval (Tahap G); never against oneself.
-    expect(setUserActive(second, other, admin, false).ok).toBe(false);
-
-    const asked = must(requestAdminApproval(second, other, "nonaktifkan_akun", admin, "Pergantian pengurus"));
-    const approved = must(decideAdminApproval(asked.db, actorOf(second, "demo-ceo"), asked.data.approvalId, true));
-
-    expect(setUserActive(approved.db, other, admin, false).ok).toBe(true);
+    expect(setUserRole(second, a, admin, "staff").ok).toBe(true);
+    expect(setUserActive(second, actorOf(second, "demo-staff"), admin, false).ok).toBe(true);
+    // (Persetujuan CEO untuk tindakan terhadap Super Admin diuji di demo-scoped-admin.test.ts; di sini penegakannya dimatikan.)
   });
 
   it("role and status changes are audited once, with before and after", () => {

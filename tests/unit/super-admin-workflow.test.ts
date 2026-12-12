@@ -86,7 +86,7 @@ describe("navigation follows the same decision", () => {
     for (const [role] of SLUGS) {
       const reports = ["ceo", "direktur_unit", "manager", "kepala_divisi"].includes(role);
 
-      expect(visibleFor(role, false), role).toHaveLength((reports ? 10 : 9) + (role === "ceo" ? 1 : 0)); // the CEO also approves actions against Super Admins
+      expect(visibleFor(role, false), role).toHaveLength((reports ? 10 : 9) + (role === "ceo" || role === "direktur_unit" ? 1 : 0)); // the CEO and unit Directors also approve access-right changes
       expect(visibleFor(role, false).includes("/reports"), role).toBe(reports);
       expect(visibleFor(role, false), role).not.toContain("/organization");
     }

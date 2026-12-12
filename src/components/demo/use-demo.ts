@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { requestAdminApproval } from "@/domain/approvals";
 import { getProfile } from "@/domain/policy";
 import type { Actor, CommandResult, DemoDb, Profile } from "@/domain/types";
 import { selectActiveDb, useDemoStore, demoStore } from "@/data/demo/store";
@@ -33,5 +34,18 @@ export function useDemoSession(): { profile: Profile; actor: Actor } | null {
 
 /** Jalankan perintah bisnis atas nama pengguna demo yang sedang masuk. Hasil seragam CommandResult. */
 export function useDemoRun() {
-  return React.useCallback(<T,>(command: (db: DemoDb, actor: Actor) => CommandResult<T>) => demoStore.getState().run(command), []);
+  return React.useCallback(<T,>(command: (db: DemoDb, actor: Actor) => CommandResult<T>) => {
+    const result = demoStore.getState().run(command);
+
+    // Perubahan hak akses perlu persetujuan: ajukan permintaan yang tepat otomatis (seperti Produksi), lalu beri tahu pengguna.
+    if (!result.ok && result.error.approval) {
+      const { action, args } = result.error.approval;
+      const asked = demoStore.getState().run((db, actor) => requestAdminApproval(db, actor, action, args, "Diajukan otomatis dari aplikasi."));
+
+      if (asked.ok) return { ...result, error: { ...result.error, message: "Perubahan hak akses perlu persetujuan pihak berwenang. Permintaan sudah diajukan; setelah disetujui (lihat Persetujuan Administrasi), ulangi perubahan ini dalam 30 menit." } };
+      if (asked.error.code === "duplicate") return { ...result, error: { ...result.error, message: "Perubahan ini sudah diajukan dan masih menunggu persetujuan pihak berwenang (lihat Persetujuan Administrasi)." } };
+    }
+
+    return result;
+  }, []);
 }

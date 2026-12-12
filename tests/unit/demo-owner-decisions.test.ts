@@ -5,7 +5,10 @@ import { saveMinuteDraft } from "@/domain/commands/minutes";
 import { grantMeetingAccess, revokeMeetingAccess } from "@/domain/commands/meetings";
 import { canReadAuditLog, canReadSharedMeeting, canViewMeeting, isAuditor, responsibleManagers } from "@/domain/policy";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
+
+/** Uji ini memeriksa aturan perintahnya sendiri; penegakan persetujuan administrasi (M62) dimatikan dan diuji di demo-scoped-admin.test.ts. */
+const buildSeed = (): ReturnType<typeof seedWithApprovals> => ({ ...seedWithApprovals(), approvalsOff: true });
 
 /**
  * Mode Demo mengikuti keputusan pemilik 2026-12-07 (M45, M46) agar Demo tetap menjadi acuan bisnis yang sama dengan Produksi:

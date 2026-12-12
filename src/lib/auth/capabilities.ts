@@ -14,8 +14,8 @@ export const MEETING_MANAGER_ROLES: readonly AppRole[] = ["direktur_unit", "mana
 /** Administrasi pengguna dan organisasi. */
 export const ADMIN_ROLES: readonly AppRole[] = ["super_admin"];
 
-/** Persetujuan tindakan atas Super Admin: pemohon (Super Admin) dan penyetuju (CEO). */
-export const APPROVAL_ROLES: readonly AppRole[] = ["super_admin", "ceo"];
+/** Persetujuan perubahan hak akses: pemohon (Super Admin) dan penyetuju (CEO, serta Direktur/Mudir Unit untuk perubahan di unitnya). */
+export const APPROVAL_ROLES: readonly AppRole[] = ["super_admin", "ceo", "direktur_unit"];
 
 export function canCreateMeeting(role: AppRole | null | undefined) {
   return !!role && MEETING_MANAGER_ROLES.includes(role);

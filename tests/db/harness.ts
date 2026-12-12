@@ -30,7 +30,11 @@ export function claims(sub: string, iat = Math.floor(Date.now() / 1000) + 10) {
 export type Query = <R = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<R[]>;
 
 /** `before`: hanya migrasi yang namanya lebih kecil (untuk menguji peningkatan database yang sudah berisi data). */
-export async function createTestDb(options: { before?: string } = {}) {
+/**
+ * `approvals`: bila true, persetujuan administrasi (M62) ditegakkan seperti di produksi. Bawaannya TIDAK: uji lain memeriksa aturan fungsi administrasi
+ * itu sendiri, jadi require_admin_approval() diganti no-op setelah migrasi. Penegakannya diuji di admin-approvals.test.ts.
+ */
+export async function createTestDb(options: { before?: string; approvals?: boolean } = {}) {
   const db = new PGlite();
 
   await db.exec(readFileSync(join(ROOT, "supabase", "modules", "00-platform", "shim.sql"), "utf8"));
@@ -41,6 +45,16 @@ export async function createTestDb(options: { before?: string } = {}) {
     } catch (error) {
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
+  }
+
+  if (!options.approvals) {
+    await db.exec(`do $$ begin
+      if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'require_admin_approval' and pronargs = 2 and proargtypes::text <> '') then
+        if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'require_admin_approval' and pg_get_function_identity_arguments(oid) = 'p_action text, p_args jsonb') then
+          create or replace function public.require_admin_approval(p_action text, p_args jsonb) returns void language sql as 'select 1';
+        end if;
+      end if;
+    end $$`);
   }
 
   let counter = 0;
@@ -155,4 +169,19 @@ export async function createTestDb(options: { before?: string } = {}) {
   }
 
   return { db, admin, as, asExpectError, seedUsers, orgNodes, uuid };
+}
+
+/**
+ * Pasang persetujuan yang sudah disetujui (30 menit) untuk sebuah tindakan administrasi atas nama pemohon, sebagai pemilik basis data.
+ * Uji tindakan administrasi memakainya karena semua perubahan hak akses oleh Super Admin wajib persetujuan (M62); alur persetujuannya sendiri
+ * diuji di admin-approvals.test.ts.
+ */
+export async function preapprove(q: Query, requester: string, action: string, args: Record<string, unknown>) {
+  await q("reset role");
+  await q(
+    `insert into public.admin_approvals (action, target_user, requested_by, reason, status, decided_at, expires_at, args, scope_nodes, ceo_only, summary)
+     select $1, d.target_user, $2, 'Persetujuan uji', 'disetujui', now(), now() + interval '30 minutes', d.args, d.scope_nodes, d.ceo_only, d.summary
+       from public.approval_descriptor($1, $3::jsonb) d`,
+    [action, requester, JSON.stringify(args)],
+  );
 }

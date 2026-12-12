@@ -52,13 +52,13 @@ describe("positions per organisation node", () => {
     const group = (await t.admin<{ id: string }>("select id from public.org_nodes where kind = 'grup'"))[0].id;
 
     expect(await offered(group)).toContain("CEO:ceo");
-    expect(await offered(org.PRG)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Manager:manager", "Staff:staff"].sort());
+    expect(await offered(org.PRG)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Manager:manager", "Notulis:staff", "Staff:staff"].sort());
   });
 
   it("a node created later gets the default positions of its level", async () => {
     const node = (await t.admin<{ id: string }>("insert into public.org_nodes (parent_id, kind, name, code) values ($1, 'divisi', 'Divisi Baru', null) returning id", [org.PRG]))[0].id;
 
-    expect(await offered(node)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Staff:staff"].sort());
+    expect(await offered(node)).toEqual(["Koordinator:kepala_divisi", "Kepala Divisi:kepala_divisi", "Notulis:staff", "Staff:staff"].sort());
   });
 
   const roleOf = async (id: string) => (await t.admin<{ role: string }>("select role from public.profiles where id = $1", [id]))[0].role;
@@ -95,9 +95,9 @@ describe("positions per organisation node", () => {
       // staff holds a Staff position: CEO by hand is refused, the same role is a no-op.
       expect(await codeOf(q, "select public.admin_set_user_role($1, 'ceo')", [u.staff])).toBe("22023");
       expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.staff])).toBe("ok");
-      // Granting Super Admin is allowed; withdrawing it needs a CEO approval (Tahap G, see admin-approvals.test.ts).
+      // Granting Super Admin is allowed, and withdrawing it returns the role of the position (both need approvals in production: see admin-approvals.test.ts).
       expect(await codeOf(q, "select public.admin_set_user_role($1, 'super_admin')", [u.free])).toBe("ok");
-      expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.free])).toBe("YP403");
+      expect(await codeOf(q, "select public.admin_set_user_role($1, 'staff')", [u.free])).toBe("ok");
       await q("reset role");
       await q("update public.profiles set role = 'staff' where id = $1", [u.free]);
       expect(await roleOf(u.staff)).toBe("staff");

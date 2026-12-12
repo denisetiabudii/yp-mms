@@ -117,6 +117,16 @@ Butuh: akun Super Admin Grup (Anda), akun CEO, dan satu akun biasa (mis. dummy) 
 7. Kembali sebagai Super Admin Grup dan cabut lagi dalam 30 menit. ☐ Berhasil. ☐ Mencabut sekali lagi (tanpa persetujuan baru) ditolak. ☐ Audit Log mencatat pengajuan, persetujuan, dan pemakaiannya.
 8. ☐ Menonaktifkan Super Admin Unit membuat unit kembali dapat diubah oleh Super Admin Grup (tetap memerlukan persetujuan untuk menonaktifkan Super Admin itu sendiri).
 
+### 1.4c Persetujuan semua perubahan hak akses dan Pohon Hak Akses
+Butuh: akun Super Admin Grup, CEO, satu Direktur/Mudir unit, dan akun biasa.
+1. Sebagai Super Admin Grup, ubah **penugasan** sebuah akun (Pengguna → Ubah penugasan → Simpan). ☐ Perubahan TIDAK langsung tersimpan; muncul pesan bahwa permintaan persetujuan sudah diajukan. ☐ Penugasan lama tetap.
+2. Masuk sebagai **Direktur/Mudir unit** akun itu → **Persetujuan Admin**. ☐ Permintaan tampil dengan ringkasan ("Ubah penugasan … : node — jabatan"). Setujui dengan kata sandi Direktur sendiri. ☐ Kata sandi salah ditolak.
+3. Kembali sebagai Super Admin Grup dan simpan **perubahan yang sama** dalam 30 menit. ☐ Tersimpan. ☐ Perubahan yang berbeda (jabatan lain) minta persetujuan baru. ☐ Mengulang perubahan yang sama sekali lagi minta persetujuan baru.
+4. Ulangi untuk: aktifkan/nonaktifkan akun, jabatan per unit, Auditor, kedalaman, dan penunjukan Super Admin. ☐ Semuanya minta persetujuan. ☐ Penugasan di unit lain tidak dapat disetujui Direktur unit ini (hanya Direktur unit itu atau CEO). ☐ Penugasan di tingkat grup, penugasan Auditor, dan penunjukan Super Admin hanya dapat disetujui CEO atau wakilnya.
+5. Sebagai CEO, **Persetujuan Admin → Wakil penyetuju**: tunjuk satu Direktur sebagai wakil. ☐ Wakil dapat menyetujui hal yang menjadi wewenang CEO. Cabut wakil. ☐ Tidak dapat lagi.
+6. **Organisasi → Pohon Hak Akses**: ☐ pohon grup sampai divisi tampil; klik sebuah node. ☐ Tampil jabatan dan pemegangnya, wewenang yang turun dari induk, siapa dapat melihat/mengelola rapat, pengurus administrasi, dan penyetuju. ☐ Peringatan muncul untuk unit tanpa Direktur atau tanpa pengelola rapat. ☐ Sebagai Super Admin Unit, hanya subpohon unitnya yang tampil.
+7. ☐ Jabatan **Notulis** tersedia di pilihan jabatan setiap unit/departemen/divisi (hak akses Staff).
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

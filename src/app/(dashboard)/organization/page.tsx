@@ -169,7 +169,7 @@ export default async function OrganizationPage() {
 
   return (
     <div className="space-y-8">
-      <p className="text-right text-sm"><a href="/organization/health" className="font-medium text-blue-700 hover:underline">Kesehatan Sistem</a></p>
+      <p className="flex justify-end gap-4 text-sm"><a href="/organization/access-tree" className="font-medium text-blue-700 hover:underline">Pohon Hak Akses</a>{!scoped && <a href="/organization/health" className="font-medium text-blue-700 hover:underline">Kesehatan Sistem</a>}</p>
       <OrganizationView tree={tree} positions={positionRows} memberCounts={memberCounts} limited={!!scoped} />
       {nodePositionRows && (
         <NodePositionSettings

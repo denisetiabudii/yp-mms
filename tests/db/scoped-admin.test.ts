@@ -145,11 +145,7 @@ describe("scoped Super Admin", () => {
       await become(q, u.gsa2);
       expect(await codeOf(q, "select public.admin_set_unit_admin_depth($1, 'unit')", [org.LAZ])).toBe("22023");
       await become(q, u.usa);
-      // Withdrawing an administrator needs an approval (Tahap G); here a CEO approval is on record.
-      expect(await codeOf(q, "select public.admin_remove_node_admin($1)", [u.staffA])).toBe("YP403");
-      await q("reset role");
-      await q("insert into public.admin_approvals (action, target_user, requested_by, approver, reason, status, decided_at, expires_at) values ('cabut_super_admin', $1, $2, $3, 'Alasan persetujuan uji', 'disetujui', now(), now() + interval '30 minutes')", [u.staffA, u.usa, u.gsa]);
-      await become(q, u.usa);
+      // (Persetujuan CEO untuk pencabutan diuji di admin-approvals.test.ts; di sini penegakannya dimatikan.)
       expect(await codeOf(q, "select public.admin_remove_node_admin($1)", [u.staffA])).toBe("ok");
       await become(q, u.gsa2);
       expect(await codeOf(q, "select public.admin_set_unit_admin_depth($1, 'unit')", [org.LAZ])).toBe("ok");

@@ -1,5 +1,6 @@
 "use server";
 
+import { rpcGated } from "@/lib/admin-rpc";
 import { revalidatePath } from "next/cache";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
@@ -22,10 +23,11 @@ async function save(fn: string, args: Record<string, unknown>): Promise<Settings
   if (session.status !== "ok" || session.user.role !== "super_admin") return fail("Anda tidak berwenang melakukan ini.");
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc(fn, args);
+  const { error } = await rpcGated(supabase, fn, args);
 
   if (error) {
-    if (error.code === "22023" || error.code === "P0002" || error.code === "23503") return fail(error.message);
+    if (error.code === "YP403") return fail(error.message ?? "Perubahan ini perlu persetujuan pihak berwenang.");
+    if (error.code === "22023" || error.code === "P0002" || error.code === "23503") return fail(error.message ?? "Data tidak valid.");
     if (error.code === "23505") return fail("Jenis rapat dengan nama atau kode ini sudah ada.");
     if (error.code === "42501") return fail("Anda tidak berwenang melakukan ini.");
 
@@ -119,7 +121,7 @@ export async function saveSessionMaxHoursAction(hours: number): Promise<Settings
 
 /** Super Admin bertingkat (Tahap C). Fungsi database memeriksa wewenang dan cakupan; mencabut perlu persetujuan CEO (Tahap G). */
 function mapAdminError(error: { code?: string; message?: string }): string {
-  if (error.code === "YP403") return "Tindakan ini perlu persetujuan CEO. Ajukan lebih dulu di halaman Persetujuan Admin.";
+  if (error.code === "YP403") return error.message || "Tindakan ini perlu persetujuan pihak berwenang. Lihat halaman Persetujuan Administrasi.";
   if (error.code === "42501") return "Anda tidak berwenang melakukan ini.";
   if (error.code === "22023" || error.code === "P0002") return error.message || "Data tidak valid.";
 
@@ -134,7 +136,7 @@ async function adminCall(fn: string, args: Record<string, unknown>): Promise<Set
   if (session.status !== "ok" || session.user.role !== "super_admin") return fail("Anda tidak berwenang melakukan ini.");
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc(fn, args);
+  const { error } = await rpcGated(supabase, fn, args);
 
   if (error) return fail(mapAdminError(error));
 

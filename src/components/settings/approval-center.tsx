@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
-import { APPROVAL_ACTIONS, type ApprovalTarget, type MyApproval, type PendingApproval } from "@/lib/admin-approval";
+import { APPROVAL_ACTIONS, type ApprovalTarget, type DelegateCandidate, type MyApproval, type PendingApproval } from "@/lib/admin-approval";
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
@@ -18,14 +18,17 @@ const when = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: 
  * Persetujuan tindakan terhadap Super Admin. Pemohon (Super Admin) mengajukan permintaan beralasan; penyetuju (CEO, atau Super Admin Grup lain bila tidak ada CEO
  * aktif) memutuskan dengan memasukkan KATA SANDINYA SENDIRI. Persetujuan berlaku 30 menit, sekali pakai. Dipakai Produksi dan Demo.
  */
-export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, onRequest, onDecide, demo = false }: {
+export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, delegates, onRequest, onDecide, onDelegate, demo = false }: {
   canRequest: boolean;
   canDecide: boolean;
   targets: ApprovalTarget[];
   pending: PendingApproval[];
   mine: MyApproval[];
+  /** Hanya untuk CEO: calon wakil penyetuju. Kosong/undefined = bagian disembunyikan. */
+  delegates?: DelegateCandidate[];
   onRequest: (action: string, targetId: string, reason: string) => Promise<SettingsResult>;
   onDecide: (id: string, approve: boolean, password: string) => Promise<SettingsResult>;
+  onDelegate?: (userId: string, on: boolean) => Promise<SettingsResult>;
   demo?: boolean;
 }) {
   const router = useRouter();
@@ -66,7 +69,7 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
             <ul className="space-y-3">
               {pending.map((p) => (
                 <li key={p.id} className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-                  <p><span className="font-medium">{p.requesterName}</span> mengajukan <span className="font-medium">{p.actionLabel}</span> untuk <span className="font-medium">{p.targetName}</span>.</p>
+                  <p><span className="font-medium">{p.requesterName}</span> mengajukan: <span className="font-medium">{p.summary || `${p.actionLabel} ${p.targetName}`}</span></p>
                   <p className="text-xs text-slate-600">Alasan: {p.reason} · diajukan {when(p.createdAt)}</p>
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="min-w-48 flex-1">
@@ -76,6 +79,28 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
                     <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={button} onClick={() => run(() => onDecide(p.id, true, passwords[p.id] ?? ""), "Permintaan disetujui.", () => setPasswords({ ...passwords, [p.id]: "" }))}>Setujui</button>
                     <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={`${small} btn-danger`} onClick={() => run(() => onDecide(p.id, false, passwords[p.id] ?? ""), "Permintaan ditolak.", () => setPasswords({ ...passwords, [p.id]: "" }))}>Tolak</button>
                   </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {delegates && onDelegate && (
+        <section aria-labelledby="appr-delegates" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+          <div>
+            <h2 id="appr-delegates" className="text-lg font-semibold text-slate-800">Wakil penyetuju</h2>
+            <p className="text-xs text-slate-600">Jika Anda sedang sibuk atau tidak online, wakil yang Anda tunjuk dapat menyetujui permintaan yang menjadi wewenang CEO. Perubahan di dalam sebuah unit disetujui Direktur/Mudir unit itu tanpa perlu wakil.</p>
+          </div>
+          {delegates.length === 0 ? (
+            <p className="text-sm text-slate-500">Belum ada akun CEO atau Direktur/Mudir lain yang dapat ditunjuk.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {delegates.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                  <span className="font-medium text-slate-800">{d.name}</span>
+                  <span className="text-xs text-slate-500">{d.roleLabel}</span>
+                  <button type="button" disabled={pendingState} className={`${small} ml-auto`} onClick={() => run(() => onDelegate(d.id, !d.isDelegate), d.isDelegate ? "Wakil dicabut." : "Wakil ditunjuk.")}>{d.isDelegate ? "Cabut wakil" : "Tunjuk wakil"}</button>
                 </li>
               ))}
             </ul>
@@ -132,7 +157,7 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {mine.map((m) => (
                 <li key={m.id} className="space-y-0.5 px-3 py-2 text-sm">
-                  <p><span className="font-medium">{m.actionLabel}</span> untuk {m.targetName} · <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{STATUS_LABEL[m.status] ?? m.status}</span></p>
+                  <p><span className="font-medium">{m.summary || `${m.actionLabel} ${m.targetName}`}</span> · <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{STATUS_LABEL[m.status] ?? m.status}</span></p>
                   <p className="text-xs text-slate-600">
                     {m.reason} · diajukan {when(m.createdAt)}
                     {m.approverName && ` · diputuskan oleh ${m.approverName}`}

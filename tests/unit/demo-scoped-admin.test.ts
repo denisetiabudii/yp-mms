@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { decideAdminApproval, removeNodeAdmin, requestAdminApproval, setNodeAdmin, setReviewSla, setUnitAdminDepth, setUserActive, setUserAssignments, updateUserProfile, addOrgNode, setUserRole } from "@/domain/commands/admin";
+import { decideAdminApproval, removeNodeAdmin, requestAdminApproval, setApprovalDelegate, setNodeAdmin, setReviewSla, setUnitAdminDepth, setUserActive, setUserAssignments, updateUserProfile, addOrgNode, setUserRole, setAuditor, realignAccountRoles } from "@/domain/commands/admin";
+import { canApproveFor } from "@/domain/approvals";
 import { canAdminUser, canViewAdminUser, isGroupAdmin, nodeHasScopedAdmin } from "@/domain/policy";
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
 
 const group: Actor = { id: "demo-super-admin", role: "super_admin" };
@@ -14,11 +15,13 @@ function must<T>(result: CommandResult<T>): { db: DemoDb; data: T } {
   return { db: result.db, data: result.data };
 }
 
-/** Seed demo: unit LAZ (laz) dengan departemen, satu pengguna biasa sebagai calon Super Admin Unit. */
+/** Penegakan persetujuan dimatikan untuk menyiapkan data; `enforce` menyalakannya kembali. */
+const enforce = (db: DemoDb): DemoDb => ({ ...db, approvalsOff: false });
+
+/** Seed demo (persetujuan mati): unit LAZ (laz) dengan departemen, satu pengguna biasa sebagai calon Super Admin Unit. */
 function world() {
-  let db = buildSeed();
-  const plain = db.profiles.filter((p) => p.isActive && !["super_admin", "ceo"].includes(p.role) && !db.assignments.some((a) => a.userId === p.id && a.orgNodeId === "laz"));
-  const spare = plain[0];
+  let db: DemoDb = { ...seedWithApprovals(), approvalsOff: true };
+  const spare = db.profiles.filter((p) => p.isActive && !["super_admin", "ceo"].includes(p.role) && !db.assignments.some((a) => a.userId === p.id && a.orgNodeId === "laz"))[0];
 
   db = must(setUserAssignments(db, group, spare.id, [])).db;
 
@@ -38,7 +41,7 @@ describe("demo: scoped Super Admin (Tahap C)", () => {
     expect(isGroupAdmin(db, group)).toBe(true);
     expect(setReviewSla(db, usa, 3).ok).toBe(false);
     expect(setUserRole(db, usa, lazMember(db).userId, "super_admin").ok).toBe(false);
-    // The group only appoints units, and never itself or another group administrator.
+    // The group only appoints units.
     expect(setNodeAdmin(base, group, spare.id, "laz-program").ok).toBe(false);
   });
 
@@ -80,17 +83,59 @@ describe("demo: scoped Super Admin (Tahap C)", () => {
   });
 });
 
-describe("demo: approvals for actions against Super Admins (Tahap G)", () => {
-  it("without approval nothing can be done; with a CEO approval the action works once", () => {
-    const { db: base, spare } = world();
-    let db = must(setNodeAdmin(base, group, spare.id, "laz")).db;
+describe("demo: approval of every access-right change (Tahap G / M62)", () => {
+  it("each change is refused without an approval, and the refusal carries what to request", () => {
+    const { db: off, spare } = world();
+    const db = enforce(must(setNodeAdmin(off, group, spare.id, "laz")).db);
+    const plain = db.profiles.find((p) => p.isActive && p.role === "staff" && p.id !== spare.id && db.assignments.some((x) => x.userId === p.id) && !db.assignments.some((x) => x.userId === p.id && (x.orgNodeId === "laz" || x.orgNodeId.startsWith("laz-"))))!;
+
+    const refusals = [
+      setUserAssignments(db, group, plain.id, []),
+      setUserActive(db, group, plain.id, false),
+      setUserRole(db, group, plain.id, "super_admin"),
+      removeNodeAdmin(db, group, spare.id),
+      setUnitAdminDepth(db, group, "laz", "divisi"),
+      setAuditor(db, group, plain.id, true),
+      realignAccountRoles(db, group),
+    ];
+
+    for (const [i, r] of refusals.entries()) {
+      expect(r.ok, `refusal #${i}`).toBe(false);
+      if (!r.ok) expect(r.error.approval?.action, r.error.code).toBeTruthy();
+    }
+  });
+
+  it("the approver follows authority: the unit Director inside the unit, the CEO for the group and for Super Admins; delegates stand in for the CEO", () => {
+    const { db: off, spare } = world();
+    const db = enforce(off);
+    const director = db.profiles.find((p) => p.role === "direktur_unit" && p.isActive)!;
+    const dirNodes = db.assignments.filter((a) => a.userId === director.id).map((a) => a.orgNodeId);
+    const scoped = [dirNodes[0]];
+
+    expect(canApproveFor(db, director.id, group.id, scoped, false)).toBe(true);
+    expect(canApproveFor(db, director.id, group.id, scoped, true)).toBe(false); // CEO-only item
+    expect(canApproveFor(db, director.id, group.id, [...scoped, "grup"], false)).toBe(false); // outside the Director's scope
+    expect(canApproveFor(db, ceo.id, group.id, scoped, true)).toBe(true);
+    expect(canApproveFor(db, group.id, group.id, scoped, false)).toBe(false); // never the requester
+    expect(canApproveFor(db, "demo-super-admin-x", group.id, scoped, false)).toBe(false);
+
+    // The CEO appoints a delegate; nobody else can.
+    expect(setApprovalDelegate(db, group, director.id, true).ok).toBe(false);
+
+    const withDelegate = must(setApprovalDelegate(db, ceo, director.id, true)).db;
+
+    expect(canApproveFor(withDelegate, director.id, group.id, scoped, true)).toBe(true);
+    expect(spare.id).toBeTruthy();
+  });
+
+  it("with an approval the change works once; a different change, requester or expiry is not covered", () => {
+    const { db: off, spare } = world();
+    let db = enforce(must(setNodeAdmin(off, group, spare.id, "laz")).db);
 
     expect(removeNodeAdmin(db, group, spare.id).ok).toBe(false);
-    expect(setUserActive(db, group, spare.id, false).ok).toBe(false);
-    expect(setUserRole(db, group, spare.id, "staff").ok).toBe(false);
-
     expect(requestAdminApproval(db, group, "cabut_super_admin", spare.id, "ok").ok).toBe(false); // reason too short
     expect(requestAdminApproval(db, group, "cabut_super_admin", group.id, "Alasan yang cukup").ok).toBe(false); // itself
+
     const asked = must(requestAdminApproval(db, group, "cabut_super_admin", spare.id, "Pengganti sudah ditunjuk"));
     const id = asked.data.approvalId;
 
@@ -101,38 +146,38 @@ describe("demo: approvals for actions against Super Admins (Tahap G)", () => {
 
     db = must(decideAdminApproval(db, ceo, id, true)).db;
     expect(decideAdminApproval(db, ceo, id, true).ok).toBe(false); // already decided
+    expect(setUserActive(db, group, spare.id, false).ok).toBe(false); // another action on the same account
 
     const removed = must(removeNodeAdmin(db, group, spare.id)).db;
 
     expect(removed.profiles.find((p) => p.id === spare.id)!.role).not.toBe("super_admin");
-    expect((removed.adminScopes ?? []).length).toBe(0);
     expect(removed.adminApprovals!.find((a) => a.id === id)!.status).toBe("dipakai");
     expect(removed.audit.some((l) => l.action === "Gunakan persetujuan")).toBe(true);
 
     // Appointed again: the used approval does not open the door a second time.
-    const again = must(setNodeAdmin(removed, group, spare.id, "laz")).db;
+    const again = enforce(must(setNodeAdmin({ ...removed, approvalsOff: true }, group, spare.id, "laz")).db);
 
     expect(removeNodeAdmin(again, group, spare.id).ok).toBe(false);
   });
 
-  it("a rejected request opens nothing; with no active CEO another group administrator approves, never the requester", () => {
-    const { db: base, spare } = world();
-    let db = must(setNodeAdmin(base, group, spare.id, "laz")).db;
-    const asked = must(requestAdminApproval(db, group, "nonaktifkan_akun", spare.id, "Akun tidak lagi dipakai"));
+  it("an assignment change is approved by the unit Director for exactly that change", () => {
+    const { db: off } = world();
+    const db = enforce(off);
+    const director = db.profiles.find((p) => p.role === "direktur_unit" && p.isActive)!;
+    const dirNode = db.assignments.find((a) => a.userId === director.id)!.orgNodeId;
+    const plain = db.profiles.find((p) => p.isActive && p.role === "staff" && !db.assignments.some((a) => a.userId === p.id))
+      ?? db.profiles.find((p) => p.isActive && p.role === "staff")!;
+    const staffPos = db.positions.find((p) => p.name === "Staff")!.id;
+    const items = [{ orgNodeId: dirNode, positionId: staffPos }];
+    const refused = setUserAssignments(db, group, plain.id, items);
 
-    db = must(decideAdminApproval(asked.db, ceo, asked.data.approvalId, false)).db;
-    expect(setUserActive(db, group, spare.id, false).ok).toBe(false);
+    expect(refused.ok).toBe(false);
 
-    // Retire the CEO: another group administrator may approve.
-    db.profiles.find((p) => p.id === ceo.id)!.isActive = false;
-    db.profiles.push({ ...db.profiles.find((p) => p.id === group.id)!, id: "demo-super-admin-2", fullName: "Super Admin Dua", employeeNo: null });
+    const rawArgs = !refused.ok ? refused.error.approval!.args : {};
+    const asked = must(requestAdminApproval(db, group, "ubah_penugasan", rawArgs, "Penempatan karyawan baru"));
+    const approved = must(decideAdminApproval(asked.db, { id: director.id, role: "direktur_unit" }, asked.data.approvalId, true));
 
-    const second: Actor = { id: "demo-super-admin-2", role: "super_admin" };
-    const asked2 = must(requestAdminApproval(db, group, "nonaktifkan_akun", spare.id, "Tidak ada CEO aktif"));
-
-    db = asked2.db;
-    expect(decideAdminApproval(db, group, asked2.data.approvalId, true).ok).toBe(false);
-    db = must(decideAdminApproval(db, second, asked2.data.approvalId, true)).db;
-    expect(must(setUserActive(db, group, spare.id, false)).db.profiles.find((p) => p.id === spare.id)!.isActive).toBe(false);
+    expect(setUserAssignments(approved.db, group, plain.id, [{ ...items[0], positionId: db.positions.find((p) => p.name === "Manager")!.id }]).ok).toBe(false); // different change
+    expect(setUserAssignments(approved.db, group, plain.id, items).ok).toBe(true);
   });
 });

@@ -9,8 +9,8 @@
 import { audit, begin, fail, forbidden, nextId, notFound, ok, byId, notify } from "@/domain/core";
 import { defaultsForNode, derivedAccountRole, nodePositionsOf, roleToAlign } from "@/domain/node-positions";
 import { adminNodes, adminScopeNode, canAdminNode, canAdminUser, descendantsOf, getProfile, isAdmin, isGroupAdmin, nodeHasScopedAdmin, isEligibleManager, LAST_MANAGER_MESSAGE, newlyUnmanaged, responsibilityBlockers } from "@/domain/policy";
-import type { Actor, AdminApprovalRec, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
-import { APPROVAL_ACTIONS, approvalActionLabel } from "@/lib/admin-approval";
+import type { Actor, AppRole, CommandResult, DemoDb, OrgKind } from "@/domain/types";
+import { gate } from "@/domain/approvals";
 import { APP_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
 import { POSITION_ROLES } from "@/lib/node-positions";
 import { CODE_PATTERN } from "@/lib/org-validation";
@@ -65,11 +65,9 @@ export function setUserRole(db: DemoDb, actor: Actor, userId: string, role: AppR
   const profile = getProfile(work.db, userId)!;
   const before = profile.role;
 
-  if (before === "super_admin" && next !== "super_admin") {
-    const needed = consumeApproval(work, actor, "cabut_super_admin", userId);
+  const needed = before === "super_admin" && next !== "super_admin" ? gate(work, actor, "cabut_super_admin", { user: userId }) : gate(work, actor, "ubah_role_akun", { user: userId, role: next });
 
-    if (needed) return needed;
-  }
+  if (needed) return needed;
 
   profile.role = next;
   profile.updatedAt = work.now;
@@ -110,11 +108,9 @@ export function setUserActive(db: DemoDb, actor: Actor, userId: string, active: 
   const work = begin(db);
   const profile = getProfile(work.db, userId)!;
 
-  if (!active && target.role === "super_admin") {
-    const needed = consumeApproval(work, actor, "nonaktifkan_akun", userId);
+  const needed = gate(work, actor, active ? "aktifkan_akun" : "nonaktifkan_akun", { user: userId });
 
-    if (needed) return needed;
-  }
+  if (needed) return needed;
 
   profile.isActive = active;
   profile.updatedAt = work.now;
@@ -156,6 +152,10 @@ export function deactivateWithReplacement(db: DemoDb, actor: Actor, userId: stri
   }
 
   const profile = getProfile(work.db, userId)!;
+
+  const deactivationNeeded = gate(work, actor, "nonaktifkan_akun", { user: userId });
+
+  if (deactivationNeeded) return deactivationNeeded;
 
   profile.isActive = false;
   profile.updatedAt = work.now;
@@ -346,6 +346,10 @@ export function setUserAssignments(db: DemoDb, actor: Actor, userId: string, ite
   if (before === after) return ok(db, { userId });
   if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
 
+  const approvalNeeded = gate(work, actor, "ubah_penugasan", { user: userId, items: items.map((i) => ({ org_node_id: i.orgNodeId, position_id: i.positionId })) });
+
+  if (approvalNeeded) return approvalNeeded;
+
   // Riwayat penugasan (PRD 19: "simpan histori assignment"): penugasan yang dilepas diberi waktu berakhir, yang baru dicatat.
   // Di demo ini simulasi; produksi membutuhkan riwayat yang tahan lama dan dapat dikueri (keputusan terbuka PD-2).
   const history = (work.db.assignmentHistory ??= []);
@@ -391,6 +395,9 @@ export function setAuditor(db: DemoDb, actor: Actor, userId: string, on: boolean
 
   const has = (db.auditViewers ?? []).some((v) => v.userId === userId);
   const work = begin(db);
+  const auditorNeeded = gate(work, actor, "atur_auditor", { user: userId, on });
+
+  if (auditorNeeded) return auditorNeeded;
 
   work.db.auditViewers = on
     ? has ? [...(work.db.auditViewers ?? [])] : [...(work.db.auditViewers ?? []), { userId, grantedBy: actor.id, at: work.now }]
@@ -682,6 +689,12 @@ export function saveNodePosition(db: DemoDb, actor: Actor, nodeId: string, posit
 
   const work = begin(db);
 
+  if (!old || old.role !== next) {
+    const positionNeeded = gate(work, actor, "ubah_jabatan_node", { node: nodeId, position: positionId, role: next });
+
+    if (positionNeeded) return positionNeeded;
+  }
+
   work.db.nodePositions = [...rows.filter((r) => !(r.orgNodeId === nodeId && r.positionId === positionId)), { orgNodeId: nodeId, positionId, role: next }];
   if (old && old.role !== next) for (const a of work.db.assignments.filter((x) => x.orgNodeId === nodeId && x.positionId === positionId)) alignRole(work, actor, a.userId);
   if (newlyUnmanaged(db, work.db).length > 0) return fail("last_manager", LAST_MANAGER_MESSAGE);
@@ -705,6 +718,9 @@ export function removeNodePosition(db: DemoDb, actor: Actor, nodeId: string, pos
   if (held > 0) return fail("invalid", `Jabatan ini masih dipegang ${held} akun. Pindahkan penugasannya lebih dulu.`);
 
   const work = begin(db);
+  const removalNeeded = gate(work, actor, "ubah_jabatan_node", { node: nodeId, position: positionId, role: null });
+
+  if (removalNeeded) return removalNeeded;
 
   work.db.nodePositions = rows.filter((r) => !(r.orgNodeId === nodeId && r.positionId === positionId));
   audit(work, actor, { action: "Hapus jabatan", objectType: "Jabatan", objectId: `${nodeId}|${positionId}`, objectLabel: `${node.name} · ${position.name}`, summary: "Jabatan dihapus dari struktur organisasi." });
@@ -719,6 +735,10 @@ export function realignAccountRoles(db: DemoDb, actor: Actor): CommandResult<{ c
   if (denied) return denied;
 
   const work = begin(db);
+  const realignNeeded = gate(work, actor, "selaraskan_role", {});
+
+  if (realignNeeded) return realignNeeded;
+
   let changed = 0;
 
   for (const p of [...work.db.profiles].filter((x) => x.isActive && x.role !== "super_admin").sort((a, b) => a.fullName.localeCompare(b.fullName, "id"))) {
@@ -732,28 +752,8 @@ export function realignAccountRoles(db: DemoDb, actor: Actor): CommandResult<{ c
 
 /* ------------------- Super Admin bertingkat dan persetujuan (Tahap C dan G) ------------------- */
 
-const APPROVAL_TTL_MS = 30 * 60_000;
-
 /** Super Admin aktif tanpa cakupan = Grup; yang punya cakupan dan masih aktif = pengurus unitnya. */
 const isScopedAdmin = (db: DemoDb, userId: string) => !!adminScopeNode(db, userId);
-
-/**
- * Padanan require_admin_approval: butuh persetujuan yang masih berlaku untuk (tindakan, sasaran) milik pelaku, lalu menandainya terpakai.
- * Mengembalikan galat bila tidak ada; null bila ada dan sudah dipakai (pada work yang sedang disusun).
- */
-function consumeApproval(work: ReturnType<typeof begin>, actor: Actor, action: AdminApprovalRec["action"], targetId: string) {
-  const now = Date.parse(work.now);
-  const found = (work.db.adminApprovals ?? []).find(
-    (a) => a.action === action && a.targetUserId === targetId && a.requestedBy === actor.id && a.status === "disetujui" && !!a.expiresAt && Date.parse(a.expiresAt) > now,
-  );
-
-  if (!found) return fail("approval_required", "Tindakan ini perlu persetujuan CEO. Ajukan lebih dulu di halaman Persetujuan Administrasi.");
-
-  found.status = "dipakai";
-  audit(work, actor, { action: "Gunakan persetujuan", objectType: "Pengguna", objectId: targetId, objectLabel: getProfile(work.db, targetId)?.fullName ?? "?", summary: `Persetujuan ${getProfile(work.db, found.approverId ?? "")?.fullName ?? "pihak berwenang"} dipakai untuk ${approvalActionLabel(action).toLowerCase()}.` });
-
-  return null;
-}
 
 /** Padanan admin_set_node_admin. */
 export function setNodeAdmin(db: DemoDb, actor: Actor, userId: string, nodeId: string): CommandResult<{ userId: string }> {
@@ -783,13 +783,9 @@ export function setNodeAdmin(db: DemoDb, actor: Actor, userId: string, nodeId: s
 
   const work = begin(db);
   const profile = getProfile(work.db, userId)!;
-  const existing = (work.db.adminScopes ?? []).find((s) => s.userId === userId);
+  const needed = gate(work, actor, "tunjuk_admin", { user: userId, node: nodeId });
 
-  if (existing && existing.orgNodeId !== nodeId) {
-    const needed = consumeApproval(work, actor, "ubah_cakupan_admin", userId);
-
-    if (needed) return needed;
-  }
+  if (needed) return needed;
 
   profile.role = "super_admin";
   profile.updatedAt = work.now;
@@ -812,7 +808,7 @@ export function removeNodeAdmin(db: DemoDb, actor: Actor, userId: string): Comma
 
   const work = begin(db);
   const profile = getProfile(work.db, userId)!;
-  const needed = consumeApproval(work, actor, "cabut_super_admin", userId);
+  const needed = gate(work, actor, "cabut_super_admin", { user: userId });
 
   if (needed) return needed;
 
@@ -845,6 +841,9 @@ export function setUnitAdminDepth(db: DemoDb, actor: Actor, unitId: string, dept
   }
 
   const work = begin(db);
+  const depthNeeded = gate(work, actor, "ubah_kedalaman_admin", { node: unitId, depth });
+
+  if (depthNeeded) return depthNeeded;
 
   byId(work.db.orgNodes, unitId)!.adminDepth = depth;
   audit(work, actor, { action: "Ubah", objectType: "Organisasi", objectId: unitId, objectLabel: unit.name, summary: "Kedalaman Super Admin unit diubah.", changes: [{ field: "Kedalaman", before: unit.adminDepth ?? "unit", after: depth }] });
@@ -852,58 +851,4 @@ export function setUnitAdminDepth(db: DemoDb, actor: Actor, unitId: string, dept
   return ok(work.db, { unitId });
 }
 
-/** Padanan admin_approver_eligible: CEO aktif; bila tidak ada CEO aktif, Super Admin Grup lain (bukan pemohon). */
-export function canApprove(db: DemoDb, userId: string, requesterId: string | null): boolean {
-  const profile = getProfile(db, userId);
-
-  if (!profile || !profile.isActive || userId === requesterId) return false;
-  if (profile.role === "ceo") return true;
-
-  return profile.role === "super_admin" && !isScopedAdmin(db, userId) && !db.profiles.some((p) => p.role === "ceo" && p.isActive);
-}
-
-/** Padanan admin_request_approval. */
-export function requestAdminApproval(db: DemoDb, actor: Actor, action: string, targetId: string, reason: string): CommandResult<{ approvalId: string }> {
-  const denied = adminAny(db, actor);
-
-  if (denied) return denied;
-  if (!APPROVAL_ACTIONS.some((a) => a.value === action)) return fail("invalid", "Jenis tindakan tidak dikenal.");
-  if (reason.trim().length < 5 || reason.trim().length > 300) return fail("invalid", "Alasan harus 5–300 karakter.");
-  if (targetId === actor.id) return fail("invalid", "Anda tidak dapat mengajukan tindakan terhadap diri sendiri.");
-
-  const target = getProfile(db, targetId);
-
-  if (!target || target.role !== "super_admin") return fail("invalid", "Persetujuan hanya untuk tindakan terhadap akun Super Admin.");
-
-  const scope = adminScopeNode(db, targetId);
-
-  if (!isGroupAdmin(db, actor) && (!scope || !adminNodes(db, actor).has(scope) || scope === adminScopeNode(db, actor.id))) return forbidden();
-  if ((db.adminApprovals ?? []).some((a) => a.status === "menunggu" && a.requestedBy === actor.id && a.action === action && a.targetUserId === targetId)) return fail("duplicate", "Permintaan serupa untuk akun ini masih menunggu keputusan.");
-
-  const work = begin(db);
-  const id = nextId(work.db, "apv");
-
-  (work.db.adminApprovals ??= []).push({ id, action: action as AdminApprovalRec["action"], targetUserId: targetId, requestedBy: actor.id, approverId: null, reason: reason.trim(), status: "menunggu", createdAt: work.now, decidedAt: null, expiresAt: null });
-  audit(work, actor, { action: "Ajukan persetujuan", objectType: "Pengguna", objectId: targetId, objectLabel: target.fullName, summary: `Permintaan persetujuan untuk ${approvalActionLabel(action).toLowerCase()} diajukan.`, changes: [{ field: "Alasan", before: null, after: reason.trim() }] });
-
-  return ok(work.db, { approvalId: id });
-}
-
-/** Padanan admin_decide_approval. Verifikasi kata sandi penyetuju dilakukan antarmuka (Demo: kata sandi tidak kosong). */
-export function decideAdminApproval(db: DemoDb, actor: Actor, approvalId: string, approve: boolean): CommandResult<{ approvalId: string }> {
-  const found = (db.adminApprovals ?? []).find((a) => a.id === approvalId);
-
-  if (!found || found.status !== "menunggu") return notFound("Permintaan");
-  if (!canApprove(db, actor.id, found.requestedBy)) return forbidden();
-
-  const work = begin(db);
-  const rec = work.db.adminApprovals!.find((a) => a.id === approvalId)!;
-
-  rec.status = approve ? "disetujui" : "ditolak";
-  rec.approverId = actor.id;
-  rec.decidedAt = work.now;
-  rec.expiresAt = approve ? new Date(Date.parse(work.now) + APPROVAL_TTL_MS).toISOString() : null;
-  audit(work, actor, { action: approve ? "Setujui" : "Tolak", objectType: "Pengguna", objectId: rec.targetUserId, objectLabel: getProfile(work.db, rec.targetUserId)?.fullName ?? "?", summary: `Permintaan ${approvalActionLabel(rec.action).toLowerCase()} ${approve ? "disetujui" : "ditolak"}.` });
-
-  return ok(work.db, { approvalId });
-}
+export { decideAdminApproval, requestAdminApproval, setApprovalDelegate } from "@/domain/approvals";

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -121,6 +122,8 @@ export default function DemoOrganizationPage() {
           <h1 className="text-2xl font-bold tracking-tight">Organisasi</h1>
           <p className="text-sm text-muted-foreground">Struktur grup, unit, departemen, dan divisi pada data demo. Perubahan langsung memengaruhi formulir rapat dan penugasan.</p>
         </div>
+
+        <p className="text-right text-sm"><Link href="/demo/organization/access-tree" className="font-medium text-blue-700 hover:underline">Pohon Hak Akses</Link></p>
 
         <ul className="space-y-1">{root && <NodeRow db={db} node={root} depth={0} mode={mode} setMode={setMode} run={run} ask={confirm.ask} />}</ul>
 

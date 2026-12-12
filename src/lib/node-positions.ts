@@ -17,7 +17,8 @@ export function defaultPositionRole(name: string): PositionRole | null {
     case "manager": return "manager";
     case "kepala divisi":
     case "koordinator": return "kepala_divisi";
-    case "staff": return "staff";
+    case "staff":
+    case "notulis": return "staff"; // Notulis: jabatan dengan hak akses Staff; penunjukan notulis tetap per rapat
     default: return null;
   }
 }

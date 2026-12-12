@@ -371,3 +371,19 @@ Keputusan pemilik 2026-12-11 (Tahap G)
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 61 | [20270108000000_admin_approvals.sql](03-user-management/migrations/20270108000000_admin_approvals.sql) | 03-user-management | Mencabut, menonaktifkan, menghapus, atau mengubah cakupan Super Admin memerlukan persetujuan CEO dengan verifikasi kata sandi sendiri | 20270107000000 |
+
+## Stage 45: Persetujuan semua perubahan hak akses
+
+Keputusan pemilik 2026-12-12
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 62 | [20270109000000_approvals_all_access_changes.sql](03-user-management/migrations/20270109000000_approvals_all_access_changes.sql) | 03-user-management | Semua perubahan hak akses oleh Super Admin wajib persetujuan menurut kewenangan (Direktur unit, CEO, wakil CEO) | 20270108000000 |
+
+## Stage 46: Jabatan Notulis tersedia di setiap node
+
+Laporan pemilik 2026-12-12
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 63 | [20270110000000_notulis_position.sql](02-organization/migrations/20270110000000_notulis_position.sql) | 02-organization | Notulis kembali sebagai jabatan (hak akses Staff) di setiap node; penunjukan notulis tetap per rapat | 20270109000000 |

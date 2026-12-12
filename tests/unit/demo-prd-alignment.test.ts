@@ -9,7 +9,10 @@ import { advanceMeeting, assignNotetaker, createMeeting, saveRoster, updateMeeti
 import { decisionsAwaitingFollowUp, reviewMinute, saveMinuteDraft, submitMinute } from "@/domain/commands/minutes";
 import { clockIso } from "@/domain/core";
 import type { Actor, CommandResult, DemoDb, MinuteContentRec } from "@/domain/types";
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
+
+/** Uji ini memeriksa aturan perintahnya sendiri; penegakan persetujuan administrasi (M62) dimatikan dan diuji di demo-scoped-admin.test.ts. */
+const buildSeed = (): ReturnType<typeof seedWithApprovals> => ({ ...seedWithApprovals(), approvalsOff: true });
 import { completedOnTime, isOverdue, type ActionItem } from "@/lib/actions";
 import { completionMoment, deadlineMoment, isValidClockTime } from "@/lib/deadline";
 import { setSimulatedNow, setSimulatedToday } from "@/lib/demo/clock";

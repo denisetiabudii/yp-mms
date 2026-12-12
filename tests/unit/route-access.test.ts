@@ -94,8 +94,8 @@ describe("the proxy answers HTTP 403 from one route map, before any page code ru
     }
   });
 
-  it("the approval page is for Super Admin (requesters) and the CEO (approvers) only", () => {
-    for (const role of APP_ROLES) expect(routeAccess(APPROVAL_ROUTE_PREFIX, role), role).toBe(["super_admin", "ceo"].includes(role) ? "allow" : "forbidden");
+  it("the approval page is for Super Admin (requesters), the CEO and unit Directors (approvers) only", () => {
+    for (const role of APP_ROLES) expect(routeAccess(APPROVAL_ROUTE_PREFIX, role), role).toBe(["super_admin", "ceo", "direktur_unit"].includes(role) ? "allow" : "forbidden");
   });
 
   it("look-alike paths are not caught, and routes shared by every role stay open", () => {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSeed } from "@/data/demo/seed";
+import { buildSeed as seedWithApprovals } from "@/data/demo/seed";
+
+/** Uji ini memeriksa aturan perintahnya sendiri; penegakan persetujuan administrasi (M62) dimatikan dan diuji di demo-scoped-admin.test.ts. */
+const buildSeed = (): ReturnType<typeof seedWithApprovals> => ({ ...seedWithApprovals(), approvalsOff: true });
 import { deactivateWithReplacement, setUserActive, setUserAssignments, setUserRole } from "@/domain/commands/admin";
 import { addMeetingManager, cancelMeeting, createMeeting, grantMeetingAccess, removeMeetingManager, revokeMeetingAccess, saveRoster, setPrimaryManager, transferMeetingManager } from "@/domain/commands/meetings";
 import { canManageAccess, canManageMeeting, canViewMeeting, responsibleManagers } from "@/domain/policy";

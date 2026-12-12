@@ -1,5 +1,6 @@
 "use server";
 
+import { rpcGated } from "@/lib/admin-rpc";
 import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
@@ -21,9 +22,9 @@ async function run(fn: string, meetingId: string, userId: string, note: string, 
   if (!UUID_PATTERN.test(meetingId) || !UUID_PATTERN.test(userId)) return fail("Data tidak valid.");
   if (note.trim().length < 5 || note.trim().length > 300) return fail("Catatan koordinasi wajib diisi (5 sampai 300 karakter).");
 
-  const { error } = await (await createClient()).rpc(fn, { p_meeting: meetingId, p_user: userId, p_note: note.trim(), ...extra });
+  const { error } = await rpcGated(await createClient(), fn, { p_meeting: meetingId, p_user: userId, p_note: note.trim(), ...extra });
 
-  if (error) return fail(["22023", "P0002", "42501"].includes(error.code ?? "") ? error.message : "Belum tersimpan. Coba lagi.");
+  if (error) return fail(["22023", "P0002", "42501", "YP403"].includes(error.code ?? "") ? (error.message ?? "Belum tersimpan.") : "Belum tersimpan. Coba lagi.");
 
   revalidatePath("/users/coordination");
 
