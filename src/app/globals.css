@@ -1165,6 +1165,17 @@ main label:not(:has(input[type="checkbox"], input[type="radio"])) { font-weight:
 main label :is(input, select, textarea) { font-weight: 400; }
 main legend { color: var(--heading); font-weight: 700; }
 
+/* Warna teks dan ikon tombol baku selalu menang atas kelas warna teks lama yang masih menempel pada tombol yang sama (mis. text-slate-500 di atas tombol
+   hijau membuat ikonnya nyaris tak terlihat). Kelas digandakan agar lebih kuat daripada satu kelas utilitas, termasuk pemetaan mode gelap. */
+.btn-primary.btn-primary.btn-primary { color: var(--btn-primary-fg); }
+.btn-create.btn-create.btn-create { color: var(--btn-create-fg); }
+.btn-success.btn-success.btn-success { color: var(--btn-success-fg); }
+.btn-export.btn-export.btn-export { color: var(--btn-export-fg); }
+.btn-edit.btn-edit.btn-edit { color: var(--btn-edit-fg); }
+.btn-danger.btn-danger.btn-danger { color: var(--btn-danger-fg); }
+.btn-neutral.btn-neutral.btn-neutral { color: var(--btn-neutral-fg); }
+.btn-info.btn-info.btn-info { color: var(--btn-info-fg); }
+
 /* ------------------------------------------------------------------------------------------------------------------
  * Cetak / simpan PDF: hanya isi dokumen. Seluruh kerangka aplikasi (header + logo, sidebar, pencarian, menu profil, notifikasi,
  * kontrol Mode Demo, banner, modal/dialog, tombol interaksi layar) dibuang; halaman putih, teks gelap, margin A4 yang wajar.
