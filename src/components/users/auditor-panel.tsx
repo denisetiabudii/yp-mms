@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ScrollText } from "lucide-react";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
 import { isAwaitingApproval } from "@/lib/approval-pending";
 
@@ -33,16 +33,8 @@ export function AuditorPanel({ auditors, candidates, onSet }: { auditors: readon
   const available = candidates.filter((c) => !auditors.some((a) => a.id === c.id));
 
   return (
-    <section aria-labelledby="auditor-title" className="mx-auto mt-6 max-w-7xl rounded-xl border border-slate-200 bg-white p-5">
-      <div className="flex items-start gap-3">
-        <ScrollText className="mt-0.5 size-5 text-slate-600" aria-hidden />
-        <div className="min-w-0 flex-1 space-y-3">
-          <div>
-            <h2 id="auditor-title" className="text-base font-semibold">Penugasan Auditor</h2>
-            <p className="text-sm text-slate-600">
-              Auditor dapat membaca dan mengekspor Audit Log (hanya baca), tanpa hak administrasi lain. Role kerjanya tidak berubah.
-            </p>
-          </div>
+    <div className="mx-auto mt-6 max-w-7xl">
+      <CollapsibleSection id="auditor" title="Penugasan Auditor" count={auditors.length} hint="Auditor dapat membaca dan mengekspor Audit Log (hanya baca), tanpa hak administrasi lain. Role kerjanya tidak berubah.">
           {auditors.length === 0 ? (
             <p className="text-sm text-slate-600">Belum ada Auditor.</p>
           ) : (
@@ -71,8 +63,7 @@ export function AuditorPanel({ auditors, candidates, onSet }: { auditors: readon
           {message && (
             isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>
           )}
-        </div>
-      </div>
-    </section>
+      </CollapsibleSection>
+    </div>
   );
 }

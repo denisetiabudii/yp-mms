@@ -20,7 +20,7 @@ describe("audit request context", () => {
     const org = await t.orgNodes();
 
     u = await t.seedUsers([
-      { key: "admin", role: "super_admin", assignments: [[org.PRG, "Manager"]] },
+      { key: "admin", role: "super_admin" },
       { key: "mgr", role: "manager", assignments: [[org.PRG, "Manager"]] },
     ]);
     secret = ((await t.db.query("select public.audit_context_secret() as s")).rows[0] as { s: string }).s;

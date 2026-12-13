@@ -60,7 +60,7 @@ describe("users", () => {
     const { db: next } = must(setUserRole(db, actorOf(db, admin), "demo-staff", "super_admin"));
 
     expect(next.audit).toHaveLength(db.audit.length + 1);
-    expect(next.audit.at(-1)).toMatchObject({ action: "Ubah role", objectType: "Pengguna", actorId: admin, changes: [{ field: "Peran", before: "Staff/Karyawan", after: "Super Admin Grup" }] });
+    expect(next.audit.at(-1)).toMatchObject({ action: "Ubah role", objectType: "Pengguna", actorId: admin, changes: [{ field: "Peran", before: "Staff/Karyawan", after: "Super Admin" }] });
     // The role follows the position: by hand only Super Admin can be granted or withdrawn.
     expect(setUserRole(db, actorOf(db, admin), "demo-staff", "manager").ok).toBe(false);
   });

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { defaultPositionRole, POSITION_ROLES, type PositionRole } from "@/lib/node-positions";
@@ -60,14 +61,8 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
   };
 
   return (
-    <section aria-labelledby="node-pos-title" className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-      <div>
-        <h2 id="node-pos-title" className="text-lg font-semibold text-slate-800">Jabatan per Unit</h2>
-        <p className="text-xs text-slate-600">
-          Setiap node (grup, unit, departemen, divisi) memiliki daftar jabatannya sendiri, dan tiap jabatan memberi satu hak akses (role).
-          Saat menugaskan akun, hanya jabatan di node itu yang dapat dipilih, dan hak akses jabatan harus sesuai dengan role akun.
-        </p>
-      </div>
+    <CollapsibleSection id="node-pos" title="Jabatan per Unit" hint={<>Setiap node (grup, unit, departemen, divisi) memiliki daftar jabatannya sendiri, dan tiap jabatan memberi satu hak akses (role).
+          Saat menugaskan akun, hanya jabatan di node itu yang dapat dipilih, dan hak akses jabatan harus sesuai dengan role akun.</>}>
 
       {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
@@ -151,6 +146,6 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
           </>
         )}
       </div>
-    </section>
+    </CollapsibleSection>
   );
 }

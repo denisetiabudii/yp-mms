@@ -120,11 +120,19 @@ export async function updateSession(request: NextRequest) {
       if (!password.error && password.data === false) {
         if (pathname === "/reset-password") return supabaseResponse;
 
-        const setUrl = request.nextUrl.clone();
-        setUrl.pathname = "/reset-password";
-        setUrl.search = "?flow=invite";
+        // Halaman lain berarti pembuatan akun ditinggalkan: sesi tautan diakhiri, bukan dipaksa kembali ke halaman kata sandi
+        // (sesi yang tersimpan di peramban membuat pengguna terjebak di sana).
+        const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
 
-        return redirectTo(setUrl, 303);
+        if (signOutError) {
+          request.cookies.getAll().filter((c) => c.name.startsWith("sb-")).forEach((c) => supabaseResponse.cookies.set(c.name, "", { path: "/", maxAge: 0 }));
+        }
+
+        const loginUrl = request.nextUrl.clone();
+        loginUrl.pathname = "/login";
+        loginUrl.search = "?reason=password-pending";
+
+        return redirectTo(loginUrl, 303);
       }
     }
 

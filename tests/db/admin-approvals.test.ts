@@ -122,7 +122,7 @@ describe("approval of access-right changes", () => {
 
   it("an approval covers exactly the change that was asked, once, and then expires", async () => {
     await t.as({ id: u.gsa }, async (q) => {
-      await approved(q, u.gsa, "ubah_penugasan", { user: u.cand, items: items([org.MSJ, "Staff"]) }, u.dirMsj);
+      await approved(q, u.gsa, "ubah_penugasan", { user: u.cand, items: items([org.MSJ, "Staff"]) });
 
       await become(q, u.gsa);
       // A different payload, another account, another requester: not covered.
@@ -146,18 +146,19 @@ describe("approval of access-right changes", () => {
     });
   });
 
-  it("the approver follows authority: the unit's Director inside the unit, the CEO for the group level and for Super Admins", async () => {
+  it("the approver is the CEO (or delegate), also inside a unit; a unit Director never decides", async () => {
     await t.as({ id: u.gsa }, async (q) => {
-      // Inside the unit LAZ (Program is under it): the Director of LAZ may approve, the Director of another unit may not.
+      // Even a change inside the unit LAZ is the CEO's to decide.
       const inUnit = await ask(q, u.gsa, "ubah_penugasan", { user: u.cand, items: items([org.PRG, "Staff"]) });
 
       expect(await decide(q, u.dirWkf, inUnit)).toBe("42501");
-      expect(await decide(q, u.dirLaz, inUnit)).toBe("ok");
+      expect(await decide(q, u.dirLaz, inUnit)).toBe("42501");
+      expect(await decide(q, u.ceo, inUnit)).toBe("ok");
 
       // Only the people who may decide see it in their list.
       const second = await ask(q, u.gsa, "ubah_penugasan", { user: u.cand, items: items([org.PRG, "Manager"]) });
 
-      await become(q, u.dirLaz);
+      await become(q, u.ceo);
       expect((await q<{ id: string }>("select id from public.admin_pending_approvals()")).map((r) => r.id)).toContain(second);
       await become(q, u.dirWkf);
       expect((await q<{ id: string }>("select id from public.admin_pending_approvals()")).map((r) => r.id)).not.toContain(second);
@@ -203,7 +204,7 @@ describe("approval of access-right changes", () => {
       await become(q, u.gsa);
       expect(await codeOf(q, "select public.admin_remove_node_admin($1)", [u.usa])).toBe("ok");
 
-      await approved(q, u.gsa, "ubah_jabatan_node", { node: org.PRG, position: pos.Koordinator, role: "staff" }, u.dirLaz);
+      await approved(q, u.gsa, "ubah_jabatan_node", { node: org.PRG, position: pos.Koordinator, role: "staff" });
       await become(q, u.gsa);
       expect(await codeOf(q, "select public.admin_save_node_position($1, $2, 'staff')", [org.PRG, pos.Koordinator])).toBe("ok");
 

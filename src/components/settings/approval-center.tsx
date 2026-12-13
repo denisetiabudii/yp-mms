@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useToast } from "@/components/feedback/toast-provider";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { APPROVAL_ACTIONS, type ApprovalTarget, type DelegateCandidate, type MyApproval, type PendingApproval } from "@/lib/admin-approval";
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
@@ -19,8 +20,10 @@ const when = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: 
  * Persetujuan tindakan terhadap Super Admin. Pemohon (Super Admin) mengajukan permintaan beralasan; penyetuju (CEO, atau Super Admin Grup lain bila tidak ada CEO
  * aktif) memutuskan dengan memasukkan KATA SANDINYA SENDIRI. Persetujuan berlaku 30 menit, sekali pakai. Dipakai Produksi dan Demo.
  */
-export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, delegates, onRequest, onDecide, onDelegate, demo = false }: {
+export function ApprovalCenter({ canRequest, showMine = canRequest, canDecide, targets, pending, mine, delegates, onRequest, onDecide, onDelegate, demo = false }: {
   canRequest: boolean;
+  /** Pengusul unit juga melihat "Permintaan saya" walau tidak memakai formulir Super Admin. */
+  showMine?: boolean;
   canDecide: boolean;
   targets: ApprovalTarget[];
   pending: PendingApproval[];
@@ -38,6 +41,7 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
   const [reason, setReason] = React.useState("");
   const [passwords, setPasswords] = React.useState<Record<string, string>>({});
   const toast = useToast();
+  const [status, setStatus] = React.useState("");
   const [pendingState, start] = React.useTransition();
 
   const run = (job: () => Promise<SettingsResult>, ok: string, after?: () => void) =>
@@ -88,11 +92,7 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
       )}
 
       {delegates && onDelegate && (
-        <section aria-labelledby="appr-delegates" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-          <div>
-            <h2 id="appr-delegates" className="text-lg font-semibold text-slate-800">Wakil penyetuju</h2>
-            <p className="text-xs text-slate-600">Jika Anda sedang sibuk atau tidak online, wakil yang Anda tunjuk dapat menyetujui permintaan yang menjadi wewenang CEO. Perubahan di dalam sebuah unit disetujui Direktur/Mudir unit itu tanpa perlu wakil.</p>
-          </div>
+        <CollapsibleSection id="appr-delegates" title="Wakil CEO" count={delegates.filter((d) => d.isDelegate).length} hint="Jika Anda sedang sibuk atau tidak online, wakil yang Anda tunjuk dapat menyetujui atau menolak permintaan atas nama CEO.">
           {delegates.length === 0 ? (
             <p className="text-sm text-slate-500">Belum ada akun CEO atau Direktur/Mudir lain yang dapat ditunjuk.</p>
           ) : (
@@ -106,17 +106,11 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
               ))}
             </ul>
           )}
-        </section>
+        </CollapsibleSection>
       )}
 
       {canRequest && (
-        <section aria-labelledby="appr-request" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-          <div>
-            <h2 id="appr-request" className="text-lg font-semibold text-slate-800">Ajukan persetujuan</h2>
-            <p className="text-xs text-slate-600">
-              Mencabut, menonaktifkan, menghapus, atau mengubah cakupan seorang Super Admin tidak dapat dilakukan sepihak. Ajukan di sini; setelah CEO menyetujui, lakukan tindakannya dalam 30 menit.
-            </p>
-          </div>
+        <CollapsibleSection id="appr-request" title="Ajukan persetujuan" hint="Mencabut, menonaktifkan, menghapus, atau mengubah cakupan seorang Super Admin tidak dapat dilakukan sepihak. Ajukan di sini; setelah CEO menyetujui, lakukan tindakannya dalam 30 menit.">
           <form
             className="grid gap-2 sm:grid-cols-2"
             onSubmit={(e) => {
@@ -146,17 +140,22 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
               <button type="submit" disabled={pendingState} className={button}>Ajukan</button>
             </div>
           </form>
-        </section>
+        </CollapsibleSection>
       )}
 
-      {canRequest && (
-        <section aria-labelledby="appr-mine" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-          <h2 id="appr-mine" className="text-lg font-semibold text-slate-800">Permintaan saya</h2>
+      {showMine && (
+        <CollapsibleSection id="appr-mine" title="Permintaan saya" count={mine.length}>
+          {mine.length > 0 && (
+            <select aria-label="Saring menurut status" className={field} value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">Semua status</option>
+              {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          )}
           {mine.length === 0 ? (
             <p className="text-sm text-slate-500">Belum ada permintaan.</p>
           ) : (
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {mine.map((m) => (
+              {mine.filter((m) => !status || m.status === status).map((m) => (
                 <li key={m.id} className="space-y-0.5 px-3 py-2 text-sm">
                   <p><span className="font-medium">{m.summary || `${m.actionLabel} ${m.targetName}`}</span> · <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{STATUS_LABEL[m.status] ?? m.status}</span></p>
                   <p className="text-xs text-slate-600">
@@ -168,7 +167,7 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
               ))}
             </ul>
           )}
-        </section>
+        </CollapsibleSection>
       )}
     </div>
   );

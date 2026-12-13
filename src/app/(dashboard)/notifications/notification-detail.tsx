@@ -17,6 +17,7 @@ export function NotificationDetail({
   notification,
   read,
   target,
+  showTarget = true,
   action,
   onCollapse,
   onToggleRead,
@@ -27,6 +28,8 @@ export function NotificationDetail({
   notification: Notification;
   read: boolean;
   target: NotificationTarget;
+  /** false bila notifikasi sudah punya tombol tujuan sendiri di kartunya. */
+  showTarget?: boolean;
   /** Label tindakan spesifik; kosong = notifikasi informasi (tanpa tombol tindakan). */
   action?: string | null;
   onCollapse: () => void;
@@ -44,7 +47,7 @@ export function NotificationDetail({
       <p className="mt-3 break-words text-sm leading-6 text-slate-700">{notification.body}</p>
       <p className="mt-2 text-xs text-slate-500">{formatDateTime(notification.at)}</p>
 
-      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" aria-label="Informasi terkait">
+      {showTarget && <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" aria-label="Informasi terkait">
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Informasi terkait</p>
         {target.ok ? (
           <>
@@ -54,7 +57,7 @@ export function NotificationDetail({
         ) : (
           <p role="note" className="mt-1 text-slate-700">{target.message}</p>
         )}
-      </div>
+      </div>}
 
       <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onCollapse} className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium btn-neutral">
@@ -69,7 +72,7 @@ export function NotificationDetail({
           </button>
         )}
       </div>
-      {target.ok && !action && (
+      {showTarget && target.ok && !action && (
         <p className="mt-3 text-right text-xs text-slate-600">
           Notifikasi ini hanya informasi; tidak ada tindakan yang diminta dari Anda.{" "}
           <button type="button" onClick={onAct} className="font-medium text-blue-700 underline-offset-2 hover:underline">Lihat {target.typeLabel}</button>

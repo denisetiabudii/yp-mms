@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
 import { isAwaitingApproval } from "@/lib/approval-pending";
@@ -56,13 +57,7 @@ export function TeamSettings({ teams, people, onSaveTeam, onSetMembers }: {
   const shown = people.filter((p) => !filter.trim() || p.name.toLowerCase().includes(filter.trim().toLowerCase()));
 
   return (
-    <section aria-labelledby="team-title" className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
-      <div>
-        <h2 id="team-title" className="text-lg font-semibold text-slate-800">Tim dan Komite</h2>
-        <p className="text-xs text-slate-600">
-          Kelompok orang lintas unit (mis. komite atau kepanitiaan) untuk mengundang peserta rapat sekaligus. Tim tidak memberi hak melihat rapat.
-        </p>
-      </div>
+    <CollapsibleSection id="team" title="Tim dan Komite" hint={<>Kelompok orang lintas unit (mis. komite atau kepanitiaan) untuk mengundang peserta rapat sekaligus. Tim tidak memberi hak melihat rapat.</>}>
 
       <form
         className="flex flex-wrap items-start gap-2"
@@ -136,6 +131,6 @@ export function TeamSettings({ teams, people, onSaveTeam, onSetMembers }: {
       )}
 
       {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>)}
-    </section>
+    </CollapsibleSection>
   );
 }

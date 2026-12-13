@@ -19,7 +19,7 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
  * Tampilan awal Pengguna dan Hak Akses: pohon struktur (grup, unit, departemen, divisi) yang HIDUP. Dibangun dari data organisasi saat halaman dibuka, jadi unit atau
  * departemen baru otomatis menambah pohon. Admin mengklik sebuah node; daftar pengguna lalu hanya memuat node itu (dan turunannya), tidak tercampur. Dipakai Produksi dan Demo.
  */
-export function UnitTreeNavigator({ input, onSelect }: { input: OverviewInput; onSelect: (nodeId: string) => void }) {
+export function UnitTreeNavigator({ input, onSelect, viewerScope }: { input: OverviewInput; onSelect: (nodeId: string) => void; viewerScope?: string | null }) {
   const model = React.useMemo(() => {
     const kids = new Map<string | null, OverviewNode[]>();
     const known = new Set(input.nodes.map((n) => n.id));
@@ -113,6 +113,12 @@ export function UnitTreeNavigator({ input, onSelect }: { input: OverviewInput; o
                   <text x={12} y={42} fontSize={14} fontWeight={700} fill="#0f172a">{clip(n.node.name, 24)}<title>{n.node.name}</title></text>
                   <text x={12} y={62} fontSize={11} fill="#475569">{n.node.kind === "grup" ? `${s.total} akun di tingkat grup` : `${s.total} akun · ${s.active} aktif`}</text>
                   <text x={12} y={78} fontSize={10.5} fill={admin ? "#047857" : "#64748b"}>{admin ? `✓ Super Admin: ${clip(admin, 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "klik untuk membuka"}</text>
+                  {viewerScope !== undefined && (viewerScope ? n.node.id === viewerScope : n.node.kind === "grup") && (
+                    <>
+                      <rect x={-5} y={-5} width={w + 10} height={h + 10} rx={13} fill="none" stroke="#7c3aed" strokeWidth={3} />
+                      <text x={w - 26} y={20} textAnchor="end" fontSize={10} fontWeight={700} fill="#6d28d9">● POSISI ANDA</text>
+                    </>
+                  )}
                 </g>
                 {n.hasChildren && (
                   <g role="button" tabIndex={0} aria-label={`${n.expanded ? "Ringkas" : "Luaskan"} ${n.node.name}`} aria-expanded={n.expanded} onClick={() => toggle(n.node.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(n.node.id); } }} className="cursor-pointer outline-none">

@@ -1,5 +1,10 @@
+import Link from "@/components/app-link";
 import { AdminGrantSettings } from "@/components/settings/admin-grant-settings";
 import { ApprovalCenter } from "@/components/settings/approval-center";
+import { ApprovalInbox } from "@/components/settings/approval-inbox";
+import { UnitProposalForm } from "@/components/settings/unit-proposal-form";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import type { ProposalOptions, ProposalPerson } from "@/lib/unit-proposals";
 import type { ApprovalTarget, DelegateCandidate, MyApproval, PendingApproval } from "@/lib/admin-approval";
 import type { AdminGrant, GrantCandidate, GrantNode } from "@/lib/admin-grants";
 import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
@@ -7,18 +12,19 @@ import { requireApprover } from "@/lib/auth/guards";
 import { UnitApproverSettings, type UnitApproverUnit } from "@/components/settings/unit-approver-settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { createGrantAction, decideApprovalAction, requestApprovalAction, revokeGrantAction, setApprovalDelegateAction, setUnitApproverAction } from "./actions";
+import { createGrantAction, decideApprovalAction, decideApprovalsAction, requestApprovalAction, submitProposalsAction, revokeGrantAction, setApprovalDelegateAction, setUnitApproverAction } from "./actions";
 
 export const metadata = { title: "Persetujuan Administrasi | YP-MMS" };
 
-export default async function AdminApprovalsPage() {
+export default async function AdminApprovalsPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  const { tab } = await searchParams;
   const user = await requireApprover();
   const supabase = await createClient();
   const isAdmin = user.role === "super_admin";
 
   const [pending, mine, admins, scopes, nodes, delegateRows, unitRows] = await Promise.all([
     supabase.rpc("admin_pending_approvals"),
-    isAdmin ? supabase.rpc("admin_my_approvals") : Promise.resolve({ data: [], error: null }),
+    supabase.rpc("admin_my_approvals"),
     isAdmin ? supabase.from("profiles").select("id, full_name").eq("role", "super_admin").eq("is_active", true).order("full_name") : Promise.resolve({ data: [], error: null }),
     isAdmin ? supabase.from("admin_scopes").select("user_id, org_node_id") : Promise.resolve({ data: [], error: null }),
     isAdmin ? supabase.from("org_nodes").select("id, name") : Promise.resolve({ data: [], error: null }),
@@ -50,6 +56,29 @@ export default async function AdminApprovalsPage() {
     return <p role="status" className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">Fitur persetujuan belum diaktifkan di database ini.</p>;
   }
 
+  // Usulan unit (migrasi 20270125000000): pilihan hanya terisi bagi Direktur/Mudir dan wakil pengusul. Fungsi belum ada = bagian tidak ditampilkan.
+  const [proposeNodes, proposePositions, proposePeople, queueRows] = await Promise.all([
+    supabase.rpc("unit_propose_nodes"),
+    supabase.rpc("unit_propose_positions"),
+    supabase.rpc("unit_propose_people"),
+    isAdmin ? supabase.rpc("admin_execution_queue") : Promise.resolve({ data: [], error: null }),
+  ]);
+  const people = new Map<string, ProposalPerson>();
+
+  for (const r of (proposePeople.data ?? []) as { user_id: string; full_name: string; is_active: boolean; node_id: string | null; position_id: string | null; position_name: string | null; only_here: boolean }[]) {
+    const person = people.get(r.user_id) ?? { id: r.user_id, name: r.full_name, isActive: r.is_active, onlyHere: r.only_here, assignments: [] };
+
+    if (r.node_id && r.position_id) person.assignments.push({ nodeId: r.node_id, positionId: r.position_id, positionName: r.position_name ?? "—" });
+    people.set(r.user_id, person);
+  }
+
+  const options: ProposalOptions = {
+    nodes: ((proposeNodes.data ?? []) as { node_id: string; path: string }[]).map((n) => ({ id: n.node_id, path: n.path })),
+    positions: ((proposePositions.data ?? []) as { node_id: string; position_id: string; position_name: string }[]).map((p) => ({ nodeId: p.node_id, positionId: p.position_id, name: p.position_name })),
+    people: [...people.values()],
+  };
+  const queue = (queueRows.data ?? []) as { id: string; summary: string; requester_name: string | null; approver_name: string | null; expires_at: string; unit_names: string }[];
+
   const unitMap = new Map<string, UnitApproverUnit>();
 
   for (const r of (unitRows.error ? [] : unitRows.data ?? []) as { unit_id: string; unit_name: string; user_id: string; full_name: string; role_label: string; position_name: string | null; is_approver: boolean }[]) {
@@ -69,15 +98,38 @@ export default async function AdminApprovalsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Persetujuan Administrasi</h1>
-        <p className="text-sm text-muted-foreground">Setiap tindakan Super Admin memerlukan persetujuan pihak berwenang (Direktur/Mudir unit, wakil penyetuju unit, atau CEO/wakilnya) dengan kata sandinya sendiri. Perubahan atas akun CEO hanya dapat disetujui CEO itu sendiri.</p>
+        <p className="text-sm text-muted-foreground">Semua persetujuan diputuskan CEO (atau wakilnya) dengan kata sandinya sendiri. Pimpinan unit mengusulkan perubahan untuk unitnya; yang disetujui dilaksanakan Super Admin. Perubahan atas akun CEO hanya dapat disetujui CEO itu sendiri.</p>
       </div>
+      {queue.length > 0 && (
+        <CollapsibleSection id="appr-execute" title="Disetujui CEO, menunggu Anda laksanakan" count={queue.length} open>
+          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {queue.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-medium">{q.summary}</p>
+                  <p className="text-xs text-slate-600">{q.unit_names} · diusulkan {q.requester_name ?? "—"} · disetujui {q.approver_name ?? "—"}</p>
+                </div>
+                <Link href={`/persetujuan-admin/${q.id}`} className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium btn-primary">Buka dan laksanakan</Link>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleSection>
+      )}
+      {(user.role === "ceo" || (pending.data ?? []).length > 0 || isAdmin) && (
+        <ApprovalInbox
+          pending={((pending.data ?? []) as { id: string; action_label: string; target_name: string; requester_name: string | null; reason: string; created_at: string; summary?: string; unit_names?: string; for_admins?: boolean }[]).map((p) => ({
+            id: p.id, actionLabel: p.action_label.charAt(0).toUpperCase() + p.action_label.slice(1), targetName: p.target_name, requesterName: p.requester_name ?? "—", reason: p.reason, createdAt: p.created_at, summary: p.summary ?? "", unitNames: p.unit_names ?? "", fromUnit: p.for_admins === true,
+          })) satisfies PendingApproval[]}
+          onDecide={decideApprovalsAction}
+        />
+      )}
+      {options.nodes.length > 0 && <UnitProposalForm options={options} open={tab === "usulan"} onSubmit={submitProposalsAction} />}
       <ApprovalCenter
         canRequest={isAdmin}
-        canDecide
+        showMine={isAdmin || options.nodes.length > 0 || (mine.data ?? []).length > 0}
+        canDecide={false}
         targets={targets}
-        pending={((pending.data ?? []) as { id: string; action_label: string; target_name: string; requester_name: string | null; reason: string; created_at: string; summary?: string }[]).map((p) => ({
-          id: p.id, actionLabel: p.action_label, targetName: p.target_name, requesterName: p.requester_name ?? "—", reason: p.reason, createdAt: p.created_at, summary: p.summary ?? "",
-        })) satisfies PendingApproval[]}
+        pending={[]}
         mine={((mine.data ?? []) as { id: string; action_label: string; target_name: string; reason: string; status: string; created_at: string; expires_at: string | null; approver_name: string | null; summary?: string }[]).map((m) => ({
           id: m.id, actionLabel: m.action_label, targetName: m.target_name, reason: m.reason, status: m.status, createdAt: m.created_at, expiresAt: m.expires_at, approverName: m.approver_name, summary: m.summary ?? "",
         })) satisfies MyApproval[]}
@@ -87,7 +139,7 @@ export default async function AdminApprovalsPage() {
         onDecide={decideApprovalAction}
       />
       {(isCeo || isAdmin) && !grantRows.error && <AdminGrantSettings canGrant={isCeo} grants={grants} candidates={grantCandidates} nodes={grantNodes} onCreate={createGrantAction} onRevoke={revokeGrantAction} />}
-      <UnitApproverSettings units={[...unitMap.values()]} onSet={setUnitApproverAction} />
+      <UnitApproverSettings proposer units={[...unitMap.values()]} onSet={setUnitApproverAction} />
     </div>
   );
 }

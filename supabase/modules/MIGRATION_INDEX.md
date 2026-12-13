@@ -499,3 +499,19 @@ Akun beriwayat ditolak total saat dihapus
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 77 | [20270124000000_account_archive.sql](03-user-management/migrations/20270124000000_account_archive.sql) | 03-user-management | Serah terima pekerjaan berjalan lalu akun diarsipkan: login dan email dicabut, nama tetap pada riwayat | 20270123000000 |
+
+## Stage M78: Persetujuan lewat CEO
+
+Pemilik meminta semua persetujuan diajukan ke CEO, diusulkan oleh pimpinan unit, lalu dilaksanakan Super Admin.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 78 | [20270125000000_ceo_approval_and_unit_proposals.sql](03-user-management/migrations/20270125000000_ceo_approval_and_unit_proposals.sql) | 03-user-management | Semua persetujuan diputuskan CEO; Direktur/Mudir dan wakil unit mengusulkan; notifikasi berjudul dan bertombol | 20270124000000 |
+
+## Stage M79: Super Admin tanpa jabatan lain
+
+Akun Super Admin tidak boleh merangkap jabatan.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 79 | [20270126000000_super_admin_exclusive_and_handover_links.sql](03-user-management/migrations/20270126000000_super_admin_exclusive_and_handover_links.sql) | 03-user-management | Super Admin melepas semua jabatan dan penunjukan; permintaan serah terima membawa tombol ke tiap pekerjaan | 20270125000000 |

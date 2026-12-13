@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { updatePasswordAction, type ResetState } from "./actions";
+import { cancelPasswordAction, updatePasswordAction, type ResetState } from "./actions";
 
 const initialState: ResetState = {};
 
@@ -114,6 +114,13 @@ function ResetPasswordForm() {
               "Simpan Kata Sandi"
             )}
           </Button>
+        </form>
+
+        <form action={cancelPasswordAction} className="mt-4 text-center">
+          <button type="submit" className="text-sm font-medium text-blue-700 underline-offset-2 hover:underline">
+            Batalkan dan keluar
+          </button>
+          <p className="mt-1 text-xs text-slate-500">Anda dapat membuat kata sandi nanti lewat Lupa kata sandi.</p>
         </form>
       </div>
     </main>

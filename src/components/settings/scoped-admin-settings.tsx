@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
 import { isAwaitingApproval } from "@/lib/approval-pending";
@@ -32,6 +33,7 @@ export function ScopedAdminSettings({ admins, candidates, nodes, units, approval
 }) {
   const router = useRouter();
   const [user, setUser] = React.useState("");
+  const [query, setQuery] = React.useState("");
   const [node, setNode] = React.useState("");
   const [message, setMessage] = React.useState<{ text: string; error: boolean } | null>(null);
   const [pending, start] = React.useTransition();
@@ -48,22 +50,18 @@ export function ScopedAdminSettings({ admins, candidates, nodes, units, approval
     });
 
   return (
-    <section aria-labelledby="scoped-admin-title" className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-      <div>
-        <h2 id="scoped-admin-title" className="text-lg font-semibold text-slate-800">Super Admin Unit</h2>
-        <p className="text-xs text-slate-600">
-          Super Admin Unit mengurus akun, penugasan, dan struktur di unitnya saja; unit tanpa Super Admin sendiri diurus Super Admin Grup. Akun yang ditunjuk menjadi akun administrasi dan
-          tidak lagi dapat terlibat dalam rapat. Mencabut Super Admin memerlukan persetujuan CEO: <Link href={approvalsHref} className="font-medium text-blue-700 hover:underline">ajukan di Persetujuan Admin</Link>, lalu cabut dalam 30 menit.
-        </p>
-      </div>
+    <CollapsibleSection id="scoped-admin" title="Super Admin Unit" hint={<>Super Admin Unit mengurus akun, penugasan, dan struktur di unitnya saja; unit tanpa Super Admin sendiri diurus Super Admin Grup. Akun yang ditunjuk menjadi akun administrasi dan
+          tidak lagi dapat terlibat dalam rapat. Mencabut Super Admin memerlukan persetujuan CEO: <Link href={approvalsHref} className="font-medium text-blue-700 hover:underline">ajukan di Persetujuan Admin</Link>, lalu cabut dalam 30 menit.</>}>
 
       {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       {admins.length === 0 ? (
         <p className="text-sm text-slate-500">Belum ada Super Admin Unit. Semua unit diurus Super Admin Grup.</p>
       ) : (
+        <>
+        {admins.length > 5 && <input type="search" aria-label="Cari Super Admin Unit" placeholder="Cari nama atau unit…" className="h-9 w-full max-w-sm rounded-lg border border-slate-200 bg-white px-3 text-sm" value={query} onChange={(e) => setQuery(e.target.value)} />}
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-          {admins.map((a) => (
+          {admins.filter((a) => `${a.name} ${a.nodeName}`.toLowerCase().includes(query.trim().toLowerCase())).map((a) => (
             <li key={a.userId} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
               <span className="font-medium text-slate-800">{a.name}</span>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Cakupan: {a.nodeName}</span>
@@ -71,6 +69,7 @@ export function ScopedAdminSettings({ admins, candidates, nodes, units, approval
             </li>
           ))}
         </ul>
+        </>
       )}
 
       {nodes.length > 0 && (
@@ -118,6 +117,6 @@ export function ScopedAdminSettings({ admins, candidates, nodes, units, approval
           </ul>
         </div>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

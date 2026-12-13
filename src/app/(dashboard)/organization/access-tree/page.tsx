@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AccessTree } from "@/components/settings/access-tree";
+import { ViewerPosition } from "@/components/users/viewer-position";
 import { ADMIN_ROLES } from "@/lib/auth/capabilities";
 import { requireRole } from "@/lib/auth/guards";
 import type { AppRole } from "@/lib/auth/roles";
@@ -62,7 +63,8 @@ export default async function AccessTreePage() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight">Pohon Hak Akses</h1>
         <p className="text-sm text-muted-foreground">Klik sebuah node untuk melihat siapa bertugas di sana, siapa berwenang karena induknya, siapa yang dapat melihat dan mengelola rapat, pengurus administrasinya, dan penyetuju perubahan hak aksesnya.</p>
       </div>
-      <AccessTree input={input} />
+      <ViewerPosition nodes={input.nodes} scopeNodeId={scoped?.nodeId ?? null} unitAdmins={input.scopes.map((s) => s.nodeId)} />
+      <AccessTree input={input} viewerScope={scoped?.nodeId ?? null} initialSelected={scoped?.nodeId} />
     </div>
   );
 }

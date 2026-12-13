@@ -78,12 +78,12 @@ describe("staff transfer between units", () => {
   };
   /** Opens a need for a Manager at unit B (WKF) as its administrator. */
   const open = async (q: Query) => {
-    await approved(q, u.usaB, u.dirB, "mutasi_butuh", { dest: org.WKF, position: pos.Manager });
+    await approved(q, u.usaB, u.ceo, "mutasi_butuh", { dest: org.WKF, position: pos.Manager });
 
     return (await q<{ id: string }>("select public.transfer_open($1, $2, 'Unit B belum punya Manager') id", [org.WKF, pos.Manager]))[0].id;
   };
 
-  it("the need: only the destination unit's administrator, approved by its own Director, for a position the unit offers", async () => {
+  it("the need: only the destination unit's administrator, approved by the CEO, for a position the unit offers", async () => {
     await t.as({ id: u.usaB }, async (q) => {
       await become(q, u.usaA);
       expect(await codeOf(q, "select public.transfer_open($1, $2, 'Unit B belum punya Manager')", [org.WKF, pos.Manager])).toBe("42501"); // not its unit
@@ -95,7 +95,7 @@ describe("staff transfer between units", () => {
       const id = await ask(q, u.usaB, "mutasi_butuh", { dest: org.WKF, position: pos.Manager });
 
       expect(await decide(q, u.dirA, id)).toBe("42501");
-      expect(await decide(q, u.dirB, id)).toBe("ok");
+      expect(await decide(q, u.ceo, id)).toBe("ok");
       await become(q, u.usaB);
       expect(await codeOf(q, "select public.transfer_open($1, $2, 'Unit B belum punya Manager')", [org.WKF, pos.Manager])).toBe("ok");
     });
@@ -126,7 +126,7 @@ describe("staff transfer between units", () => {
     });
   });
 
-  it("releasing needs the source unit's Director; executing needs the CEO and the destination Director; nothing moves before that", async () => {
+  it("releasing and executing need the CEO; nothing moves before that", async () => {
     await t.as({ id: u.gsa }, async (q) => {
       const id = await open(q);
 
@@ -139,7 +139,7 @@ describe("staff transfer between units", () => {
       const release = await ask(q, u.usaA, "mutasi_lepas", { transfer: id });
 
       expect(await decide(q, u.dirB, release)).toBe("42501");
-      expect(await decide(q, u.dirA, release)).toBe("ok");
+      expect(await decide(q, u.ceo, release)).toBe("ok");
       await become(q, u.usaA);
       expect(await codeOf(q, "select public.transfer_source_decide($1, true, 'Unit A bersedia melepas')", [id])).toBe("ok");
       expect(await statusOf(q, id)).toBe("disetujui_sumber");
@@ -162,7 +162,7 @@ describe("staff transfer between units", () => {
       const dest = await ask(q, u.gsa, "mutasi_eksekusi_tujuan", { transfer: id });
 
       expect(await decide(q, u.dirA, dest)).toBe("42501");
-      expect(await decide(q, u.dirB, dest)).toBe("ok");
+      expect(await decide(q, u.ceo, dest)).toBe("ok");
 
       await q("reset role");
       expect((await q<{ n: number }>("select count(*)::int n from public.user_assignments where user_id = $1 and org_node_id = $2", [u.mgr1, org.PRG]))[0].n).toBe(1); // untouched so far
@@ -193,7 +193,7 @@ describe("staff transfer between units", () => {
       await q("reset role");
       await q("update public.profiles set is_active = false where id = $1", [u.usaB]);
       await become(q, u.gsa);
-      await approved(q, u.gsa, u.dirB, "mutasi_butuh", { dest: org.WKF, position: pos.Manager });
+      await approved(q, u.gsa, u.ceo, "mutasi_butuh", { dest: org.WKF, position: pos.Manager });
 
       const id = (await q<{ id: string }>("select public.transfer_open($1, $2, 'Unit B tanpa Super Admin sendiri') id", [org.WKF, pos.Manager]))[0].id;
 
@@ -207,7 +207,7 @@ describe("staff transfer between units", () => {
 
       // A new need is cancelled by its requester or the group.
       await become(q, u.gsa);
-      await approved(q, u.gsa, u.dirB, "mutasi_butuh", { dest: org.WKF, position: pos.Staff });
+      await approved(q, u.gsa, u.ceo, "mutasi_butuh", { dest: org.WKF, position: pos.Staff });
 
       const second = (await q<{ id: string }>("select public.transfer_open($1, $2, 'Perlu Staff di unit B') id", [org.WKF, pos.Staff]))[0].id;
 

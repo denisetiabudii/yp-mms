@@ -217,6 +217,19 @@ Pakai akun Direktur Unit A, Manager A1 (di Unit A), akun CEO, dan Super Admin Gr
 
 ---
 
+### 1.4o Persetujuan lewat CEO, usulan unit, dan Super Admin tanpa jabatan lain (M78–M79)
+
+Berlaku setelah M78 dan M79 diterapkan. Menggantikan aturan "Direktur/wakil unit menyetujui" pada 1.4c dan 1.4l: semua keputusan kini di CEO (atau wakilnya).
+
+1. **Usulan unit.** Sebagai Direktur/Mudir, buka Persetujuan Admin → "Ajukan usulan unit ke CEO", tambahkan 2–3 usulan, lalu kirim sekaligus.
+2. **CEO memilih.** Notifikasi CEO berjudul nama unit dan punya satu tombol per usulan. Di daftar, saring menurut tindakan atau unit, centang sebagian, masukkan kata sandi, setujui atau tolak.
+3. **Pelaksanaan.** Sebagai Super Admin, buka "Disetujui CEO, menunggu Anda laksanakan" → "Laksanakan sekarang" (berlaku 7 hari).
+4. **Permintaan Super Admin** (misalnya menonaktifkan akun) hanya muncul pada CEO; Direktur tidak dapat memutuskannya.
+5. **Super Admin eksklusif.** Jadikan seorang Manager Super Admin: muncul penegasan, lalu semua jabatannya dilepas. Daftar pengguna menulis "Super Admin Grup" atau "Super Admin Unit · nama unit". Ditolak bila ia masih memimpin rapat atau memegang tugas berjalan.
+6. **Hapus akun berpekerjaan.** Tombol Hapus menampilkan tiga langkah. "Minta ... menyelesaikan" mengirim notifikasi dengan tombol ke tiap rapat/tugas.
+7. **Akun belum membuat kata sandi.** Buka tautan undangan, lalu ketik `/dashboard`: kembali ke halaman masuk dengan penjelasan (tidak terjebak). Tombol "Batalkan dan keluar" tersedia di halaman kata sandi.
+8. **Pohon struktur** menandai "Posisi Anda" dan menjelaskan cakupan admin yang sedang melihat.
+
 ## 2. Rapat
 
 ### 2.1 Membuat rapat (akun: Manager)

@@ -66,7 +66,7 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
       fullName: profile.full_name,
       role,
       // Super Admin Unit tidak boleh tampil sebagai "Super Admin Grup" (label role akun): sebut unitnya.
-      roleLabel: adminScope ? `Super Admin Unit${adminScope.nodeName ? ` · ${adminScope.nodeName}` : ""}` : ROLE_LABELS[role],
+      roleLabel: adminScope ? `Super Admin Unit${adminScope.nodeName ? ` · ${adminScope.nodeName}` : ""}` : role === "super_admin" ? "Super Admin Grup" : ROLE_LABELS[role],
       adminScope,
     },
   };

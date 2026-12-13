@@ -9,7 +9,7 @@ import { deadlineMoment } from "@/lib/deadline";
 import { wibDateTime } from "@/lib/meeting-data/database";
 import { TARGET_TYPE_LABEL, parseNotificationHref, targetFailure, type NotificationTarget } from "@/lib/notification-target";
 import { actionLabel, type ActionFlags } from "@/lib/notification-actions";
-import { KIND_CATEGORY, NOTIFICATION_TITLE, notificationTitle, type Notification, type NotificationKind } from "@/lib/notifications";
+import { KIND_CATEGORY, NOTIFICATION_TITLE, notificationTitle, type Notification, type NotificationKind, type NotificationLink } from "@/lib/notifications";
 
 export type StoredNotificationRow = {
   id: string;
@@ -22,7 +22,26 @@ export type StoredNotificationRow = {
   message: string;
   created_at: string;
   read_at: string | null;
+  /** Migrasi 20270125000000; belum diterapkan = tidak ada. */
+  title?: string | null;
+  links?: unknown;
 };
+
+/** Hanya tautan dalam aplikasi (bukan alamat luar atau protokol lain). */
+const safeLinks = (value: unknown): NotificationLink[] =>
+  Array.isArray(value)
+    ? value.filter((l): l is NotificationLink => !!l && typeof l.label === "string" && typeof l.href === "string" && /^\/(?![\/\\])/.test(l.href)).slice(0, 12)
+    : [];
+
+/** Notifikasi permintaan tanpa tautan tersimpan (dibuat sebelum ada tombol): tujuan menurut isi pesannya. */
+function fallbackLinks(message: string): NotificationLink[] {
+  if (/^Ada permintaan akses sementara/.test(message)) return [{ label: "Tinjau permintaan akses", href: "/users/access-requests" }];
+  if (/\(menu Persetujuan Admin\)/.test(message) || /^(CEO memberi Anda izin|Sebuah izin dari CEO)/.test(message)) return [{ label: "Buka Persetujuan", href: "/persetujuan-admin" }];
+  if (/personel|[Mm]utasi|^Perpindahan/.test(message)) return [{ label: "Buka Mutasi Personel", href: "/mutasi-personel" }];
+  if (/^(Ada permintaan persetujuan |Permintaan persetujuan )/.test(message)) return [{ label: "Buka Persetujuan", href: "/persetujuan-admin" }];
+
+  return [];
+}
 
 export type NotificationMeetingRow = { id: string; title: string; starts_at: string; location: string | null; status: string; meeting_participants?: { user_id: string }[] };
 
@@ -40,11 +59,11 @@ export type NotificationFeed = { items: Notification[]; readIds: string[]; targe
  * "Rapat Dibagikan". Tujuan tombol notifikasinya diarahkan ke sana, supaya tombolnya tidak berujung ditolak.
  */
 export function forSharedReader(feed: NotificationFeed): NotificationFeed {
-  const targets = Object.fromEntries(
-    Object.entries(feed.targets).map(([key, target]) => [key, target.ok ? { ...target, href: target.href === "/dashboard" ? "/users/access-requests" : target.href.replace(/^\/(?:meetings|minutes)\/([^/?#]+).*$/, "/shared-meetings/$1") } : target]),
-  );
+  const shared = (href: string) => (href === "/dashboard" ? "/users/access-requests" : href.replace(/^\/(?:meetings|minutes)\/([^/?#]+).*$/, "/shared-meetings/$1"));
+  const targets = Object.fromEntries(Object.entries(feed.targets).map(([key, target]) => [key, target.ok ? { ...target, href: shared(target.href) } : target]));
+  const items = feed.items.map((n) => (n.links ? { ...n, links: n.links.map((l) => ({ ...l, href: shared(l.href) })) } : n));
 
-  return { ...feed, targets };
+  return { ...feed, items, targets };
 }
 
 type EntityType = StoredNotificationRow["entity_type"];
@@ -114,7 +133,7 @@ export function buildNotificationFeed(
 
     return "/persetujuan-admin";
   };
-  const isApproval = (message: string) => /^(Ada permintaan persetujuan |Permintaan persetujuan |Anda ditunjuk sebagai wakil penyetuju )/.test(message);
+  const isApproval = (message: string) => /^(Ada permintaan persetujuan |Permintaan persetujuan |Anda ditunjuk sebagai wakil (penyetuju|pengusul) )/.test(message);
 
   for (const row of stored) {
     const entityId = (row.entity_type === "action" ? row.action_id : row.meeting_id) ?? "";
@@ -124,11 +143,12 @@ export function buildNotificationFeed(
       id: row.id,
       kind: row.kind,
       category: KIND_CATEGORY[row.kind],
-      title: notificationTitle(row.kind, row.message),
+      title: row.title?.trim() || notificationTitle(row.kind, row.message),
       body: row.message,
       at: row.created_at,
       href: row.entity_type !== "akses" ? target(row.entity_type, entityId) : row.message.startsWith("Penanggung jawab utama ") ? coordination() : isApproval(row.message) ? approvals() : target(row.entity_type, entityId),
       urgent: row.kind === "dibatalkan" || row.kind === "terlambat",
+      ...(row.entity_type === "akses" ? { links: safeLinks(row.links).length ? safeLinks(row.links) : fallbackLinks(row.message) } : {}),
     });
     if (row.read_at) readIds.push(row.id);
   }

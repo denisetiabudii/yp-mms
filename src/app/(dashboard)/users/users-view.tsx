@@ -30,6 +30,7 @@ import {
 import {
   askHandoverAction,
   deleteUserAction,
+  openWorkAction,
   deactivateWithReplacementAction,
   responsibilityBlockersAction,
   setUserActiveAction,
@@ -42,6 +43,7 @@ import { resendInviteAction } from "./invite/actions";
 import { pendingPrimaryButton as primaryButton, pendingSecondaryButton as secondaryButton } from "@/components/ui/form-styles";
 import { disablableFilterClass as selectClass } from "@/components/ui/form-styles";
 import { ResponsibilityHandover, type HandoverBlocker } from "@/components/users/responsibility-handover";
+import { DeleteGuide, type OpenWork } from "@/components/users/delete-guide";
 
 export type UserVM = {
   id: string;
@@ -78,7 +80,10 @@ export function UsersView({
   scoped = false,
   selfId,
   recentlyActive,
+  adminScopes = {},
 }: {
+  /** Unit cakupan tiap Super Admin Unit; Super Admin tanpa isian = Super Admin Grup. */
+  adminScopes?: Record<string, string>;
   /** Akun aktif yang masuk dalam 30 hari terakhir. */
   recentlyActive: number;
   /** Kata kunci dari pencarian header. */
@@ -157,6 +162,9 @@ export function UsersView({
 
   function changeRole(user: UserVM, next: AppRole) {
     if (next === user.role) return;
+    // Menjadi Super Admin melepas semua jabatan: minta penegasan dulu.
+    if (next === "super_admin" && promoteId !== user.id) return setPromoteId(user.id);
+    setPromoteId(null);
 
     run(
       () => updateUserRoleAction(user.id, next),
@@ -224,11 +232,16 @@ export function UsersView({
     );
   }
 
-  /** Penghapusan ditolak karena akun masih memegang pekerjaan: tawarkan memintanya menyelesaikan. */
-  const [needsHandover, setNeedsHandover] = React.useState(false);
+  /** Pekerjaan yang masih berjalan atas akun yang akan dihapus; null = sedang diperiksa atau tidak dapat dibaca. */
+  const [openWork, setOpenWork] = React.useState<OpenWork[] | null>(null);
+  const scopeLabel = (id: string) => (adminScopes[id] ? `Super Admin Unit · ${nodeById.get(adminScopes[id])?.label ?? "unit"}` : "Super Admin Grup · seluruh organisasi");
+  const [promoteId, setPromoteId] = React.useState<string | null>(null);
+
+  const loadOpenWork = (id: string) => void openWorkAction(id).then((r) => setOpenWork(r.ok ? r.work : null));
 
   function askDelete(user: UserVM) {
-    setNeedsHandover(false);
+    setOpenWork(null);
+    if (groupAdmin) loadOpenWork(user.id);
     setConfirmId(null);
     setEditingId(null);
     setDraft(null);
@@ -249,7 +262,7 @@ export function UsersView({
         const result = await deleteUserAction(user.id, deleteTyped);
 
         if (result.ok) archived = result.archived === true;
-        else setNeedsHandover(result.handover === true);
+        else if (result.handover) loadOpenWork(user.id);
 
         return result;
       },
@@ -472,16 +485,27 @@ export function UsersView({
                               : <option value="super_admin" data-role="super_admin">Jadikan {ROLE_LABELS.super_admin}</option>}
                           </select>
                           {user.role !== "super_admin" && <p className="mt-1 text-[11px] text-slate-500">Mengikuti jabatan</p>}
+                          {promoteId === user.id && (
+                            <div role="alertdialog" aria-label={`Jadikan ${user.name} Super Admin`} className="mt-2 max-w-56 space-y-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">
+                              <p>Semua jabatan dan penunjukan {user.name} akan <strong>dilepas</strong>.</p>
+                              <div className="flex gap-1.5">
+                                <button type="button" onClick={() => changeRole(user, "super_admin")} disabled={pending} className="h-7 rounded-md px-2.5 text-xs font-medium disabled:opacity-60 btn-primary">Lanjutkan</button>
+                                <button type="button" onClick={() => setPromoteId(null)} className="h-7 rounded-md border px-2.5 text-xs font-medium btn-neutral">Batal</button>
+                              </div>
+                            </div>
+                          )}
                           {user.role === "super_admin" && (
                             <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700">
                               <ShieldCheck className="size-3" />
-                              Akses penuh
+                              {adminScopes[user.id] ? "Terbatas pada unitnya" : "Akses penuh"}
                             </p>
                           )}
                         </td>
 
                         <td className="px-3 py-4">
-                          {user.assignments.length === 0 ? (
+                          {user.role === "super_admin" ? (
+                            <p className="text-xs font-medium text-slate-700">{scopeLabel(user.id)}</p>
+                          ) : user.assignments.length === 0 ? (
                             <p className="text-xs text-amber-700">Belum ada penugasan</p>
                           ) : (
                             <ul className="space-y-1 text-xs text-slate-600">
@@ -573,6 +597,8 @@ export function UsersView({
                             >
                               <p className="text-sm font-semibold text-red-800">Hapus akun {user.name} secara permanen?</p>
 
+                              {groupAdmin && <DeleteGuide name={user.name} work={openWork} pending={pending} onAsk={() => askHandover(user)} />}
+
                               <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-red-800">
                                 <li>Akun, akses masuk, dan penugasannya dihapus dan <strong>tidak dapat dikembalikan</strong>.</li>
                                 <li>Penghapusan tercatat di Audit Log (siapa, kapan, dan email yang dihapus).</li>
@@ -606,12 +632,6 @@ export function UsersView({
                                   <Trash2 className="size-4" />
                                   {pending ? "Menghapus…" : "Hapus permanen"}
                                 </button>
-
-                                {needsHandover && (
-                                  <button type="button" disabled={pending} onClick={() => askHandover(user)} className={secondaryButton}>
-                                    Minta akun ini menyelesaikan pekerjaannya
-                                  </button>
-                                )}
 
                                 {user.status !== "Nonaktif" && !isSelf && (
                                   <button
@@ -656,6 +676,9 @@ export function UsersView({
                                 </div>
                               </div>
 
+                              {user.role === "super_admin" ? (
+                                <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{scopeLabel(user.id)}. Akun Super Admin tidak memegang jabatan; cakupannya diatur di halaman Organisasi.</p>
+                              ) : (
                               <fieldset className="space-y-2">
                                 <legend className="text-sm font-medium text-slate-700">Penugasan</legend>
 
@@ -717,6 +740,7 @@ export function UsersView({
                                   Tambah penugasan
                                 </button>
                               </fieldset>
+                              )}
 
                               {!!user.history?.length && (
                                 <div>

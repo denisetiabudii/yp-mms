@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 
 import type { GrantInput } from "@/components/settings/admin-grant-settings";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { inviteUserAction } from "@/app/(dashboard)/users/invite/actions";
+import { deleteUserAction, setUserActiveAction, setUserAssignmentsAction } from "@/app/(dashboard)/users/actions";
 import { APPROVAL_ACTIONS } from "@/lib/admin-approval";
+import { PROPOSAL_KINDS, type ProposalInput } from "@/lib/unit-proposals";
+import type { AssignmentItem } from "@/lib/users-db";
 import { GRANT_CATEGORIES, GRANT_DURATIONS } from "@/lib/admin-grants";
 import { getSessionState } from "@/lib/auth/session";
 import { UUID_PATTERN } from "@/lib/org-validation";
@@ -19,7 +23,7 @@ const fail = (error: string): SettingsResult => ({ ok: false, error });
 function mapError(error: { code?: string; message?: string }): string {
   if (error.code === "42501") return "Anda tidak berwenang melakukan ini.";
   if (error.code === "23505") return "Permintaan serupa untuk akun ini masih menunggu keputusan.";
-  if (error.code === "P0002") return "Permintaan tidak ditemukan atau sudah diputuskan.";
+  if (error.code === "P0002") return "Permintaan tidak ditemukan, sudah diputuskan, atau sudah dilaksanakan.";
   if (error.code === "YP401") return "Verifikasi kata sandi Anda diperlukan.";
   if (error.code === "22023") return error.message || "Data tidak valid.";
 
@@ -85,10 +89,15 @@ export async function requestApprovalAction(action: string, targetId: string, re
  * Kata sandi tidak disimpan, dicatat, atau dikirim ke tempat lain.
  */
 export async function decideApprovalAction(id: string, approve: boolean, password: string): Promise<SettingsResult> {
+  return decideApprovalsAction([id], approve, password);
+}
+
+/** Sama untuk beberapa permintaan sekaligus: satu verifikasi kata sandi, semua atau tidak sama sekali. */
+export async function decideApprovalsAction(ids: string[], approve: boolean, password: string): Promise<SettingsResult> {
   const session = await getSessionState();
 
   if (session.status !== "ok") return fail("Sesi Anda berakhir. Masuk lagi.");
-  if (!UUID_PATTERN.test(id) || typeof password !== "string" || password.length < 1 || password.length > 200) return fail("Data tidak valid.");
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 50 || !ids.every((id) => UUID_PATTERN.test(id)) || typeof password !== "string" || password.length < 1 || password.length > 200) return fail("Data tidak valid.");
   if (!allowRequest(`approval-pw:${session.user.id}`, 5, 10 * 60_000)) return fail("Terlalu banyak percobaan. Tunggu beberapa menit.");
 
   const { url, key } = getSupabaseEnv();
@@ -108,11 +117,73 @@ export async function decideApprovalAction(id: string, approve: boolean, passwor
   if (reauthError) return fail(mapError(reauthError));
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_decide_approval", { p_id: id, p_approve: approve });
+  const { error } = ids.length === 1
+    ? await supabase.rpc("admin_decide_approval", { p_id: ids[0], p_approve: approve })
+    : await supabase.rpc("admin_decide_approvals", { p_ids: ids, p_approve: approve });
 
   if (error) return fail(mapError(error));
 
+  revalidatePath("/persetujuan-admin", "layout");
+
+  return { ok: true };
+}
+
+/** Pimpinan unit mengirim satu atau beberapa usulan ke CEO (fungsi database memeriksa wewenang per unit dan isinya). */
+export async function submitProposalsAction(items: ProposalInput[]): Promise<SettingsResult> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") return fail("Sesi Anda berakhir. Masuk lagi.");
+  if (!Array.isArray(items) || items.length < 1 || items.length > 10 || !items.every((i) => PROPOSAL_KINDS.some((k) => k.value === i?.kind) && UUID_PATTERN.test(i.node) && typeof i.reason === "string")) {
+    return fail("Data tidak valid.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("unit_propose", {
+    p_items: items.map((i) => ({ kind: i.kind, node: i.node, position: UUID_PATTERN.test(i.position) ? i.position : null, user: UUID_PATTERN.test(i.user) ? i.user : null, email: String(i.email).slice(0, 200), name: String(i.name).slice(0, 100), reason: i.reason.slice(0, 300) })),
+  });
+
+  if (error) return fail(error.code === "42501" ? error.message : mapError(error));
+
   revalidatePath("/persetujuan-admin");
+
+  return { ok: true };
+}
+
+type Plan = { action: string; user: string | null; name: string; email: string; items: AssignmentItem[] };
+
+/**
+ * Super Admin melaksanakan usulan yang sudah disetujui CEO, memakai aksi yang sama dengan halaman Pengguna (pemeriksaan wewenang, email undangan,
+ * dan blokir masuk ikut berlaku). Database memakai persetujuan CEO saat perubahan dijalankan.
+ */
+export async function executeApprovalAction(id: string): Promise<SettingsResult> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok" || session.user.role !== "super_admin") return fail("Anda tidak berwenang melakukan ini.");
+  if (!UUID_PATTERN.test(id)) return fail("Data tidak valid.");
+
+  const supabase = await createClient();
+  const prepared = await supabase.rpc("admin_prepare_execution", { p_id: id });
+
+  if (prepared.error) return fail(mapError(prepared.error));
+
+  const plan = prepared.data as Plan;
+  let result: { ok: boolean; error?: string } = { ok: false, error: "Jenis usulan ini belum dapat dilaksanakan otomatis." };
+
+  if (plan.action === "ubah_penugasan" && plan.user) result = await setUserAssignmentsAction(plan.user, plan.items);
+  else if ((plan.action === "nonaktifkan_akun" || plan.action === "aktifkan_akun") && plan.user) result = await setUserActiveAction(plan.user, plan.action === "aktifkan_akun");
+  else if (plan.action === "undang_akun") result = await inviteUserAction({ fullName: plan.name, email: plan.email, employeeNo: "", role: "staff", items: plan.items });
+  else if (plan.action === "hapus_akun" && plan.user) {
+    const users = await supabase.rpc("admin_list_users");
+    const user = ((users.data ?? []) as { id: string; email: string | null; full_name: string }[]).find((u) => u.id === plan.user);
+
+    result = user ? await deleteUserAction(plan.user, user.email || user.full_name) : { ok: false, error: "Akun sudah tidak ada." };
+  }
+
+  if (!result.ok) return fail(result.error ?? "Belum berhasil.");
+
+  // Bila keadaannya sudah sesuai (tidak ada perubahan), persetujuan belum terpakai: tandai selesai.
+  await supabase.rpc("admin_close_execution", { p_id: id });
+  revalidatePath("/persetujuan-admin", "layout");
 
   return { ok: true };
 }

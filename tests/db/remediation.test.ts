@@ -16,7 +16,7 @@ describe("remediation rules", () => {
     t = await createTestDb();
     org = await t.orgNodes();
     u = await t.seedUsers([
-      { key: "admin", role: "super_admin", assignments: [[org.PRG, "Manager"]] },
+      { key: "admin", role: "super_admin" },
       { key: "ceo", role: "ceo", assignments: [[org.GRUP, "CEO"]] },
       { key: "dirLaz", role: "direktur_unit", assignments: [[org.LAZ, "Direktur"]] },
       { key: "dirWkf", role: "direktur_unit", assignments: [[org.WKF, "Direktur"]] },

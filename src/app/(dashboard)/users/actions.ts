@@ -226,6 +226,17 @@ export async function deleteUserAction(userId: string, typedConfirmation: string
   return { ok: true, archived: archived === true };
 }
 
+/** Pekerjaan yang masih berjalan atas nama sebuah akun (jenis dan jumlah saja), untuk panduan sebelum menghapus. */
+export async function openWorkAction(userId: string): Promise<{ ok: true; work: { kind: string; total: number }[] } | { ok: false }> {
+  const ctx = await adminContext();
+
+  if (!ctx || !UUID_PATTERN.test(userId)) return { ok: false };
+
+  const { data, error } = await ctx.supabase.rpc("admin_account_open_work", { p_user: userId });
+
+  return error ? { ok: false } : { ok: true, work: (data ?? []) as { kind: string; total: number }[] };
+}
+
 /** Minta akun yang akan dihapus menyelesaikan atau menyerahkan pekerjaannya (dikirim sebagai notifikasi). */
 export async function askHandoverAction(userId: string): Promise<ActionResult> {
   const ctx = await adminContext();

@@ -16,6 +16,10 @@ const NOTICES: Record<string, LoginNotice> = {
     tone: "error",
     text: "Tautan tidak valid atau sudah kedaluwarsa. Minta tautan baru melalui Lupa kata sandi atau hubungi administrator.",
   },
+  "password-pending": {
+    tone: "info",
+    text: "Pembuatan kata sandi belum selesai, jadi sesi tautan undangan ditutup. Buka Lupa kata sandi untuk menerima tautan baru, atau masuk dengan akun lain.",
+  },
   // Dikirim oleh lib/supabase/proxy.ts saat sesi diakhiri.
   inactive: {
     tone: "error",

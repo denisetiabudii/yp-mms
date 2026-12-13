@@ -275,6 +275,9 @@ export function InviteForm({
           </CardContent>
         </Card>
 
+        {role === "super_admin" ? (
+          <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Super Admin tidak memegang jabatan apa pun. Cakupannya (seluruh organisasi atau satu unit) diatur di halaman Organisasi.</p>
+        ) : (
         <Card className={`shadow-sm ${errors.items ? "border-red-300" : "border-card-edge"}`}>
           <CardHeader className="border-b bg-card-header">
             <CardTitle className="text-base">Penugasan <span className="text-red-500">*</span></CardTitle>
@@ -336,6 +339,7 @@ export function InviteForm({
             </button>
           </CardContent>
         </Card>
+        )}
 
         {/* Ringkasan kesalahan tepat di atas tombol kirim, agar terlihat tanpa menggulir ke atas */}
         {errorList.length > 0 && (

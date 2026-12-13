@@ -58,3 +58,13 @@ export async function updatePasswordAction(
 
   redirect(`/login?reason=${invited ? "password-created" : "reset-success"}`);
 }
+
+/** Batal membuat kata sandi: sesi tautan diakhiri supaya peramban tidak terus kembali ke halaman ini. */
+export async function cancelPasswordAction() {
+  const supabase = await createClient();
+
+  await supabase.rpc("session_end_current");
+  await supabase.auth.signOut({ scope: "local" });
+
+  redirect("/login");
+}

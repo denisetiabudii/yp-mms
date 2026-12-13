@@ -89,7 +89,7 @@ describe("aturan persetujuan 2026-12-13", () => {
       await become(q, u.gsa);
       expect(await codeOf(q, invite, [items(org.MSJ, "Staff")])).toBe("YP403");
       const id = await ask(q, u.gsa, "undang_akun", { email: "baru@contoh.test", name: "Orang Baru", role: null, items: JSON.parse(items(org.MSJ, "Staff")) });
-      expect(await decide(q, u.dirMsj, id)).toBe("ok");
+      expect(await decide(q, u.ceo, id)).toBe("ok");
       await become(q, u.gsa);
       expect(await codeOf(q, invite, [items(org.MSJ, "Staff")])).toBe("ok");
       await q("reset role");

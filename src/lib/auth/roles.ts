@@ -13,7 +13,8 @@ export const APP_ROLES = [
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const ROLE_LABELS: Record<AppRole, string> = {
-  super_admin: "Super Admin Grup",
+  // Cakupannya (grup atau unit) ditampilkan terpisah: lihat adminScope.
+  super_admin: "Super Admin",
   ceo: "CEO Grup",
   direktur_unit: "Direktur/Mudir Unit",
   manager: "Manager",

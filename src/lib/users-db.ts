@@ -205,7 +205,10 @@ export function validateInviteFields(input: unknown): Partial<Record<InviteField
 
   if (typeof data.role !== "string" || !isAppRole(data.role)) errors.role = "Pilih peran aplikasi.";
 
-  if (!Array.isArray(data.items) || data.items.length === 0) errors.items = "Minimal satu penugasan wajib diisi (unit dan jabatan).";
+  // Super Admin tidak memegang jabatan apa pun; akun lain wajib punya minimal satu.
+  if (data.role === "super_admin") {
+    if (Array.isArray(data.items) && data.items.length > 0) errors.items = "Akun Super Admin tidak diberi jabatan.";
+  } else if (!Array.isArray(data.items) || data.items.length === 0) errors.items = "Minimal satu penugasan wajib diisi (unit dan jabatan).";
   else {
     const problem = validateAssignmentItems(data.items);
 

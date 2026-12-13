@@ -47,6 +47,6 @@ const ALL_LABELS: Record<string, string> = {
 export const approvalActionLabel = (action: string) => ALL_LABELS[action] ?? action;
 
 export type ApprovalTarget = { id: string; name: string; scope: string };
-export type PendingApproval = { id: string; actionLabel: string; targetName: string; requesterName: string; reason: string; createdAt: string; summary: string };
+export type PendingApproval = { id: string; actionLabel: string; targetName: string; requesterName: string; reason: string; createdAt: string; summary: string; unitNames?: string; fromUnit?: boolean };
 export type MyApproval = { id: string; actionLabel: string; targetName: string; reason: string; status: string; createdAt: string; expiresAt: string | null; approverName: string | null; summary: string };
 export type DelegateCandidate = { id: string; name: string; roleLabel: string; isDelegate: boolean };

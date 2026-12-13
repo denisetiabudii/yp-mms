@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
 import { isAwaitingApproval } from "@/lib/approval-pending";
@@ -97,11 +98,7 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
       {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       {openableUnits.length > 0 && (
-        <section aria-labelledby="tr-open" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-          <div>
-            <h2 id="tr-open" className="text-lg font-semibold text-slate-800">Ajukan kebutuhan personel</h2>
-            <p className="text-xs text-slate-600">Unit yang kekurangan orang mengajukan kebutuhan ke Super Admin Grup, atas persetujuan pihak berwenang unit itu (Direktur/Mudir).</p>
-          </div>
+        <CollapsibleSection id="tr-open" title="Ajukan kebutuhan personel" hint={<>Unit yang kekurangan orang mengajukan kebutuhan ke Super Admin Grup, atas persetujuan pihak berwenang unit itu (Direktur/Mudir).</>}>
           <form
             className="grid gap-2 sm:grid-cols-2"
             onSubmit={(e) => {
@@ -129,11 +126,10 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
             </div>
             <div className="sm:col-span-2"><button type="submit" disabled={pending} className={button}>Ajukan kebutuhan</button></div>
           </form>
-        </section>
+        </CollapsibleSection>
       )}
 
-      <section aria-labelledby="tr-list" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="tr-list" className="text-lg font-semibold text-slate-800">Permintaan perpindahan</h2>
+      <CollapsibleSection id="tr-list" title="Permintaan perpindahan">
         {transfers.length === 0 ? (
           <p className="text-sm text-slate-500">Belum ada permintaan perpindahan personel.</p>
         ) : (
@@ -207,7 +203,7 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
             ))}
           </ul>
         )}
-      </section>
+      </CollapsibleSection>
     </div>
   );
 }

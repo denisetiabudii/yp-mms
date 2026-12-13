@@ -43,7 +43,8 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
  * Diagram pohon struktur yang HIDUP: dibangun dari data organisasi saat halaman dibuka, jadi unit, departemen, atau divisi baru otomatis muncul (induk di tengah
  * anak-anaknya; lebar mengikuti jumlah node). Klik node untuk memilihnya (rincian di bawah); tombol +/- pada node meluas atau meringkas turunannya.
  */
-function StructureDiagram({ model, expanded, selected, onSelect, onToggle }: {
+function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewerScope }: {
+  viewerScope?: string | null;
   model: ReturnType<typeof buildAccessTree>;
   expanded: Set<string>;
   selected: string | null;
@@ -113,6 +114,12 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle }: {
                   <text x={12} y={42} fontSize={14} fontWeight={700} fill="#0f172a">{clip(n.node.name, 24)}<title>{n.node.name}</title></text>
                   <text x={12} y={62} fontSize={11} fill="#475569">{c.direct} akun · {c.total} dgn turunan</text>
                   <text x={12} y={78} fontSize={10.5} fill={ownAdmin ? "#047857" : "#64748b"}>{ownAdmin ? `✓ Super Admin: ${clip(d?.admin.name ?? "", 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "diurus Super Admin Grup/induk"}</text>
+                  {viewerScope !== undefined && (viewerScope ? n.node.id === viewerScope : n.node.kind === "grup") && (
+                    <>
+                      <rect x={-5} y={-5} width={w + 10} height={h + 10} rx={13} fill="none" stroke="#7c3aed" strokeWidth={3} />
+                      <text x={w - 26} y={20} textAnchor="end" fontSize={10} fontWeight={700} fill="#6d28d9">● POSISI ANDA</text>
+                    </>
+                  )}
                   {warn && <text x={w - 18} y={20} fontSize={14} fill="#d97706" aria-label="Ada peringatan"><title>{d?.warnings.join(" ")}</title>⚠</text>}
                 </g>
                 {n.hasChildren && (
@@ -154,7 +161,7 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle }: {
  * wewenang induk, siapa yang dapat melihat dan mengelola rapat di sana, pengurus administrasinya, dan siapa penyetuju perubahan hak akses menurut kewenangan.
  * Hanya penjelasan (baca saja); hak akses sebenarnya ditegakkan database. Dipakai Produksi dan Demo.
  */
-export function AccessTree({ input, initialSelected }: { input: TreeInput; initialSelected?: string }) {
+export function AccessTree({ input, initialSelected, viewerScope }: { input: TreeInput; initialSelected?: string; /** null = Super Admin Grup; kosong = tanpa penanda. */ viewerScope?: string | null }) {
   const model = React.useMemo(() => buildAccessTree(input), [input]);
   const [open, setOpen] = React.useState<Set<string>>(() => new Set(model.roots.map((r) => r.id)));
   const [selected, setSelected] = React.useState<string | null>(initialSelected ?? model.roots[0]?.id ?? null);
@@ -306,7 +313,7 @@ export function AccessTree({ input, initialSelected }: { input: TreeInput; initi
 
       {view === "diagram" ? (
         <div className="space-y-4">
-          <StructureDiagram model={model} expanded={diagramExpanded} selected={selected} onSelect={setSelected} onToggle={toggleDiagram} />
+          <StructureDiagram model={model} expanded={diagramExpanded} selected={selected} onSelect={setSelected} onToggle={toggleDiagram} viewerScope={viewerScope} />
           {detailSection}
         </div>
       ) : (

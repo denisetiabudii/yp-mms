@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { COMPLETION_RULES, DEFAULT_REVIEW_SLA_DAYS, meetingTypeCode, type CompletionRule, type MeetingTypeSetting } from "@/lib/workflow-settings";
 import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
@@ -45,8 +46,7 @@ export function WorkflowSettings({ types, reviewSlaDays, units, onSaveType, onSa
   const nextOrder = Math.max(0, ...types.map((t) => t.sortOrder)) + 1;
 
   return (
-    <section aria-label="Pengaturan rapat dan tindak lanjut" className="space-y-4">
-      <h2 className="text-lg font-bold tracking-tight">Pengaturan Rapat dan Tindak Lanjut</h2>
+    <CollapsibleSection id="workflow" title="Pengaturan Rapat dan Tindak Lanjut">
       {pending && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">Menyimpan… mohon tunggu sampai selesai sebelum mengubah yang lain.</p>}
       {!pending && message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg border p-3 text-sm ${message.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{message.text}</p>)}
 
@@ -98,7 +98,7 @@ export function WorkflowSettings({ types, reviewSlaDays, units, onSaveType, onSa
           ))}
         </CardContent>
       </Card>
-    </section>
+    </CollapsibleSection>
   );
 }
 

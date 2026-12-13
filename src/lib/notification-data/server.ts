@@ -53,7 +53,10 @@ async function loadPending(supabase: Client, userId: string): Promise<PendingSta
 export const loadNotificationFeed = cache(async (userId: string): Promise<NotificationFeed | null> => {
   const supabase = await createClient();
   const select = (columns: string) => supabase.from("notifications").select(columns).order("created_at", { ascending: false }).limit(LIMIT);
-  let stored: Res = await select(`${BASE_COLUMNS}, action_id`);
+  let stored: Res = await select(`${BASE_COLUMNS}, action_id, title, links`);
+
+  // 42703: judul dan tombol notifikasi belum diterapkan (20270125000000).
+  if (stored.error?.code === "42703") stored = await select(`${BASE_COLUMNS}, action_id`);
   // 42703: kolom belum ada = modul tindak lanjut belum diterapkan; perilaku sebelumnya dipertahankan.
   const withActions = stored.error?.code !== "42703";
 

@@ -144,16 +144,19 @@ describe("proxy: account and session validity", () => {
     expect(state.signOutScopes).toEqual(["local"]);
   });
 
-  it("keeps an invited account without a password on the password page, and does not sign it out", async () => {
+  it("lets an invited account set its password, and ends the link session when it goes anywhere else (no trap)", async () => {
     signedIn(null); // database menolak sesinya, profil pun tidak terbaca
     state.session = { data: false, error: null };
     state.passwordSet = false;
 
-    const res = await updateSession(req("/dashboard"));
-    expect(res.status).toBe(303);
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/reset-password");
     expect((await updateSession(req("/reset-password?flow=invite"))).status).toBe(200);
     expect(state.signOutScopes).toEqual([]);
+
+    const res = await updateSession(req("/dashboard"));
+    expect(res.status).toBe(303);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+    expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("password-pending");
+    expect(state.signOutScopes).toEqual(["local"]);
   });
 
   it("asks the database on every protected request and lets a valid session through", async () => {

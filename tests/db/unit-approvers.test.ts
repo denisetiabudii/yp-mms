@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { claims, createTestDb, type Query, type TestDb } from "./harness";
 
 /**
- * Migration 20270120000000 (keputusan #12): per-unit approvers. The Director of a unit (or the CEO) designates deputies who approve the changes that lie
- * entirely inside that unit; they never approve anything for the group level, about Super Admins, or in another unit.
+ * Migration 20270120000000 (keputusan #12): per-unit approvers. The Director of a unit (or the CEO) designates deputies who propose the changes for that unit.
+ * Since 20270125000000 only the CEO (or the CEO's delegate) decides.
  */
 describe("per-unit approvers", () => {
   let t: TestDb;
@@ -67,6 +67,12 @@ describe("per-unit approvers", () => {
     return (await q<{ e: boolean }>("select public.admin_approver_eligible($1, $2, $3::uuid[], $4) e", [who, u.gsa, scope, ceoOnly]))[0].e;
   };
 
+  const proposes = async (q: Query, who: string, node: string) => {
+    await q("reset role");
+
+    return (await q<{ e: boolean }>("select $2::uuid in (select public.unit_proposer_nodes($1)) e", [who, node]))[0].e;
+  };
+
   it("the Director of a unit manages the approvers of that unit only; candidates are eligible people of the unit; others cannot designate", async () => {
     await t.as({ id: u.dirLaz }, async (q) => {
       await become(q, u.dirLaz);
@@ -97,57 +103,46 @@ describe("per-unit approvers", () => {
     });
   });
 
-  it("a deputy approves changes entirely inside the unit, but not other units, not the group level, and not CEO-only matters", async () => {
+  it("a deputy no longer decides anything (only the CEO does); inside the unit they propose", async () => {
     await t.as({ id: u.gsa }, async (q) => {
-      expect(await eligible(q, u.mgrPrg, [org.PRG])).toBe(true); // a department of LAZ
-      expect(await eligible(q, u.mgrPrg, [org.LAZ, org.PRG])).toBe(true);
-      expect(await eligible(q, u.mgrPrg, [org.WKF]), "another unit").toBe(false);
-      expect(await eligible(q, u.mgrPrg, [org.LAZ, org.GRUP]), "touches the group").toBe(false);
-      expect(await eligible(q, u.mgrPrg, [org.PRG], true), "CEO-only").toBe(false);
-      expect(await eligible(q, u.mgrPrg, []), "no node").toBe(false);
-      expect(await eligible(q, u.mgrKeu, [org.KEU]), "not designated").toBe(false);
-      expect(await eligible(q, u.mgrWkf, [org.WKF])).toBe(true);
-      expect(await eligible(q, u.mgrWkf, [org.PRG])).toBe(false);
-    });
-  });
+      for (const scope of [[org.PRG], [org.LAZ], [org.LAZ, org.GRUP]]) expect(await eligible(q, u.mgrPrg, scope)).toBe(false);
+      expect(await eligible(q, u.dirLaz, [org.PRG]), "the Director does not decide either").toBe(false);
+      expect(await eligible(q, u.ceo, [org.PRG])).toBe(true);
 
-  it("the deputy really sees and decides the request; the requester never approves their own; a rename in the unit is approved by the deputy", async () => {
-    await t.as({ id: u.gsa }, async (q) => {
       const id = await ask(q, u.gsa, "ubah_node", { node: org.PRG, name: "Program Baru", code: "PRG" });
 
       await become(q, u.mgrPrg);
-      expect((await q<{ id: string }>("select id from public.admin_pending_approvals()")).map((r) => r.id)).toContain(id);
-      expect(await decide(q, u.mgrKeu, id), "not designated").toBe("42501");
-      expect(await decide(q, u.mgrPrg, id)).toBe("ok");
-
-      // A unit-level request (touches the group) is invisible to the deputy and cannot be decided by them.
-      const unitId = await ask(q, u.gsa, "aktif_node", { node: org.LAZ, active: false });
-
+      expect((await q<{ id: string }>("select id from public.admin_pending_approvals()")).map((r) => r.id)).not.toContain(id);
+      expect(await decide(q, u.mgrPrg, id)).toBe("42501");
+      expect(await decide(q, u.ceo, id)).toBe("ok");
+    });
+    await t.as({ id: u.mgrPrg }, async (q) => {
       await become(q, u.mgrPrg);
-      expect((await q<{ id: string }>("select id from public.admin_pending_approvals()")).map((r) => r.id)).not.toContain(unitId);
-      expect(await decide(q, u.mgrPrg, unitId)).toBe("42501");
+      const nodes = (await q<{ node_id: string }>("select node_id from public.unit_propose_nodes()")).map((r) => r.node_id);
+      expect(nodes).toContain(org.PRG);
+      expect(nodes).not.toContain(org.WKF);
     });
   });
 
   it("revoking, deactivating, changing the role, or leaving the unit ends the deputy's authority", async () => {
     await t.as({ id: u.dirLaz }, async (q) => {
-      expect(await eligible(q, u.mgrPrg, [org.PRG])).toBe(true);
+      expect(await proposes(q, u.mgrPrg, org.PRG)).toBe(true);
       await become(q, u.dirLaz);
       expect(await codeOf(q, "select public.admin_set_unit_approver($1, $2, false)", [org.LAZ, u.mgrPrg])).toBe("ok");
-      expect(await eligible(q, u.mgrPrg, [org.PRG]), "revoked").toBe(false);
+      expect(await proposes(q, u.mgrPrg, org.PRG), "revoked").toBe(false);
 
       await become(q, u.dirLaz);
       expect(await codeOf(q, "select public.admin_set_unit_approver($1, $2, true)", [org.LAZ, u.mgrKeu])).toBe("ok");
-      expect(await eligible(q, u.mgrKeu, [org.KEU])).toBe(true);
+      expect(await proposes(q, u.mgrKeu, org.KEU)).toBe(true);
       await q("reset role");
       await q("update public.profiles set is_active = false where id = $1", [u.mgrKeu]);
-      expect(await eligible(q, u.mgrKeu, [org.KEU]), "deactivated").toBe(false);
+      expect(await proposes(q, u.mgrKeu, org.KEU), "deactivated").toBe(false);
       await q("update public.profiles set is_active = true, role = 'staff' where id = $1", [u.mgrKeu]);
-      expect(await eligible(q, u.mgrKeu, [org.KEU]), "role changed").toBe(false);
+      expect(await proposes(q, u.mgrKeu, org.KEU), "role changed").toBe(false);
       await q("update public.profiles set role = 'manager' where id = $1", [u.mgrKeu]);
-      expect(await eligible(q, u.mgrKeu, [org.KEU]), "restored").toBe(true);
+      expect(await proposes(q, u.mgrKeu, org.KEU), "restored").toBe(true);
       await q("delete from public.user_assignments where user_id = $1", [u.mgrKeu]);
-      expect(await eligible(q, u.mgrKeu, [org.KEU]), "no longer in the unit").toBe(false);
+      expect(await proposes(q, u.mgrKeu, org.KEU), "no longer in the unit").toBe(false);
     });
   });
 });

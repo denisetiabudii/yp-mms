@@ -142,7 +142,16 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
       return;
     }
 
-    router.push(prefixPath(basePath, target.href));
+    go(target.href);
+  }
+
+  function go(href: string) {
+    router.push(prefixPath(basePath, href));
+  }
+
+  function openLink(n: Notification, href: string) {
+    if (!isRead(n.id)) toggle(n.id);
+    go(href);
   }
 
   const unread = list.filter((n) => !isRead(n.id));
@@ -272,6 +281,16 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
                       </button>
                     </div>
 
+                    {!!n.links?.length && (
+                      <div className="flex flex-wrap gap-2 px-4 pb-3 pl-15">
+                        {n.links.map((link) => (
+                          <button key={`${link.href}-${link.label}`} type="button" onClick={() => openLink(n, link.href)} className="inline-flex min-h-8 items-center rounded-lg px-3 py-1 text-left text-xs font-medium btn-primary">
+                            {link.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     {open && (
                       <NotificationDetail
                         id={panelId}
@@ -279,6 +298,7 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
                         notification={n}
                         read={!unreadItem}
                         target={resolveTarget(n.href)}
+                        showTarget={!n.links?.length}
                         action={n.action}
                         onCollapse={() => collapse(n.id)}
                         onToggleRead={() => toggle(n.id)}

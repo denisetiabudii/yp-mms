@@ -73,6 +73,7 @@ const TITLE_BY_MESSAGE: readonly [NotificationKind, RegExp, string][] = [
   ["permintaan", /^Permintaan persetujuan disetujui/, "Permintaan persetujuan disetujui"],
   ["permintaan", /^Permintaan persetujuan ditolak/, "Permintaan persetujuan ditolak"],
   ["permintaan", /^Anda ditunjuk sebagai wakil penyetuju/, "Anda menjadi wakil penyetuju unit"],
+  ["permintaan", /^Penunjukan Anda sebagai wakil pengusul/, "Penunjukan wakil pengusul dicabut"],
   ["permintaan", /^Penunjukan Anda sebagai wakil penyetuju/, "Penunjukan wakil penyetuju dicabut"],
 ];
 
@@ -112,7 +113,11 @@ export type Notification = {
   urgent?: boolean;
   /** Label tombol tindakan (lihat notification-actions); kosong = hanya informasi, tanpa tombol. */
   action?: string | null;
+  /** Tombol langsung ke tiap tindakan (satu tombol per tindakan); tampil di kartu tanpa perlu dibuka. */
+  links?: NotificationLink[];
 };
+
+export type NotificationLink = { label: string; href: string };
 
 const at = (date: string, time = "09:00") => `${date}T${time}:00+07:00`;
 

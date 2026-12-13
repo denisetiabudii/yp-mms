@@ -496,6 +496,22 @@
       "versions": [
         "20270124000000"
       ]
+    },
+    {
+      "id": "M78",
+      "title": "Persetujuan lewat CEO",
+      "why": "Pemilik meminta semua persetujuan diajukan ke CEO, diusulkan oleh pimpinan unit, lalu dilaksanakan Super Admin.",
+      "versions": [
+        "20270125000000"
+      ]
+    },
+    {
+      "id": "M79",
+      "title": "Super Admin tanpa jabatan lain",
+      "why": "Akun Super Admin tidak boleh merangkap jabatan.",
+      "versions": [
+        "20270126000000"
+      ]
     }
   ],
   "migrations": {
@@ -966,6 +982,18 @@
       "purpose": "Serah terima pekerjaan berjalan lalu akun diarsipkan: login dan email dicabut, nama tetap pada riwayat",
       "needs": [
         "20270123000000"
+      ]
+    },
+    "20270125000000": {
+      "purpose": "Semua persetujuan diputuskan CEO; Direktur/Mudir dan wakil unit mengusulkan; notifikasi berjudul dan bertombol",
+      "needs": [
+        "20270124000000"
+      ]
+    },
+    "20270126000000": {
+      "purpose": "Super Admin melepas semua jabatan dan penunjukan; permintaan serah terima membawa tombol ke tiap pekerjaan",
+      "needs": [
+        "20270125000000"
       ]
     }
   }

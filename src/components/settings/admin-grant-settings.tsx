@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useToast } from "@/components/feedback/toast-provider";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { GRANT_CATEGORIES, GRANT_DURATIONS, grantCategoryLabel, grantWhere, type AdminGrant, type GrantCandidate, type GrantNode } from "@/lib/admin-grants";
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
@@ -45,15 +46,12 @@ export function AdminGrantSettings({ canGrant, grants, candidates, nodes, onCrea
     });
 
   return (
-    <section aria-labelledby="grant-title" className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-      <div>
-        <h2 id="grant-title" className="text-lg font-semibold text-slate-800">{canGrant ? "Izin di muka untuk Super Admin" : "Izin dari CEO untuk Anda"}</h2>
-        <p className="text-xs text-slate-600">
-          Selama izin berlaku, tindakan yang tercakup dapat langsung dijalankan tanpa meminta persetujuan satu per satu, dan tetap tercatat di Audit Log. Urusan Super Admin, akun CEO,
-          dan pengangkatan CEO tidak pernah tercakup.{!canGrant && " Tindakan di luar izin tetap dapat Anda ajukan seperti biasa."}
-        </p>
-      </div>
-
+    <CollapsibleSection
+      id="grant"
+      title={canGrant ? "Izin di muka untuk Super Admin" : "Izin dari CEO untuk Anda"}
+      count={grants.length}
+      hint={<>Selama izin berlaku, tindakan yang tercakup dapat langsung dijalankan tanpa meminta persetujuan satu per satu, dan tetap tercatat di Audit Log. Urusan Super Admin, akun CEO, dan pengangkatan CEO tidak pernah tercakup.{!canGrant && " Tindakan di luar izin tetap dapat Anda ajukan seperti biasa."}</>}
+    >
       {canGrant && (
         <form
           className="grid gap-3 sm:grid-cols-2"
@@ -135,6 +133,6 @@ export function AdminGrantSettings({ canGrant, grants, candidates, nodes, onCrea
           ))}
         </ul>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

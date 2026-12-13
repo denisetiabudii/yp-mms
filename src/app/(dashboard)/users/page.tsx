@@ -15,6 +15,7 @@ import { UsersView, type UserVM } from "./users-view";
 import { AuditorPanel } from "@/components/users/auditor-panel";
 import { UnitOverview } from "@/components/users/unit-overview";
 import { UnitTreeLink } from "@/components/users/unit-tree-link";
+import { ViewerPosition } from "@/components/users/viewer-position";
 import { buildUnitOverview, scopeTitle, usersInScope, type OverviewInput } from "@/lib/users-overview";
 import { setAuditorAction } from "./actions";
 
@@ -112,7 +113,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <button type="submit" className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium hover:bg-slate-50">Cari</button>
         </form>
         {groupAdmin && <p className="text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Koordinasi Rapat (rapat tanpa penanggung jawab utama)</Link></p>}
-        <UnitTreeLink input={overviewInput} />
+        <ViewerPosition nodes={overviewInput.nodes} scopeNodeId={me.adminScope?.nodeId ?? null} unitAdmins={overviewInput.scopes.map((s) => s.nodeId)} />
+        <UnitTreeLink input={overviewInput} viewerScope={me.adminScope?.nodeId ?? null} />
         <UnitOverview cards={cards.filter((c) => c.kind === "super_admin" || c.kind === "belum")} hrefFor={(card) => `/users?unit=${encodeURIComponent(card.key)}`} />
         {groupAdmin && !viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} onSet={setAuditorAction} />}
       </div>
@@ -144,6 +146,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       }))}
       nodePositions={nodePositions.error ? null : ((nodePositions.data ?? []) as { org_node_id: string; position_id: string; app_role: PositionRole }[]).map((r) => ({ nodeId: r.org_node_id, positionId: r.position_id, role: r.app_role }))}
       selfId={session.status === "ok" ? session.user.id : ""}
+      adminScopes={Object.fromEntries(overviewInput.scopes.map((s) => [s.userId, s.nodeId]))}
       groupAdmin={groupAdmin}
     />
     {groupAdmin && !scopeName && !viewers.error && <AuditorPanel auditors={vm.filter((u) => auditorIds.has(u.id)).map((u) => ({ id: u.id, name: u.name }))} candidates={people} onSet={setAuditorAction} />}

@@ -16,7 +16,8 @@ export function inviteInput(v: InviteFormValues) {
     fullName: v.name,
     employeeNo: v.employeeNo,
     role: v.role,
-    items: v.rows.filter((r) => r.orgNodeId && r.positionId).map((r) => ({ org_node_id: r.orgNodeId, position_id: r.positionId })),
+    // Super Admin tidak memegang jabatan: baris penugasan di formulir diabaikan.
+    items: v.role === "super_admin" ? [] : v.rows.filter((r) => r.orgNodeId && r.positionId).map((r) => ({ org_node_id: r.orgNodeId, position_id: r.positionId })),
   };
 }
 
@@ -24,7 +25,7 @@ export function inviteFieldErrors(v: InviteFormValues): Partial<Record<InviteFie
   const found = validateInviteFields(inviteInput(v));
 
   // Baris penugasan yang belum lengkap dilaporkan terpisah dari "tidak ada penugasan".
-  if (v.rows.some((r) => !r.orgNodeId || !r.positionId) && !found.items) {
+  if (v.role !== "super_admin" && v.rows.some((r) => !r.orgNodeId || !r.positionId) && !found.items) {
     found.items = "Lengkapi unit dan jabatan di setiap baris penugasan, atau hapus baris yang kosong.";
   }
 
