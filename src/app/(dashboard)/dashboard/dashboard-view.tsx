@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import { isMinuteComplete } from "@/lib/minutes";
 import * as React from "react";
 import Link from "@/components/app-link";
@@ -44,6 +44,9 @@ import { compactFilterClass as selectClass } from "@/components/ui/form-styles";
 type Period = "bulan" | "tahun" | "rentang" | "semua";
 
 /** Kartu ringkasan: header gelap (judul + ikon) dan badan terang, warna mengikuti identitas modul. "danger" = semantik (bukan modul). */
+// Pustaka grafik besar: dimuat sesudah halaman tampil. Angkanya tetap terbaca (daftar tersembunyi) selagi grafik dimuat.
+const BarsChart = dynamic(() => import("./bars-chart").then((m) => m.BarsChart), { ssr: false });
+
 function Stat({
   label,
   value,
@@ -100,15 +103,7 @@ function Bars({
 
   return (
     <div className="relative h-40" role="group" aria-label={items.map(text).join("; ")}>
-      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <BarChart data={data} margin={{ top: 18, right: 4, bottom: 0, left: 4 }} accessibilityLayer title={`Grafik: ${items.map(text).join("; ")}`}>
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#475569" }} interval={0} />
-          <YAxis hide domain={[0, max ?? "dataMax"]} />
-          <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} minPointSize={2} isAnimationActive={false}>
-            <LabelList dataKey="raw" position="top" fontSize={12} fill="#475569" formatter={(value: unknown) => (value === null || value === undefined ? "—" : `${value}${suffix}`)} />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+      <BarsChart data={data} suffix={suffix} max={max} title={`Grafik: ${items.map(text).join("; ")}`} />
       <ul className="sr-only">{items.map((item) => <li key={item.label}>{text(item)}</li>)}</ul>
     </div>
   );

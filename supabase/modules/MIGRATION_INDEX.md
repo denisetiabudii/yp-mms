@@ -539,3 +539,11 @@ Pemeriksaan hak dihitung ulang per baris sehingga halaman lambat.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 82 | [20270129000000_visibility_performance.sql](05-meetings/migrations/20270129000000_visibility_performance.sql) | 05-meetings | Konteks pengguna dihitung sekali untuk penanggung jawab rapat dan nama pada tugas; aturan tidak berubah | 20270128000000 |
+
+## Stage M83: Percepatan daftar pilihan orang
+
+Daftar pilihan orang dimuat di setiap halaman alur rapat dan memeriksa semua rapat satu per satu.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 83 | [20270130000000_selectable_people_performance.sql](07-decisions-actions/migrations/20270130000000_selectable_people_performance.sql) | 07-decisions-actions | Hanya rapat yang melibatkan pengguna yang diperiksa; aturan tidak berubah | 20270129000000 |

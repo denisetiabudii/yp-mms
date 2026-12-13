@@ -38,24 +38,29 @@ export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => 
 
   if ((await detectMeetingModule(supabase as unknown as ProbeClient)) !== "enabled") return null;
 
-  // Daftar rapat, tugas, dan daftar orang tidak saling bergantung: dibaca bersamaan; notulen menyusul karena memerlukan id rapat.
-  const [windowed, actionRows, visiblePeople, selectable, access] = await Promise.all([
-    getMeetingQueries().then((queries): Promise<Meeting[]> => queries.listVisible()),
-    loadActionRows(),
+  // Semua yang tidak saling bergantung dibaca bersamaan; hanya notulen yang menunggu daftar rapat (dan tugas, untuk rapat lama), tanpa
+  // menahan pembacaan lain.
+  const windowedRead = getMeetingQueries().then((queries): Promise<Meeting[]> => queries.listVisible());
+  const actionRead = loadActionRows();
+  const meetingsAndMinutes = async () => {
+    const [windowed, actionRows] = await Promise.all([windowedRead, actionRead]);
+    // Daftar rapat berjendela (window.ts): tugas dari rapat yang lebih lama tetap membawa rapat induknya.
+    const known = new Set(windowed.map((m) => m.id));
+    const missing = [...new Set((actionRows ?? []).map((a) => a.meeting_id).filter((mid): mid is string => !!mid && !known.has(mid)))];
+    // Salinan baru: daftar berjendela dipakai bersama halaman lain dalam permintaan yang sama dan tidak boleh diubah.
+    const older = missing.length ? ((await (await getMeetingQueries()).listByIds?.(missing.slice(0, 500))) ?? []) : [];
+    const meetings = older.length ? [...windowed, ...older] : windowed;
+
+    return { meetings, minutes: await loadMinutes(meetings) };
+  };
+  const [{ meetings, minutes }, actionRows, visiblePeople, selectable, access, org] = await Promise.all([
+    meetingsAndMinutes(),
+    actionRead,
     loadActionPeople(),
     loadSelectablePeople(),
     getFeatureAccess(),
+    supabase.from("org_nodes").select("id, parent_id, kind, name, is_active"),
   ]);
-  // Daftar rapat berjendela (window.ts): tugas dari rapat yang lebih lama tetap membawa rapat induknya.
-  const known = new Set(windowed.map((m) => m.id));
-  const missing = [...new Set((actionRows ?? []).map((a) => a.meeting_id).filter((mid): mid is string => !!mid && !known.has(mid)))];
-
-  // Salinan baru: daftar berjendela dipakai bersama halaman lain dalam permintaan yang sama dan tidak boleh diubah.
-  const older = missing.length ? ((await (await getMeetingQueries()).listByIds?.(missing.slice(0, 500))) ?? []) : [];
-  const meetings = older.length ? [...windowed, ...older] : windowed;
-
-  const minutes = await loadMinutes(meetings);
-  const org = await supabase.from("org_nodes").select("id, parent_id, kind, name, is_active");
 
   const people = new Map<string, PersonRow>();
 

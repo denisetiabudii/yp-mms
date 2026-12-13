@@ -23,31 +23,17 @@ export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; cre
   const supabase = await createClient();
   // Super Admin tidak pernah memiliki alur kerja, walau tercatat terlibat (peran administrasi dan keamanan murni).
   const workflow = role !== "super_admin";
-  let createMeeting = false;
-
-  if (canCreateMeeting(role)) {
-    const assigned = await supabase.from("user_assignments").select("id").eq("user_id", id).limit(1);
-
-    createMeeting = !assigned.error && (assigned.data?.length ?? 0) > 0;
-  }
-
-  // Penugasan Auditor (PRD §13; 20261223000000): membaca dan mengekspor Audit Log. Super Admin sudah memilikinya lewat role.
-  let auditor = false;
-
-  if (role !== "super_admin") {
-    const result = await supabase.rpc("is_auditor");
-
-    auditor = !result.error && result.data === true;
-  }
-
-  // Wakil penyetuju unit (keputusan #12): Manager atau Kepala Divisi yang ditunjuk membuka menu Persetujuan Admin. Direktur/Mudir dan CEO sudah punya menu itu lewat role.
-  let unitApprover = false;
-
-  if (role === "manager" || role === "kepala_divisi") {
-    const result = await supabase.rpc("is_unit_approver");
-
-    unitApprover = !result.error && result.data === true;
-  }
+  // Tiga pemeriksaan ini tidak saling bergantung dan ditunggu layout sebelum halaman tampil: dijalankan bersamaan.
+  const [assigned, auditorCheck, approverCheck] = await Promise.all([
+    canCreateMeeting(role) ? supabase.from("user_assignments").select("id").eq("user_id", id).limit(1) : null,
+    // Penugasan Auditor (PRD §13; 20261223000000): membaca dan mengekspor Audit Log. Super Admin sudah memilikinya lewat role.
+    role !== "super_admin" ? supabase.rpc("is_auditor") : null,
+    // Wakil pengusul unit: Manager atau Kepala Divisi yang ditunjuk membuka menu Persetujuan Admin. Direktur/Mudir dan CEO sudah punya menu itu lewat role.
+    role === "manager" || role === "kepala_divisi" ? supabase.rpc("is_unit_approver") : null,
+  ]);
+  const createMeeting = !!assigned && !assigned.error && (assigned.data?.length ?? 0) > 0;
+  const auditor = !!auditorCheck && !auditorCheck.error && auditorCheck.data === true;
+  const unitApprover = !!approverCheck && !approverCheck.error && approverCheck.data === true;
 
   return { workflow, createMeeting, auditor, unitApprover };
 });

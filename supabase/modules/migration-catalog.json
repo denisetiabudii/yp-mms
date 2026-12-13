@@ -536,6 +536,14 @@
       "versions": [
         "20270129000000"
       ]
+    },
+    {
+      "id": "M83",
+      "title": "Percepatan daftar pilihan orang",
+      "why": "Daftar pilihan orang dimuat di setiap halaman alur rapat dan memeriksa semua rapat satu per satu.",
+      "versions": [
+        "20270130000000"
+      ]
     }
   ],
   "migrations": {
@@ -1036,6 +1044,12 @@
       "purpose": "Konteks pengguna dihitung sekali untuk penanggung jawab rapat dan nama pada tugas; aturan tidak berubah",
       "needs": [
         "20270128000000"
+      ]
+    },
+    "20270130000000": {
+      "purpose": "Hanya rapat yang melibatkan pengguna yang diperiksa; aturan tidak berubah",
+      "needs": [
+        "20270129000000"
       ]
     }
   }
