@@ -105,6 +105,17 @@ export function buildNotificationFeed(
     return "/users/coordination";
   };
 
+  /**
+   * Persetujuan tindakan administrasi (permintaan, keputusan, penunjukan wakil) dibuka di Persetujuan Admin, bukan Dasbor. Pencabutan penunjukan sengaja tidak:
+   * penerimanya sudah tidak berhak membuka halaman itu.
+   */
+  const approvals = () => {
+    targets["/persetujuan-admin"] = { ok: true, href: "/persetujuan-admin", typeLabel: "Persetujuan", label: "Persetujuan Administrasi", context: "Lihat di Persetujuan Admin" };
+
+    return "/persetujuan-admin";
+  };
+  const isApproval = (message: string) => /^(Ada permintaan persetujuan |Permintaan persetujuan |Anda ditunjuk sebagai wakil penyetuju )/.test(message);
+
   for (const row of stored) {
     const entityId = (row.entity_type === "action" ? row.action_id : row.meeting_id) ?? "";
 
@@ -116,7 +127,7 @@ export function buildNotificationFeed(
       title: notificationTitle(row.kind, row.message),
       body: row.message,
       at: row.created_at,
-      href: row.entity_type === "akses" && row.message.startsWith("Penanggung jawab utama ") ? coordination() : target(row.entity_type, entityId),
+      href: row.entity_type !== "akses" ? target(row.entity_type, entityId) : row.message.startsWith("Penanggung jawab utama ") ? coordination() : isApproval(row.message) ? approvals() : target(row.entity_type, entityId),
       urgent: row.kind === "dibatalkan" || row.kind === "terlambat",
     });
     if (row.read_at) readIds.push(row.id);
