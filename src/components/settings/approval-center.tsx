@@ -10,7 +10,7 @@ import { APPROVAL_ACTIONS, type ApprovalTarget, type DelegateCandidate, type MyA
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
-const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const small = "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium";
 
 const STATUS_LABEL: Record<string, string> = { menunggu: "Menunggu keputusan", disetujui: "Disetujui", ditolak: "Ditolak", dipakai: "Sudah dipakai", kedaluwarsa: "Kedaluwarsa" };
 
@@ -101,7 +101,7 @@ export function ApprovalCenter({ canRequest, showMine = canRequest, canDecide, t
                 <li key={d.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                   <span className="font-medium text-slate-800">{d.name}</span>
                   <span className="text-xs text-slate-500">{d.roleLabel}</span>
-                  <button type="button" disabled={pendingState} className={`${small} ml-auto`} onClick={() => run(() => onDelegate(d.id, !d.isDelegate), d.isDelegate ? "Wakil dicabut." : "Wakil ditunjuk.")}>{d.isDelegate ? "Cabut wakil" : "Tunjuk wakil"}</button>
+                  <button type="button" disabled={pendingState} className={`${small} ml-auto ${d.isDelegate ? "btn-danger" : "btn-info"}`} onClick={() => run(() => onDelegate(d.id, !d.isDelegate), d.isDelegate ? "Wakil dicabut." : "Wakil ditunjuk.")}>{d.isDelegate ? "Cabut wakil" : "Tunjuk wakil"}</button>
                 </li>
               ))}
             </ul>

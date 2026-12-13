@@ -706,7 +706,7 @@ export function NewMeetingForm({
                   <button
                     type="button"
                     disabled={!teamId}
-                    className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium disabled:opacity-60"
+                    className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium btn-create"
                     onClick={() => {
                       const selectable = new Set(groups.flatMap((g) => g.people.map((p) => p.id)));
                       const team = teams.find((t) => t.id === teamId);
@@ -725,7 +725,7 @@ export function NewMeetingForm({
                     Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span> (induk): sudah {quorum.included}.
                   </span>
                   {quorum.included < quorum.required && (
-                    <button type="button" className="inline-flex h-7 items-center rounded-lg border border-amber-400 bg-white px-2 text-xs font-medium" onClick={() => setManyParticipants(quorum.missingIds.slice(0, quorum.required - quorum.included), true)}>
+                    <button type="button" className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium btn-create" onClick={() => setManyParticipants(quorum.missingIds.slice(0, quorum.required - quorum.included), true)}>
                       Tambahkan yang kurang
                     </button>
                   )}

@@ -8,7 +8,7 @@ import { attachmentUrlAction, registerAttachmentAction, removeAttachmentAction }
 import { extensionOf, formatSize, isInlineViewable, storagePath, validateFile, type AttachmentItem, type AttachmentKind, type AttachmentLimits, QUARANTINE_BUCKET } from "@/lib/attachments/model";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
-const small = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const small = "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium";
 /** Waktu unggah (WIB) untuk daftar lampiran, juga di cetakan: pembaca tidak perlu membuka aplikasi untuk mengetahuinya. */
 const whenUploaded = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso)) + " WIB";
 const IMAGE = ["png", "jpg", "jpeg", "webp", "gif"];
@@ -131,9 +131,9 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-slate-400" aria-hidden /><span className="truncate font-medium text-slate-800">{a.fileName}</span><span className="text-xs text-slate-500">{formatSize(a.sizeBytes)} · {a.uploadedBy} · {whenUploaded(a.createdAt)}</span></span>
               <span className="flex gap-2 print:hidden">
-                {isInlineViewable(a.fileName) && <button type="button" className={small} disabled={busy} onClick={() => void open(a, true)} aria-label={`Lihat ${a.fileName}`}><Eye className="size-3.5" aria-hidden />Lihat</button>}
-                <button type="button" className={small} disabled={busy} onClick={() => void open(a, false)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
-                {a.canRemove && <button type="button" className={small} disabled={busy} onClick={() => void remove(a)} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
+                {isInlineViewable(a.fileName) && <button type="button" className={`${small} btn-info`} disabled={busy} onClick={() => void open(a, true)} aria-label={`Lihat ${a.fileName}`}><Eye className="size-3.5" aria-hidden />Lihat</button>}
+                <button type="button" className={`${small} btn-export`} disabled={busy} onClick={() => void open(a, false)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
+                {a.canRemove && <button type="button" className={`${small} btn-danger`} disabled={busy} onClick={() => void remove(a)} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
               </span>
             </li>
           ))}
@@ -167,7 +167,7 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium btn-primary disabled:opacity-60" onClick={() => void upload(chosen)}><Upload className="size-3.5" aria-hidden />Unggah berkas ini</button>
-                <button type="button" disabled={busy} className={small} onClick={cancelChoice}><X className="size-3.5" aria-hidden />Pilih ulang</button>
+                <button type="button" disabled={busy} className={`${small} btn-neutral`} onClick={cancelChoice}><X className="size-3.5" aria-hidden />Pilih ulang</button>
               </div>
             </div>
           )}

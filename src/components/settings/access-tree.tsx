@@ -73,9 +73,9 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewe
         <h2 id="diagram-title" className="text-base font-semibold text-slate-800">Diagram struktur</h2>
         <span className="text-xs text-slate-500">otomatis mengikuti data organisasi · klik node untuk rincian · +/- meluas atau meringkas</span>
         <span className="ml-auto flex items-center gap-1">
-          <button type="button" aria-label="Perkecil" onClick={() => setScale((v) => Math.max(0.35, +(v - 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50"><Minus className="size-4" /></button>
-          <button type="button" aria-label="Perbesar" onClick={() => setScale((v) => Math.min(1.6, +(v + 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50"><Plus className="size-4" /></button>
-          <button type="button" onClick={fit} className="rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">Muat</button>
+          <button type="button" aria-label="Perkecil" onClick={() => setScale((v) => Math.max(0.35, +(v - 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg btn-neutral"><Minus className="size-4" /></button>
+          <button type="button" aria-label="Perbesar" onClick={() => setScale((v) => Math.min(1.6, +(v + 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg btn-neutral"><Plus className="size-4" /></button>
+          <button type="button" onClick={fit} className="rounded-lg px-2 py-1 text-xs btn-neutral">Muat</button>
         </span>
       </div>
 
@@ -100,7 +100,7 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewe
             const isSelected = selected === n.node.id;
 
             return (
-              <g key={n.node.id} transform={`translate(${n.x},${n.y})`} opacity={n.node.isActive ? 1 : 0.55}>
+              <g key={n.node.id} transform={`translate(${n.x},${n.y})`} opacity={n.node.isActive ? 1 : 0.85}>
                 <g
                   role="button"
                   tabIndex={0}
@@ -114,14 +114,14 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewe
                   <text x={12} y={20} fontSize={10} fontWeight={700} fill={tone.tag}>{KIND_LABEL[n.node.kind].toUpperCase()}{n.node.code ? ` · ${n.node.code}` : ""}</text>
                   <text x={12} y={42} fontSize={14} fontWeight={700} fill="#0f172a">{clip(n.node.name, 24)}<title>{n.node.name}</title></text>
                   <text x={12} y={62} fontSize={11} fill="#475569">{c.direct} akun · {c.total} dgn turunan</text>
-                  <text x={12} y={78} fontSize={10.5} fill={ownAdmin ? "#047857" : "#64748b"}>{ownAdmin ? `✓ Super Admin: ${clip(d?.admin.name ?? "", 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "diurus Super Admin Grup/induk"}</text>
+                  <text x={12} y={78} fontSize={10.5} fill={ownAdmin ? "#047857" : "#475569"}>{ownAdmin ? `✓ Super Admin: ${clip(d?.admin.name ?? "", 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "diurus Super Admin Grup/induk"}</text>
                   {viewerScope !== undefined && (viewerScope ? n.node.id === viewerScope : n.node.kind === "grup") && (
                     <>
                       <rect x={-5} y={-5} width={w + 10} height={h + 10} rx={13} fill="none" stroke="#7c3aed" strokeWidth={3} />
                       <text x={w - 26} y={20} textAnchor="end" fontSize={10} fontWeight={700} fill="#6d28d9">● POSISI ANDA</text>
                     </>
                   )}
-                  {warn && <text x={w - 18} y={20} fontSize={14} fill="#d97706" aria-label="Ada peringatan"><title>{d?.warnings.join(" ")}</title>⚠</text>}
+                  {warn && <text x={w - 18} y={20} fontSize={14} fill="#b45309" aria-label="Ada peringatan"><title>{d?.warnings.join(" ")}</title>⚠</text>}
                 </g>
                 {n.hasChildren && (
                   <g role="button" tabIndex={0} aria-label={`${n.expanded ? "Ringkas" : "Luaskan"} ${n.node.name}`} aria-expanded={n.expanded} onClick={() => onToggle(n.node.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(n.node.id); } }} className="cursor-pointer outline-none">
@@ -215,8 +215,8 @@ export function AccessTree({ input, initialSelected, viewerScope, ceoDecides = f
           <h2 id="tree-title" className="text-base font-semibold text-slate-800">Struktur</h2>
           <span className="text-xs text-slate-500">angka: akun aktif di node / termasuk turunannya · <ShieldCheck className="inline size-3 text-emerald-600" /> punya Super Admin sendiri</span>
           <span className="ml-auto flex gap-1">
-            <button type="button" onClick={expandAll} className="rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">Buka semua</button>
-            <button type="button" onClick={collapseAll} className="rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">Ciutkan</button>
+            <button type="button" onClick={expandAll} className="rounded-lg px-2 py-1 text-xs btn-neutral">Buka semua</button>
+            <button type="button" onClick={collapseAll} className="rounded-lg px-2 py-1 text-xs btn-neutral">Ciutkan</button>
           </span>
         </div>
         <ul className="space-y-0.5">{model.roots.map((r) => renderNode(r, 0))}</ul>

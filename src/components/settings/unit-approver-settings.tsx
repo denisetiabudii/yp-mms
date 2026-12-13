@@ -12,7 +12,7 @@ export type UnitApproverUnit = {
   candidates: { id: string; name: string; roleLabel: string; position: string; isApprover: boolean }[];
 };
 
-const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const small = "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium";
 
 /**
  * Wakil penyetuju per unit (keputusan #12). Direktur/Mudir sebuah unit (atau CEO untuk unit mana pun) menunjuk pengelola di unit itu yang dapat menyetujui perubahan
@@ -62,7 +62,7 @@ export function UnitApproverSettings({ units, onSet, proposer = false }: { units
                     <span className="ml-2 text-xs text-slate-500">{c.roleLabel}{c.position ? ` · ${c.position}` : ""}</span>
                     {c.isApprover && <span className="ml-2 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">Wakil {noun}</span>}
                   </span>
-                  <button type="button" className={small} disabled={pending} onClick={() => toggle(unit.id, c.id, !c.isApprover)}>
+                  <button type="button" className={`${small} ${c.isApprover ? "btn-danger" : "btn-info"}`} disabled={pending} onClick={() => toggle(unit.id, c.id, !c.isApprover)}>
                     {c.isApprover ? "Cabut" : "Tunjuk sebagai wakil"}
                   </button>
                 </li>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { decideTempAccessAction, revokeTempAccessAction } from "@/app/(dashboard)/work-drafts/actions";
 import { ACCESS_HOUR_CHOICES, ACCESS_STATUS_LABEL, type AccessRequestRow } from "@/lib/work-drafts/model";
 
-const btn = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const btn = "inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium";
 const when = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso)) + " WIB";
 
 function Row({ row }: { row: AccessRequestRow }) {
@@ -31,11 +31,11 @@ function Row({ row }: { row: AccessRequestRow }) {
           <select id={`hours-${row.id}`} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
             {ACCESS_HOUR_CHOICES.map((h) => <option key={h} value={h}>{h} jam</option>)}
           </select>
-          <button type="button" className={btn} disabled={pending} onClick={() => run(() => decideTempAccessAction(row.id, true, hours))}>Setujui</button>
-          <button type="button" className={btn} disabled={pending} onClick={() => run(() => decideTempAccessAction(row.id, false, hours))}>Tolak</button>
+          <button type="button" className={`${btn} btn-primary`} disabled={pending} onClick={() => run(() => decideTempAccessAction(row.id, true, hours))}>Setujui</button>
+          <button type="button" className={`${btn} btn-danger`} disabled={pending} onClick={() => run(() => decideTempAccessAction(row.id, false, hours))}>Tolak</button>
         </div>
       )}
-      {active && <button type="button" className={btn} disabled={pending} onClick={() => run(() => revokeTempAccessAction(row.id))}>Cabut akses sekarang</button>}
+      {active && <button type="button" className={`${btn} btn-danger`} disabled={pending} onClick={() => run(() => revokeTempAccessAction(row.id))}>Cabut akses sekarang</button>}
       {message && <p role="alert" className="text-xs text-red-700">{message}</p>}
     </li>
   );

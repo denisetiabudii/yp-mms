@@ -43,7 +43,7 @@ const STATUS: Record<TransferView["status"], { label: string; tone: string }> = 
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
-const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const small = "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium";
 const when = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
 
 /**
@@ -197,7 +197,7 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
 
                 <div className="flex flex-wrap gap-2">
                   {t.canExecute && <button type="button" disabled={pending} className={button} onClick={() => run(() => onExecute(t.id), "Perpindahan dilaksanakan.")}>Laksanakan perpindahan</button>}
-                  {t.canCancel && <button type="button" disabled={pending} className={small} onClick={() => run(() => onCancel(t.id), "Permintaan dibatalkan.")}>Batalkan</button>}
+                  {t.canCancel && <button type="button" disabled={pending} className={`${small} btn-danger`} onClick={() => run(() => onCancel(t.id), "Permintaan dibatalkan.")}>Batalkan</button>}
                 </div>
               </li>
             ))}

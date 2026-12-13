@@ -29,7 +29,7 @@ export function AiConclusionAssist({ meetingId }: { meetingId: string }) {
         <div className="space-y-2">
           <label htmlFor="ai-draft" className="sr-only">Draf kesimpulan dari asisten AI</label>
           <textarea id="ai-draft" readOnly value={text} className="min-h-28 w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" />
-          <button type="button" className="inline-flex h-8 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)); }}>
+          <button type="button" className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium btn-info" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)); }}>
             {copied ? "Tersalin" : "Salin teks"}
           </button>
         </div>

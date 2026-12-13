@@ -16,7 +16,7 @@ export type MismatchView = { userName: string; accountRole: AppRole; nodeName: s
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
-const small = "inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const small = "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium";
 
 /**
  * Jabatan per node organisasi (Tahap A): tiap unit/departemen/divisi punya daftar jabatannya sendiri dan tiap jabatan memberi satu role
@@ -137,11 +137,11 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
                 <p>Role {mismatches.length} akun di atas akan berubah mengikuti jabatannya, dan hak akses mereka ikut berubah (bisa bertambah atau berkurang). Sesi akun yang berubah diakhiri. Perubahan dicatat di audit log.</p>
                 <div className="flex gap-2">
                   <button type="button" disabled={pending} className={button} onClick={() => run(onRealign, "Role akun diselaraskan dengan jabatannya.", () => setConfirmRealign(false))}>Ya, selaraskan</button>
-                  <button type="button" disabled={pending} className={small} onClick={() => setConfirmRealign(false)}>Batal</button>
+                  <button type="button" disabled={pending} className={`${small} btn-neutral`} onClick={() => setConfirmRealign(false)}>Batal</button>
                 </div>
               </div>
             ) : (
-              <button type="button" disabled={pending} className={`${small} mt-3`} onClick={() => setConfirmRealign(true)}>Selaraskan role akun dengan jabatan…</button>
+              <button type="button" disabled={pending} className={`${small} mt-3 btn-edit`} onClick={() => setConfirmRealign(true)}>Selaraskan role akun dengan jabatan…</button>
             )}
           </>
         )}

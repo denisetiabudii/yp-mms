@@ -110,7 +110,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </div>
         <form action="/users" method="get" role="search" className="flex gap-2">
           <input name="q" type="search" aria-label="Cari pengguna di semua unit" placeholder="Cari nama, email, NOID di semua unit…" className="h-9 w-full max-w-md rounded-lg border border-slate-200 bg-white px-3 text-sm" />
-          <button type="submit" className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium hover:bg-slate-50">Cari</button>
+          <button type="submit" className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium btn-primary">Cari</button>
         </form>
         {groupAdmin && <p className="text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Koordinasi Rapat (rapat tanpa penanggung jawab utama)</Link></p>}
         <ViewerPosition nodes={overviewInput.nodes} scopeNodeId={me.adminScope?.nodeId ?? null} unitAdmins={overviewInput.scopes.map((s) => s.nodeId)} />

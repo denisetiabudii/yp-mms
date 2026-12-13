@@ -98,7 +98,7 @@ export function ArchiveServer({ filters, page, total, meetings, matched, directo
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-primary">Cari</button>
-            {hasFilter && <Link href="/archive" className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">Hapus pencarian</Link>}
+            {hasFilter && <Link href="/archive" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-neutral">Hapus pencarian</Link>}
           </div>
         </form>
 
@@ -133,9 +133,9 @@ export function ArchiveServer({ filters, page, total, meetings, matched, directo
 
         {pages > 1 && (
           <nav aria-label="Halaman hasil" className="flex items-center justify-between border-t p-4 text-sm">
-            {page > 1 ? <Link rel="prev" href={href(filters, page - 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50">Sebelumnya</Link> : <span />}
+            {page > 1 ? <Link rel="prev" href={href(filters, page - 1)} className="rounded-lg px-3 py-1.5 btn-neutral">Sebelumnya</Link> : <span />}
             <span className="text-slate-600">Halaman {page} dari {pages}</span>
-            {page < pages ? <Link rel="next" href={href(filters, page + 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50">Berikutnya</Link> : <span />}
+            {page < pages ? <Link rel="next" href={href(filters, page + 1)} className="rounded-lg px-3 py-1.5 btn-neutral">Berikutnya</Link> : <span />}
           </nav>
         )}
       </Card>

@@ -75,9 +75,9 @@ export function UnitTreeNavigator({ input, onSelect, viewerScope }: { input: Ove
         <h2 id="unit-tree-title" className="text-base font-semibold text-slate-800">Pohon struktur</h2>
         <span className="text-xs text-slate-500">klik sebuah unit, departemen, atau divisi untuk melihat nama dan jabatannya · otomatis bertambah bila ada unit baru</span>
         <span className="ml-auto flex items-center gap-1">
-          <button type="button" aria-label="Perkecil" onClick={() => setScale((v) => Math.max(0.35, +(v - 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50"><Minus className="size-4" /></button>
-          <button type="button" aria-label="Perbesar" onClick={() => setScale((v) => Math.min(1.6, +(v + 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50"><Plus className="size-4" /></button>
-          <button type="button" onClick={fit} className="rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50">Muat</button>
+          <button type="button" aria-label="Perkecil" onClick={() => setScale((v) => Math.max(0.35, +(v - 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg btn-neutral"><Minus className="size-4" /></button>
+          <button type="button" aria-label="Perbesar" onClick={() => setScale((v) => Math.min(1.6, +(v + 0.15).toFixed(2)))} className="inline-flex size-8 items-center justify-center rounded-lg btn-neutral"><Plus className="size-4" /></button>
+          <button type="button" onClick={fit} className="rounded-lg px-2 py-1 text-xs btn-neutral">Muat</button>
         </span>
       </div>
 
@@ -99,7 +99,7 @@ export function UnitTreeNavigator({ input, onSelect, viewerScope }: { input: Ove
             const admin = unitAdmin.get(n.node.id);
 
             return (
-              <g key={n.node.id} transform={`translate(${n.x},${n.y})`} opacity={n.node.isActive ? 1 : 0.55}>
+              <g key={n.node.id} transform={`translate(${n.x},${n.y})`} opacity={n.node.isActive ? 1 : 0.85}>
                 <g
                   role="link"
                   tabIndex={0}
@@ -112,7 +112,7 @@ export function UnitTreeNavigator({ input, onSelect, viewerScope }: { input: Ove
                   <text x={12} y={20} fontSize={10} fontWeight={700} fill={tone.tag}>{KIND_LABEL[n.node.kind].toUpperCase()}{n.node.code ? ` · ${n.node.code}` : ""}</text>
                   <text x={12} y={42} fontSize={14} fontWeight={700} fill="#0f172a">{clip(n.node.name, 24)}<title>{n.node.name}</title></text>
                   <text x={12} y={62} fontSize={11} fill="#475569">{n.node.kind === "grup" ? `${s.total} akun di tingkat grup` : `${s.total} akun · ${s.active} aktif`}</text>
-                  <text x={12} y={78} fontSize={10.5} fill={admin ? "#047857" : "#64748b"}>{admin ? `✓ Super Admin: ${clip(admin, 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "klik untuk membuka"}</text>
+                  <text x={12} y={78} fontSize={10.5} fill={admin ? "#047857" : "#475569"}>{admin ? `✓ Super Admin: ${clip(admin, 18)}` : n.node.kind === "grup" ? "Super Admin Grup" : "klik untuk membuka"}</text>
                   {viewerScope !== undefined && (viewerScope ? n.node.id === viewerScope : n.node.kind === "grup") && (
                     <>
                       <rect x={-5} y={-5} width={w + 10} height={h + 10} rx={13} fill="none" stroke="#7c3aed" strokeWidth={3} />

@@ -18,7 +18,7 @@ import { useMeetingLookup, useMinutesList } from "@/components/auth/data-source"
 import { useVisibleActions } from "@/components/auth/viewer-provider";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShortList } from "@/components/ui/short-list";
 import type { ModuleId } from "@/lib/module-identity";
 import {
   buildDecisionRows,
@@ -43,10 +43,12 @@ import { compactFilterClass as selectClass } from "@/components/ui/form-styles";
 
 type Period = "bulan" | "tahun" | "rentang" | "semua";
 
-/** Kartu ringkasan: header gelap (judul + ikon) dan badan terang, warna mengikuti identitas modul. "danger" = semantik (bukan modul). */
 // Pustaka grafik besar: dimuat sesudah halaman tampil. Angkanya tetap terbaca (daftar tersembunyi) selagi grafik dimuat.
 const BarsChart = dynamic(() => import("./bars-chart").then((m) => m.BarsChart), { ssr: false });
 
+const PANEL = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
+
+/** Kartu angka: ikon dalam kotak berwarna identitas modul, lalu angka besar dan labelnya. "danger" = semantik (bukan modul). */
 function Stat({
   label,
   value,
@@ -63,28 +65,59 @@ function Stat({
   href?: string;
 }) {
   const inner = (
-    <>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-        <p className="text-sm font-medium">{label}</p>
-        <Icon className="size-4 shrink-0" />
-      </CardHeader>
-      <CardContent className="px-5 pt-4 pb-1">
-        <p className="text-3xl font-bold tracking-tight">{value}</p>
-        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </>
+    <div className="flex h-full items-start gap-4 p-5">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-(--identity-soft) text-(--identity-strong)">
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-slate-600">{label}</span>
+        <span className="mt-1 block text-2xl font-extrabold tracking-tight text-slate-900">{value}</span>
+        {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
+      </span>
+    </div>
   );
 
   return (
-    <Card data-module={module} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <div data-module={module} className={`${PANEL} transition hover:-translate-y-0.5 hover:shadow-md`}>
       {href ? (
-        <Link href={href} className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-(--identity)">
+        <Link href={href} className="block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-(--identity)">
           {inner}
         </Link>
       ) : (
         inner
       )}
-    </Card>
+    </div>
+  );
+}
+
+/** Panel berjudul: kepala terpisah jelas dari isinya. */
+function Panel({ title, hint, module, className = "", children }: { title: string; hint?: string; module: ModuleId; className?: string; children: React.ReactNode }) {
+  return (
+    <section data-module={module} className={`${PANEL} ${className}`}>
+      <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
+        <span aria-hidden="true" className="mt-0.5 h-5 w-1 shrink-0 rounded-full bg-(--identity)" />
+        <div className="min-w-0">
+          <h2 className="text-base font-bold">{title}</h2>
+          {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Persentase sebagai bilah kemajuan; "—" bila belum ada data. */
+function Meter({ label, value }: { label: string; value: number | null }) {
+  return (
+    <div>
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="text-slate-600">{label}</span>
+        <strong className="shrink-0 text-base text-slate-900">{value === null ? "—" : `${value}%`}</strong>
+      </p>
+      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? 0} className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200">
+        <div className="h-full rounded-full bg-(--identity)" style={{ width: `${value ?? 0}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -241,17 +274,17 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
 
   const periodLabel = period === "bulan" ? "bulan ini" : period === "tahun" ? "tahun ini" : period === "rentang" ? `${rangeFrom || "awal"} s.d. ${rangeTo || "kini"}` : "seluruh periode";
 
+  const departmentMax = Math.max(1, ...perDepartment.map(([, value]) => value));
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+      <div className="space-y-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dasbor</h1>
-          <p className="text-sm text-muted-foreground">
-            Ringkasan rapat, keputusan, dan tindak lanjut ({periodLabel}).
-          </p>
+          <p className="text-sm text-slate-500">Ringkasan rapat, keputusan, dan tindak lanjut ({periodLabel}).</p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <select aria-label="Periode" value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={selectClass}>
             <option value="bulan">Bulan ini</option>
             <option value="tahun">Tahun ini</option>
@@ -286,9 +319,9 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
         </div>
       </div>
 
-      {/* RAPAT & NOTULEN */}
+      {/* ANGKA UTAMA */}
       <section aria-label="Rapat dan notulen" className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-600">Rapat dan Notulen</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider">Rapat dan Notulen</h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Stat label="Rapat Hari Ini" value={meetingsToday} hint={`${meetingsMonth} bulan ini · ${meetingsYear} tahun ini`} icon={CalendarCheck} module="meetings" href="/calendar" />
           <Stat label="Notulen Draf" value={minuteCount("Draf", "Revisi", "Ditolak")} hint="Termasuk revisi/ditolak" icon={FileText} module="minutes" href="/minutes" />
@@ -297,9 +330,8 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
         </div>
       </section>
 
-      {/* KEPUTUSAN & TINDAK LANJUT */}
       <section aria-label="Keputusan dan tindak lanjut" className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-600">Keputusan dan Tindak Lanjut</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider">Keputusan dan Tindak Lanjut</h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Stat label="Keputusan Perlu Tindak Lanjut" value={needAction} hint={`${openDecisions.length} masih terbuka`} icon={Vote} module="minutes" href="/decisions" />
           <Stat label="Tindak Lanjut Berjalan" value={count("Belum dimulai") + count("Berjalan")} hint={`${count("Menunggu verifikasi")} menunggu verifikasi`} icon={ClipboardList} module="actions" href="/action-items" />
@@ -314,158 +346,103 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
         </div>
       </section>
 
-      <section aria-label="Indikator, departemen, dan kendala" className="grid gap-4 lg:grid-cols-3">
-        <Card data-module="minutes" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Indikator Kelengkapan</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 p-5 text-sm text-slate-700">
-            <p className="flex justify-between gap-3"><span>Rapat selesai dengan notulen lengkap (field wajib terisi)</span><strong>{completeMinutes === null ? "—" : `${completeMinutes}%`}</strong></p>
-            <p className="flex justify-between gap-3"><span>Rapat selesai dengan notulen disetujui</span><strong>{minutesComplete === null ? "—" : `${minutesComplete}%`}</strong></p>
-            <p className="flex justify-between gap-3"><span>Keputusan yang sudah punya tindak lanjut ber-PIC</span><strong>{picCoverage === null ? "—" : `${picCoverage}%`}</strong></p>
-            <p className="text-xs text-muted-foreground">Mengikuti saringan dan periode di atas.</p>
-          </CardContent>
-        </Card>
-        <Card data-module="meetings" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Rapat per Departemen</CardTitle>
-          </CardHeader>
-          <CardContent className="max-h-52 overflow-y-auto p-5 text-sm text-slate-700">
-            {perDepartment.length === 0 ? <p className="text-muted-foreground">Tidak ada rapat pada saringan ini.</p> : (
-              <ul className="space-y-1.5">
-                {perDepartment.map(([label, value]) => (<li key={label} className="flex justify-between gap-3"><span className="min-w-0 break-words">{label}</span><strong>{value}</strong></li>))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-        <Card data-module="minutes" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Kendala Terbaru</CardTitle>
-          </CardHeader>
-          <CardContent className="max-h-52 overflow-y-auto p-5 text-sm text-slate-700">
-            {obstacles.length === 0 ? <p className="text-muted-foreground">Tidak ada kendala tercatat.</p> : (
-              <ul className="space-y-2">
-                {obstacles.map(({ meeting, text }) => (
-                  <li key={meeting.id}>
-                    <Link href={`/minutes/${meeting.id}`} className="font-medium hover:underline">{meeting.title}</Link>
-                    <span className="block break-words text-xs text-slate-500">{meetingTypeName(meeting)} · {text}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </section>
+      {/* GRAFIK UTAMA DAN INDIKATOR */}
+      <div className="grid gap-4 xl:grid-cols-12">
+        <Panel title="Tren Rapat (6 bulan)" module="meetings" className="xl:col-span-8">
+          <div className="p-5"><Bars items={trendMeetings} /></div>
+        </Panel>
+        <Panel title="Indikator Kelengkapan" hint="Mengikuti saringan dan periode di atas." module="minutes" className="xl:col-span-4">
+          <div className="space-y-4 p-5 text-sm">
+            <Meter label="Rapat selesai dengan notulen lengkap (field wajib terisi)" value={completeMinutes} />
+            <Meter label="Rapat selesai dengan notulen disetujui" value={minutesComplete} />
+            <Meter label="Keputusan yang sudah punya tindak lanjut ber-PIC" value={picCoverage} />
+          </div>
+        </Panel>
 
-      {/* GRAFIK */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card data-module="meetings" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Rapat per Unit</CardTitle>
-          </CardHeader>
-          <CardContent className="p-5"><Bars items={perUnit} /></CardContent>
-        </Card>
-
-        <Card data-module="meetings" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Tren Rapat (6 bulan)</CardTitle>
-          </CardHeader>
-          <CardContent className="p-5"><Bars items={trendMeetings} /></CardContent>
-        </Card>
-
-        <Card data-module="actions" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Tren Penyelesaian Tugas</CardTitle>
-            <p className="text-xs text-muted-foreground">Berdasarkan bulan batas waktu.</p>
-          </CardHeader>
-          <CardContent className="p-5"><Bars items={trendCompletion} suffix="%" max={100} /></CardContent>
-        </Card>
+        <Panel title="Rapat per Unit" module="meetings" className="xl:col-span-4">
+          <div className="p-5"><Bars items={perUnit} /></div>
+        </Panel>
+        <Panel title="Tren Penyelesaian Tugas" hint="Berdasarkan bulan batas waktu." module="actions" className="xl:col-span-4">
+          <div className="p-5"><Bars items={trendCompletion} suffix="%" max={100} /></div>
+        </Panel>
+        <Panel title="Rapat per Departemen" module="meetings" className="xl:col-span-4">
+          {perDepartment.length === 0 ? <p className="p-5 text-sm text-slate-500">Tidak ada rapat pada saringan ini.</p> : (
+            <ShortList className="space-y-3 p-5 text-sm">
+              {perDepartment.map(([label, value]) => (
+                <li key={label}>
+                  <p className="flex justify-between gap-3"><span className="min-w-0 truncate text-slate-700" title={label}>{label}</span><strong className="text-slate-900">{value}</strong></p>
+                  <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-(--identity)" style={{ width: `${(value / departmentMax) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ShortList>
+          )}
+        </Panel>
       </div>
 
       {/* DAFTAR */}
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card data-module="meetings" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Agenda Rapat Terdekat</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Panel title="Agenda Rapat Terdekat" module="meetings">
             {upcoming.length === 0 ? (
               <p className="p-5 text-sm text-muted-foreground">Tidak ada rapat terjadwal.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ShortList>
                 {upcoming.map((m) => (
                   <li key={m.id}>
                     <Link href={`/meetings/${m.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
-                      <p className="font-medium text-slate-800">{m.title}</p>
+                      <p className="line-clamp-2 font-semibold text-slate-900">{m.title}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {formatDate(m.date)} · {formatTimeRange(m.startTime, m.endTime)} · {unitNameOf(m)}
                       </p>
                     </Link>
                   </li>
                 ))}
-              </ul>
+              </ShortList>
             )}
-          </CardContent>
-        </Card>
+        </Panel>
 
-        <Card data-module="approvals" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Notulen yang Perlu Ditinjau</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
+        <Panel title="Notulen yang Perlu Ditinjau" module="approvals">
             {reviewList.length === 0 ? (
               <p className="p-5 text-sm text-muted-foreground">Tidak ada notulen menunggu tinjauan.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ShortList>
                 {reviewList.map((m) => (
                   <li key={m.id}>
                     <Link href={`/minutes/${m.id}`} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-(--identity-soft)">
                       <span>
-                        <span className="block font-medium text-slate-800">{m.title}</span>
+                        <span className="line-clamp-2 block font-semibold text-slate-900">{m.title}</span>
                         <span className="block text-xs text-muted-foreground">Pimpinan: {m.leader} · {formatDate(m.date)}</span>
                       </span>
                       <Badge variant="outline" className={minuteStatusStyles[m.minuteStatus]}>{m.minuteStatus}</Badge>
                     </Link>
                   </li>
                 ))}
-              </ul>
+              </ShortList>
             )}
-          </CardContent>
-        </Card>
+        </Panel>
 
-        <Card data-module="minutes" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Keputusan yang Belum Selesai</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
+        <Panel title="Keputusan yang Belum Selesai" module="minutes">
             {openDecisions.length === 0 ? (
               <p className="p-5 text-sm text-muted-foreground">Semua keputusan telah selesai ditindaklanjuti.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ShortList>
                 {openDecisions.map((row) => (
                   <li key={row.key} className="flex items-start justify-between gap-3 px-5 py-3">
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-800">{row.text}</p>
+                      <p className="line-clamp-2 font-semibold text-slate-900" title={row.text}>{row.text}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{getMeeting(row.meetingId)?.title}</p>
                     </div>
                     <Badge variant="outline" className={`shrink-0 ${decisionStatusStyles[row.status]}`}>{row.status}</Badge>
                   </li>
                 ))}
-              </ul>
+              </ShortList>
             )}
-          </CardContent>
-        </Card>
+        </Panel>
 
-        <Card data-module="actions" className="border-card-edge shadow-sm">
-          <CardHeader className="border-b bg-card-header">
-            <CardTitle className="text-base">Tugas Perlu Perhatian</CardTitle>
-            <p className="text-xs text-muted-foreground">Terlambat atau jatuh tempo dalam 3 hari.</p>
-          </CardHeader>
-          <CardContent className="p-0">
+        <Panel title="Tugas Perlu Perhatian" hint="Terlambat atau jatuh tempo dalam 3 hari." module="actions">
             {attention.length === 0 ? (
               <p className="p-5 text-sm text-muted-foreground">Tidak ada tugas yang mendesak.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ShortList>
                 {attention.map((item) => {
                   const late = isOverdue(item, today);
                   const obstacle = item.updates.find((u) => u.obstacle)?.obstacle;
@@ -474,24 +451,35 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
                     <li key={item.id}>
                       <Link href={`/action-items/${item.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
                         <div className="flex items-start justify-between gap-3">
-                          <p className="font-medium text-slate-800">{item.title}</p>
+                          <p className="line-clamp-2 min-w-0 font-semibold text-slate-900" title={item.title}>{item.title}</p>
                           <Badge variant="outline" className={`shrink-0 ${priorityStyles[item.priority]}`}>{item.priority}</Badge>
                         </div>
                         <p className={`mt-1 text-xs ${late ? "font-medium text-red-600" : "text-muted-foreground"}`}>
                           {item.pic} · {formatDate(item.deadline)}{item.deadlineTime ? ` ${item.deadlineTime}` : ""} {late ? "(terlambat)" : `(${diffDays(today, item.deadline)} hari lagi)`}
                         </p>
-                        {obstacle && <p className="mt-1 text-xs text-orange-700">Hambatan: {obstacle}</p>}
+                        {obstacle && <p className="mt-1 line-clamp-2 text-xs text-orange-700">Hambatan: {obstacle}</p>}
                       </Link>
                     </li>
                   );
                 })}
-              </ul>
+              </ShortList>
             )}
-          </CardContent>
-        </Card>
+        </Panel>
+        <Panel title="Kendala Terbaru" module="minutes" className="xl:col-span-2">
+          {obstacles.length === 0 ? <p className="p-5 text-sm text-slate-500">Tidak ada kendala tercatat.</p> : (
+            <ShortList limit={3}>
+              {obstacles.map(({ meeting, text }) => (
+                <li key={meeting.id} className="px-5 py-3 text-sm">
+                  <Link href={`/minutes/${meeting.id}`} className="font-semibold text-slate-900 hover:underline">{meeting.title}</Link>
+                  <span className="line-clamp-2 break-words text-xs text-slate-600" title={text}>{meetingTypeName(meeting)} · {text}</span>
+                </li>
+              ))}
+            </ShortList>
+          )}
+        </Panel>
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-slate-500">
         Rapat dibatalkan tidak dihitung. Tindak lanjut masuk periode berdasarkan batas waktu. Cakupan data per
         peran (CEO, unit, manager) akan diterapkan di server melalui RLS.
       </p>

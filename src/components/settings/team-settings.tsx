@@ -87,11 +87,11 @@ export function TeamSettings({ teams, people, onSaveTeam, onSetMembers }: {
                 <p className="text-xs text-slate-600">{t.memberIds.length} anggota{t.description ? ` · ${t.description}` : ""}</p>
               </div>
               <div className="flex gap-2">
-                <button type="button" disabled={pending} className="inline-flex h-8 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium" aria-expanded={editing === t.id}
+                <button type="button" disabled={pending} className="inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium btn-edit" aria-expanded={editing === t.id}
                   onClick={() => { setEditing(editing === t.id ? null : t.id); setMembers(t.memberIds); setFilter(""); }}>
                   Atur anggota
                 </button>
-                <button type="button" disabled={pending} className="inline-flex h-8 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium"
+                <button type="button" disabled={pending} className={`inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium ${t.isActive ? "btn-danger" : "btn-success"}`}
                   onClick={() => run(() => onSaveTeam({ id: t.id, name: t.name, description: t.description, isActive: !t.isActive }), t.isActive ? "Tim dinonaktifkan." : "Tim diaktifkan.")}>
                   {t.isActive ? "Nonaktifkan" : "Aktifkan"}
                 </button>

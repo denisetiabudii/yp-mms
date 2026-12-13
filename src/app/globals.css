@@ -475,6 +475,9 @@ input[type="password"]::-ms-clear {
 @supports (appearance: base-select) {
   .yp-module select {
     appearance: base-select;
+    /* Gaya dasar pilihan menempelkan teks ke atas kotak: tengahkan secara tegak. */
+    align-items: center;
+    padding-block: 0;
   }
 
   .yp-module select::picker-icon {
@@ -1106,11 +1109,61 @@ textarea:disabled {
 .dark .text-slate-200 { color: var(--ink-3); }
 .dark [data-slot="card-footer"] { background-color: var(--surface-2); }
 
+/* Teks sangat gelap (950) dan latar tipis transparan yang belum punya padanan mode gelap (hasil pengukuran kontras). */
+.dark .text-red-950 { color: oklch(0.93 0.07 25); }
+.dark .text-rose-950 { color: oklch(0.93 0.07 15); }
+.dark .text-orange-950 { color: oklch(0.93 0.07 50); }
+.dark .text-amber-950 { color: oklch(0.93 0.07 80); }
+.dark .text-yellow-950 { color: oklch(0.93 0.07 95); }
+.dark .text-emerald-950 { color: oklch(0.93 0.07 160); }
+.dark .text-green-950 { color: oklch(0.93 0.07 150); }
+.dark .text-blue-950 { color: oklch(0.93 0.07 255); }
+.dark .text-sky-950 { color: oklch(0.93 0.07 235); }
+.dark .text-indigo-950 { color: oklch(0.93 0.07 278); }
+.dark .text-violet-950 { color: oklch(0.93 0.07 300); }
+.dark .text-purple-950 { color: oklch(0.93 0.07 315); }
+.dark .bg-red-50\/50, .dark .bg-red-50\/60 { background-color: oklch(0.27 0.055 25 / 0.6); }
+.dark .bg-rose-50\/50, .dark .bg-rose-50\/60 { background-color: oklch(0.27 0.055 15 / 0.6); }
+.dark .bg-orange-50\/50, .dark .bg-orange-50\/60 { background-color: oklch(0.27 0.055 50 / 0.6); }
+.dark .bg-amber-50\/50, .dark .bg-amber-50\/60 { background-color: oklch(0.27 0.055 80 / 0.6); }
+.dark .bg-yellow-50\/50, .dark .bg-yellow-50\/60 { background-color: oklch(0.27 0.055 95 / 0.6); }
+.dark .bg-emerald-50\/50, .dark .bg-emerald-50\/60 { background-color: oklch(0.27 0.055 160 / 0.6); }
+.dark .bg-green-50\/50, .dark .bg-green-50\/60 { background-color: oklch(0.27 0.055 150 / 0.6); }
+.dark .bg-blue-50\/50, .dark .bg-blue-50\/60 { background-color: oklch(0.27 0.055 255 / 0.6); }
+.dark .bg-sky-50\/50, .dark .bg-sky-50\/60 { background-color: oklch(0.27 0.055 235 / 0.6); }
+.dark .bg-indigo-50\/50, .dark .bg-indigo-50\/60 { background-color: oklch(0.27 0.055 278 / 0.6); }
+.dark .bg-violet-50\/50, .dark .bg-violet-50\/60 { background-color: oklch(0.27 0.055 300 / 0.6); }
+.dark .bg-purple-50\/50, .dark .bg-purple-50\/60 { background-color: oklch(0.27 0.055 315 / 0.6); }
+/* Sumbu dan angka grafik (warna bawaannya tetap abu gelap). */
+.dark .recharts-cartesian-axis-tick-value tspan, .dark .recharts-label, .dark .recharts-label tspan { fill: var(--ink-2); }
+
 /* Modus terang: teks sekunder sangat pudar (slate-300/400, kontras < 3:1) dinaikkan agar terbaca; mode gelap punya pemetaan sendiri di atas. */
 .text-slate-400 { color: #64748b; }
-.text-slate-300 { color: #6b7a90; }
+.text-slate-300 { color: #64748b; }
+/* Merah terang-sedang kurang kontras di atas latar berwarna (tanda wajib, tanggal terlambat); mode gelap punya pemetaannya sendiri. */
+.text-red-500 { color: #b91c1c; }
+.text-red-600 { color: #b91c1c; }
 .dark .text-slate-400 { color: var(--ink-4); }
 .dark .text-slate-300 { color: var(--ink-4); }
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Hierarki teks: kepala (judul halaman, judul bagian, kepala tabel, label) harus langsung terbedakan dari isinya, di semua halaman.
+ * Pita judul kartu (berlatar gelap) sudah punya warnanya sendiri dan tidak disentuh.
+ * ---------------------------------------------------------------------------------------------------------------- */
+:root { --heading: #0b1530; --head-bg: #e6ecf5; --head-line: #94a3b8; }
+.dark { --heading: oklch(0.98 0.005 255); --head-bg: oklch(0.3 0.03 255); --head-line: oklch(0.55 0.04 255); }
+
+main h1 { font-weight: 800; letter-spacing: -0.01em; }
+main :is(h2, h3):not([data-slot="card-header"] *):not(.bg-card-header *) { color: var(--heading); font-weight: 700; }
+main h3:not([data-slot="card-header"] *) { letter-spacing: 0.005em; }
+
+main thead th { background-color: var(--head-bg); color: var(--heading); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 2px solid var(--head-line); }
+
+main dt { color: var(--heading); font-weight: 700; }
+/* Label isian tebal; isian di dalam label dan label pilihan (centang/radio) tetap biasa karena itu isi. */
+main label:not(:has(input[type="checkbox"], input[type="radio"])) { font-weight: 700; }
+main label :is(input, select, textarea) { font-weight: 400; }
+main legend { color: var(--heading); font-weight: 700; }
 
 /* ------------------------------------------------------------------------------------------------------------------
  * Cetak / simpan PDF: hanya isi dokumen. Seluruh kerangka aplikasi (header + logo, sidebar, pencarian, menu profil, notifikasi,

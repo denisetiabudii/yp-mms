@@ -41,7 +41,7 @@ import { toWibIso, validateMeetingWrite, type DbClassification, type DbMode, typ
 const control = "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400";
 const area = "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
 const primary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:opacity-60 btn-primary";
-const secondary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
+const secondary = "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium";
 
 type Agenda = { key: number; topic: string; ownerId: string; duration: string };
 type FieldErrors = MeetingFieldErrors & Partial<Record<"notetaker" | "moderator" | "participants" | "purpose" | "typeId", string>>;
@@ -648,7 +648,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
                   <option value="">Pilih tim…</option>
                   {directory.teams!.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.memberIds.length})</option>)}
                 </select>
-                <button type="button" disabled={!teamId} className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium disabled:opacity-60"
+                <button type="button" disabled={!teamId} className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium btn-create"
                   onClick={() => { const team = directory.teams!.find((t) => t.id === teamId); if (team) setParticipantIds((cur) => [...new Set([...cur, ...team.memberIds])]); setTeamId(""); }}>
                   Tambahkan anggota
                 </button>
@@ -658,7 +658,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
               <p role="status" className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${quorum.included >= quorum.required ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
                 <span>Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span> (induk): sudah {quorum.included}.</span>
                 {quorum.included < quorum.required && (
-                  <button type="button" className="inline-flex h-7 items-center rounded-lg border border-amber-400 bg-white px-2 text-xs font-medium" onClick={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}>
+                  <button type="button" className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium btn-create" onClick={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}>
                     Tambahkan yang kurang
                   </button>
                 )}
@@ -693,10 +693,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
               <PersonOptions groups={pickGroups} all={people} option={personOption} />
             </select>
             <input aria-label={`Durasi agenda ${index + 1} (menit)`} className={control} inputMode="numeric" placeholder="Menit" value={a.duration} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, duration: e.target.value.replace(/\D/g, "") } : x)))} />
-            <button type="button" className={secondary} aria-label={`Hapus agenda ${index + 1}`} disabled={agenda.length === 1} onClick={() => setAgenda((cur) => cur.filter((x) => x.key !== a.key))}><Trash2 className="size-4" /></button>
+            <button type="button" className={`${secondary} btn-danger`} aria-label={`Hapus agenda ${index + 1}`} disabled={agenda.length === 1} onClick={() => setAgenda((cur) => cur.filter((x) => x.key !== a.key))}><Trash2 className="size-4" /></button>
           </div>
         ))}
-        <button type="button" className={secondary} onClick={() => setAgenda((cur) => [...cur, { key: nextKey.current++, topic: "", ownerId: "", duration: "" }])}><Plus className="size-4" />Tambah agenda</button>
+        <button type="button" className={`${secondary} btn-create`} onClick={() => setAgenda((cur) => [...cur, { key: nextKey.current++, topic: "", ownerId: "", duration: "" }])}><Plus className="size-4" />Tambah agenda</button>
       </fieldset>
         </CardContent>
       </Card>
@@ -723,7 +723,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row-reverse">
         <button type="submit" className={primary} disabled={pending}>{pending ? "Menyimpan…" : meeting ? "Simpan Perubahan" : "Simpan Rapat"}</button>
-        <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={secondary}>Batal</Link>
+        <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={`${secondary} btn-neutral`}>Batal</Link>
       </div>
     </form>
   );

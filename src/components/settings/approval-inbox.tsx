@@ -66,7 +66,7 @@ export function ApprovalInbox({ pending, onDecide }: { pending: PendingApproval[
 
             return (
               <details key={a} open className="rounded-lg border border-slate-200">
-                <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-800">
+                <summary className="flex cursor-pointer items-center gap-2 rounded-t-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-900">
                   <span className="flex-1">{a}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{rows.length}</span>
                 </summary>

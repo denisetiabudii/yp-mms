@@ -3,6 +3,7 @@ import { FileClock } from "lucide-react";
 
 import { HANDOFF_STATUS_LABEL, type AccountNotice, type DraftSummary, type HandoffInboxRow, type MyHandoff } from "@/lib/work-drafts/model";
 
+import { ShortList } from "@/components/ui/short-list";
 import { DraftActions, HandoffRowActions, NoticeCard } from "./pending-work-actions";
 
 const when = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso)) + " WIB";
@@ -23,7 +24,7 @@ export function PendingWork({ drafts, notices, handoffs = [], inbox = [] }: { dr
         <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
           <h2 className="mb-1 text-sm font-semibold text-slate-800">Draf diserahkan kepada Anda ({inbox.length})</h2>
           <p className="mb-3 text-xs text-slate-600">Menerima menjadikan salinan itu draf milik Anda; perubahan baru berlaku bila Anda menyimpannya lewat formulir ubah rapat dengan wewenang Anda sendiri.</p>
-          <ul className="divide-y divide-blue-100">
+          <ShortList limit={3} className="divide-y divide-blue-100">
             {inbox.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                 <div>
@@ -33,14 +34,14 @@ export function PendingWork({ drafts, notices, handoffs = [], inbox = [] }: { dr
                 <HandoffRowActions id={h.id} meetingId={h.meetingId} />
               </li>
             ))}
-          </ul>
+          </ShortList>
         </div>
       )}
 
       {drafts.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800"><FileClock className="size-4" />Pekerjaan belum selesai ({drafts.length})</h2>
-          <ul className="divide-y divide-slate-100">
+          <ShortList limit={3} className="divide-y divide-slate-100">
             {drafts.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                 <div>
@@ -62,7 +63,7 @@ export function PendingWork({ drafts, notices, handoffs = [], inbox = [] }: { dr
                 </div>
               </li>
             ))}
-          </ul>
+          </ShortList>
         </div>
       )}
     </section>

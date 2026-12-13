@@ -372,10 +372,10 @@ export function UsersView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-        <Link href="/users/roles" className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        <Link href="/users/roles" className="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium btn-neutral">
           Role dan Izin
         </Link>
-        <Link href="/users/access-requests" className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        <Link href="/users/access-requests" className="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium btn-neutral">
           Permintaan Akses
         </Link>
         <Link
