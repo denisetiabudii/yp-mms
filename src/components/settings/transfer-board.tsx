@@ -98,7 +98,7 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
       {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       {openableUnits.length > 0 && (
-        <CollapsibleSection id="tr-open" title="Ajukan kebutuhan personel" hint={<>Unit yang kekurangan orang mengajukan kebutuhan ke Super Admin Grup, atas persetujuan pihak berwenang unit itu (Direktur/Mudir).</>}>
+        <CollapsibleSection id="tr-open" title="Ajukan kebutuhan personel" hint={<>Unit yang kekurangan orang mengajukan kebutuhan ke Super Admin Grup, atas persetujuan pihak berwenang.</>}>
           <form
             className="grid gap-2 sm:grid-cols-2"
             onSubmit={(e) => {

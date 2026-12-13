@@ -37,8 +37,8 @@ const safeLinks = (value: unknown): NotificationLink[] =>
 function fallbackLinks(message: string): NotificationLink[] {
   if (/^Ada permintaan akses sementara/.test(message)) return [{ label: "Tinjau permintaan akses", href: "/users/access-requests" }];
   if (/\(menu Persetujuan Admin\)/.test(message) || /^(CEO memberi Anda izin|Sebuah izin dari CEO)/.test(message)) return [{ label: "Buka Persetujuan", href: "/persetujuan-admin" }];
-  if (/personel|[Mm]utasi|^Perpindahan/.test(message)) return [{ label: "Buka Mutasi Personel", href: "/mutasi-personel" }];
   if (/^(Ada permintaan persetujuan |Permintaan persetujuan )/.test(message)) return [{ label: "Buka Persetujuan", href: "/persetujuan-admin" }];
+  if (/personel|[Mm]utasi|^Perpindahan/.test(message)) return [{ label: "Buka Mutasi Personel", href: "/mutasi-personel" }];
 
   return [];
 }

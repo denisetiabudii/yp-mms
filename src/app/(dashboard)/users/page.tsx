@@ -131,6 +131,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       {canGoBack ? <Link href="/users" className="font-medium text-blue-700 hover:underline">← Semua unit</Link> : <span />}
       {scopeName ? <span className="rounded-lg bg-slate-100 px-3 py-1 font-semibold text-slate-800">{scopeName} · {shown.length} akun</span> : <span className="text-slate-500">Hasil pencarian di semua unit</span>}
     </div>
+    {!groupAdmin && <ViewerPosition nodes={overviewInput.nodes} scopeNodeId={me.adminScope?.nodeId ?? null} unitAdmins={overviewInput.scopes.map((s) => s.nodeId)} />}
     {groupAdmin && <p className="text-right text-sm"><Link href="/users/coordination" className="font-medium text-blue-700 hover:underline">Koordinasi Rapat (rapat tanpa penanggung jawab utama)</Link></p>}
     <UsersView
       recentlyActive={shown.filter((u) => u.status === "Aktif" && u.lastLogin && Date.parse(u.lastLogin) >= since).length}

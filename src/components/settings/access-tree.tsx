@@ -43,7 +43,8 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
  * Diagram pohon struktur yang HIDUP: dibangun dari data organisasi saat halaman dibuka, jadi unit, departemen, atau divisi baru otomatis muncul (induk di tengah
  * anak-anaknya; lebar mengikuti jumlah node). Klik node untuk memilihnya (rincian di bawah); tombol +/- pada node meluas atau meringkas turunannya.
  */
-function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewerScope }: {
+function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewerScope, ceoDecides }: {
+  ceoDecides?: boolean;
   viewerScope?: string | null;
   model: ReturnType<typeof buildAccessTree>;
   expanded: Set<string>;
@@ -146,7 +147,9 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewe
         <summary className="cursor-pointer text-sm font-semibold text-slate-800">Jalur persetujuan semua tindakan Super Admin</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Super Admin menyimpan perubahan (akun, penugasan, jabatan, organisasi, pengaturan, tim, dan seterusnya): sistem menolak dan mengajukan permintaan otomatis.</li>
-          <li>Penyetuju menurut kewenangan: di dalam satu unit, Direktur/Mudir atau wakil penyetuju unit itu; tingkat grup, unit itu sendiri, Super Admin, pengaturan global, dan master jabatan: CEO atau wakilnya; tanpa CEO/wakil: Super Admin Grup lain (empat mata).</li>
+          {ceoDecides
+            ? <li>Semua diputuskan CEO atau wakilnya; tanpa CEO/wakil: Super Admin Grup lain (empat mata). Pimpinan unit dapat mengusulkan perubahan untuk unitnya, dan yang disetujui dilaksanakan Super Admin (berlaku 7 hari).</li>
+            : <li>Penyetuju menurut kewenangan: di dalam satu unit, Direktur/Mudir atau wakil penyetuju unit itu; tingkat grup, unit itu sendiri, Super Admin, pengaturan global, dan master jabatan: CEO atau wakilnya; tanpa CEO/wakil: Super Admin Grup lain (empat mata).</li>}
           <li>Penyetuju memasukkan kata sandinya sendiri (verifikasi ulang).</li>
           <li>Persetujuan berlaku 30 menit, sekali pakai, terikat pada isi perubahan yang tepat.</li>
           <li>Super Admin mengulang perubahan; terlaksana dan tercatat di audit.</li>
@@ -161,7 +164,7 @@ function StructureDiagram({ model, expanded, selected, onSelect, onToggle, viewe
  * wewenang induk, siapa yang dapat melihat dan mengelola rapat di sana, pengurus administrasinya, dan siapa penyetuju perubahan hak akses menurut kewenangan.
  * Hanya penjelasan (baca saja); hak akses sebenarnya ditegakkan database. Dipakai Produksi dan Demo.
  */
-export function AccessTree({ input, initialSelected, viewerScope }: { input: TreeInput; initialSelected?: string; /** null = Super Admin Grup; kosong = tanpa penanda. */ viewerScope?: string | null }) {
+export function AccessTree({ input, initialSelected, viewerScope, ceoDecides = false }: { ceoDecides?: boolean; input: TreeInput; initialSelected?: string; /** null = Super Admin Grup; kosong = tanpa penanda. */ viewerScope?: string | null }) {
   const model = React.useMemo(() => buildAccessTree(input), [input]);
   const [open, setOpen] = React.useState<Set<string>>(() => new Set(model.roots.map((r) => r.id)));
   const [selected, setSelected] = React.useState<string | null>(initialSelected ?? model.roots[0]?.id ?? null);
@@ -250,12 +253,16 @@ export function AccessTree({ input, initialSelected, viewerScope }: { input: Tre
             </div>
 
             <div>
-              <h3 className="mb-1 text-sm font-semibold text-slate-700">Penyetuju perubahan hak akses di sini</h3>
+              <h3 className="mb-1 text-sm font-semibold text-slate-700">{ceoDecides ? "Keputusan perubahan hak akses di sini" : "Penyetuju perubahan hak akses di sini"}</h3>
+              {ceoDecides ? (
+                <p className="text-sm text-slate-700">Diputuskan CEO atau wakilnya.{detail.approvers.directors.length > 0 && ` Pengusul unit: ${detail.approvers.directors.map((p) => p.name).join(", ")}.`}</p>
+              ) : (<>
               {detail.approvers.directors.length > 0 ? (
                 <p className="text-sm text-slate-700">Direktur/Mudir: {detail.approvers.directors.map((p) => p.name).join(", ")}. CEO atau wakilnya dapat menyetujui kapan saja.</p>
               ) : (
                 <p className="text-sm text-slate-700">CEO atau wakil yang ditunjuk CEO.</p>
               )}
+              </>)}
             </div>
 
             <div>
@@ -313,7 +320,7 @@ export function AccessTree({ input, initialSelected, viewerScope }: { input: Tre
 
       {view === "diagram" ? (
         <div className="space-y-4">
-          <StructureDiagram model={model} expanded={diagramExpanded} selected={selected} onSelect={setSelected} onToggle={toggleDiagram} viewerScope={viewerScope} />
+          <StructureDiagram model={model} expanded={diagramExpanded} selected={selected} onSelect={setSelected} onToggle={toggleDiagram} viewerScope={viewerScope} ceoDecides={ceoDecides} />
           {detailSection}
         </div>
       ) : (

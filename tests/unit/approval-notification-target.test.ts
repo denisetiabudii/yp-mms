@@ -27,3 +27,11 @@ describe("approval notifications open the approvals page", () => {
     expect(forSharedReader(feed).targets["/persetujuan-admin"]).toMatchObject({ href: "/persetujuan-admin" });
   });
 });
+
+describe("notifikasi lama tanpa tombol tersimpan", () => {
+  it("permintaan persetujuan tentang personel diarahkan ke Persetujuan, bukan halaman khusus admin", () => {
+    const row: StoredNotificationRow = { id: "n1", kind: "permintaan", entity_type: "akses", meeting_id: null, message: "Ada permintaan persetujuan yang menunggu keputusan Anda: Kebutuhan personel: Manager untuk Unit B", created_at: "2026-12-13T10:00:00+07:00", read_at: null };
+
+    expect(buildNotificationFeed("u1", [row], [], [], "2026-12-13").items[0].links).toEqual([{ label: "Buka Persetujuan", href: "/persetujuan-admin" }]);
+  });
+});

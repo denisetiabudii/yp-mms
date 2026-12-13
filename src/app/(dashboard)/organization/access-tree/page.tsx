@@ -64,7 +64,7 @@ export default async function AccessTreePage() {
         <p className="text-sm text-muted-foreground">Klik sebuah node untuk melihat siapa bertugas di sana, siapa berwenang karena induknya, siapa yang dapat melihat dan mengelola rapat, pengurus administrasinya, dan penyetuju perubahan hak aksesnya.</p>
       </div>
       <ViewerPosition nodes={input.nodes} scopeNodeId={scoped?.nodeId ?? null} unitAdmins={input.scopes.map((s) => s.nodeId)} />
-      <AccessTree input={input} viewerScope={scoped?.nodeId ?? null} initialSelected={scoped?.nodeId} />
+      <AccessTree ceoDecides input={input} viewerScope={scoped?.nodeId ?? null} initialSelected={scoped?.nodeId} />
     </div>
   );
 }
