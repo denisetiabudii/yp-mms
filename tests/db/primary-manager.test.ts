@@ -166,6 +166,9 @@ describe("primary manager and edit grants", () => {
       await become(q, u.staff);
       await q("reset role");
       await q("insert into public.temp_access (requester_id, meeting_id, reason) values ($1, $2, 'alasan uji')", [u.viewer, secret]);
+      await become(q, u.admin);
+      const waiting = (await q<{ message: string }>("select message from public.notifications where entity_type = 'akses'")).map((r) => r.message).join(" | ");
+      await q("reset role");
       await q("update public.temp_access set status = 'rejected' where requester_id = $1", [u.viewer]);
       await q("insert into public.draft_handoffs (sender_id, meeting_id) values ($1, $2)", [u.viewer, secret]);
       await q("update public.draft_handoffs set status = 'accepted' where sender_id = $1", [u.viewer]);
@@ -179,8 +182,10 @@ describe("primary manager and edit grants", () => {
       const sender = await mine(u.viewer);
       const owner = await mine(u.owner);
 
-      expect(admin).toContain("permintaan akses sementara");
-      expect(admin).not.toContain("Uji rahasia");
+      // Selagi menunggu, admin diberi tahu; setelah diputuskan, notifikasi "menunggu" tidak tampil lagi (20270127000000).
+      expect(waiting).toContain("permintaan akses sementara");
+      expect(admin).not.toContain("permintaan akses sementara");
+      expect(waiting).not.toContain("Uji rahasia");
       expect(sender).toContain("ditolak");
       expect(sender).toContain("diterima");
       expect(sender).not.toContain("Uji rahasia");

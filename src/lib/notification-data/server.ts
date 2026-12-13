@@ -28,17 +28,20 @@ type ActionPendingRow = { id: string; seq: number; title: string; status: string
 
 /** Keadaan tertunda untuk pengingat notulen dan tugas; hanya dipanggil bila modul tindak lanjut sudah ada. */
 async function loadPending(supabase: Client, userId: string): Promise<PendingState> {
-  const [minutes, actions, people] = await Promise.all([
+  const [minutes, actions] = await Promise.all([
     supabase.from("meeting_minutes").select("meeting_id, status, updated_at, meetings(title, leader_id, notetaker_id)").in("status", ["menunggu_review", "revisi", "ditolak"]),
     supabase.from("action_items").select("id, seq, title, status, pic_id, verifier_id, deadline_at, updated_at"),
-    loadActionPeople(),
   ]);
+  const actionRows = rows<ActionPendingRow>(actions, "tugas");
+  // Nama orang hanya dipakai pada pengingat verifikasi. Memuatnya mahal, sedangkan fungsi ini berjalan di SETIAP halaman
+  // (angka lonceng): ambil hanya bila memang ada tugas yang menunggu verifikasi pengguna ini.
+  const people = actionRows.some((a) => a.verifier_id === userId && a.status === "menunggu_verifikasi") ? await loadActionPeople() : [];
   const names = new Map(people.map((p) => [p.id, p.full_name]));
 
   return {
     now: nowJakartaIso(),
     minutes: rows<PendingState["minutes"][number]>(minutes, "notulen tertunda"),
-    actions: rows<ActionPendingRow>(actions, "tugas").map((a) => {
+    actions: actionRows.map((a) => {
       const deadline = wibDateTime(a.deadline_at);
 
       return { id: a.id, number: actionNumber(a.seq), title: a.title, status: a.status, pic_id: a.pic_id, verifier_id: a.verifier_id, picName: a.pic_id === userId ? "Anda" : (names.get(a.pic_id) ?? "PIC"), date: deadline.date, time: deadline.time, updated_at: a.updated_at };

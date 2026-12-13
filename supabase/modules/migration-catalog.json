@@ -512,6 +512,30 @@
       "versions": [
         "20270126000000"
       ]
+    },
+    {
+      "id": "M80",
+      "title": "Notifikasi sesuai hak penerima",
+      "why": "Notifikasi menunggu tindakan tetap tampil setelah wewenang dicabut atau urusannya selesai.",
+      "versions": [
+        "20270127000000"
+      ]
+    },
+    {
+      "id": "M81",
+      "title": "Perbaikan usulan hapus dan kedaluwarsa",
+      "why": "Usulan hapus di unit dengan Super Admin sendiri tidak dapat dilaksanakan; permintaan lewat masa masih tertulis menunggu.",
+      "versions": [
+        "20270128000000"
+      ]
+    },
+    {
+      "id": "M82",
+      "title": "Percepatan pemeriksaan hak",
+      "why": "Pemeriksaan hak dihitung ulang per baris sehingga halaman lambat.",
+      "versions": [
+        "20270129000000"
+      ]
     }
   ],
   "migrations": {
@@ -994,6 +1018,24 @@
       "purpose": "Super Admin melepas semua jabatan dan penunjukan; permintaan serah terima membawa tombol ke tiap pekerjaan",
       "needs": [
         "20270125000000"
+      ]
+    },
+    "20270127000000": {
+      "purpose": "Notifikasi menunggu tindakan hanya tampil selama penerimanya masih dapat bertindak; sisa lama dihapus",
+      "needs": [
+        "20270126000000"
+      ]
+    },
+    "20270128000000": {
+      "purpose": "Super Admin Unit melaksanakan usulan hapus yang disetujui; status kedaluwarsa pada permintaan lama",
+      "needs": [
+        "20270127000000"
+      ]
+    },
+    "20270129000000": {
+      "purpose": "Konteks pengguna dihitung sekali untuk penanggung jawab rapat dan nama pada tugas; aturan tidak berubah",
+      "needs": [
+        "20270128000000"
       ]
     }
   }

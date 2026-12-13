@@ -9,10 +9,10 @@ import { inviteUserAction } from "@/app/(dashboard)/users/invite/actions";
 import { deleteUserAction, setUserActiveAction, setUserAssignmentsAction } from "@/app/(dashboard)/users/actions";
 import { APPROVAL_ACTIONS } from "@/lib/admin-approval";
 import { PROPOSAL_KINDS, type ProposalInput } from "@/lib/unit-proposals";
-import type { AssignmentItem } from "@/lib/users-db";
+import { normalizeEmail, validateInviteFields, type AssignmentItem } from "@/lib/users-db";
 import { GRANT_CATEGORIES, GRANT_DURATIONS } from "@/lib/admin-grants";
 import { getSessionState } from "@/lib/auth/session";
-import { UUID_PATTERN } from "@/lib/org-validation";
+import { UUID_PATTERN, normalizeName } from "@/lib/org-validation";
 import { allowRequest } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -137,9 +137,17 @@ export async function submitProposalsAction(items: ProposalInput[]): Promise<Set
     return fail("Data tidak valid.");
   }
 
+  // Undangan diperiksa dengan aturan yang sama seperti saat dilaksanakan; nama dinormalkan agar persetujuan cocok persis.
+  for (const i of items.filter((x) => x.kind === "undang")) {
+    const problems = validateInviteFields({ fullName: String(i.name), email: String(i.email), employeeNo: "", role: "staff", items: [{ org_node_id: i.node, position_id: i.position }] });
+    const first = Object.values(problems)[0];
+
+    if (first) return fail(first);
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.rpc("unit_propose", {
-    p_items: items.map((i) => ({ kind: i.kind, node: i.node, position: UUID_PATTERN.test(i.position) ? i.position : null, user: UUID_PATTERN.test(i.user) ? i.user : null, email: String(i.email).slice(0, 200), name: String(i.name).slice(0, 100), reason: i.reason.slice(0, 300) })),
+    p_items: items.map((i) => ({ kind: i.kind, node: i.node, position: UUID_PATTERN.test(i.position) ? i.position : null, user: UUID_PATTERN.test(i.user) ? i.user : null, email: normalizeEmail(String(i.email)).slice(0, 200), name: normalizeName(String(i.name)).slice(0, 100), reason: i.reason.slice(0, 300) })),
   });
 
   if (error) return fail(error.code === "42501" ? error.message : mapError(error));

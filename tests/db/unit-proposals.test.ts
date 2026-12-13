@@ -120,6 +120,25 @@ describe("usulan unit ke CEO dan Super Admin eksklusif", () => {
     });
   });
 
+  it("Super Admin Unit dapat melaksanakan usulan hapus yang disetujui, dan hanya itu", async () => {
+    await t.as({ id: u.dirMsj }, async (q) => {
+      await q("reset role");
+      await q("update public.profiles set role = 'super_admin' where id = $1", [u.dirWkf]);
+      await q("insert into public.admin_scopes (user_id, org_node_id, appointed_by) values ($1, $2, $3)", [u.dirWkf, org.MSJ, u.gsa]);
+      await become(q, u.dirWkf);
+      expect(await codeOf(q, "select public.admin_delete_user($1)", [u.staff])).toBe("42501");
+      await become(q, u.dirMsj);
+      await q(propose, [JSON.stringify([proposal("hapus")])]);
+      await become(q, u.ceo);
+      const [id] = await pendingIds(q);
+      await reauth(q, u.ceo);
+      await q("select public.admin_decide_approval($1, true)", [id]);
+      await become(q, u.dirWkf);
+      await q("select public.admin_prepare_execution($1)", [id]);
+      expect(await codeOf(q, "select public.admin_delete_user($1)", [u.staff])).toBe("ok");
+    });
+  });
+
   it("menjadi Super Admin melepas jabatan dan tidak dapat diberi jabatan lagi", async () => {
     await t.as({ id: u.gsa }, async (q) => {
       await q("reset role");

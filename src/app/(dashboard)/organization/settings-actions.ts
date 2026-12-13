@@ -27,7 +27,8 @@ async function save(fn: string, args: Record<string, unknown>): Promise<Settings
 
   if (error) {
     if (error.code === "YP403") return fail(error.message ?? "Perubahan ini perlu persetujuan pihak berwenang.");
-    if (error.code === "22023" || error.code === "P0002" || error.code === "23503") return fail(error.message ?? "Data tidak valid.");
+    // YP409: akun masih memegang pekerjaan berjalan (menjadi Super Admin); pesan database menyebut apa saja.
+    if (error.code === "22023" || error.code === "P0002" || error.code === "23503" || error.code === "YP409") return fail(error.message ?? "Data tidak valid.");
     if (error.code === "23505") return fail("Jenis rapat dengan nama atau kode ini sudah ada.");
     if (error.code === "42501") return fail("Anda tidak berwenang melakukan ini.");
 
@@ -123,7 +124,7 @@ export async function saveSessionMaxHoursAction(hours: number): Promise<Settings
 function mapAdminError(error: { code?: string; message?: string }): string {
   if (error.code === "YP403") return error.message || "Tindakan ini perlu persetujuan pihak berwenang. Lihat halaman Persetujuan Administrasi.";
   if (error.code === "42501") return "Anda tidak berwenang melakukan ini.";
-  if (error.code === "22023" || error.code === "P0002") return error.message || "Data tidak valid.";
+  if (error.code === "22023" || error.code === "P0002" || error.code === "YP409") return error.message || "Data tidak valid.";
 
   console.error("[super-admin] gagal:", error.code ?? "tanpa kode");
 

@@ -515,3 +515,27 @@ Akun Super Admin tidak boleh merangkap jabatan.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 79 | [20270126000000_super_admin_exclusive_and_handover_links.sql](03-user-management/migrations/20270126000000_super_admin_exclusive_and_handover_links.sql) | 03-user-management | Super Admin melepas semua jabatan dan penunjukan; permintaan serah terima membawa tombol ke tiap pekerjaan | 20270125000000 |
+
+## Stage M80: Notifikasi sesuai hak penerima
+
+Notifikasi menunggu tindakan tetap tampil setelah wewenang dicabut atau urusannya selesai.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 80 | [20270127000000_relevant_notifications.sql](08-notifications/migrations/20270127000000_relevant_notifications.sql) | 08-notifications | Notifikasi menunggu tindakan hanya tampil selama penerimanya masih dapat bertindak; sisa lama dihapus | 20270126000000 |
+
+## Stage M81: Perbaikan usulan hapus dan kedaluwarsa
+
+Usulan hapus di unit dengan Super Admin sendiri tidak dapat dilaksanakan; permintaan lewat masa masih tertulis menunggu.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 81 | [20270128000000_proposal_delete_and_expiry.sql](03-user-management/migrations/20270128000000_proposal_delete_and_expiry.sql) | 03-user-management | Super Admin Unit melaksanakan usulan hapus yang disetujui; status kedaluwarsa pada permintaan lama | 20270127000000 |
+
+## Stage M82: Percepatan pemeriksaan hak
+
+Pemeriksaan hak dihitung ulang per baris sehingga halaman lambat.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 82 | [20270129000000_visibility_performance.sql](05-meetings/migrations/20270129000000_visibility_performance.sql) | 05-meetings | Konteks pengguna dihitung sekali untuk penanggung jawab rapat dan nama pada tugas; aturan tidak berubah | 20270128000000 |
