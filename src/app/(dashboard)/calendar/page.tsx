@@ -1,4 +1,3 @@
-import { WorkflowSource } from "@/components/auth/workflow-source";
 import { requireWorkflow } from "@/lib/auth/guards";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 
@@ -13,9 +12,9 @@ export default async function CalendarPage() {
   const meetings = await queries.listVisible();
 
   return (
-    <WorkflowSource>
+    <>
       <ListWindowNotice />
       <CalendarView meetings={meetings} />
-    </WorkflowSource>
+    </>
   );
 }

@@ -22,6 +22,15 @@ export type WorkflowData = {
   actionsEnabled: boolean;
 };
 
+/**
+ * Bagian data yang benar-benar dipakai layar pemanggil; daftar rapat selalu ikut. Tanpa argumen = semuanya (halaman rincian, laporan, pencarian).
+ *  - names: nama pada tugas dan catatan (termasuk nama pengguna sendiri yang dicocokkan layar).
+ *  - selectable: daftar pilihan orang; juga menentukan tombol "Buat Tindak Lanjut".
+ */
+export type WorkflowNeed = { minutes?: boolean; actions?: boolean; names?: boolean; selectable?: boolean; org?: boolean };
+
+const EVERYTHING: Required<WorkflowNeed> = { minutes: true, actions: true, names: true, selectable: true, org: true };
+
 type OrgRow = { id: string; parent_id: string | null; kind: string; name: string; is_active: boolean };
 
 /**
@@ -29,7 +38,17 @@ type OrgRow = { id: string; parent_id: string | null; kind: string; name: string
  * dibatasi RLS dan fungsi database; tidak ada data contoh. `null` = modul rapat database belum diterapkan (layar
  * prototipe lama tidak berubah).
  */
-export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => {
+export function loadWorkflowData(need: WorkflowNeed = EVERYTHING): Promise<WorkflowData | null> {
+  // Argumen primitif: cache() React membandingkannya per nilai, jadi halaman dan WorkflowSource berbagi satu pembacaan.
+  return loadParts(!!need.minutes, !!need.actions, !!need.names, !!need.selectable, !!need.org);
+}
+
+/** Mulai membaca tanpa menunggu, supaya berjalan bersamaan dengan pembacaan halaman. Galatnya muncul di WorkflowSource yang menunggu. */
+export function prefetchWorkflowData(need: WorkflowNeed) {
+  loadWorkflowData(need).catch(() => undefined);
+}
+
+const loadParts = cache(async (withMinutes: boolean, withActions: boolean, withNames: boolean, withSelectable: boolean, withOrg: boolean): Promise<WorkflowData | null> => {
   const session = await getSessionState();
 
   if (session.status !== "ok") return null;
@@ -41,7 +60,7 @@ export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => 
   // Semua yang tidak saling bergantung dibaca bersamaan; hanya notulen yang menunggu daftar rapat (dan tugas, untuk rapat lama), tanpa
   // menahan pembacaan lain.
   const windowedRead = getMeetingQueries().then((queries): Promise<Meeting[]> => queries.listVisible());
-  const actionRead = loadActionRows();
+  const actionRead = withActions ? loadActionRows() : Promise.resolve(null);
   const meetingsAndMinutes = async () => {
     const [windowed, actionRows] = await Promise.all([windowedRead, actionRead]);
     // Daftar rapat berjendela (window.ts): tugas dari rapat yang lebih lama tetap membawa rapat induknya.
@@ -51,15 +70,15 @@ export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => 
     const older = missing.length ? ((await (await getMeetingQueries()).listByIds?.(missing.slice(0, 500))) ?? []) : [];
     const meetings = older.length ? [...windowed, ...older] : windowed;
 
-    return { meetings, minutes: await loadMinutes(meetings) };
+    return { meetings, minutes: withMinutes ? await loadMinutes(meetings) : null };
   };
   const [{ meetings, minutes }, actionRows, visiblePeople, selectable, access, org] = await Promise.all([
     meetingsAndMinutes(),
     actionRead,
-    loadActionPeople(),
-    loadSelectablePeople(),
+    withNames ? loadActionPeople() : Promise.resolve([] as PersonRow[]),
+    withSelectable ? loadSelectablePeople() : Promise.resolve(null),
     getFeatureAccess(),
-    supabase.from("org_nodes").select("id, parent_id, kind, name, is_active"),
+    withOrg ? supabase.from("org_nodes").select("id, parent_id, kind, name, is_active") : Promise.resolve({ data: [] }),
   ]);
 
   const people = new Map<string, PersonRow>();
@@ -74,7 +93,8 @@ export const loadWorkflowData = cache(async (): Promise<WorkflowData | null> => 
   const createAction = !!actionRows && !!selectable && (role === "ceo" || role === "direktur_unit" || canCreateMeeting(role) || meetings.some((m) => m.leaderId === id || m.notetakerId === id));
 
   return {
-    actionsEnabled: !!actionRows,
+    // Tugas yang tidak diminta halaman ini tidak berarti modulnya belum aktif.
+    actionsEnabled: withActions ? !!actionRows : true,
     selfLabel: nameOf(id),
     value: {
       meetings,

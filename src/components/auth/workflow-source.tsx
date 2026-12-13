@@ -1,11 +1,11 @@
 import * as React from "react";
 
 import { WorkflowDataProvider } from "@/components/auth/workflow-data";
-import { loadWorkflowData } from "@/lib/workflow-data/server";
+import { loadWorkflowData, type WorkflowNeed } from "@/lib/workflow-data/server";
 
 /** Server component: bungkus halaman alur kerja dengan data database. Tanpa modul database, anak dirender apa adanya. */
-export async function WorkflowSource({ children, actionsNotice = false }: { children: React.ReactNode; actionsNotice?: boolean }) {
-  const data = await loadWorkflowData();
+export async function WorkflowSource({ children, actionsNotice = false, need }: { children: React.ReactNode; actionsNotice?: boolean; need?: WorkflowNeed }) {
+  const data = await loadWorkflowData(need);
 
   if (!data) return <>{children}</>;
 

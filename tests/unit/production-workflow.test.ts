@@ -109,8 +109,21 @@ describe("absence notes", () => {
 
 describe("Production wiring", () => {
   it("every workflow screen reads the database source, never Demo state", () => {
-    for (const route of ["dashboard", "meetings", "calendar", "minutes", "decisions", "approvals", "action-items"]) {
-      expect(read(`src/app/(dashboard)/${route}/page.tsx`), route).toContain("<WorkflowSource");
+    for (const route of ["dashboard", "minutes", "decisions", "approvals", "action-items"]) {
+      const page = read(`src/app/(dashboard)/${route}/page.tsx`);
+
+      expect(page, route).toContain("<WorkflowSource need={NEED}");
+    }
+    // Daftar rapat dan kalender hanya memakai daftar rapat dari database (sebagai props), tanpa sumber data alur kerja.
+    for (const route of ["meetings", "calendar"]) {
+      const page = read(`src/app/(dashboard)/${route}/page.tsx`);
+
+      expect(page, route).toContain("queries.listVisible()");
+      expect(page, route).not.toMatch(/@\/data\/demo|@\/components\/demo/);
+    }
+    // Layar yang tidak memuat sumber data alur kerja tidak boleh memakai pembacanya (hasilnya akan jatuh ke data contoh).
+    for (const view of ["meetings/meetings-view", "calendar/calendar-view"]) {
+      expect(read(`src/app/(dashboard)/${view}.tsx`), view).not.toMatch(/use(MeetingLookup|MinutesList|MinuteLookup|People|OrgNodes|VisibleActions|DataSource)\b/);
     }
 
     // The Production archive searches and pages in the database (indexed, RLS of the caller), not over a client-side list.
