@@ -19,7 +19,8 @@ import {
 } from "@/lib/users-db";
 
 /** `field` memberi tahu formulir kolom mana yang harus ditandai dan difokuskan. */
-export type InviteResult = { ok: true; warning?: string } | { ok: false; error: string; field?: InviteField };
+/** `awaiting`: undangan belum dikirim karena menunggu persetujuan (permintaan sudah diajukan), bukan gagal. */
+export type InviteResult = { ok: true; warning?: string } | { ok: false; error: string; field?: InviteField; awaiting?: boolean };
 
 const fail = (error: string, field?: InviteField): InviteResult => ({ ok: false, error, field });
 
@@ -78,7 +79,7 @@ export async function inviteUserAction(input: InviteInput): Promise<InviteResult
     p_role: input.role === "super_admin" ? input.role : null,
   });
 
-  if (gateError) return fail(mapUserDbError(gateError));
+  if (gateError) return { ok: false, error: mapUserDbError(gateError), awaiting: gateError.code === "YP403" };
 
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: fullName } });
 

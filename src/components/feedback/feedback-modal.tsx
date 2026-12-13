@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Info, XCircle } from "lucide-react";
 
 import type { FeedbackItem, FeedbackTone } from "@/components/feedback/feedback-queue";
 import { lockBackground } from "@/components/feedback/modal-lock";
@@ -12,6 +12,7 @@ const TONE: Record<FeedbackTone, { title: string; Icon: typeof Info; ring: strin
   success: { title: "Berhasil", Icon: CheckCircle2, ring: "border-emerald-300", icon: "text-emerald-600", chip: "bg-emerald-100" },
   error: { title: "Tidak berhasil", Icon: XCircle, ring: "border-red-300", icon: "text-red-600", chip: "bg-red-100" },
   warning: { title: "Perhatian", Icon: AlertTriangle, ring: "border-amber-300", icon: "text-amber-600", chip: "bg-amber-100" },
+  waiting: { title: "Menunggu persetujuan", Icon: Clock, ring: "border-amber-300", icon: "text-amber-600", chip: "bg-amber-100" },
   info: { title: "Informasi", Icon: Info, ring: "border-blue-300", icon: "text-blue-600", chip: "bg-blue-100" },
 };
 

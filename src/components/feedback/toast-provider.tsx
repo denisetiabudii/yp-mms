@@ -16,7 +16,7 @@ import { acknowledgeItem, pushItem, type FeedbackItem, type FeedbackTone } from 
 
 type Tone = "success" | "error";
 type ToastItem = { id: number; tone: Tone; message: string };
-type ToastApi = { success: (message: string) => void; error: (message: string) => void; warning: (message: string) => void; info: (message: string) => void };
+type ToastApi = { success: (message: string) => void; error: (message: string) => void; warning: (message: string) => void; info: (message: string) => void; waiting: (message: string) => void };
 
 const ToastContext = React.createContext<ToastApi | null>(null);
 
@@ -51,7 +51,7 @@ function ModalFeedbackProvider({ children }: { children: React.ReactNode }) {
     setItems((current) => pushItem(current, id, tone, message));
   }, []);
   const api = React.useMemo<ToastApi>(
-    () => ({ success: (m) => push("success", m), error: (m) => push("error", m), warning: (m) => push("warning", m), info: (m) => push("info", m) }),
+    () => ({ success: (m) => push("success", m), error: (m) => push("error", m), warning: (m) => push("warning", m), info: (m) => push("info", m), waiting: (m) => push("waiting", m) }),
     [push],
   );
 
@@ -88,7 +88,7 @@ function CornerToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const api = React.useMemo<ToastApi>(
-    () => ({ success: (message) => push("success", message), error: (message) => push("error", message), warning: (message) => push("error", message), info: (message) => push("success", message) }),
+    () => ({ success: (message) => push("success", message), error: (message) => push("error", message), warning: (message) => push("error", message), info: (message) => push("success", message), waiting: (message) => push("success", message) }),
     [push],
   );
 

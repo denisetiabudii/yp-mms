@@ -130,6 +130,9 @@ export function InviteForm({
 
       if (result.ok) return setSent({ email: normalizeEmail(email), warning: result.warning });
 
+      // Menunggu persetujuan bukan kegagalan: isian dibiarkan agar dapat dikirim lagi setelah disetujui.
+      if (result.awaiting) return toast.waiting(`Undangan belum dikirim. ${result.error}`);
+
       // Kegagalan dari server: tandai kolomnya (bila diketahui) DAN tampilkan toast agar tidak terlewat.
       toast.error(`Undangan tidak dikirim. ${result.error}`);
       showErrors(result.field ? { [result.field]: result.error } : {});

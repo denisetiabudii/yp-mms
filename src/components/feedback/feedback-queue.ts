@@ -2,7 +2,8 @@
  * Antrean umpan balik modal (logika murni, diuji): satu pesan ditampilkan pada satu waktu, pesan berikutnya MENUNGGU
  * (tidak menimpa, tidak hilang), dan pesan hanya hilang setelah pengguna mengakui ("Mengerti"). Tidak ada timer.
  */
-export type FeedbackTone = "success" | "error" | "warning" | "info";
+/** "waiting": permintaan tercatat tetapi masih menunggu keputusan orang lain (bukan gagal). */
+export type FeedbackTone = "success" | "error" | "warning" | "info" | "waiting";
 export type FeedbackItem = { id: number; tone: FeedbackTone; message: string };
 
 /** Reduser murni (dipakai penyedia React maupun antrean berobjek di bawah). */
