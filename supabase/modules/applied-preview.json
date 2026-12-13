@@ -80,5 +80,6 @@
   "20270126000000_super_admin_exclusive_and_handover_links.sql": "c341b3d3b5cb07feeaa52aecfc1aff2930dade19858b71689435fba44ff911a2",
   "20270127000000_relevant_notifications.sql": "14777dddeb7b49dc4ffc680936987da7f06ec30e19bcbfcb414b5a85258956b9",
   "20270128000000_proposal_delete_and_expiry.sql": "32416bd50d915df8cb73eb95377ba344608c3a64967ee42626fcd276e061628a",
-  "20270129000000_visibility_performance.sql": "1e8f4db89320a39e72b29b72df686a636430e180d03f51be257cac128eaf9f9a"
+  "20270129000000_visibility_performance.sql": "1e8f4db89320a39e72b29b72df686a636430e180d03f51be257cac128eaf9f9a",
+  "20270130000000_selectable_people_performance.sql": "b55b35a81e7d07693cb331d92bb9c3b8285949506d57a09c9ddd828c976d120f"
 }
