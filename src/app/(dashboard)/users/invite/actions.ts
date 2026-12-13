@@ -69,6 +69,17 @@ export async function inviteUserAction(input: InviteInput): Promise<InviteResult
     );
   }
 
+  // Undangan memerlukan persetujuan (atau izin CEO). Diperiksa SEBELUM email dikirim; bila belum ada, permintaan diajukan otomatis.
+  const items = input.items.map((item) => ({ org_node_id: item.org_node_id, position_id: item.position_id }));
+  const { error: gateError } = await rpcGated(supabase, "admin_authorize_invite", {
+    p_email: email,
+    p_full_name: fullName,
+    p_items: items,
+    p_role: input.role === "super_admin" ? input.role : null,
+  });
+
+  if (gateError) return fail(mapUserDbError(gateError));
+
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: fullName } });
 
   if (error || !data?.user) {
@@ -88,7 +99,7 @@ export async function inviteUserAction(input: InviteInput): Promise<InviteResult
     ["penugasan", () =>
       rpcGated(supabase, "admin_set_user_assignments", {
         p_user: userId,
-        p_items: input.items.map((item) => ({ org_node_id: item.org_node_id, position_id: item.position_id })),
+        p_items: items,
       })],
   ];
 
@@ -142,7 +153,10 @@ export async function resendInviteAction(userId: string): Promise<InviteResult> 
   if (!user || !user.email) return fail("Pengguna tidak ditemukan.");
   if (deriveUserStatus(user) !== "Diundang") return fail("Hanya pengguna berstatus Diundang yang bisa dikirimi ulang.");
 
-  const { error } = await admin.auth.admin.inviteUserByEmail(user.email, { data: { full_name: user.full_name } });
+  // Tautan yang sudah diklik tidak bisa diundang ulang (akunnya sudah terkonfirmasi): kirim tautan pembuatan kata sandi.
+  const { error } = user.email_confirmed_at
+    ? await admin.auth.resetPasswordForEmail(user.email)
+    : await admin.auth.admin.inviteUserByEmail(user.email, { data: { full_name: user.full_name } });
 
   if (error) {
     console.error("[kirim ulang undangan] gagal:", error.code ?? error.status ?? "tanpa kode");

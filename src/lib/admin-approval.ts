@@ -41,6 +41,7 @@ const ALL_LABELS: Record<string, string> = {
   simpan_tim: "Menyimpan tim atau komite",
   anggota_tim: "Mengubah anggota tim atau komite",
   ubah_profil_akun: "Mengubah nama atau NOID akun",
+  undang_akun: "Mengundang akun baru",
 };
 
 export const approvalActionLabel = (action: string) => ALL_LABELS[action] ?? action;

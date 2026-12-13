@@ -28,6 +28,7 @@ import {
 } from "@/lib/users-db";
 
 import {
+  askHandoverAction,
   deleteUserAction,
   deactivateWithReplacementAction,
   responsibilityBlockersAction,
@@ -223,7 +224,11 @@ export function UsersView({
     );
   }
 
+  /** Penghapusan ditolak karena akun masih memegang pekerjaan: tawarkan memintanya menyelesaikan. */
+  const [needsHandover, setNeedsHandover] = React.useState(false);
+
   function askDelete(user: UserVM) {
+    setNeedsHandover(false);
     setConfirmId(null);
     setEditingId(null);
     setDraft(null);
@@ -237,13 +242,30 @@ export function UsersView({
   }
 
   function confirmDelete(user: UserVM) {
+    let archived = false;
+
     run(
-      () => deleteUserAction(user.id, deleteTyped),
+      async () => {
+        const result = await deleteUserAction(user.id, deleteTyped);
+
+        if (result.ok) archived = result.archived === true;
+        else setNeedsHandover(result.handover === true);
+
+        return result;
+      },
       () => {
-        toast.success(`Akun ${user.name} dihapus permanen dan tercatat di audit log.`);
+        toast.success(archived ? `Akun ${user.name} dihapus. Namanya tetap tercatat pada riwayat lama, dan emailnya dapat diundang lagi.` : `Akun ${user.name} dihapus permanen dan tercatat di audit log.`);
         cancelDelete();
       },
       (message) => toast.error(`Akun ${user.name} tidak dihapus. ${message}`),
+    );
+  }
+
+  function askHandover(user: UserVM) {
+    run(
+      () => askHandoverAction(user.id),
+      () => toast.success(`${user.name} diberi tahu untuk menyelesaikan atau menyerahkan pekerjaannya.`),
+      (message) => toast.error(message),
     );
   }
 
@@ -555,9 +577,9 @@ export function UsersView({
                                 <li>Akun, akses masuk, dan penugasannya dihapus dan <strong>tidak dapat dikembalikan</strong>.</li>
                                 <li>Penghapusan tercatat di Audit Log (siapa, kapan, dan email yang dihapus).</li>
                                 <li>
-                                  Akun yang sudah punya riwayat (rapat, notulen, atau tugas) <strong>tidak dapat dihapus</strong> demi
-                                  menjaga riwayat; untuk itu gunakan <strong>Nonaktifkan</strong>.
+                                  Bila akun punya riwayat (rapat, notulen, atau tugas), login dan emailnya dicabut tetapi <strong>namanya tetap tercatat</strong> pada riwayat lama.
                                 </li>
+                                <li>Pekerjaan yang masih berjalan harus diselesaikan atau diserahkan lebih dulu.</li>
                               </ul>
 
                               <div className="space-y-1.5">
@@ -584,6 +606,12 @@ export function UsersView({
                                   <Trash2 className="size-4" />
                                   {pending ? "Menghapus…" : "Hapus permanen"}
                                 </button>
+
+                                {needsHandover && (
+                                  <button type="button" disabled={pending} onClick={() => askHandover(user)} className={secondaryButton}>
+                                    Minta akun ini menyelesaikan pekerjaannya
+                                  </button>
+                                )}
 
                                 {user.status !== "Nonaktif" && !isSelf && (
                                   <button

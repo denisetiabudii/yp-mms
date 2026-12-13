@@ -472,6 +472,30 @@
       "versions": [
         "20270121000000"
       ]
+    },
+    {
+      "id": "M75",
+      "title": "Akun undangan wajib membuat kata sandi",
+      "why": "Tautan undangan yang diklik membuka aplikasi tanpa pengguna pernah membuat kata sandi",
+      "versions": [
+        "20270122000000"
+      ]
+    },
+    {
+      "id": "M76",
+      "title": "Aturan persetujuan dan izin CEO",
+      "why": "Akun CEO, salah undang, undangan, jalur darurat, dan izin di muka",
+      "versions": [
+        "20270123000000"
+      ]
+    },
+    {
+      "id": "M77",
+      "title": "Hapus akun beriwayat lewat arsip",
+      "why": "Akun beriwayat ditolak total saat dihapus",
+      "versions": [
+        "20270124000000"
+      ]
     }
   ],
   "migrations": {
@@ -924,6 +948,24 @@
       "purpose": "Notifikasi berjenis akses (tanpa rapat terkait) kini dapat ditandai dibaca",
       "needs": [
         "20270120000000"
+      ]
+    },
+    "20270122000000": {
+      "purpose": "Akun undangan tertutup sampai pengguna membuat kata sandinya sendiri",
+      "needs": [
+        "20270121000000"
+      ]
+    },
+    "20270123000000": {
+      "purpose": "Akun CEO hanya disetujui dirinya; akun baru tanpa penugasan bebas dibetulkan; undangan wajib persetujuan; jalur darurat 24 jam; izin CEO per jenis, unit, dan waktu",
+      "needs": [
+        "20270122000000"
+      ]
+    },
+    "20270124000000": {
+      "purpose": "Serah terima pekerjaan berjalan lalu akun diarsipkan: login dan email dicabut, nama tetap pada riwayat",
+      "needs": [
+        "20270123000000"
       ]
     }
   }

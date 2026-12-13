@@ -475,3 +475,27 @@ Temuan uji browser 2026-12-12
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 74 | [20270121000000_notifications_read_access_kind.sql](08-notifications/migrations/20270121000000_notifications_read_access_kind.sql) | 08-notifications | Notifikasi berjenis akses (tanpa rapat terkait) kini dapat ditandai dibaca | 20270120000000 |
+
+## Stage M75: Akun undangan wajib membuat kata sandi
+
+Tautan undangan yang diklik membuka aplikasi tanpa pengguna pernah membuat kata sandi
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 75 | [20270122000000_invite_password_gate.sql](01-auth-session/migrations/20270122000000_invite_password_gate.sql) | 01-auth-session | Akun undangan tertutup sampai pengguna membuat kata sandinya sendiri | 20270121000000 |
+
+## Stage M76: Aturan persetujuan dan izin CEO
+
+Akun CEO, salah undang, undangan, jalur darurat, dan izin di muka
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 76 | [20270123000000_approval_rules_and_grants.sql](03-user-management/migrations/20270123000000_approval_rules_and_grants.sql) | 03-user-management | Akun CEO hanya disetujui dirinya; akun baru tanpa penugasan bebas dibetulkan; undangan wajib persetujuan; jalur darurat 24 jam; izin CEO per jenis, unit, dan waktu | 20270122000000 |
+
+## Stage M77: Hapus akun beriwayat lewat arsip
+
+Akun beriwayat ditolak total saat dihapus
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 77 | [20270124000000_account_archive.sql](03-user-management/migrations/20270124000000_account_archive.sql) | 03-user-management | Serah terima pekerjaan berjalan lalu akun diarsipkan: login dan email dicabut, nama tetap pada riwayat | 20270123000000 |

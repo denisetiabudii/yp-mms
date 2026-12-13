@@ -65,13 +65,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const session = await getSessionState();
 
   if (session.status === "anonymous") redirect("/login");
+  // Akun undangan yang baru mengklik tautan harus membuat kata sandi dulu.
+  if (session.status === "needs-password") redirect("/reset-password?flow=invite");
   if (session.status === "blocked") return <AccountBlocked reason={session.reason} />;
 
   const { user } = session;
-
-  // Akun undangan yang baru mengklik tautan harus membuat kata sandi dulu. Tanpa ini, setelah sesi
-  // berakhir ia tidak bisa masuk lagi (tidak punya kata sandi) dan akunnya tampak "terdaftar" semu.
-  if (!user.passwordSet) redirect("/reset-password?flow=invite");
 
   const access = await getFeatureAccess();
   // Notifikasi terjadwal (pengingat, tenggat) dibuat penjadwal basis data; salinannya dikirim setelah halaman dimuat.

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
+import { useToast } from "@/components/feedback/toast-provider";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { APPROVAL_ACTIONS, type ApprovalTarget, type DelegateCandidate, type MyApproval, type PendingApproval } from "@/lib/admin-approval";
 
@@ -36,14 +37,16 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
   const [target, setTarget] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [passwords, setPasswords] = React.useState<Record<string, string>>({});
-  const [message, setMessage] = React.useState<{ text: string; error: boolean } | null>(null);
+  const toast = useToast();
   const [pendingState, start] = React.useTransition();
 
   const run = (job: () => Promise<SettingsResult>, ok: string, after?: () => void) =>
     start(async () => {
       const r = await job();
 
-      setMessage(r.ok ? { text: ok, error: false } : { text: r.error, error: true });
+      // Kartu permintaan hilang dari daftar setelah diputuskan, jadi hasilnya ditampilkan sebagai umpan balik layar, bukan banner di atas halaman.
+      if (r.ok) toast.success(ok);
+      else toast.error(r.error);
       if (r.ok) {
         after?.();
         router.refresh();
@@ -52,8 +55,6 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
 
   return (
     <div className="space-y-6">
-      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
-
       {canDecide && (
         <section aria-labelledby="appr-pending" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
           <div>
@@ -76,8 +77,8 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
                       <label htmlFor={`pw-${p.id}`} className="mb-1 block text-xs font-medium text-slate-600">Kata sandi Anda</label>
                       <input id={`pw-${p.id}`} type="password" autoComplete="current-password" className={field} value={passwords[p.id] ?? ""} onChange={(e) => setPasswords({ ...passwords, [p.id]: e.target.value })} />
                     </div>
-                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={button} onClick={() => run(() => onDecide(p.id, true, passwords[p.id] ?? ""), "Permintaan disetujui.", () => setPasswords({ ...passwords, [p.id]: "" }))}>Setujui</button>
-                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={`${small} btn-danger`} onClick={() => run(() => onDecide(p.id, false, passwords[p.id] ?? ""), "Permintaan ditolak.", () => setPasswords({ ...passwords, [p.id]: "" }))}>Tolak</button>
+                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={button} onClick={() => run(() => onDecide(p.id, true, passwords[p.id] ?? ""), `Permintaan disetujui: ${p.summary || `${p.actionLabel} ${p.targetName}`}. ${p.requesterName} dapat melakukannya dalam 30 menit.`, () => setPasswords({ ...passwords, [p.id]: "" }))}>Setujui</button>
+                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={`${small} btn-danger`} onClick={() => run(() => onDecide(p.id, false, passwords[p.id] ?? ""), `Permintaan ditolak: ${p.summary || `${p.actionLabel} ${p.targetName}`}.`, () => setPasswords({ ...passwords, [p.id]: "" }))}>Tolak</button>
                   </div>
                 </li>
               ))}
@@ -120,7 +121,7 @@ export function ApprovalCenter({ canRequest, canDecide, targets, pending, mine, 
             className="grid gap-2 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!target) return setMessage({ text: "Pilih akun Super Admin yang menjadi sasaran.", error: true });
+              if (!target) return toast.error("Pilih akun Super Admin yang menjadi sasaran.");
               run(() => onRequest(action, target, reason), "Permintaan diajukan. CEO diberi tahu.", () => setReason(""));
             }}
           >

@@ -138,6 +138,9 @@ export function mapUserDbError(error: DbError, context?: "delete") {
         : "Unit atau jabatan tidak ditemukan.";
     case "23502":
       return "Data tidak lengkap.";
+    // YP409: akun masih memegang pekerjaan yang berjalan; pesan dari database menyebut apa saja.
+    case "YP409":
+      return message || "Selesaikan atau serahkan dulu pekerjaan akun ini.";
     case "22P02":
       return "Data tidak valid.";
     case "P0001":

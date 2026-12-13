@@ -1,11 +1,13 @@
+import { AdminGrantSettings } from "@/components/settings/admin-grant-settings";
 import { ApprovalCenter } from "@/components/settings/approval-center";
 import type { ApprovalTarget, DelegateCandidate, MyApproval, PendingApproval } from "@/lib/admin-approval";
+import type { AdminGrant, GrantCandidate, GrantNode } from "@/lib/admin-grants";
 import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { requireApprover } from "@/lib/auth/guards";
 import { UnitApproverSettings, type UnitApproverUnit } from "@/components/settings/unit-approver-settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { decideApprovalAction, requestApprovalAction, setApprovalDelegateAction, setUnitApproverAction } from "./actions";
+import { createGrantAction, decideApprovalAction, requestApprovalAction, revokeGrantAction, setApprovalDelegateAction, setUnitApproverAction } from "./actions";
 
 export const metadata = { title: "Persetujuan Administrasi | YP-MMS" };
 
@@ -23,6 +25,25 @@ export default async function AdminApprovalsPage() {
     user.role === "ceo" ? supabase.rpc("approval_delegate_candidates") : Promise.resolve({ data: null, error: null }),
     user.role === "ceo" || user.role === "direktur_unit" ? supabase.rpc("unit_approver_candidates") : Promise.resolve({ data: [], error: null }),
   ]);
+
+  const isCeo = user.role === "ceo";
+  const [grantRows, candidateRows, orgRows] = await Promise.all([
+    isAdmin || isCeo ? supabase.rpc("admin_list_grants") : Promise.resolve({ data: [], error: null }),
+    isCeo ? supabase.rpc("admin_grant_candidates") : Promise.resolve({ data: [], error: null }),
+    isCeo ? supabase.from("org_nodes").select("id, name, parent_id").eq("is_active", true).order("name") : Promise.resolve({ data: [], error: null }),
+  ]);
+  const grants: AdminGrant[] = ((grantRows.data ?? []) as { id: string; grantee_name: string; categories: string[]; node_name: string | null; include_children: boolean; note: string; expires_at: string; granted_by_name: string | null }[])
+    .map((g) => ({ id: g.id, granteeName: g.grantee_name, categories: g.categories, nodeName: g.node_name, includeChildren: g.include_children, note: g.note, expiresAt: g.expires_at, grantedByName: g.granted_by_name ?? "CEO" }));
+  const grantCandidates: GrantCandidate[] = ((candidateRows.data ?? []) as { id: string; full_name: string; scope_name: string | null }[])
+    .map((c) => ({ id: c.id, name: c.full_name, scope: c.scope_name ? `Super Admin ${c.scope_name}` : "Super Admin Grup" }));
+  const orgList = (orgRows.data ?? []) as { id: string; name: string; parent_id: string | null }[];
+  const byId = new Map(orgList.map((n) => [n.id, n]));
+  const pathOf = (id: string): string => {
+    const node = byId.get(id);
+
+    return node ? (node.parent_id && byId.has(node.parent_id) ? `${pathOf(node.parent_id)} › ${node.name}` : node.name) : "";
+  };
+  const grantNodes: GrantNode[] = orgList.map((n) => ({ id: n.id, label: pathOf(n.id) })).sort((a, b) => a.label.localeCompare(b.label, "id"));
 
   // Fungsi belum dipasang (migrasi belum diterapkan): halaman menampilkan keterangan, bukan galat.
   if (pending.error && (pending.error.code === "42883" || pending.error.code === "PGRST202")) {
@@ -48,7 +69,7 @@ export default async function AdminApprovalsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Persetujuan Administrasi</h1>
-        <p className="text-sm text-muted-foreground">Setiap tindakan Super Admin memerlukan persetujuan pihak berwenang (Direktur/Mudir unit, wakil penyetuju unit, atau CEO/wakilnya) dengan kata sandinya sendiri.</p>
+        <p className="text-sm text-muted-foreground">Setiap tindakan Super Admin memerlukan persetujuan pihak berwenang (Direktur/Mudir unit, wakil penyetuju unit, atau CEO/wakilnya) dengan kata sandinya sendiri. Perubahan atas akun CEO hanya dapat disetujui CEO itu sendiri.</p>
       </div>
       <ApprovalCenter
         canRequest={isAdmin}
@@ -65,6 +86,7 @@ export default async function AdminApprovalsPage() {
         onRequest={requestApprovalAction}
         onDecide={decideApprovalAction}
       />
+      {(isCeo || isAdmin) && !grantRows.error && <AdminGrantSettings canGrant={isCeo} grants={grants} candidates={grantCandidates} nodes={grantNodes} onCreate={createGrantAction} onRevoke={revokeGrantAction} />}
       <UnitApproverSettings units={[...unitMap.values()]} onSet={setUnitApproverAction} />
     </div>
   );

@@ -201,6 +201,17 @@ Pakai akun Direktur Unit A, Manager A1 (di Unit A), akun CEO, dan Super Admin Gr
 6. Masuk sebagai **Super Admin Unit A**. ☐ Langsung masuk ke daftar Unit A (tanpa tampilan awal bila hanya ada satu unit), tanpa tombol "← Semua unit".
 7. **Organisasi → Pohon Hak Akses**: ☐ tab **Diagram** (baru, bawaan) dan **Daftar**; diagram sama-sama otomatis mengikuti data, klik node menampilkan rincian wewenang di bawahnya.
 
+### 1.4n Akun undangan, akun CEO, salah undang, izin CEO, dan hapus akun (M75–M77)
+
+1. **Kata sandi wajib.** Undang akun baru, buka tautannya, lalu ketik alamat `/dashboard` sebelum membuat kata sandi. Harus kembali ke halaman kata sandi.
+2. **Undangan perlu persetujuan.** Sebagai Super Admin, undang akun. Muncul "permintaan sudah diajukan" dan email belum terkirim. Setujui sebagai penyetuju, lalu kirim undangan yang sama lagi dalam 30 menit.
+3. **Salah undang.** Akun yang belum pernah ditugaskan dapat dinonaktifkan atau dihapus Super Admin tanpa persetujuan.
+4. **Akun CEO.** Minta nonaktifkan akun CEO sebagai Super Admin. Permintaan hanya muncul pada CEO itu sendiri, tidak pada wakil atau Direktur.
+5. **Izin di muka.** Sebagai CEO, di Persetujuan Admin beri izin "Nonaktifkan / aktifkan" untuk satu unit selama 1 jam. Super Admin dapat menjalankannya langsung di unit itu; jenis lain dan unit lain tetap minta persetujuan. Cabut izin, lalu ulangi: kembali minta persetujuan.
+6. **Umpan balik.** Saat menyetujui atau menolak, muncul kotak "Berhasil".
+7. **Hapus akun beriwayat.** Hapus akun yang masih menjadi PIC tindak lanjut: ditolak dengan daftar pekerjaannya, dan ada tombol untuk memintanya menyelesaikan. Setelah diserahkan, penghapusan berhasil: akun hilang dari daftar, namanya tetap di riwayat, emailnya dapat diundang lagi.
+8. **Jalur darurat** (tidak ada CEO, wakil, maupun Super Admin Grup lain): permintaan diberi keterangan "Jalur darurat" dan baru dapat dijalankan sesudah 24 jam. Sudah diuji otomatis; uji manual tidak disarankan karena harus menonaktifkan semua penyetuju.
+
 ### 1.5 Kesehatan sistem
 **Organisasi → Kesehatan Sistem.** ☐ Kunci server, basis data, penjadwal, dan penyimpanan berkas terbaca. Nilai rahasia tidak pernah ditampilkan.
 

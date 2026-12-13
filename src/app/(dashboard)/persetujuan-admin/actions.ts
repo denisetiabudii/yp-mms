@@ -3,8 +3,10 @@
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 
+import type { GrantInput } from "@/components/settings/admin-grant-settings";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { APPROVAL_ACTIONS } from "@/lib/admin-approval";
+import { GRANT_CATEGORIES, GRANT_DURATIONS } from "@/lib/admin-grants";
 import { getSessionState } from "@/lib/auth/session";
 import { UUID_PATTERN } from "@/lib/org-validation";
 import { allowRequest } from "@/lib/rate-limit";
@@ -24,6 +26,39 @@ function mapError(error: { code?: string; message?: string }): string {
   console.error("[persetujuan] gagal:", error.code ?? "tanpa kode");
 
   return "Permintaan belum berhasil. Coba lagi.";
+}
+
+/** CEO memberi izin di muka kepada Super Admin (fungsi database memeriksa bahwa pemanggil adalah CEO aktif). */
+export async function createGrantAction(input: GrantInput): Promise<SettingsResult> {
+  const categories = Array.isArray(input?.categories) ? input.categories.filter((c) => GRANT_CATEGORIES.some((g) => g.value === c)) : [];
+
+  if (!UUID_PATTERN.test(input?.granteeId ?? "") || (input.nodeId && !UUID_PATTERN.test(input.nodeId)) || categories.length === 0 || !GRANT_DURATIONS.some((d) => d.hours === input.hours) || typeof input.note !== "string") {
+    return fail("Data tidak valid.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_create_grant", {
+    p_grantee: input.granteeId, p_categories: categories, p_node: input.nodeId || null, p_include_children: input.includeChildren === true, p_hours: input.hours, p_note: input.note.slice(0, 300),
+  });
+
+  if (error) return fail(mapError(error));
+
+  revalidatePath("/persetujuan-admin");
+
+  return { ok: true };
+}
+
+export async function revokeGrantAction(id: string): Promise<SettingsResult> {
+  if (!UUID_PATTERN.test(id)) return fail("Data tidak valid.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_revoke_grant", { p_id: id });
+
+  if (error) return fail(mapError(error));
+
+  revalidatePath("/persetujuan-admin");
+
+  return { ok: true };
 }
 
 /** Super Admin mengajukan persetujuan untuk tindakan terhadap Super Admin lain (fungsi database memeriksa wewenang dan cakupan). */

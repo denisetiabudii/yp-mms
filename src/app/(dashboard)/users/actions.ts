@@ -18,7 +18,8 @@ import {
   type UserRow,
 } from "@/lib/users-db";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+/** `archived`: akun punya riwayat sehingga diarsipkan. `handover`: akun masih memegang pekerjaan yang harus diselesaikan dulu. */
+export type ActionResult = { ok: true; archived?: boolean } | { ok: false; error: string; handover?: boolean };
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
 const NOT_ALLOWED = "Anda tidak berwenang melakukan ini.";
@@ -191,8 +192,8 @@ export async function setUserAssignmentsAction(userId: string, items: Assignment
  * Hapus akun PERMANEN (tanpa perlu DBA). Pengamannya berlapis:
  *  - hanya Super Admin, dan tidak bisa menghapus akun sendiri;
  *  - konfirmasi (ketik email akun) diperiksa di SERVER terhadap data asli, bukan dipercaya dari klien;
- *  - database menolak menghapus Super Admin aktif terakhir dan akun yang punya riwayat
- *    (rapat/notulen/tugas, FK RESTRICT) agar riwayat tidak hilang: untuk itu pakai Nonaktifkan;
+ *  - pekerjaan yang masih berjalan harus diselesaikan atau diserahkan dulu; akun yang punya riwayat diarsipkan (login dan email
+ *    dicabut, nama tetap pada riwayat), akun tanpa riwayat dihapus penuh;
  *  - penghapusan dicatat di audit log pada transaksi yang sama (gagal hapus = tidak ada catatan palsu).
  */
 export async function deleteUserAction(userId: string, typedConfirmation: string): Promise<ActionResult> {
@@ -214,13 +215,27 @@ export async function deleteUserAction(userId: string, typedConfirmation: string
     return fail("Konfirmasi tidak cocok. Ketik email akun persis seperti yang tertera.");
   }
 
-  const { error } = await rpcGated(ctx.supabase, "admin_delete_user", { p_user: userId });
+  const { data: archived, error } = await rpcGated(ctx.supabase, "admin_delete_user", { p_user: userId });
 
-  if (error) return fail(mapUserDbError(error, "delete"));
+  if (error) return { ok: false, error: mapUserDbError(error, "delete"), handover: error.code === "YP409" };
 
+  // Akun arsip: blokir juga di layanan masuk (kata sandi dan email sudah dicabut di database).
+  if (archived === true) await setSignInBlock(userId, false);
   refresh();
 
-  return { ok: true };
+  return { ok: true, archived: archived === true };
+}
+
+/** Minta akun yang akan dihapus menyelesaikan atau menyerahkan pekerjaannya (dikirim sebagai notifikasi). */
+export async function askHandoverAction(userId: string): Promise<ActionResult> {
+  const ctx = await adminContext();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(userId)) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("admin_ask_handover", { p_user: userId });
+
+  return error ? fail(mapUserDbError(error)) : { ok: true };
 }
 
 /**

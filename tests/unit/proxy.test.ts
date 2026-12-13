@@ -12,6 +12,8 @@ const state = {
   /** Jawaban database atas is_session_valid(). */
   session: { data: true as boolean, error: null as null | { message: string } },
   sessionChecks: 0,
+  /** Jawaban my_password_set(): false = akun undangan yang belum membuat kata sandi. */
+  passwordSet: true,
   profileLookups: 0,
 };
 
@@ -25,6 +27,7 @@ vi.mock("@supabase/ssr", () => ({
       },
     },
     rpc: async (fn: string) => {
+      if (fn === "my_password_set") return { data: state.passwordSet, error: null };
       if (fn !== "is_session_valid") throw new Error(`unexpected rpc ${fn}`);
       state.sessionChecks += 1;
       return state.session;
@@ -62,6 +65,7 @@ beforeEach(() => {
   state.profileLookups = 0;
   state.session = { data: true, error: null };
   state.sessionChecks = 0;
+  state.passwordSet = true;
 });
 
 describe("proxy: protecting every page (default deny)", () => {
@@ -138,6 +142,18 @@ describe("proxy: account and session validity", () => {
     expect(res.status).toBe(303);
     expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("session-revoked");
     expect(state.signOutScopes).toEqual(["local"]);
+  });
+
+  it("keeps an invited account without a password on the password page, and does not sign it out", async () => {
+    signedIn(null); // database menolak sesinya, profil pun tidak terbaca
+    state.session = { data: false, error: null };
+    state.passwordSet = false;
+
+    const res = await updateSession(req("/dashboard"));
+    expect(res.status).toBe(303);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/reset-password");
+    expect((await updateSession(req("/reset-password?flow=invite"))).status).toBe(200);
+    expect(state.signOutScopes).toEqual([]);
   });
 
   it("asks the database on every protected request and lets a valid session through", async () => {

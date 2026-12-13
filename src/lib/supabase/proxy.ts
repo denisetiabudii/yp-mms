@@ -112,6 +112,22 @@ export async function updateSession(request: NextRequest) {
 
     const { data: profile, error } = result;
 
+    // Akun undangan yang belum membuat kata sandi: database menolak sesinya (sehingga profil pun tidak terbaca). Jangan diperlakukan
+    // sebagai akun nonaktif; satu-satunya halaman yang boleh dibuka adalah pembuatan kata sandi.
+    if (!sessionCheck.error && sessionCheck.data !== true) {
+      const password = await supabase.rpc("my_password_set");
+
+      if (!password.error && password.data === false) {
+        if (pathname === "/reset-password") return supabaseResponse;
+
+        const setUrl = request.nextUrl.clone();
+        setUrl.pathname = "/reset-password";
+        setUrl.search = "?flow=invite";
+
+        return redirectTo(setUrl, 303);
+      }
+    }
+
     forbiddenRole = profile && isAppRole(profile.role) ? profile.role : null;
 
     let reason: "inactive" | "session-revoked" | "service-error" | null = null;

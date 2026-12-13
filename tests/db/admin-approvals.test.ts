@@ -85,7 +85,7 @@ describe("approval of access-right changes", () => {
       await become(q, u.gsa);
       expect(await codeOf(q, "select public.admin_set_user_assignments($1, $2::jsonb)", [u.staff2, JSON.stringify(items([org.MSJ, "Manager"]))])).toBe("YP403");
       expect(await codeOf(q, "select public.admin_set_user_active($1, false)", [u.staff2])).toBe("YP403");
-      expect(await codeOf(q, "select public.admin_delete_user($1)", [u.cand])).toBe("YP403");
+      expect(await codeOf(q, "select public.admin_delete_user($1)", [u.staff2])).toBe("YP403"); // akun yang belum pernah ditugaskan dikecualikan (M76)
       expect(await codeOf(q, "select public.admin_set_user_role($1, 'super_admin')", [u.cand])).toBe("YP403");
       expect(await codeOf(q, "select public.admin_save_node_position($1, $2, 'staff')", [org.PRG, pos.Koordinator])).toBe("YP403");
       expect(await codeOf(q, "select public.admin_remove_node_position($1, $2)", [org.PRG, pos.Koordinator])).toBe("YP403");
