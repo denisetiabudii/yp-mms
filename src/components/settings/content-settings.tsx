@@ -6,6 +6,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
@@ -68,7 +70,7 @@ export function ContentSettings({ maxMb, allowed, templates, onSaveLimits, onSav
           ); })}
         </div>
       </div>
-      {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>)}
     </section>
   );
 }

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 
 export type ScopedAdminView = { userId: string; name: string; nodeId: string; nodeName: string };
 export type UnitDepthView = { id: string; name: string; depth: "unit" | "divisi" };
@@ -55,7 +57,7 @@ export function ScopedAdminSettings({ admins, candidates, nodes, units, approval
         </p>
       </div>
 
-      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       {admins.length === 0 ? (
         <p className="text-sm text-slate-500">Belum ada Super Admin Unit. Semua unit diurus Super Admin Grup.</p>

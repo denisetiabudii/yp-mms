@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 
 import { FeedbackModal } from "@/components/feedback/feedback-modal";
 import { acknowledgeItem, pushItem, type FeedbackItem, type FeedbackTone } from "@/components/feedback/feedback-queue";
+import { awaitingText, isAwaitingApproval } from "@/lib/approval-pending";
 
 /**
  * Notifikasi layar (toast) untuk hasil aksi. Muncul di pojok kanan bawah di mana pun
@@ -48,7 +49,10 @@ function ModalFeedbackProvider({ children }: { children: React.ReactNode }) {
   const push = React.useCallback((tone: FeedbackTone, message: string) => {
     const id = nextId.current++;
 
-    setItems((current) => pushItem(current, id, tone, message));
+    // Permintaan persetujuan yang sudah diajukan bukan kegagalan.
+    const waiting = tone === "error" && isAwaitingApproval(message);
+
+    setItems((current) => pushItem(current, id, waiting ? "waiting" : tone, waiting ? awaitingText(message) : message));
   }, []);
   const api = React.useMemo<ToastApi>(
     () => ({ success: (m) => push("success", m), error: (m) => push("error", m), warning: (m) => push("warning", m), info: (m) => push("info", m), waiting: (m) => push("waiting", m) }),

@@ -2,6 +2,8 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { APPROVAL_ASKED, APPROVAL_STILL_PENDING } from "@/lib/approval-pending";
+
 type DbErr = { code?: string; message?: string; details?: string };
 type RpcResult = { data: unknown; error: DbErr | null };
 
@@ -37,8 +39,8 @@ async function askApproval<T extends { data: unknown; error: DbErr | null }>(sup
     error: {
       code: "YP403",
       message: asked.error
-        ? "Perubahan ini sudah diajukan dan masih menunggu persetujuan pihak berwenang (lihat Persetujuan Administrasi). Setelah disetujui, ulangi perubahan ini dalam 30 menit."
-        : "Perubahan ini perlu persetujuan pihak berwenang. Permintaan sudah diajukan; setelah disetujui (lihat Persetujuan Administrasi), ulangi perubahan ini dalam 30 menit.",
+        ? APPROVAL_STILL_PENDING
+        : APPROVAL_ASKED,
     },
   };
 }

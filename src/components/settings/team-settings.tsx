@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 
 export type TeamRow = { id: string; name: string; description: string; isActive: boolean; memberIds: string[] };
 type Person = { id: string; name: string };
@@ -133,7 +135,7 @@ export function TeamSettings({ teams, people, onSaveTeam, onSetMembers }: {
         </div>
       )}
 
-      {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>)}
     </section>
   );
 }

@@ -4,6 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 
 const field = "w-28 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm";
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
@@ -28,7 +30,7 @@ export function SessionSettings({ hours, onSave }: { hours: number; onSave: (hou
         </p>
       </div>
 
-      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       <form
         className="flex flex-wrap items-end gap-2"

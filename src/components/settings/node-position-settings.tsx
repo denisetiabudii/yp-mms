@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 import { ROLE_LABELS, type AppRole } from "@/lib/auth/roles";
 import { defaultPositionRole, POSITION_ROLES, type PositionRole } from "@/lib/node-positions";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 
 export type NodeOption = { id: string; label: string; kind: string; isActive: boolean };
 export type NodePositionView = { nodeId: string; positionId: string; role: PositionRole; held: number };
@@ -67,7 +69,7 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
         </p>
       </div>
 
-      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       <div>
         <label htmlFor="node-pos-node" className="mb-1 block text-xs font-medium text-slate-600">Unit / departemen / divisi</label>

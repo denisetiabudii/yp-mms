@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ScrollText } from "lucide-react";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 
 type Person = { id: string; name: string };
 type SetResult = { ok: true } | { ok: false; error: string };
@@ -67,7 +69,7 @@ export function AuditorPanel({ auditors, candidates, onSet }: { auditors: readon
             </button>
           </div>
           {message && (
-            <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>
+            isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>
           )}
         </div>
       </div>

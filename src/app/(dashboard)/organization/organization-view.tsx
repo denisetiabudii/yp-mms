@@ -16,7 +16,9 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { AwaitingNotice } from "@/components/feedback/awaiting-notice";
 import { useToast } from "@/components/feedback/toast-provider";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CHILD_KIND, countDescendants, findNode, type OrgKind, type OrgNode } from "@/lib/organization";
@@ -240,7 +242,7 @@ function TreeNode({
                 onChange={(e) => ctx.setName(e.target.value)}
                 placeholder="Nama"
                 maxLength={80}
-                aria-invalid={!!ctx.error}
+                aria-invalid={!!ctx.error && !isAwaitingApproval(ctx.error)}
                 aria-describedby={ctx.error ? "org-error" : undefined}
               />
             </div>
@@ -272,7 +274,7 @@ function TreeNode({
               Kode dipakai pada nomor rapat. Mengubah kode hanya berlaku untuk rapat yang dibuat setelahnya.
             </p>
           )}
-          {ctx.error && <p id="org-error" role="alert" className="text-xs text-red-600">{ctx.error}</p>}
+          {ctx.error && (isAwaitingApproval(ctx.error) ? <div id="org-error"><AwaitingNotice text={ctx.error} /></div> : <p id="org-error" role="alert" className="text-xs text-red-600">{ctx.error}</p>)}
         </form>
       )}
 
@@ -573,7 +575,7 @@ export function OrganizationView({
                   Tambah
                 </button>
               </div>
-              {positionError && <p id="position-error" role="alert" className="text-xs text-red-600">{positionError}</p>}
+              {positionError && (isAwaitingApproval(positionError) ? <div id="position-error"><AwaitingNotice text={positionError} /></div> : <p id="position-error" role="alert" className="text-xs text-red-600">{positionError}</p>)}
             </form>
           </CardContent>
         </Card>)}
