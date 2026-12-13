@@ -77,5 +77,8 @@
   "20270123000000_approval_rules_and_grants.sql": "10a19cf1aceb65607f00381cda9e497bbb7b48aef1320f7c08a64f6e13f0d8cb",
   "20270124000000_account_archive.sql": "8ad77f970bc3c42f223c182481e417f251bfa1b86908318b4bb280d719a92783",
   "20270125000000_ceo_approval_and_unit_proposals.sql": "cb2d120529f44685c0c426149276a11ffe67d3aef19e0afe3205e0d196f59816",
-  "20270126000000_super_admin_exclusive_and_handover_links.sql": "c341b3d3b5cb07feeaa52aecfc1aff2930dade19858b71689435fba44ff911a2"
+  "20270126000000_super_admin_exclusive_and_handover_links.sql": "c341b3d3b5cb07feeaa52aecfc1aff2930dade19858b71689435fba44ff911a2",
+  "20270127000000_relevant_notifications.sql": "14777dddeb7b49dc4ffc680936987da7f06ec30e19bcbfcb414b5a85258956b9",
+  "20270128000000_proposal_delete_and_expiry.sql": "32416bd50d915df8cb73eb95377ba344608c3a64967ee42626fcd276e061628a",
+  "20270129000000_visibility_performance.sql": "1e8f4db89320a39e72b29b72df686a636430e180d03f51be257cac128eaf9f9a"
 }
