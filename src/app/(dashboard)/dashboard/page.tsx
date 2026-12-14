@@ -21,9 +21,15 @@ export default async function DashboardPage() {
 
   return (
     <WorkflowSource need={NEED} actionsNotice>
-      <ListWindowNotice />
-      <PendingWork drafts={drafts} notices={notices} handoffs={handoffs} inbox={inbox} />
-      <DashboardView meetings={meetings} />
+      <DashboardView
+        meetings={meetings}
+        notices={
+          <>
+            <ListWindowNotice />
+            <PendingWork drafts={drafts} notices={notices} handoffs={handoffs} inbox={inbox} />
+          </>
+        }
+      />
     </WorkflowSource>
   );
 }

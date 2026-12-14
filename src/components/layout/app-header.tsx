@@ -8,6 +8,8 @@ import { useAppHref, useAppPathname } from "@/components/app-path";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { NotificationMenu } from "@/components/layout/notification-menu";
+import type { NotificationPreview } from "@/lib/notification-preview";
 import type { AppRole } from "@/lib/auth/roles";
 import type { SearchSuggestion } from "@/domain/global-search";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -54,6 +56,9 @@ type AppHeaderProps = {
   /** Indeks saran rekaman sedang dimuat / gagal dimuat. */
   searchLoading?: boolean;
   searchFailed?: boolean;
+  /** Produksi: isi popup lonceng dibaca saat dibuka, dan tombol tujuannya menandai dibaca. */
+  loadPreview?: () => Promise<NotificationPreview | null>;
+  onRead?: (ids: string[], read: boolean) => Promise<unknown>;
 };
 
 function getInitials(name: string) {
@@ -77,6 +82,8 @@ export function AppHeader({
   granted,
   searchLoading = false,
   searchFailed = false,
+  loadPreview,
+  onRead,
 }: AppHeaderProps) {
   const pathname = useAppPathname();
   const href = useAppHref();
@@ -99,6 +106,55 @@ export function AppHeader({
   const initials = getInitials(user.name);
 
   const isNotificationsActive = pathname.startsWith("/notifications");
+  const bell = (
+    <>
+      {/* GOLD BELL */}
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        className="h-5 w-5 sm:h-6 sm:w-6"
+        fill="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient
+            id="gold-bell-gradient"
+            x1="3"
+            y1="3"
+            x2="21"
+            y2="21"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#FFF176" />
+            <stop offset="35%" stopColor="#FFD700" />
+            <stop offset="70%" stopColor="#F59E0B" />
+            <stop offset="100%" stopColor="#B8860B" />
+          </linearGradient>
+        </defs>
+
+        <path
+          d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"
+          fill="url(#gold-bell-gradient)"
+          stroke="#CA8A04"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        <path
+          d="M10 21h4"
+          stroke="#B8860B"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+
+      {/* NOTIFICATION BADGE: hanya tampil jika ada yang belum dibaca */}
+      {unreadCount > 0 && (
+        <span className="absolute right-1.5 top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#EF4444]" />
+      )}
+    </>
+  );
   const isAccountActive = pathname.startsWith("/account");
 
   // Tutup dropdown saat klik di luar atau menekan Escape (fokus kembali ke tombol profil)
@@ -169,7 +225,12 @@ export function AppHeader({
           {/* PENCARIAN: satu komponen untuk Desktop (kolom) dan ponsel/tablet (lembar pencarian) */}
           <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} fallbackRoute={searchRoute} label={searchLabel} />
 
-          {/* NOTIFICATION */}
+          {/* NOTIFICATION: popup ringkas bila sumbernya ada (Produksi); Mode Demo tetap langsung ke halaman. */}
+          {loadPreview && onRead ? (
+            <NotificationMenu unreadCount={unreadCount} active={isNotificationsActive} load={loadPreview} onRead={onRead} allHref={href("/notifications")} toHref={href}>
+              {bell}
+            </NotificationMenu>
+          ) : (
           <Link
             href={href("/notifications")}
             aria-label={
@@ -182,52 +243,9 @@ export function AppHeader({
               isNotificationsActive ? "bg-[#FFF7DB]" : "bg-transparent"
             }`}
           >
-            {/* GOLD BELL */}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              className="h-5 w-5 sm:h-6 sm:w-6"
-              fill="none"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient
-                  id="gold-bell-gradient"
-                  x1="3"
-                  y1="3"
-                  x2="21"
-                  y2="21"
-                  gradientUnits="userSpaceOnUse"
-                >
-                  <stop offset="0%" stopColor="#FFF176" />
-                  <stop offset="35%" stopColor="#FFD700" />
-                  <stop offset="70%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#B8860B" />
-                </linearGradient>
-              </defs>
-
-              <path
-                d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"
-                fill="url(#gold-bell-gradient)"
-                stroke="#CA8A04"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d="M10 21h4"
-                stroke="#B8860B"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-
-            {/* NOTIFICATION BADGE: hanya tampil jika ada yang belum dibaca */}
-            {unreadCount > 0 && (
-              <span className="absolute right-1.5 top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#EF4444]" />
-            )}
+            {bell}
           </Link>
+          )}
 
           {/* PROFILE DROPDOWN */}
           <div ref={profileRef} className="relative">

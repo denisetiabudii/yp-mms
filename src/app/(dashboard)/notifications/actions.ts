@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
+import { forSharedReader, unreadCount } from "@/lib/notification-data/model";
+import { loadNotificationFeed } from "@/lib/notification-data/server";
 import { createClient } from "@/lib/supabase/server";
+import type { NotificationPreview } from "@/lib/notification-preview";
 
 /** Status baca notifikasi milik pengguna yang sedang masuk (`notifications_set_read`; identitas dari sesi di database). */
 export async function setNotificationsReadAction(ids: string[], read: boolean): Promise<{ ok: true; changed: number } | { ok: false; error: string }> {
@@ -22,4 +25,33 @@ export async function setNotificationsReadAction(ids: string[], read: boolean): 
   revalidatePath("/notifications");
 
   return { ok: true, changed: Number(data) };
+}
+
+/** Delapan notifikasi terbaru untuk popup lonceng (dibaca saat dibuka; RLS menentukan barisnya). */
+export async function loadNotificationPreviewAction(): Promise<NotificationPreview | null> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok") return null;
+
+  const loaded = await loadNotificationFeed(session.user.id);
+
+  if (!loaded) return null;
+
+  const feed = session.user.role === "super_admin" ? forSharedReader(loaded) : loaded;
+
+  return {
+    unread: unreadCount(feed),
+    items: feed.items.slice(0, 8).map((n) => {
+      const target = feed.targets[n.href];
+
+      return {
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        at: n.at,
+        read: feed.readIds.includes(n.id),
+        links: n.links?.length ? n.links : target?.ok ? [{ label: n.action ?? `Lihat ${target.typeLabel}`, href: target.href }] : [],
+      };
+    }),
+  };
 }

@@ -45,6 +45,8 @@ type Period = "bulan" | "tahun" | "rentang" | "semua";
 
 // Pustaka grafik besar: dimuat sesudah halaman tampil. Angkanya tetap terbaca (daftar tersembunyi) selagi grafik dimuat.
 const BarsChart = dynamic(() => import("./bars-chart").then((m) => m.BarsChart), { ssr: false });
+const TrendLine = dynamic(() => import("./bars-chart").then((m) => m.TrendLine), { ssr: false });
+const Donut = dynamic(() => import("./bars-chart").then((m) => m.Donut), { ssr: false });
 
 const PANEL = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
@@ -65,15 +67,15 @@ function Stat({
   href?: string;
 }) {
   const inner = (
-    <div className="flex h-full items-start gap-4 p-5">
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-(--identity-soft) text-(--identity-strong)">
-        <Icon className="size-5" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-slate-600">{label}</span>
-        <span className="mt-1 block text-2xl font-extrabold tracking-tight text-slate-900">{value}</span>
-        {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
-      </span>
+    <div className="flex h-full flex-col p-4">
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-h-10 min-w-0 text-sm font-medium leading-5 text-slate-600">{label}</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--identity-soft) text-(--identity-strong)">
+          <Icon className="size-4" />
+        </span>
+      </div>
+      <span className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">{value}</span>
+      {hint && <span className="mt-1 text-xs text-slate-500">{hint}</span>}
     </div>
   );
 
@@ -126,23 +128,25 @@ function Bars({
   items,
   suffix = "",
   max,
+  height = "h-40",
 }: {
   items: { label: string; value: number | null }[];
   suffix?: string;
   max?: number;
+  height?: string;
 }) {
   const data = items.map((item) => ({ label: item.label, value: item.value ?? 0, raw: item.value }));
   const text = (item: { label: string; value: number | null }) => `${item.label}: ${item.value === null ? "tidak ada data" : `${item.value}${suffix}`}`;
 
   return (
-    <div className="relative h-40" role="group" aria-label={items.map(text).join("; ")}>
+    <div className={`relative ${height}`} role="group" aria-label={items.map(text).join("; ")}>
       <BarsChart data={data} suffix={suffix} max={max} title={`Grafik: ${items.map(text).join("; ")}`} />
       <ul className="sr-only">{items.map((item) => <li key={item.label}>{text(item)}</li>)}</ul>
     </div>
   );
 }
 
-export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }) {
+export function DashboardView({ meetings: allMeetings, notices }: { meetings: Meeting[]; /** Pemberitahuan dan pekerjaan tertunda, ditampilkan di bawah judul. */ notices?: React.ReactNode }) {
   const allActions = useVisibleActions();
   const getMeeting = useMeetingLookup();
   const MINUTES_LIST = useMinutesList();
@@ -252,10 +256,6 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
   ).sort((a, b) => b[1] - a[1]);
 
   const units = unitOptions(allMeetings);
-  const perUnit = units.map((u) => ({
-    label: u.code,
-    value: MEETINGS.filter((m) => m.status !== "Dibatalkan" && m.unitId === u.id && inPeriod(m.date)).length,
-  }));
 
   /* Tren 6 bulan terakhir */
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${today.slice(0, 7)}-01`, i - 5));
@@ -275,16 +275,31 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
   const periodLabel = period === "bulan" ? "bulan ini" : period === "tahun" ? "tahun ini" : period === "rentang" ? `${rangeFrom || "awal"} s.d. ${rangeTo || "kini"}` : "seluruh periode";
 
   const departmentMax = Math.max(1, ...perDepartment.map(([, value]) => value));
+  const trendText = trendMeetings.map((item) => `${item.label}: ${item.value} rapat`).join("; ");
+
+  // Warna mengikuti unit (bukan peringkat setelah disaring): lima unit dengan rapat terbanyak dari SELURUH data mendapat warna tetap, sisanya "Lainnya".
+  const coloured = units
+    .map((u) => ({ id: u.id, code: u.code, name: u.name, all: allMeetings.filter((m) => m.status !== "Dibatalkan" && m.unitId === u.id).length }))
+    .sort((a, b) => b.all - a.all || a.name.localeCompare(b.name, "id"))
+    .slice(0, 5);
+  const countIn = (unitId: string) => MEETINGS.filter((m) => m.status !== "Dibatalkan" && m.unitId === unitId && inPeriod(m.date)).length;
+  const others = units.filter((u) => !coloured.some((c) => c.id === u.id)).reduce((sum, u) => sum + countIn(u.id), 0);
+  const slices = [
+    ...coloured.map((c, i) => ({ label: c.code, name: c.name, value: countIn(c.id), color: `var(--viz-${i + 1})` })),
+    { label: "Lainnya", name: "Unit lainnya", value: others, color: "var(--viz-other)" },
+  ].filter((slice) => slice.value > 0);
+  const unitTotal = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const unitText = slices.map((slice) => `${slice.name}: ${slice.value} rapat`).join("; ");
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dasbor</h1>
           <p className="text-sm text-slate-500">Ringkasan rapat, keputusan, dan tindak lanjut ({periodLabel}).</p>
         </div>
 
-        <div className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap gap-2 xl:justify-end">
           <select aria-label="Periode" value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={selectClass}>
             <option value="bulan">Bulan ini</option>
             <option value="tahun">Tahun ini</option>
@@ -319,6 +334,8 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
         </div>
       </div>
 
+      {notices}
+
       {/* ANGKA UTAMA */}
       <section aria-label="Rapat dan notulen" className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider">Rapat dan Notulen</h2>
@@ -339,7 +356,7 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
           <Stat
             label="Penyelesaian / Tepat Waktu"
             value={`${completion ?? "—"}${completion !== null ? "%" : ""} / ${onTime ?? "—"}${onTime !== null ? "%" : ""}`}
-            hint="Definisi PRD 14.3"
+            hint="Tugas selesai / selesai sebelum batas waktu"
             icon={CheckCircle2}
             module="actions"
           />
@@ -349,7 +366,12 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
       {/* GRAFIK UTAMA DAN INDIKATOR */}
       <div className="grid gap-4 xl:grid-cols-12">
         <Panel title="Tren Rapat (6 bulan)" module="meetings" className="xl:col-span-8">
-          <div className="p-5"><Bars items={trendMeetings} /></div>
+          <div className="p-5">
+            <div className="h-64" role="group" aria-label={trendText}>
+              <TrendLine data={trendMeetings} unit="rapat" title={`Grafik: ${trendText}`} />
+              <ul className="sr-only">{trendMeetings.map((item) => <li key={item.label}>{item.label}: {item.value} rapat</li>)}</ul>
+            </div>
+          </div>
         </Panel>
         <Panel title="Indikator Kelengkapan" hint="Mengikuti saringan dan periode di atas." module="minutes" className="xl:col-span-4">
           <div className="space-y-4 p-5 text-sm">
@@ -360,7 +382,27 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
         </Panel>
 
         <Panel title="Rapat per Unit" module="meetings" className="xl:col-span-4">
-          <div className="p-5"><Bars items={perUnit} /></div>
+          {unitTotal === 0 ? <p className="p-5 text-sm text-slate-500">Tidak ada rapat pada saringan ini.</p> : (
+            <div className="flex flex-col items-center gap-4 p-5">
+              <div className="relative size-40" role="group" aria-label={unitText}>
+                <Donut data={slices} unit="rapat" title={`Grafik: ${unitText}`} />
+                <p aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-2xl font-extrabold text-slate-900">{unitTotal}</span>
+                  <span className="text-xs text-slate-500">rapat</span>
+                </p>
+              </div>
+              <ul className="w-full space-y-1.5 text-sm">
+                {slices.map((slice) => (
+                  <li key={slice.label} className="flex items-center gap-2">
+                    <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ background: slice.color }} />
+                    <span className="min-w-0 flex-1 truncate text-slate-700" title={slice.name}>{slice.name}</span>
+                    <strong className="text-slate-900">{slice.value}</strong>
+                    <span className="w-10 shrink-0 text-right text-xs text-slate-500">{Math.round((slice.value / unitTotal) * 100)}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Panel>
         <Panel title="Tren Penyelesaian Tugas" hint="Berdasarkan bulan batas waktu." module="actions" className="xl:col-span-4">
           <div className="p-5"><Bars items={trendCompletion} suffix="%" max={100} /></div>
@@ -379,109 +421,110 @@ export function DashboardView({ meetings: allMeetings }: { meetings: Meeting[] }
         </Panel>
       </div>
 
-      {/* DAFTAR */}
+      {/* DAFTAR: dua kolom yang mengalir sendiri-sendiri. */}
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Panel title="Agenda Rapat Terdekat" module="meetings">
-            {upcoming.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">Tidak ada rapat terjadwal.</p>
-            ) : (
-              <ShortList>
-                {upcoming.map((m) => (
-                  <li key={m.id}>
-                    <Link href={`/meetings/${m.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
-                      <p className="line-clamp-2 font-semibold text-slate-900">{m.title}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDate(m.date)} · {formatTimeRange(m.startTime, m.endTime)} · {unitNameOf(m)}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ShortList>
-            )}
-        </Panel>
-
-        <Panel title="Notulen yang Perlu Ditinjau" module="approvals">
-            {reviewList.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">Tidak ada notulen menunggu tinjauan.</p>
-            ) : (
-              <ShortList>
-                {reviewList.map((m) => (
-                  <li key={m.id}>
-                    <Link href={`/minutes/${m.id}`} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-(--identity-soft)">
-                      <span>
-                        <span className="line-clamp-2 block font-semibold text-slate-900">{m.title}</span>
-                        <span className="block text-xs text-muted-foreground">Pimpinan: {m.leader} · {formatDate(m.date)}</span>
-                      </span>
-                      <Badge variant="outline" className={minuteStatusStyles[m.minuteStatus]}>{m.minuteStatus}</Badge>
-                    </Link>
-                  </li>
-                ))}
-              </ShortList>
-            )}
-        </Panel>
-
-        <Panel title="Keputusan yang Belum Selesai" module="minutes">
-            {openDecisions.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">Semua keputusan telah selesai ditindaklanjuti.</p>
-            ) : (
-              <ShortList>
-                {openDecisions.map((row) => (
-                  <li key={row.key} className="flex items-start justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="line-clamp-2 font-semibold text-slate-900" title={row.text}>{row.text}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{getMeeting(row.meetingId)?.title}</p>
-                    </div>
-                    <Badge variant="outline" className={`shrink-0 ${decisionStatusStyles[row.status]}`}>{row.status}</Badge>
-                  </li>
-                ))}
-              </ShortList>
-            )}
-        </Panel>
-
-        <Panel title="Tugas Perlu Perhatian" hint="Terlambat atau jatuh tempo dalam 3 hari." module="actions">
-            {attention.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">Tidak ada tugas yang mendesak.</p>
-            ) : (
-              <ShortList>
-                {attention.map((item) => {
-                  const late = isOverdue(item, today);
-                  const obstacle = item.updates.find((u) => u.obstacle)?.obstacle;
-
-                  return (
-                    <li key={item.id}>
-                      <Link href={`/action-items/${item.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="line-clamp-2 min-w-0 font-semibold text-slate-900" title={item.title}>{item.title}</p>
-                          <Badge variant="outline" className={`shrink-0 ${priorityStyles[item.priority]}`}>{item.priority}</Badge>
-                        </div>
-                        <p className={`mt-1 text-xs ${late ? "font-medium text-red-600" : "text-muted-foreground"}`}>
-                          {item.pic} · {formatDate(item.deadline)}{item.deadlineTime ? ` ${item.deadlineTime}` : ""} {late ? "(terlambat)" : `(${diffDays(today, item.deadline)} hari lagi)`}
+        <div className="min-w-0 space-y-4">
+          <Panel title="Agenda Rapat Terdekat" module="meetings">
+              {upcoming.length === 0 ? (
+                <p className="p-5 text-sm text-muted-foreground">Tidak ada rapat terjadwal.</p>
+              ) : (
+                <ShortList>
+                  {upcoming.map((m) => (
+                    <li key={m.id}>
+                      <Link href={`/meetings/${m.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
+                        <p className="line-clamp-2 font-semibold text-slate-900">{m.title}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {formatDate(m.date)} · {formatTimeRange(m.startTime, m.endTime)} · {unitNameOf(m)}
                         </p>
-                        {obstacle && <p className="mt-1 line-clamp-2 text-xs text-orange-700">Hambatan: {obstacle}</p>}
                       </Link>
                     </li>
-                  );
-                })}
+                  ))}
+                </ShortList>
+              )}
+          </Panel>
+          <Panel title="Keputusan yang Belum Selesai" module="minutes">
+              {openDecisions.length === 0 ? (
+                <p className="p-5 text-sm text-muted-foreground">Semua keputusan telah selesai ditindaklanjuti.</p>
+              ) : (
+                <ShortList>
+                  {openDecisions.map((row) => (
+                    <li key={row.key} className="flex items-start justify-between gap-3 px-5 py-3">
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 font-semibold text-slate-900" title={row.text}>{row.text}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{getMeeting(row.meetingId)?.title}</p>
+                      </div>
+                      <Badge variant="outline" className={`shrink-0 ${decisionStatusStyles[row.status]}`}>{row.status}</Badge>
+                    </li>
+                  ))}
+                </ShortList>
+              )}
+          </Panel>
+        </div>
+        <div className="min-w-0 space-y-4">
+          <Panel title="Tugas Perlu Perhatian" hint="Terlambat atau jatuh tempo dalam 3 hari." module="actions">
+              {attention.length === 0 ? (
+                <p className="p-5 text-sm text-muted-foreground">Tidak ada tugas yang mendesak.</p>
+              ) : (
+                <ShortList>
+                  {attention.map((item) => {
+                    const late = isOverdue(item, today);
+                    const obstacle = item.updates.find((u) => u.obstacle)?.obstacle;
+
+                    return (
+                      <li key={item.id}>
+                        <Link href={`/action-items/${item.id}`} className="block px-5 py-3 transition hover:bg-(--identity-soft)">
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="line-clamp-2 min-w-0 font-semibold text-slate-900" title={item.title}>{item.title}</p>
+                            <Badge variant="outline" className={`shrink-0 ${priorityStyles[item.priority]}`}>{item.priority}</Badge>
+                          </div>
+                          <p className={`mt-1 text-xs ${late ? "font-medium text-red-600" : "text-muted-foreground"}`}>
+                            {item.pic} · {formatDate(item.deadline)}{item.deadlineTime ? ` ${item.deadlineTime}` : ""} {late ? "(terlambat)" : `(${diffDays(today, item.deadline)} hari lagi)`}
+                          </p>
+                          {obstacle && <p className="mt-1 line-clamp-2 text-xs text-orange-700">Hambatan: {obstacle}</p>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ShortList>
+              )}
+          </Panel>
+          <Panel title="Notulen yang Perlu Ditinjau" module="approvals">
+              {reviewList.length === 0 ? (
+                <p className="p-5 text-sm text-muted-foreground">Tidak ada notulen menunggu tinjauan.</p>
+              ) : (
+                <ShortList>
+                  {reviewList.map((m) => (
+                    <li key={m.id}>
+                      <Link href={`/minutes/${m.id}`} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-(--identity-soft)">
+                        <span>
+                          <span className="line-clamp-2 block font-semibold text-slate-900">{m.title}</span>
+                          <span className="block text-xs text-muted-foreground">Pimpinan: {m.leader} · {formatDate(m.date)}</span>
+                        </span>
+                        <Badge variant="outline" className={minuteStatusStyles[m.minuteStatus]}>{m.minuteStatus}</Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ShortList>
+              )}
+          </Panel>
+          <Panel title="Kendala Terbaru" module="minutes">
+            {obstacles.length === 0 ? <p className="p-5 text-sm text-slate-500">Tidak ada kendala tercatat.</p> : (
+              <ShortList limit={3}>
+                {obstacles.map(({ meeting, text }) => (
+                  <li key={meeting.id} className="px-5 py-3 text-sm">
+                    <Link href={`/minutes/${meeting.id}`} className="font-semibold text-slate-900 hover:underline">{meeting.title}</Link>
+                    <span className="line-clamp-2 break-words text-xs text-slate-600" title={text}>{meetingTypeName(meeting)} · {text}</span>
+                  </li>
+                ))}
               </ShortList>
             )}
-        </Panel>
-        <Panel title="Kendala Terbaru" module="minutes" className="xl:col-span-2">
-          {obstacles.length === 0 ? <p className="p-5 text-sm text-slate-500">Tidak ada kendala tercatat.</p> : (
-            <ShortList limit={3}>
-              {obstacles.map(({ meeting, text }) => (
-                <li key={meeting.id} className="px-5 py-3 text-sm">
-                  <Link href={`/minutes/${meeting.id}`} className="font-semibold text-slate-900 hover:underline">{meeting.title}</Link>
-                  <span className="line-clamp-2 break-words text-xs text-slate-600" title={text}>{meetingTypeName(meeting)} · {text}</span>
-                </li>
-              ))}
-            </ShortList>
-          )}
-        </Panel>
+          </Panel>
+        </div>
       </div>
 
       <p className="text-xs text-slate-500">
-        Rapat dibatalkan tidak dihitung. Tindak lanjut masuk periode berdasarkan batas waktu. Cakupan data per
-        peran (CEO, unit, manager) akan diterapkan di server melalui RLS.
+        Rapat dibatalkan tidak dihitung. Tindak lanjut masuk periode berdasarkan batas waktu. Yang tampil hanya data
+        yang boleh Anda lihat.
       </p>
     </div>
   );

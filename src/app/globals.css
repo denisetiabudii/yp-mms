@@ -1152,6 +1152,9 @@ textarea:disabled {
  * Pita judul kartu (berlatar gelap) sudah punya warnanya sendiri dan tidak disentuh.
  * ---------------------------------------------------------------------------------------------------------------- */
 :root { --heading: #0b1530; --head-bg: #e6ecf5; --head-line: #94a3b8; }
+/* Warna grafik (urutan tetap, lolos uji beda warna dan buta warna); mode gelap punya tingkatannya sendiri. */
+:root { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-other: #94a3b8; --viz-surface: #ffffff; --viz-grid: #e2e8f0; }
+.dark { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-other: #64748b; --viz-surface: var(--surface); --viz-grid: var(--line); }
 .dark { --heading: oklch(0.98 0.005 255); --head-bg: oklch(0.3 0.03 255); --head-line: oklch(0.55 0.04 255); }
 
 main h1 { font-weight: 800; letter-spacing: -0.01em; }

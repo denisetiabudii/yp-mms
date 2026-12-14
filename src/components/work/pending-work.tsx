@@ -15,10 +15,19 @@ export function PendingWork({ drafts, notices, handoffs = [], inbox = [] }: { dr
   const latest = (meetingId: string | null) => handoffs.find((h) => h.meetingId === meetingId) ?? null;
 
   return (
-    <section aria-label="Pekerjaan belum selesai" className="mb-6 space-y-3">
-      {notices.map((n) => (
-        <NoticeCard key={n.id} id={n.id} message={n.message} when={when(n.createdAt)} />
-      ))}
+    <section aria-label="Pekerjaan belum selesai" className="space-y-3">
+      {notices.length > 0 && (
+        <div className="overflow-hidden rounded-xl">
+          {/* Hanya yang terbaru; sisanya dibuka bila diminta. */}
+          <ShortList limit={1} className="space-y-2">
+            {notices.map((n) => (
+              <li key={n.id}>
+                <NoticeCard id={n.id} message={n.message} when={when(n.createdAt)} />
+              </li>
+            ))}
+          </ShortList>
+        </div>
+      )}
 
       {inbox.length > 0 && (
         <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">

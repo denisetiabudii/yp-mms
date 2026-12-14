@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { loadNotificationPreviewAction, setNotificationsReadAction } from "@/app/(dashboard)/notifications/actions";
 import { loadSearchIndexAction } from "@/app/(dashboard)/search-actions";
 import { AppHeader } from "@/components/layout/app-header";
 import type { AppRole } from "@/lib/auth/roles";
@@ -36,5 +37,5 @@ export function ProductionHeader({ user, role, unreadCount, workflowHidden, gran
 
   const records = React.useCallback((query: string) => (index ? searchIndex(index, query).map((entry) => ({ ...entry, score: 0 })) : []), [index]);
 
-  return <AppHeader user={user} role={role} unreadCount={unreadCount} workflowHidden={workflowHidden} granted={granted} searchSuggest={records} searchLoading={requested && index === null && !failed} searchFailed={failed} onSearchFocus={load} />;
+  return <AppHeader user={user} role={role} unreadCount={unreadCount} workflowHidden={workflowHidden} granted={granted} searchSuggest={records} searchLoading={requested && index === null && !failed} searchFailed={failed} onSearchFocus={load} loadPreview={loadNotificationPreviewAction} onRead={setNotificationsReadAction} />;
 }
