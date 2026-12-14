@@ -23,7 +23,7 @@ export function PermissionMatrix() {
   return (
     <div className="space-y-3">
       <p className="rounded-lg border border-dashed border-card-edge bg-card-body px-4 py-3 text-xs text-slate-600">
-        Ringkasan hanya-baca dari PRD bagian 5 dan aturan yang sudah ada di aplikasi. Penegakan sebenarnya tetap di server, RLS, dan fungsi database.
+        Ringkasan hanya-baca dari aturan yang berlaku di aplikasi. Penegakan sebenarnya tetap di server, RLS, dan fungsi database.
         Warna peran hanya pengenal dan tidak berarti izin tambahan. Perubahan izin belum didukung oleh arsitektur yang ada.
       </p>
 
@@ -52,7 +52,6 @@ export function PermissionMatrix() {
                   <div className="min-w-0 text-sm">
                     <p className="font-medium text-slate-800">{capability.label}</p>
                     {cell.note && <p className="text-xs text-slate-600">{cell.note}</p>}
-                    <p className="mt-0.5 text-[11px] text-slate-500">Dasar: {capability.source}</p>
                     <p className="text-[11px] text-slate-500">{capability.enforcement}</p>
                   </div>
                 </li>

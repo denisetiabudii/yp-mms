@@ -170,7 +170,7 @@ export default function ActionItemsView() {
         Tingkat penyelesaian: <strong>{completion ?? "—"}{completion !== null && "%"}</strong>
         {" · "}
         Tepat waktu: <strong>{onTime ?? "—"}{onTime !== null && "%"}</strong>{" "}
-        (definisi PRD 14.3; dibatalkan tidak dihitung).
+        (dari tugas yang selesai; dibatalkan tidak dihitung).
       </p>
 
       <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">

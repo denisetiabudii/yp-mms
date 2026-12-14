@@ -316,7 +316,7 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
       <p className="text-xs text-muted-foreground">
         {database
           ? "Notifikasi dalam aplikasi untuk rapat, notulen, dan tindak lanjut, termasuk pengingat rapat dan batas waktu. Menampilkan hingga 200 terbaru. Notifikasi email belum tersedia."
-          : "Notifikasi dalam aplikasi mencakup undangan, pengingat, notulen, dan tugas. Pengiriman email belum aktif (PRD: keputusan terbuka nomor 8). Pada tampilan contoh ini status baca tidak tersimpan permanen."}
+          : "Notifikasi dalam aplikasi mencakup undangan, pengingat, notulen, dan tugas. Pengiriman email belum aktif. Pada tampilan contoh ini status baca tidak tersimpan permanen."}
       </p>
     </div>
   );

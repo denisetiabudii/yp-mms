@@ -82,7 +82,7 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
       {canNote && (
         <div className="space-y-2">
           <p className="text-xs font-medium text-slate-700">Catatan tanpa penugasan ({notes.length})</p>
-          <p className="text-xs text-slate-500">PRD 10: tugas dapat dinyatakan sebagai catatan tanpa PIC dan batas waktu. Catatan bukan tindak lanjut dan tidak masuk metrik.</p>
+          <p className="text-xs text-slate-500">Tugas dapat dinyatakan sebagai catatan tanpa PIC dan batas waktu. Catatan bukan tindak lanjut dan tidak masuk metrik.</p>
           {notes.length > 0 && (
             <ul className="space-y-1">
               {notes.map((n) => (
@@ -127,7 +127,7 @@ export function DemoMeetingExtras({ meetingId }: { meetingId: string }) {
           <p className="text-xs font-medium text-slate-700">
             Notulis: {meeting.notetakerId ? nameOf(meeting.notetakerId) : "belum ditetapkan"}
           </p>
-          <p className="text-xs text-slate-500">PRD: notulis dapat ditetapkan saat membuat rapat atau kemudian oleh pengelola, termasuk setelah rapat dimulai.</p>
+          <p className="text-xs text-slate-500">Notulis dapat ditetapkan saat membuat rapat atau kemudian oleh pengelola, termasuk setelah rapat dimulai.</p>
           <div className="flex flex-wrap gap-2">
             <select aria-label="Notulis rapat" value={notetakerChoice} onChange={(e) => setNotetakerChoice(e.target.value)} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
               <option value="">Pilih notulis…</option>

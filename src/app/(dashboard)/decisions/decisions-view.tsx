@@ -109,7 +109,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong>{missing.length} keputusan</strong> memerlukan tindak lanjut tetapi belum
-            memiliki tindak lanjut. Aturan PRD: setiap keputusan yang butuh aksi wajib punya
+            memiliki tindak lanjut. Aturan: setiap keputusan yang butuh aksi wajib punya
             minimal satu tindak lanjut. Penandaan ini tidak menahan persetujuan notulen.
           </span>
         </div>

@@ -259,10 +259,16 @@ export function DashboardView({ meetings: allMeetings, notices }: { meetings: Me
 
   /* Tren 6 bulan terakhir */
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${today.slice(0, 7)}-01`, i - 5));
-  const trendMeetings = months.map((first) => ({
-    label: MONTH_NAMES[parseISO(first).month - 1].slice(0, 3),
-    value: held.filter((m) => m.date.startsWith(first.slice(0, 7))).length,
-  }));
+  // Dua penilaian rapat per bulan: terlaksana sampai selesai, dan dibatalkan. Rapat yang masih dijadwalkan atau berlangsung belum dinilai.
+  const trendMeetings = months.map((first) => {
+    const inMonth = MEETINGS.filter((m) => inUnit(m.unitId) && m.date.startsWith(first.slice(0, 7)));
+
+    return {
+      label: MONTH_NAMES[parseISO(first).month - 1].slice(0, 3),
+      selesai: inMonth.filter((m) => m.status === "Selesai").length,
+      batal: inMonth.filter((m) => m.status === "Dibatalkan").length,
+    };
+  });
   const trendCompletion = months.map((first) => {
     const monthActions = ACTION_ITEMS.filter(
       (item) =>
@@ -275,7 +281,12 @@ export function DashboardView({ meetings: allMeetings, notices }: { meetings: Me
   const periodLabel = period === "bulan" ? "bulan ini" : period === "tahun" ? "tahun ini" : period === "rentang" ? `${rangeFrom || "awal"} s.d. ${rangeTo || "kini"}` : "seluruh periode";
 
   const departmentMax = Math.max(1, ...perDepartment.map(([, value]) => value));
-  const trendText = trendMeetings.map((item) => `${item.label}: ${item.value} rapat`).join("; ");
+  const trendSeries = [
+    { key: "selesai", name: "Selesai", color: "var(--viz-1)" },
+    { key: "batal", name: "Dibatalkan", color: "var(--viz-2)", dashed: true },
+  ];
+  const trendTotals = { selesai: trendMeetings.reduce((sum, m) => sum + m.selesai, 0), batal: trendMeetings.reduce((sum, m) => sum + m.batal, 0) };
+  const trendText = trendMeetings.map((item) => `${item.label}: ${item.selesai} selesai, ${item.batal} dibatalkan`).join("; ");
 
   // Warna mengikuti unit (bukan peringkat setelah disaring): lima unit dengan rapat terbanyak dari SELURUH data mendapat warna tetap, sisanya "Lainnya".
   const coloured = units
@@ -365,11 +376,20 @@ export function DashboardView({ meetings: allMeetings, notices }: { meetings: Me
 
       {/* GRAFIK UTAMA DAN INDIKATOR */}
       <div className="grid gap-4 xl:grid-cols-12">
-        <Panel title="Tren Rapat (6 bulan)" module="meetings" className="xl:col-span-8">
+        <Panel title="Tren Rapat (6 bulan)" hint="Rapat selesai dan dibatalkan per bulan." module="meetings" className="xl:col-span-8">
           <div className="p-5">
+            <ul aria-label="Keterangan garis" className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {trendSeries.map((line) => (
+                <li key={line.key} className="flex items-center gap-2">
+                  <span aria-hidden="true" className={`w-6 border-t-2 ${line.dashed ? "border-dashed" : ""}`} style={{ borderColor: line.color }} />
+                  <span className="text-slate-600">{line.name}</span>
+                  <strong className="text-slate-900">{trendTotals[line.key as keyof typeof trendTotals]}</strong>
+                </li>
+              ))}
+            </ul>
             <div className="h-64" role="group" aria-label={trendText}>
-              <TrendLine data={trendMeetings} unit="rapat" title={`Grafik: ${trendText}`} />
-              <ul className="sr-only">{trendMeetings.map((item) => <li key={item.label}>{item.label}: {item.value} rapat</li>)}</ul>
+              <TrendLine data={trendMeetings} series={trendSeries} unit="rapat" title={`Grafik: ${trendText}`} />
+              <ul className="sr-only">{trendMeetings.map((item) => <li key={item.label}>{item.label}: {item.selesai} selesai, {item.batal} dibatalkan</li>)}</ul>
             </div>
           </div>
         </Panel>
