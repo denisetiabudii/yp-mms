@@ -568,6 +568,14 @@
       "versions": [
         "20270203000000"
       ]
+    },
+    {
+      "id": "M87",
+      "title": "Lingkup peserta rapat",
+      "why": "Pembatasan peserta per unit sebelumnya hanya di tampilan dan bisa dilewati",
+      "versions": [
+        "20270204000000"
+      ]
     }
   ],
   "migrations": {
@@ -1092,6 +1100,12 @@
       "purpose": "Unit mengajukan rapat bersama unit lain; tingkat grup menjadwalkan atau menolak",
       "needs": [
         "20270125000000"
+      ]
+    },
+    "20270204000000": {
+      "purpose": "Peserta baru rapat unit harus dari unit itu ke bawah atau tingkat tepat di atasnya; peserta lama dibiarkan",
+      "needs": [
+        "20270203000000"
       ]
     }
   }

@@ -197,7 +197,7 @@ export function AppHeader({
     <>
       {/* HEADER UTAMA */}
       {/* Di desktop header mulai di sebelah kanan menu samping dan mengikuti lebarnya (lebar atau ciut). */}
-      <header className="fixed right-0 top-0 left-0 z-[60] flex h-16 items-center justify-between border-b border-slate-200 bg-white px-3 transition-[left] duration-200 ease-linear sm:px-4 md:left-(--sidebar-width) md:data-[rail=true]:left-(--sidebar-width-icon)" data-rail={state === "collapsed"}>
+      <header className="fixed right-0 top-0 left-0 z-[60] flex h-16 items-center justify-between border-b border-slate-200 bg-white px-3 transition-[left] duration-200 ease-linear sm:px-4 lg:left-(--sidebar-width) lg:data-[rail=true]:left-(--sidebar-width-icon)" data-rail={state === "collapsed"}>
 
         {/* LEFT SECTION */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -209,7 +209,7 @@ export function AppHeader({
           {/* BRAND: hanya di ponsel; di desktop ada di puncak menu samping. */}
           <Link
             href={href(workflowHidden ? "/organization" : "/dashboard")}
-            className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3 md:hidden"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3 lg:hidden"
           >
             <BrandLogo className="h-9 sm:h-10" />
 
@@ -258,7 +258,7 @@ export function AppHeader({
           )}
 
           {/* PROFILE DROPDOWN */}
-          <div ref={profileRef} className={`relative ${bottomNav ? "max-md:hidden" : ""}`}>
+          <div ref={profileRef} className={`relative ${bottomNav ? "max-lg:hidden" : ""}`}>
             <button
               ref={profileButtonRef}
               type="button"

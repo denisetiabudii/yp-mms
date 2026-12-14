@@ -34,7 +34,7 @@ export type Query = <R = Record<string, unknown>>(sql: string, params?: unknown[
  * `approvals`: bila true, persetujuan administrasi (M62) ditegakkan seperti di produksi. Bawaannya TIDAK: uji lain memeriksa aturan fungsi administrasi
  * itu sendiri, jadi require_admin_approval() diganti no-op setelah migrasi. Penegakannya diuji di admin-approvals.test.ts.
  */
-export async function createTestDb(options: { before?: string; approvals?: boolean; quorum?: boolean } = {}) {
+export async function createTestDb(options: { before?: string; approvals?: boolean; quorum?: boolean; scope?: boolean } = {}) {
   const db = new PGlite();
 
   await db.exec(readFileSync(join(ROOT, "supabase", "modules", "00-platform", "shim.sql"), "utf8"));
@@ -63,6 +63,15 @@ export async function createTestDb(options: { before?: string; approvals?: boole
       if exists (select 1 from pg_trigger where tgname = 'meetings_parent_quorum') then
         alter table public.meetings disable trigger meetings_parent_quorum;
         alter table public.meeting_participants disable trigger meeting_participants_parent_quorum;
+      end if;
+    end $$`);
+  }
+
+  // Lingkup peserta (M87) diuji di participant-scope.test.ts; fixture lain sengaja mencampur orang dari beberapa unit.
+  if (!options.scope) {
+    await db.exec(`do $$ begin
+      if exists (select 1 from pg_trigger where tgname = 'meeting_participants_scope') then
+        alter table public.meeting_participants disable trigger meeting_participants_scope;
       end if;
     end $$`);
   }

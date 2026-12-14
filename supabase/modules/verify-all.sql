@@ -550,6 +550,7 @@ begin
   perform pg_temp.bt_user('staff', 'staff', 'PRG', 'Staff');
   perform pg_temp.bt_user('notetaker', 'notulis', 'PRG', 'Staff');
   perform pg_temp.bt_user('outsider', 'staff', 'WKF', 'Staff');
+  perform pg_temp.bt_user('rekan', 'staff', 'PRG', 'Staff');
 
   v_call := format($f$select public.meeting_create(%L, 'Rapat Uji Perilaku', 'tujuan', 'koordinasi', %L, 'internal', 'luring', 'Ruang A', null,
       '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, %L, null, %L::uuid[], '[{"topic":"Pembukaan"},{"topic":"Pembahasan"}]'::jsonb)$f$,
@@ -598,17 +599,18 @@ begin
   select row_version into v_ver from public.meetings where id = v_id;
 
   -- 8. peserta dan kehadiran
-  r := pg_temp.bt_r(r, 'atur peserta (menambah pihak luar)', pg_temp.bt_try('mgr', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Belum konfirmasi')) from unnest(array['mgr','notetaker','staff','outsider']) as k))) = '', '');
+  r := pg_temp.bt_r(r, 'peserta dari luar unit penyelenggara ditolak (22023, migrasi M87)', pg_temp.bt_try('mgr', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Belum konfirmasi')) from unnest(array['mgr','notetaker','staff','outsider']) as k))) = '22023', '');
+  r := pg_temp.bt_r(r, 'atur peserta (menambah rekan satu unit)', pg_temp.bt_try('mgr', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Belum konfirmasi')) from unnest(array['mgr','notetaker','staff','rekan']) as k))) = '', '');
   r := pg_temp.bt_r(r, 'daftar peserta berdasarkan versi lama ditolak (YP001)', pg_temp.bt_try('mgr', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Hadir')) from unnest(array['mgr','notetaker']) as k))) = 'YP001', '');
   r := pg_temp.bt_r(r, 'peserta mengisi kehadirannya sendiri', pg_temp.bt_try('staff', format('select public.meeting_set_attendance(%L, %L, ''Hadir'')', v_id, pg_temp.bt_id('staff'))) = '', '');
-  r := pg_temp.bt_r(r, 'peserta lain tidak boleh mengisi milik orang lain (42501)', pg_temp.bt_try('outsider', format('select public.meeting_set_attendance(%L, %L, ''Hadir'')', v_id, pg_temp.bt_id('staff'))) = '42501', '');
+  r := pg_temp.bt_r(r, 'peserta lain tidak boleh mengisi milik orang lain (42501)', pg_temp.bt_try('rekan', format('select public.meeting_set_attendance(%L, %L, ''Hadir'')', v_id, pg_temp.bt_id('staff'))) = '42501', '');
   r := pg_temp.bt_r(r, 'status kehadiran tidak dikenal ditolak', pg_temp.bt_try('staff', format('select public.meeting_set_attendance(%L, %L, ''Terbang'')', v_id, pg_temp.bt_id('staff'))) <> '', '');
 
   -- 9. direktori
   v_n := pg_temp.bt_scalar('mgr', 'select count(*) from public.assignable_people()');
   r := pg_temp.bt_r(r, 'pengelola memperoleh daftar orang', v_n >= 5, v_n::text);
   r := pg_temp.bt_r(r, 'staf ditolak daftar orang (42501)', pg_temp.bt_try('staff', 'select * from public.assignable_people()') = '42501', '');
-  v_n := pg_temp.bt_scalar('outsider', format('select count(*) from public.visible_people(array[%L::uuid, %L::uuid])', pg_temp.bt_id('mgr'), pg_temp.bt_id('mgrKeu')));
+  v_n := pg_temp.bt_scalar('rekan', format('select count(*) from public.visible_people(array[%L::uuid, %L::uuid])', pg_temp.bt_id('mgr'), pg_temp.bt_id('mgrKeu')));
   r := pg_temp.bt_r(r, 'visible_people hanya orang pada rapat yang terlihat', v_n = 1, v_n::text);
 
   -- 10. batalkan

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeSync } from "@/components/theme/theme-switcher";
@@ -19,6 +19,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "YP-MMS | Meeting Management System",
   description: "Sistem manajemen rapat dan notulen Yuk Peduli Grup.",
+  appleWebApp: { capable: true, title: "YP-MMS", statusBarStyle: "default" },
+};
+
+// Dipasang di layar utama ponsel (PWA): judul di iOS dan warna bilah status mengikuti tema.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+  ],
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

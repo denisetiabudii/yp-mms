@@ -4,6 +4,7 @@ import * as React from "react";
 import { toast, Toaster } from "sonner";
 
 import { useDark } from "@/components/theme/use-dark";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { awaitingText, isAwaitingApproval } from "@/lib/approval-pending";
 
 /**
@@ -34,6 +35,8 @@ export function useToast(): ToastApi {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const dark = useDark();
+  // Ponsel dan tablet tegak punya navigasi bawah: toast diletakkan di atasnya.
+  const compact = useIsMobile();
 
   return (
     <>
@@ -42,6 +45,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         theme={dark ? "dark" : "light"}
         position="bottom-right"
         mobileOffset={{ bottom: 88 }}
+        offset={compact ? { bottom: 88 } : undefined}
         richColors
         closeButton
         visibleToasts={4}

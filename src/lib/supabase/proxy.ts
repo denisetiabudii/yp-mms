@@ -11,7 +11,7 @@ import { getSupabaseEnv } from "./env";
  * (default deny, PRD 5.1).
  */
 // "/api/notifications/dispatch" dipanggil penjadwal tanpa sesi dan dilindungi sendiri oleh CRON_SECRET (selalu menolak tanpanya).
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/auth/google", "/auth/callback", "/api/notifications/dispatch"];
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/auth/google", "/auth/callback", "/api/notifications/dispatch", "/manifest.webmanifest"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

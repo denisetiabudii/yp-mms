@@ -36,8 +36,9 @@ export const GUIDE: readonly GuideSection[] = [
   {
     id: "navigasi",
     title: "Menu, pencarian, dan notifikasi",
-    keywords: "menu navigasi cari pencarian notifikasi lonceng dasbor kalender ponsel tombol bawah",
-    body: `- Di komputer menu ada di sisi kiri. Di ponsel ada tombol di bagian bawah; menu lainnya ada di tombol "Akun".
+    keywords: "menu navigasi cari pencarian notifikasi lonceng dasbor kalender ponsel tablet tombol bawah pasang instal layar utama aplikasi",
+    body: `- Di komputer dan tablet mendatar menu ada di sisi kiri. Di ponsel dan tablet tegak ada tombol di bagian bawah; menu lainnya ada di tombol "Akun".
+- Memasang di layar utama ponsel atau tablet: di Android (Chrome) buka menu titik tiga lalu "Instal aplikasi" atau "Tambahkan ke layar utama"; di iPhone atau iPad (Safari) tekan tombol Bagikan lalu "Tambah ke Layar Utama". Tetap butuh internet.
 - Pencarian ada di bagian atas (Ctrl K di komputer). Hasilnya hanya yang boleh Anda lihat.
 - Lonceng menampilkan notifikasi terbaru; pilih satu untuk melihat rincian dan tombol tujuannya.`,
   },

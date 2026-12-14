@@ -8,6 +8,7 @@ import { AccountBlocked } from "@/components/auth/account-blocked";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ProductionHeader } from "@/components/layout/production-header";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { ResponsiveTables } from "@/components/layout/responsive-tables";
 import { ModuleScope } from "@/components/layout/module-scope";
 import { ToastProvider } from "@/components/feedback/toast-provider";
 import { AccountNoticeListener } from "@/components/work/account-notice-listener";
@@ -106,7 +107,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
             pt-[5.5rem] = ruang untuk header fixed (h-16) + jarak konten; pb-28 di ponsel = ruang untuk navigasi bawah.
             Halaman TIDAK perlu lagi memberi pt-20.
           */}
-          <main className="min-w-0 flex-1 overflow-auto p-6 pt-[5.5rem] pb-28 md:pb-6">
+          <main className="min-w-0 flex-1 overflow-auto p-6 pt-[5.5rem] pb-28 lg:pb-6">
             {/* Lebar isi dibatasi supaya baris tidak memanjang di layar sangat lebar. */}
             <div className="mx-auto w-full max-w-[96rem]">
               <ProductionPermissionsProvider createMeeting={access.createMeeting}>
@@ -116,6 +117,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           </main>
         </SidebarInset>
       </div>
+      <ResponsiveTables />
       <MobileNav user={{ name: user.fullName, role: user.roleLabel }} role={user.role} workflowHidden={!access.workflow} granted={granted} />
     </SidebarProvider>
     </ViewerProvider>
