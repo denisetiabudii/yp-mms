@@ -124,10 +124,14 @@ describe("feedback overlay component contract (static)", () => {
     for (const cls of ["bg-white", "text-slate-900", "text-slate-700", "text-slate-500"]) expect(css, cls).toContain(`.dark .${cls}`);
   });
 
-  it("Demo and Production shells use the same dialog feedback (UI parity)", () => {
-    expect(read("src/app/demo/(app)/layout.tsx")).toContain('<ToastProvider variant="modal">');
-    expect(read("src/app/(dashboard)/layout.tsx")).toContain('<ToastProvider variant="modal">');
-    expect(read("src/components/feedback/toast-provider.tsx")).toContain("bottom-3"); // classic toast region still present
+  it("Demo and Production shells use the same toast feedback (UI parity); failures stay until closed", () => {
+    expect(read("src/app/demo/(app)/layout.tsx")).toContain("<ToastProvider>");
+    expect(read("src/app/(dashboard)/layout.tsx")).toContain("<ToastProvider>");
+    const toast = read("src/components/feedback/toast-provider.tsx");
+
+    expect(toast).toContain('from "sonner"');
+    expect(toast).toMatch(/const sticky = \{ duration: Number\.POSITIVE_INFINITY \}/);
+    expect(toast).toContain('toast.error("Tidak berhasil", { ...sticky');
     expect(read("src/components/demo/demo-controller.tsx")).toContain("<FeedbackModal");
   });
 

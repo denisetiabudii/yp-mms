@@ -81,7 +81,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const granted = [...(access.auditor ? ["/audit-log"] : []), ...(access.unitApprover ? ["/persetujuan-admin"] : [])];
 
   return (
-    <ToastProvider variant="modal">
+    <ToastProvider>
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
     <AccessWatcher userId={user.id} auditor={access.auditor} canBeAuditor={user.role !== "super_admin"} home={user.role === "super_admin" ? "/shared-meetings" : "/dashboard"} />
     <AccountNoticeListener userId={user.id} />

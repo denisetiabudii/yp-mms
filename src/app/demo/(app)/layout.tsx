@@ -108,7 +108,7 @@ function DemoShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppPathProvider basePath={DEMO_BASE_PATH}>
-      <ToastProvider variant="modal">
+      <ToastProvider>
         <ViewerProvider viewer={{ id: profile.id, name: profile.fullName, role: profile.role }}>
           <DataSourceProvider value={dataSource}>
           <ActionsOverrideProvider actions={dataSource.actions}>

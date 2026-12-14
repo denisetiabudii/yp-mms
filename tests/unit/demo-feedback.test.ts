@@ -306,15 +306,11 @@ describe("coverage of the Demo Mode action surface (static)", () => {
 });
 
 describe("toast readability in light and dark mode", () => {
-  const css = read("src/app/globals.css");
   const toast = read("src/components/feedback/toast-provider.tsx");
 
-  it("toast surfaces and texts use classes that have explicit dark-mode mappings", () => {
-    for (const cls of ["bg-white", "text-slate-700", "text-slate-400", "border-red-200", "border-emerald-200", "text-red-700", "text-emerald-700"]) {
-      expect(toast, cls).toContain(cls);
-      expect(css, cls).toContain(`.dark .${cls}`);
-    }
-
-    expect(toast).toContain('role={isError ? "alert" : "status"}');
+  it("the toast follows the app theme and uses distinct colours per tone", () => {
+    expect(toast).toContain('theme={dark ? "dark" : "light"}');
+    expect(toast).toContain("richColors");
+    expect(toast).toContain("closeButton");
   });
 });

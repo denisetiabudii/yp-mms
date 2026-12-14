@@ -57,7 +57,7 @@ export async function askHelp(question: string, role: AppRole): Promise<HelpAnsw
     }
 
     const body = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
-    const text = (body.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    const text = (body.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/\*\*/g, "").trim();
 
     return text ? { ok: true, text: text.slice(0, 3000) } : { ok: false, reason: "failed" };
   } catch {
