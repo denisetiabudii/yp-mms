@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, UserRound, LogOut } from "lucide-react";
+import { ChevronDown, CircleHelp, UserRound, LogOut } from "lucide-react";
 
 import { useAppHref, useAppPathname } from "@/components/app-path";
 import { BrandLogo } from "@/components/brand-logo";
@@ -58,6 +58,8 @@ type AppHeaderProps = {
   searchFailed?: boolean;
   /** Produksi: isi popup lonceng dibaca saat dibuka, dan tombol tujuannya menandai dibaca. */
   loadPreview?: () => Promise<NotificationPreview | null>;
+  /** Ada navigasi bawah di ponsel: menu samping dan menu akun tidak ditampilkan di header. */
+  bottomNav?: boolean;
   onRead?: (ids: string[], read: boolean) => Promise<unknown>;
 };
 
@@ -86,6 +88,7 @@ export function AppHeader({
   searchFailed = false,
   loadPreview,
   onRead,
+  bottomNav = false,
 }: AppHeaderProps) {
   const pathname = useAppPathname();
   const href = useAppHref();
@@ -255,7 +258,7 @@ export function AppHeader({
           )}
 
           {/* PROFILE DROPDOWN */}
-          <div ref={profileRef} className="relative">
+          <div ref={profileRef} className={`relative ${bottomNav ? "max-md:hidden" : ""}`}>
             <button
               ref={profileButtonRef}
               type="button"
@@ -332,6 +335,13 @@ export function AppHeader({
 
                 <Separator className="my-1 bg-[#E2E8F0]" />
 
+                {bottomNav && (
+                  <Link href={href("/bantuan")} onClick={closeProfile} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-[#475569] transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed]">
+                    <CircleHelp className="h-4 w-4" />
+                    Bantuan
+                  </Link>
+                )}
+
                 <ThemeSwitcher />
 
                 <Separator className="my-1 bg-[#E2E8F0]" />
@@ -363,7 +373,7 @@ export function AppHeader({
       </header>
 
       {/* MOBILE SIDEBAR TOGGLE AREA */}
-      {isMobile && (
+      {isMobile && !bottomNav && (
         <div className="fixed left-0 top-16 z-[100] flex h-10 items-start">
           <div className="flex size-10 items-center justify-center rounded-br-lg border-b border-r border-card-edge bg-white shadow-sm">
             <SidebarTrigger className="!size-9 rounded-md text-[#1E3A8A] hover:bg-[#EFF6FF] hover:text-[#0865ed]" />

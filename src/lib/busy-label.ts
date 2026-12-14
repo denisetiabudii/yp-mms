@@ -34,3 +34,25 @@ export function labelOfControl(control: Element | null): string | null {
 
   return node.dataset.busyLabel ?? node.getAttribute("aria-label") ?? (node instanceof HTMLInputElement ? node.value : node.textContent);
 }
+
+/** Jenis aksi menentukan animasi tombol selama menunggu: kirim meluncur, hapus bergoyang, simpan berdenyut, dan seterusnya. */
+export type ActionKind = "simpan" | "kirim" | "hapus" | "tambah" | "setuju" | "tolak" | "unggah" | "unduh" | "masuk" | "keluar" | "proses";
+
+const KINDS: [ActionKind, string[]][] = [
+  ["simpan", ["simpan", "ubah", "tetapkan", "selaraskan"]],
+  ["kirim", ["kirim", "ajukan", "bagikan", "publikasikan", "alihkan", "tanya", "serahkan", "minta"]],
+  ["hapus", ["hapus", "cabut", "buang"]],
+  ["tambah", ["tambah", "tambahkan", "buat", "undang", "tunjuk", "jadikan", "beri", "berikan", "siapkan"]],
+  ["setuju", ["setujui", "aktifkan", "verifikasi", "selesai", "selesaikan", "terima", "tandai", "mengerti", "mulai", "laksanakan"]],
+  ["tolak", ["tolak", "batalkan", "nonaktifkan", "matikan", "kembalikan"]],
+  ["unggah", ["unggah", "pilih"]],
+  ["unduh", ["unduh", "ekspor", "cetak"]],
+  ["masuk", ["masuk", "cari", "buka", "lihat", "tinjau"]],
+  ["keluar", ["keluar", "keluarkan"]],
+];
+
+export function actionKind(label: string | null | undefined): ActionKind {
+  const first = (label ?? "").replace(/\s+/g, " ").trim().replace(/^ya,\s*/i, "").split(" ")[0].toLowerCase().replace(/[^a-z]/g, "");
+
+  return KINDS.find(([, verbs]) => verbs.includes(first))?.[0] ?? "proses";
+}

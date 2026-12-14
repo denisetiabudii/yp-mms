@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeSync } from "@/components/theme/theme-switcher";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <NavigationProgress />
         <ThemeSync />
         <TooltipProvider>{children}</TooltipProvider>
         {DemoController && <DemoController />}

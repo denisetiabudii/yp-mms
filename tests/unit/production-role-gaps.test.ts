@@ -39,7 +39,7 @@ describe("production role gaps", () => {
     expect(access).not.toContain('from("meetings")');
     const layout = read("src/app/(dashboard)/layout.tsx");
 
-    expect(layout.match(/workflowHidden=\{!access\.workflow\}/g)).toHaveLength(3); // fallback header, header with the unread count, sidebar
+    expect(layout.match(/workflowHidden=\{!access\.workflow\}/g)).toHaveLength(4); // fallback header, header with the unread count, sidebar, mobile bottom navigation
     expect(layout).toContain("<ProductionPermissionsProvider createMeeting={access.createMeeting}>");
   });
 

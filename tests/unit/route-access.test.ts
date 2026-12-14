@@ -22,7 +22,7 @@ const pages = (dir = ""): string[] =>
   });
 
 /** Halaman yang sah bagi semua akun yang masuk (tanpa pemeriksaan role). */
-const OPEN_TO_SIGNED_IN = new Set(["account/page.tsx", "notifications/page.tsx", "akses-ditolak/page.tsx"]);
+const OPEN_TO_SIGNED_IN = new Set(["account/page.tsx", "bantuan/page.tsx", "notifications/page.tsx", "akses-ditolak/page.tsx"]);
 
 describe("every protected page enforces access on the server before reading data", () => {
   const all = pages();
@@ -108,7 +108,7 @@ describe("the proxy answers HTTP 403 from one route map, before any page code ru
   });
 
   it("every admin and workflow page sits under a prefix of the map (no page is outside it by accident)", () => {
-    const inMap = (rel: string) => [...ADMIN_ROUTE_PREFIXES, ...WORKFLOW_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, APPROVAL_ROUTE_PREFIX, "/dashboard", "/account", "/notifications", "/akses-ditolak", "/modul-belum-tersedia"].some((p) => `/${rel}`.startsWith(p));
+    const inMap = (rel: string) => [...ADMIN_ROUTE_PREFIXES, ...WORKFLOW_ROUTE_PREFIXES, AUDIT_ROUTE_PREFIX, APPROVAL_ROUTE_PREFIX, "/dashboard", "/account", "/bantuan", "/notifications", "/akses-ditolak", "/modul-belum-tersedia"].some((p) => `/${rel}`.startsWith(p));
 
     for (const rel of pages().map((p) => p.replace(/\/?page\.tsx$/, ""))) expect(inMap(rel), rel).toBe(true);
   });

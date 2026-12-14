@@ -3,7 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 
-import { busyMessage, labelOfControl } from "@/lib/busy-label";
+import { actionKind, busyMessage, labelOfControl } from "@/lib/busy-label";
 
 /**
  * Penanda "sedang memuat" untuk semua penantian yang menunggu server, tanpa mengubah tiap tombol:
@@ -23,7 +23,7 @@ export function NavigationProgress() {
   const pathname = usePathname();
   const [target, setTarget] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
-  const lastControl = React.useRef<{ label: string | null; at: number }>({ label: null, at: 0 });
+  const lastControl = React.useRef<{ label: string | null; at: number; button: HTMLElement | null }>({ label: null, at: 0, button: null });
   const navigating = target !== null && target !== pathname;
   const [slow, setSlow] = React.useState(false);
   const working = busy !== null;
@@ -41,7 +41,9 @@ export function NavigationProgress() {
 
   React.useEffect(() => {
     const remember = (control: Element | null) => {
-      lastControl.current = { label: labelOfControl(control), at: Date.now() };
+      const button = (control?.closest("button, [role='button'], input[type='submit']") as HTMLElement | null) ?? null;
+
+      lastControl.current = { label: labelOfControl(control), at: Date.now(), button };
     };
 
     function onClick(event: MouseEvent) {
@@ -80,6 +82,16 @@ export function NavigationProgress() {
     const original = window.fetch;
     let actionsInFlight = 0;
     let actionTimer: number | undefined;
+    const animated = new Set<HTMLElement>();
+
+    // Tombol pemicu beranimasi sesuai jenis aksinya sampai server menjawab (gaya di globals.css).
+    function animate(button: HTMLElement | null, label: string | null) {
+      if (!button?.isConnected) return;
+
+      button.setAttribute("data-loading", actionKind(label));
+      button.setAttribute("aria-busy", "true");
+      animated.add(button);
+    }
 
     function actionSettled() {
       actionsInFlight = Math.max(0, actionsInFlight - 1);
@@ -87,6 +99,12 @@ export function NavigationProgress() {
       if (actionsInFlight === 0) {
         window.clearTimeout(actionTimer);
         setBusy(null);
+
+        for (const button of animated) {
+          button.removeAttribute("data-loading");
+          button.removeAttribute("aria-busy");
+        }
+        animated.clear();
       }
     }
 
@@ -100,6 +118,7 @@ export function NavigationProgress() {
         if (!triggered) return original.call(window, input, init);
 
         actionsInFlight += 1;
+        animate(recent.button, recent.label);
         if (actionsInFlight === 1) actionTimer = window.setTimeout(() => setBusy(busyMessage(recent.label)), ACTION_DELAY_MS);
 
         return original.call(window, input, init).finally(actionSettled);
@@ -113,6 +132,19 @@ export function NavigationProgress() {
         } catch {
           /* alamat tidak dapat dibaca: abaikan */
         }
+      }
+
+      // Unggahan berkas langsung dari peramban ke penyimpanan (bukan Server Action).
+      const address = input instanceof Request ? input.url : String(input);
+      const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      const last = lastControl.current;
+
+      if (method !== "GET" && address.includes("/storage/v1/") && Date.now() - last.at < USER_TRIGGER_MS) {
+        actionsInFlight += 1;
+        animate(last.button, "Unggah");
+        if (actionsInFlight === 1) actionTimer = window.setTimeout(() => setBusy(busyMessage(last.label)), ACTION_DELAY_MS);
+
+        return original.call(window, input, init).finally(actionSettled);
       }
 
       return original.call(window, input, init);

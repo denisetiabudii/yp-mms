@@ -64,12 +64,27 @@ export function parseDevice(ua: string, hintMobile?: string | null): DeviceCateg
 }
 
 /**
+ * Lengkapi nama sistem dengan petunjuk peramban bila dikirim: Windows 10/11 dan model ponsel Android. User-Agent saja sudah
+ * disamarkan peramban (Android selalu "10; K"). iPhone tidak mengirim model, dan nama komputer tidak pernah tersedia.
+ */
+export function detailOs(os: string, platformVersion?: string | null, model?: string | null): string {
+  const clean = (value: string | null | undefined) => (value ?? "").replace(/[^\w .()+-]/g, "").trim();
+  const version = clean(platformVersion).split(".")[0];
+  const device = clean(model).slice(0, 24);
+
+  if (os === "Windows" && version) return Number(version) >= 13 ? "Windows 11" : "Windows 10";
+  if (os.startsWith("Android")) return [version ? `Android ${version}` : os, device].filter(Boolean).join(" · ").slice(0, 40);
+
+  return os;
+}
+
+/**
  * Susun konteks dari header permintaan. Header geolokasi hanya dipercaya bila `trustGeo` (platform hosting yang menimpa
  * header itu di tepi jaringan, mis. Vercel); di tempat lain klien dapat mengirimnya sendiri sehingga diabaikan.
  */
 export function buildRequestContext(get: (name: string) => string | null, trustGeo: boolean): RequestContext {
   const ua = (get("user-agent") ?? "").slice(0, 400);
-  const context: RequestContext = { device: parseDevice(ua, get("sec-ch-ua-mobile")), os: parseOs(ua), browser: parseBrowser(ua) };
+  const context: RequestContext = { device: parseDevice(ua, get("sec-ch-ua-mobile")), os: detailOs(parseOs(ua), get("sec-ch-ua-platform-version"), get("sec-ch-ua-model")), browser: parseBrowser(ua) };
 
   if (!trustGeo) return context;
 

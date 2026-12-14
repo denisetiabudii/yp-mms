@@ -24,7 +24,7 @@ function Message({ state }: { state: FormState }) {
 
 function CodeField({ id }: { id: string }) {
   return (
-    <div className="space-y-1.5">
+    <div className="flex flex-col items-start gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-slate-700">Kode 6 angka</label>
       <Input id={id} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required className="max-w-40 text-center tracking-[0.4em]" />
     </div>
@@ -36,6 +36,13 @@ export function TwoStepCard({ enabled }: { enabled: boolean }) {
   const [starting, start] = React.useTransition();
   const [confirmState, confirm, confirming] = React.useActionState(confirmEnrollmentAction, initial);
   const [offState, off, turningOff] = React.useActionState(disableMfaAction, initial);
+  // Status aktif berubah dari server: formulir QR yang lama tidak boleh tertinggal di layar.
+  const [seen, setSeen] = React.useState(enabled);
+
+  if (seen !== enabled) {
+    setSeen(enabled);
+    setEnrollment(null);
+  }
 
   return (
     <Card className="border-card-edge shadow-sm">
@@ -73,7 +80,7 @@ export function TwoStepCard({ enabled }: { enabled: boolean }) {
                 <p className="text-xs text-muted-foreground">Tidak bisa memindai? Ketik kunci ini: <code className="break-all font-mono text-slate-700">{enrollment.secret}</code></p>
                 <input type="hidden" name="factorId" value={enrollment.factorId} />
                 <CodeField id="mfa-on" />
-                <Message state={confirmState} />
+                <Message state={{ error: confirmState.error }} />
                 <button type="submit" disabled={confirming} className={`${primaryButton} btn-primary`}>
                   {confirming && <Loader2 className="size-4 animate-spin" />}
                   Aktifkan

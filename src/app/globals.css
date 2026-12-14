@@ -1315,3 +1315,68 @@ html:not(.dark) .text-blue-600 { color: #1d4ed8; }
   [data-readonly] [data-slot="card-content"] input[type="checkbox"] { cursor: default !important; }
 }
 
+/* =========================================================
+   TOMBOL SEDANG MEMUAT: berubah menjadi pil dengan animasi sesuai jenis aksinya. Dipasang oleh NavigationProgress untuk
+   setiap aksi yang menunggu server, jadi tidak diatur per tombol. Ukuran tombol tetap, tata letak tidak bergeser.
+   Jenis aksi ditentukan dari tulisan tombol (lib/busy-label: actionKind).
+========================================================= */
+button[data-loading],
+[role="button"][data-loading] {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  cursor: progress;
+  -webkit-text-fill-color: transparent;
+  border-radius: 9999px !important;
+  transition: border-radius 250ms ease, transform 250ms ease;
+  transform: scale(0.97);
+}
+
+button[data-loading] > *,
+[role="button"][data-loading] > * {
+  visibility: hidden;
+}
+
+button[data-loading]::after,
+[role="button"][data-loading]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.25em;
+  height: 1.25em;
+  background-color: currentColor;
+  mask: var(--yp-icon) center / contain no-repeat;
+  animation: var(--yp-motion);
+}
+
+[data-loading="proses"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-6-8.5'/%3E%3C/svg%3E"); --yp-motion: yp-spin 0.7s linear infinite; }
+[data-loading="masuk"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-6-8.5'/%3E%3C/svg%3E"); --yp-motion: yp-spin 0.7s linear infinite; }
+[data-loading="simpan"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l3 3v15H5z M8 3v5h7V3 M8 21v-7h8v7'/%3E%3C/svg%3E"); --yp-motion: yp-pulse 0.9s ease-in-out infinite; }
+[data-loading="kirim"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2 11 13 M22 2l-7 20-4-9-9-4z'/%3E%3C/svg%3E"); --yp-motion: yp-fly 0.9s ease-in infinite; }
+[data-loading="hapus"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16 M9 7V4h6v3 M6 7l1 14h10l1-14 M10 11v6 M14 11v6'/%3E%3C/svg%3E"); --yp-motion: yp-shake 0.5s ease-in-out infinite; }
+[data-loading="tambah"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14 M5 12h14'/%3E%3C/svg%3E"); --yp-motion: yp-spin 0.9s cubic-bezier(.5,0,.5,1) infinite; }
+[data-loading="setuju"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l5 5L20 7'/%3E%3C/svg%3E"); --yp-motion: yp-draw 0.9s ease-out infinite; }
+[data-loading="tolak"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12 M18 6 6 18'/%3E%3C/svg%3E"); --yp-motion: yp-pulse 0.9s ease-in-out infinite; }
+[data-loading="unggah"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5 M6 11l6-6 6 6'/%3E%3C/svg%3E"); --yp-motion: yp-rise 0.9s ease-in-out infinite; }
+[data-loading="unduh"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14 M6 13l6 6 6-6'/%3E%3C/svg%3E"); --yp-motion: yp-fall 0.9s ease-in-out infinite; }
+[data-loading="keluar"] { --yp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H5v16h4 M15 8l4 4-4 4 M19 12H9'/%3E%3C/svg%3E"); --yp-motion: yp-leave 0.9s ease-in-out infinite; }
+
+@keyframes yp-spin { to { transform: rotate(360deg); } }
+@keyframes yp-pulse { 50% { transform: scale(0.65); opacity: 0.55; } }
+@keyframes yp-fly { 0% { transform: translate(-9px, 9px); opacity: 0; } 30%, 60% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(14px, -14px); opacity: 0; } }
+@keyframes yp-shake { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+@keyframes yp-draw { 0% { clip-path: inset(0 100% 0 0); } 70%, 100% { clip-path: inset(0 0 0 0); } }
+@keyframes yp-rise { 0% { transform: translateY(8px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+@keyframes yp-fall { 0% { transform: translateY(-8px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+@keyframes yp-leave { 0% { transform: translateX(-6px); opacity: 0.3; } 60% { opacity: 1; } 100% { transform: translateX(8px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  button[data-loading],
+  [role="button"][data-loading] {
+    transition: none;
+    transform: none;
+  }
+
+  [data-loading] { --yp-motion: none; }
+}

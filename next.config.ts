@@ -11,6 +11,8 @@ const demoEnabled = process.env.NEXT_PUBLIC_DEMO_MODE_ENABLED === "true";
  * halaman tidak dibocorkan ke situs luar, kamera/mikrofon/lokasi dimatikan, formulir hanya dikirim ke aplikasi sendiri.
  */
 const SECURITY_HEADERS = [
+  // Minta peramban menyertakan model perangkat dan versi sistem, untuk daftar perangkat di Akun Saya dan audit log.
+  { key: "Accept-CH", value: "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
