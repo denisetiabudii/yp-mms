@@ -8,6 +8,7 @@ import { MailPlus, Pencil, Plus, ShieldCheck, Trash2, UserCheck, UserX, Users } 
 import { Badge } from "@/components/ui/badge";
 import { PermissionMatrix } from "@/components/users/permission-matrix";
 import { RoleHeader, useOpenSections } from "@/components/ui/role-section";
+import { nextSort, paginate, sortRows, type SortState } from "@/lib/data-table";
 import { ROLE_DISPLAY_ORDER, roleKey } from "@/lib/role-identity";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,6 +60,18 @@ export type UserVM = {
 };
 
 type PositionOption = { id: string; name: string; active: boolean };
+type SortKey = "name" | "role" | "last";
+type ColumnKey = "role" | "assignment" | "status";
+
+const COLUMNS: { key: ColumnKey; label: string }[] = [
+  { key: "role", label: "Peran" },
+  { key: "assignment", label: "Penugasan" },
+  { key: "status", label: "Status / terakhir masuk" },
+];
+const PAGE_SIZES = [10, 25, 50] as const;
+
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+
 type DraftItem = { key: number; orgNodeId: string; positionId: string };
 type Draft = { name: string; employeeNo: string; items: DraftItem[] };
 
@@ -122,6 +135,15 @@ export function UsersView({
 
   const keyword = search.trim().toLowerCase();
   const sections = useOpenSections(() => true);
+  const [grouped, setGrouped] = React.useState(false);
+  const [sort, setSort] = React.useState<SortState<SortKey>>(null);
+  const [size, setSize] = React.useState<number>(PAGE_SIZES[0]);
+  const [hiddenColumns, setHiddenColumns] = React.useState<ColumnKey[]>([]);
+  const shows = (key: ColumnKey) => !hiddenColumns.includes(key);
+  const columnCount = 2 + COLUMNS.filter((c) => shows(c.key)).length;
+  // Halaman kembali ke awal bila saringan, urutan, atau jumlah baris berubah.
+  const viewKey = [search, role, unit, status, sort?.key, sort?.desc, size].join("|");
+  const [paging, setPaging] = React.useState({ key: viewKey, page: 1 });
 
   const filtered = users.filter((user) => {
     const haystack = [user.name, user.email, user.employeeNo].join(" ").toLowerCase();
@@ -144,7 +166,10 @@ export function UsersView({
   const count = (s: UserStatus) => users.filter((u) => u.status === s).length;
 
   const filtersActive = !!keyword || role !== "all" || unit !== "all" || status !== "all";
-  const membersOf = (rk: string) => filtered.filter((u) => roleKey(u.role) === rk);
+  const sorted = sortRows(filtered, sort, (u, key) => (key === "name" ? u.name : key === "role" ? ROLE_DISPLAY_ORDER.indexOf(u.role) : u.lastLogin));
+  const view = paginate(sorted, paging.key === viewKey ? paging.page : 1, size);
+  const goTo = (page: number) => setPaging({ key: viewKey, page });
+  const membersOf = (rk: string) => sorted.filter((u) => roleKey(u.role) === rk);
   // Tanpa filter: semua role tampil (termasuk yang kosong). Dengan filter: hanya role yang punya hasil.
   const sectionRoles = [...ROLE_DISPLAY_ORDER, "unknown" as const].filter((rk) => membersOf(rk).length > 0 || (!filtersActive && !scoped && rk !== "unknown"));
 
@@ -361,115 +386,29 @@ export function UsersView({
     { label: "Masuk 30 Hari Terakhir", value: count("Aktif") ? `${Math.round((recentlyActive / count("Aktif")) * 100)}%` : "—", icon: UserCheck, color: "text-indigo-600", bg: "bg-indigo-50" },
   ];
 
-  return (
-    <div className="space-y-6" aria-busy={pending}>
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Pengguna</h1>
-          <p className="text-sm text-muted-foreground">
-            Kelola akun, peran, dan penugasan. Pengguna dibuat melalui undangan email.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-        <Link href="/users/roles" className="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium btn-neutral">
-          Role dan Izin
-        </Link>
-        <Link href="/users/access-requests" className="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium btn-neutral">
-          Permintaan Akses
-        </Link>
-        <Link
-          href="/users/invite"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create"
-        >
-          <MailPlus className="size-4" />
-          Undang Pengguna
-        </Link>
-        </div>
-      </div>
-
-      {handover && <ResponsibilityHandover userName={handover.user.name} blockers={handover.blockers} pending={pending} onCancel={() => setHandover(null)} onConfirm={(replacements) => recover(handover.user, replacements)} />}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {summary.map((item) => (
-          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-              <p className="text-sm font-medium">{item.label}</p>
-              <item.icon className="size-4 shrink-0" />
-            </CardHeader>
-            <CardContent className="px-5 pt-4 pb-1">
-              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
-        <div className="space-y-3 border-b bg-card-toolbar p-5">
-          <div className="flex flex-wrap gap-3">
-            <SuggestSearch id="search-users" label="Cari pengguna" placeholder="Cari nama, email, NOID..." value={search} onSubmit={setSearch} suggest={suggest} className="relative sm:w-72" />
-
-            <select aria-label="Saring peran" value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
-              <option value="all">Semua Peran</option>
-              {ROLE_DISPLAY_ORDER.map((r) => (<option key={r} value={r} data-role={r}>{ROLE_LABELS[r]}</option>))}
-            </select>
-
-            <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
-              <option value="all">Semua Unit</option>
-              <option value="grup">Tingkat grup</option>
-              {unitOptions.map((u) => (<option key={u.id} value={u.id} data-org-level="unit">{u.label}</option>))}
-            </select>
-
-            <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
-              <option value="all">Semua Status</option>
-              {STATUSES.map((s) => (<option key={s} value={s}>{s}</option>))}
-            </select>
-          </div>
-        </div>
-
-        <CardContent className="p-0">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
-            <table className="w-full min-w-[860px] text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500">
-                <tr>
-                  <th className="px-3 py-4 text-left font-semibold">Pengguna</th>
-                  <th className="px-3 py-4 text-left font-semibold">Peran</th>
-                  <th className="px-3 py-4 text-left font-semibold">Penugasan</th>
-                  <th className="px-3 py-4 text-left font-semibold">Status / terakhir masuk</th>
-                  <th className="px-3 py-4 text-center font-semibold">Aksi</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {sectionRoles.map((rk) => (
-                  <React.Fragment key={rk}>
-                    <tr data-role={rk} className="border-t border-slate-100">
-                      <td colSpan={5} className="p-0">
-                        <RoleHeader role={rk} count={membersOf(rk).length} open={sections.isOpen(rk)} onToggle={() => sections.toggle(rk)} id={`users-role-${rk}`} controls={false} />
-                      </td>
-                    </tr>
-                    {sections.isOpen(rk) && membersOf(rk).length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="px-3 py-4 text-sm text-muted-foreground">Tidak ada pengguna dengan peran ini.</td>
-                      </tr>
-                    )}
-                    {sections.isOpen(rk) && membersOf(rk).map((user) => {
+  /** Satu baris pengguna beserta baris hapus/ubah yang terbuka di bawahnya (dipakai tampilan daftar maupun per peran). */
+  const renderUser = (user: UserVM) => {
                   const isSelf = user.id === selfId;
                   const editing = editingId === user.id && draft;
 
                   return (
                     <React.Fragment key={user.id}>
                       <tr className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
-                        <td className="px-3 py-4">
-                          <p className="font-semibold text-slate-800">
-                            {user.name}
-                            {isSelf && <span className="ml-2 text-xs font-normal text-blue-600">(Anda)</span>}
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">{user.email}</p>
-                          {user.employeeNo && <p className="mt-0.5 text-xs text-slate-400">NOID {user.employeeNo}</p>}
+                        <td className="px-3 py-3">
+                          <div className="flex items-start gap-3">
+                            <span aria-hidden="true" data-role={roleKey(user.role)} className="flex size-9 shrink-0 items-center justify-center rounded-full border border-(--role-edge) bg-(--role-soft) text-xs font-bold text-(--role-text)">{initials(user.name)}</span>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-800">
+                                {user.name}
+                                {isSelf && <span className="ml-2 text-xs font-normal text-blue-600">(Anda)</span>}
+                              </p>
+                              <p className="max-w-52 truncate text-xs text-muted-foreground" title={user.email}>{user.email}</p>
+                              {user.employeeNo && <p className="text-xs text-slate-500">NOID {user.employeeNo}</p>}
+                            </div>
+                          </div>
                         </td>
 
-                        <td className="px-3 py-4">
+                        {shows("role") && (<td className="px-3 py-3">
                           <select
                             aria-label={`Peran ${user.name}`}
                             value={user.role}
@@ -500,9 +439,9 @@ export function UsersView({
                               {adminScopes[user.id] ? "Terbatas pada unitnya" : "Akses penuh"}
                             </p>
                           )}
-                        </td>
+                        </td>)}
 
-                        <td className="px-3 py-4">
+                        {shows("assignment") && (<td className="px-3 py-3">
                           {user.role === "super_admin" ? (
                             <p className="text-xs font-medium text-slate-700">{scopeLabel(user.id)}</p>
                           ) : user.assignments.length === 0 ? (
@@ -519,15 +458,15 @@ export function UsersView({
                               ))}
                             </ul>
                           )}
-                        </td>
+                        </td>)}
 
-                        <td className="px-3 py-4">
+                        {shows("status") && (<td className="px-3 py-3">
                           <Badge variant="outline" className={statusStyles[user.status]}>{user.status}</Badge>
                           <p className="mt-2 text-xs text-slate-600">{user.lastLogin ? formatDateTime(user.lastLogin) : "Belum pernah masuk"}</p>
-                        </td>
+                        </td>)}
 
-                        <td className="px-3 py-4 text-center">
-                          <div className="flex flex-col items-center gap-1.5">
+                        <td className="px-3 py-3">
+                          <div className="flex flex-nowrap items-start justify-end gap-1.5 whitespace-nowrap">
                             <button type="button" onClick={() => startEdit(user)} disabled={pending} className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-60 btn-edit">
                               <Pencil className="size-3.5" />
                               Ubah
@@ -585,7 +524,7 @@ export function UsersView({
 
                       {deleteId === user.id && (
                         <tr className="bg-red-50/60">
-                          <td colSpan={5} className="px-5 py-5">
+                          <td colSpan={columnCount} className="px-5 py-5">
                             <form
                               onSubmit={(event) => {
                                 event.preventDefault();
@@ -655,7 +594,7 @@ export function UsersView({
 
                       {editing && draft && (
                         <tr className="bg-blue-50/40">
-                          <td colSpan={5} className="px-5 py-5">
+                          <td colSpan={columnCount} className="px-5 py-5">
                             <form
                               onSubmit={(event) => {
                                 event.preventDefault();
@@ -769,13 +708,137 @@ export function UsersView({
                       )}
                     </React.Fragment>
                   );
-                })}
+                
+  };
+
+  return (
+    <div className="space-y-6" aria-busy={pending}>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Pengguna</h1>
+          <p className="text-sm text-muted-foreground">
+            Kelola akun, peran, dan penugasan. Pengguna dibuat melalui undangan email.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/users/roles" className="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium btn-neutral">
+          Role dan Izin
+        </Link>
+        <Link href="/users/access-requests" className="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium btn-neutral">
+          Permintaan Akses
+        </Link>
+        <Link
+          href="/users/invite"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create"
+        >
+          <MailPlus className="size-4" />
+          Undang Pengguna
+        </Link>
+        </div>
+      </div>
+
+      {handover && <ResponsibilityHandover userName={handover.user.name} blockers={handover.blockers} pending={pending} onCancel={() => setHandover(null)} onConfirm={(replacements) => recover(handover.user, replacements)} />}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        {summary.map((item) => (
+          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+              <p className="text-sm font-medium">{item.label}</p>
+              <item.icon className="size-4 shrink-0" />
+            </CardHeader>
+            <CardContent className="px-5 pt-4 pb-1">
+              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+        <div className="space-y-3 border-b bg-card-toolbar p-5">
+          <div className="flex flex-wrap gap-3">
+            <SuggestSearch id="search-users" label="Cari pengguna" placeholder="Cari nama, email, NOID..." value={search} onSubmit={setSearch} suggest={suggest} className="relative sm:w-72" />
+
+            <select aria-label="Saring peran" value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
+              <option value="all">Semua Peran</option>
+              {ROLE_DISPLAY_ORDER.map((r) => (<option key={r} value={r} data-role={r}>{ROLE_LABELS[r]}</option>))}
+            </select>
+
+            <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
+              <option value="all">Semua Unit</option>
+              <option value="grup">Tingkat grup</option>
+              {unitOptions.map((u) => (<option key={u.id} value={u.id} data-org-level="unit">{u.label}</option>))}
+            </select>
+
+            <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
+              <option value="all">Semua Status</option>
+              {STATUSES.map((s) => (<option key={s} value={s}>{s}</option>))}
+            </select>
+            {filtersActive && (
+              <button type="button" onClick={() => { setSearch(""); setRole("all"); setUnit("all"); setStatus("all"); }} className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium btn-neutral">
+                Hapus saringan
+              </button>
+            )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <label className="flex h-9 items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} />
+                Kelompokkan per peran
+              </label>
+              <details className="relative">
+                <summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-lg px-3 text-sm font-medium btn-neutral [&::-webkit-details-marker]:hidden">Kolom ▾</summary>
+                <div className="absolute right-0 z-20 mt-1 w-56 space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+                  {COLUMNS.map((c) => (
+                    <label key={c.key} className="flex items-center gap-2 text-sm text-slate-700">
+                      <input type="checkbox" checked={shows(c.key)} onChange={(e) => setHiddenColumns((cur) => (e.target.checked ? cur.filter((x) => x !== c.key) : [...cur, c.key]))} />
+                      {c.label}
+                    </label>
+                  ))}
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <CardContent className="bg-white p-0">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500">
+                <tr>
+                  {([["name", "Pengguna", true], ["role", "Peran", shows("role")], [null, "Penugasan", shows("assignment")], ["last", "Status / terakhir masuk", shows("status")]] as [SortKey | null, string, boolean][]).filter(([, , on]) => on).map(([key, label]) => (
+                    <th key={label} scope="col" aria-sort={key && sort?.key === key ? (sort.desc ? "descending" : "ascending") : undefined} className="px-3 py-3 text-left font-semibold">
+                      {key ? (
+                        <button type="button" onClick={() => setSort(nextSort(sort, key))} className="inline-flex items-center gap-1 rounded font-[inherit] uppercase tracking-[inherit] hover:underline">
+                          {label}
+                          <span aria-hidden="true">{sort?.key === key ? (sort.desc ? "↓" : "↑") : "↕"}</span>
+                        </button>
+                      ) : label}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {!grouped && view.rows.map(renderUser)}
+                {grouped && sectionRoles.map((rk) => (
+                  <React.Fragment key={rk}>
+                    <tr data-role={rk} className="border-t border-slate-100">
+                      <td colSpan={columnCount} className="p-0">
+                        <RoleHeader role={rk} count={membersOf(rk).length} open={sections.isOpen(rk)} onToggle={() => sections.toggle(rk)} id={`users-role-${rk}`} controls={false} />
+                      </td>
+                    </tr>
+                    {sections.isOpen(rk) && membersOf(rk).length === 0 && (
+                      <tr>
+                        <td colSpan={columnCount} className="px-3 py-4 text-sm text-muted-foreground">Tidak ada pengguna dengan peran ini.</td>
+                      </tr>
+                    )}
+                    {sections.isOpen(rk) && membersOf(rk).map(renderUser)}
                   </React.Fragment>
                 ))}
 
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-muted-foreground">
+                    <td colSpan={columnCount} className="py-12 text-center text-muted-foreground">
                       {users.length === 0 ? "Belum ada pengguna." : "Tidak ada pengguna yang sesuai dengan saringan."}
                     </td>
                   </tr>
@@ -784,8 +847,24 @@ export function UsersView({
             </table>
           </div>
 
-          <div className="border-t bg-slate-50/70 px-5 py-3">
-            <p className="text-xs text-muted-foreground">Menampilkan {filtered.length} dari {users.length} pengguna</p>
+          <div className="flex flex-wrap items-center gap-3 border-t bg-slate-50/70 px-5 py-3">
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {grouped ? `Menampilkan ${filtered.length} dari ${users.length} pengguna` : `Menampilkan ${view.from}–${view.to} dari ${view.total} pengguna`}
+              {!grouped && view.total !== users.length && ` (disaring dari ${users.length})`}
+            </p>
+            {!grouped && (
+              <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <label className="flex items-center gap-1.5">
+                  Baris per halaman
+                  <select aria-label="Baris per halaman" value={size} onChange={(e) => setSize(Number(e.target.value))} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs">
+                    {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+                <span>Halaman {view.page} dari {view.pages}</span>
+                <button type="button" disabled={view.page <= 1} onClick={() => goTo(view.page - 1)} className="h-8 rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-neutral">Sebelumnya</button>
+                <button type="button" disabled={view.page >= view.pages} onClick={() => goTo(view.page + 1)} className="h-8 rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-neutral">Berikutnya</button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

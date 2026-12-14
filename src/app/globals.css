@@ -1089,7 +1089,8 @@ textarea:disabled {
 
 /* Logo di header: TANPA wadah/latar. Pada mode gelap hanya diberi tepi terang tipis (drop-shadow mengikuti bentuk logo;
    warna, proporsi, dan karya asli tidak diubah) agar huruf biru tua tetap terbaca di atas header gelap. */
-.dark header [role="img"][aria-label="Yuk Peduli"] img {
+.dark header [role="img"][aria-label="Yuk Peduli"] img,
+.dark [data-slot="sidebar"] [role="img"][aria-label="Yuk Peduli"] img {
   filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.95)) drop-shadow(0 0 1.5px rgb(255 255 255 / 0.7));
 }
 

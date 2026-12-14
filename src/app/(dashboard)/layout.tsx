@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -72,6 +73,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const { user } = session;
 
   const access = await getFeatureAccess();
+  // Pilihan menu lebar/ciut yang terakhir dipakai (cookie ditulis komponen sidebar).
+  const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
   // Notifikasi terjadwal (pengingat, tenggat) dibuat penjadwal basis data; salinannya dikirim setelah halaman dimuat.
   if (dispatchEnabled()) await scheduleDispatch(await appOrigin());
   // Penugasan khusus Auditor (PRD §13) membuka menu Audit Log tanpa mengubah role.
@@ -89,7 +92,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         <AccessRequestWatcher userId={user.id} />
       </Suspense>
     )}
-    <SidebarProvider className="flex min-h-svh flex-col">
+    <SidebarProvider defaultOpen={sidebarOpen} className="flex min-h-svh flex-col">
       {/* NAVBAR: berada di bagian paling atas */}
       <Suspense fallback={<ProductionHeader user={{ name: user.fullName, role: user.roleLabel }} role={user.role} unreadCount={0} workflowHidden={!access.workflow} granted={granted} />}>
         <HeaderWithUnread user={user} role={user.role} workflowHidden={!access.workflow} granted={granted} />
@@ -104,10 +107,13 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
             pt-[6.5rem] = ruang untuk header fixed (h-16) + tombol sidebar
             mobile + jarak konten. Halaman TIDAK perlu lagi memberi pt-20.
           */}
-          <main className="min-w-0 flex-1 overflow-auto p-6 pt-[6.5rem]">
-            <ProductionPermissionsProvider createMeeting={access.createMeeting}>
-              <ModuleScope>{children}</ModuleScope>
-            </ProductionPermissionsProvider>
+          <main className="min-w-0 flex-1 overflow-auto p-6 pt-[6.5rem] md:pt-[5.5rem]">
+            {/* Lebar isi dibatasi supaya baris tidak memanjang di layar sangat lebar. */}
+            <div className="mx-auto w-full max-w-[96rem]">
+              <ProductionPermissionsProvider createMeeting={access.createMeeting}>
+                <ModuleScope>{children}</ModuleScope>
+              </ProductionPermissionsProvider>
+            </div>
           </main>
         </SidebarInset>
       </div>

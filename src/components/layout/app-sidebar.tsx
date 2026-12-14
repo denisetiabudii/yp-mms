@@ -28,11 +28,13 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useAppHref, useAppPathname } from "@/components/app-path";
+import { BrandLogo } from "@/components/brand-logo";
 import { ADMIN_ROLES, APPROVAL_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 import { moduleOf } from "@/lib/module-identity";
@@ -141,18 +143,19 @@ export function AppSidebar({ role, workflowHidden = false, demo = false, granted
             isActive={isActive}
             tooltip={item.title}
             className="
+              h-9
               rounded-lg
               text-slate-700
               transition-all duration-150
               hover:bg-(--identity-soft)
               hover:text-(--identity-strong)
-              hover:translate-x-0.5
               focus-visible:ring-2
               focus-visible:ring-(--identity)
               data-[active=true]:bg-(--identity-soft)
               data-[active=true]:font-semibold
               data-[active=true]:text-(--identity-strong)
-              data-[active=true]:shadow-[inset_3px_0_0_var(--identity)]
+              group-data-[collapsible=icon]:!size-9
+              group-data-[collapsible=icon]:justify-center
             "
           >
             <item.icon className="size-4 shrink-0 text-(--identity) transition-colors" />
@@ -171,9 +174,22 @@ export function AppSidebar({ role, workflowHidden = false, demo = false, granted
   return (
     <Sidebar
       collapsible="icon"
-      className="border-r border-[#E1E8F3] bg-[#F6F8FC] text-slate-700"
+      className="border-r border-slate-200 bg-white text-slate-700"
     >
-      <SidebarContent>
+      {/* Identitas aplikasi di puncak menu (desktop); di ponsel sudah ada pada header. */}
+      {!isMobile && (
+        <SidebarHeader className="h-16 shrink-0 justify-center border-b border-slate-200 px-3 group-data-[collapsible=icon]:px-1">
+          <Link href={href(workflowHidden ? "/organization" : "/dashboard")} className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 group-data-[collapsible=icon]:justify-center">
+            <BrandLogo className="h-9 shrink-0 group-data-[collapsible=icon]:h-7" />
+            <span className="min-w-0 group-data-[collapsible=icon]:hidden">
+              <span className="block text-sm font-extrabold leading-none tracking-wide text-slate-900">YP-MMS</span>
+              <span className="mt-1 block truncate text-[11px] leading-none text-slate-500">Meeting Management</span>
+            </span>
+          </Link>
+        </SidebarHeader>
+      )}
+
+      <SidebarContent className="gap-0 py-1">
         {/* RUANG KERJA */}
         {workspace.length > 0 && (
           <SidebarGroup>
@@ -250,7 +266,7 @@ export function AppSidebar({ role, workflowHidden = false, demo = false, granted
       </SidebarContent>
 
       {/* SIDEBAR FOOTER */}
-      <SidebarFooter className="border-t border-[#E1E8F3] p-3 group-data-[collapsible=icon]:hidden">
+      <SidebarFooter className="border-t border-slate-200 p-3 group-data-[collapsible=icon]:hidden">
         <p className="text-xs text-slate-500">YP-MMS · Yuk Peduli Grup</p>
       </SidebarFooter>
     </Sidebar>

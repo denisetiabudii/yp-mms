@@ -82,7 +82,7 @@ export function AppHeader({
   const href = useAppHref();
   const searchRoute = workflowHidden ? "/users" : SEARCH_ROUTE;
   const searchLabel = workflowHidden ? "Cari pengguna" : "Cari notulen rapat";
-  const { isMobile } = useSidebar();
+  const { isMobile, state } = useSidebar();
 
   // Simpan halaman tempat dropdown dibuka. Dropdown dianggap terbuka hanya
   // selama pathname masih sama, jadi otomatis tertutup saat pindah halaman
@@ -130,12 +130,8 @@ export function AppHeader({
   return (
     <>
       {/* HEADER UTAMA */}
-      <header className="fixed inset-x-0 top-0 z-[60] flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-3 shadow-sm shadow-blue-900/5 sm:px-4">
-        {/* Garis aksen bawah, senada dengan gradien halaman login */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#075bea] via-[#0878f5] to-[#39b5f4]"
-        />
+      {/* Di desktop header mulai di sebelah kanan menu samping dan mengikuti lebarnya (lebar atau ciut). */}
+      <header className="fixed right-0 top-0 left-0 z-[60] flex h-16 items-center justify-between border-b border-slate-200 bg-white px-3 transition-[left] duration-200 ease-linear sm:px-4 md:left-(--sidebar-width) md:data-[rail=true]:left-(--sidebar-width-icon)" data-rail={state === "collapsed"}>
 
         {/* LEFT SECTION */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -144,10 +140,10 @@ export function AppHeader({
             <SidebarTrigger className="rounded-lg text-[#1E3A8A] transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed]" />
           )}
 
-          {/* BRAND: logo + identitas aplikasi, mengarah ke dashboard */}
+          {/* BRAND: hanya di ponsel; di desktop ada di puncak menu samping. */}
           <Link
             href={href(workflowHidden ? "/organization" : "/dashboard")}
-            className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3 md:hidden"
           >
             <BrandLogo className="h-9 sm:h-10" />
 
