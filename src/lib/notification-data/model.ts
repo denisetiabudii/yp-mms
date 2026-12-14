@@ -9,6 +9,7 @@ import { deadlineMoment } from "@/lib/deadline";
 import { wibDateTime } from "@/lib/meeting-data/database";
 import { TARGET_TYPE_LABEL, parseNotificationHref, targetFailure, type NotificationTarget } from "@/lib/notification-target";
 import { actionLabel, type ActionFlags } from "@/lib/notification-actions";
+import { doneNote } from "@/lib/notification-done";
 import { KIND_CATEGORY, NOTIFICATION_TITLE, notificationTitle, type Notification, type NotificationKind, type NotificationLink } from "@/lib/notifications";
 
 export type StoredNotificationRow = {
@@ -229,6 +230,20 @@ export function buildNotificationFeed(
     }
 
     item.action = actionLabel(item.kind, flags);
+
+    // Tanpa keadaan tertunda (modul belum ada) kita tidak tahu apakah pekerjaannya sudah selesai: jangan menebak.
+    if (pending) {
+      item.note = doneNote(item, flags, {
+        meetingStatus: parsed?.type === "meeting" ? byId.get(parsed.id)?.status : undefined,
+        minuteStatus: parsed?.type === "minute" ? minutes.get(parsed.id)?.status : undefined,
+        actionStatus: (href) => {
+          const link = parseNotificationHref(href);
+
+          return link?.type === "action" ? actions.get(link.id)?.status : link?.type === "meeting" ? byId.get(link.id)?.status : undefined;
+        },
+        missing: targets[item.href]?.ok === false,
+      });
+    }
   }
 
   items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

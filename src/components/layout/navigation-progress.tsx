@@ -1,6 +1,9 @@
 "use client";
 
+import "@bprogress/core/css";
+
 import * as React from "react";
+import { BProgress } from "@bprogress/core";
 import { usePathname } from "next/navigation";
 
 import { actionKind, busyMessage, labelOfControl } from "@/lib/busy-label";
@@ -27,6 +30,18 @@ export function NavigationProgress() {
   const navigating = target !== null && target !== pathname;
   const [slow, setSlow] = React.useState(false);
   const working = busy !== null;
+  const loading = navigating || working;
+
+  React.useEffect(() => {
+    if (!loading) return;
+
+    BProgress.configure({ showSpinner: false });
+    BProgress.start();
+
+    return () => {
+      BProgress.done();
+    };
+  }, [loading]);
 
   React.useEffect(() => {
     if (!working) return;
@@ -169,9 +184,6 @@ export function NavigationProgress() {
 
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[100]">
-      <div className="h-1 w-full overflow-hidden bg-blue-100">
-        <div className="h-full w-1/3 animate-[nav-progress_1.1s_ease-in-out_infinite] rounded-r bg-blue-600" />
-      </div>
       <div className="mx-auto mt-2 w-fit max-w-[90vw] rounded-full border border-blue-200 bg-white px-4 py-1.5 text-center text-xs font-medium text-blue-800 shadow">
         {navigating ? "Memuat halaman… mohon tunggu" : busy}
       </div>

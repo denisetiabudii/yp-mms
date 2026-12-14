@@ -4,6 +4,8 @@ import "@xyflow/react/dist/style.css";
 
 import * as React from "react";
 import dagre from "@dagrejs/dagre";
+
+import { useDark } from "@/components/theme/use-dark";
 import { Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 
 import { buildAccessTree, defaultCollapsed, KIND_LABEL, type TreeNode } from "@/lib/access-tree";
@@ -20,6 +22,7 @@ type UnitData = {
   expanded: boolean;
   selected: boolean;
   mine: boolean;
+  warnings: string;
   dimmed: boolean;
   highlight: AppRole | null;
   onSelect: (id: string) => void;
@@ -61,6 +64,7 @@ function UnitCard({ id, data }: NodeProps<UnitNode>) {
         <span className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide text-slate-600">
           <span>{KIND_LABEL[node.kind]}{node.isActive ? "" : " · nonaktif"}</span>
           {data.mine && <span className="text-violet-700">● Posisi Anda</span>}
+          {data.warnings && <span role="img" aria-label={`Ada peringatan: ${data.warnings}`} title={data.warnings} className="text-amber-700">⚠</span>}
         </span>
         <span className="block truncate text-sm font-bold text-slate-900" title={node.name}>{node.name}</span>
         <span className="block text-[11px] text-slate-500">{data.total} akun bertugas, di luar Super Admin</span>
@@ -95,20 +99,6 @@ function centerOut(model: Model, nodes: TreeNode[]) {
 
   return out;
 }
-
-/** Tema aplikasi (kelas `dark` pada <html>), diikuti saat diganti. */
-const useDark = () =>
-  React.useSyncExternalStore(
-    (notify) => {
-      const observer = new MutationObserver(notify);
-
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-
-      return () => observer.disconnect();
-    },
-    () => document.documentElement.classList.contains("dark"),
-    () => false,
-  );
 
 type Props = { model: Model; total: number; selected: string | null; onSelect: (id: string) => void; viewerScope?: string | null };
 
@@ -180,6 +170,7 @@ function Canvas({ model, total, selected, onSelect, viewerScope }: Props) {
           hasChildren: model.children(node.id).length > 0,
           expanded: !collapsed.has(node.id),
           selected: selected === node.id,
+          warnings: model.detail(node.id)?.warnings.join(" ") ?? "",
           mine: viewerScope !== undefined && (viewerScope ? node.id === viewerScope : node.kind === "grup"),
           dimmed: !!highlight && !list.some((p) => p.role === highlight),
           highlight,

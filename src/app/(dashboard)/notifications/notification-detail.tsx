@@ -46,6 +46,7 @@ export function NotificationDetail({
 
       <p className="mt-3 break-words text-sm leading-6 text-slate-700">{notification.body}</p>
       <p className="mt-2 text-xs text-slate-500">{formatDateTime(notification.at)}</p>
+      {notification.note && <p role="note" className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">{notification.note}</p>}
 
       {showTarget && <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" aria-label="Informasi terkait">
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Informasi terkait</p>
@@ -74,8 +75,13 @@ export function NotificationDetail({
       </div>
       {showTarget && target.ok && !action && (
         <p className="mt-3 text-right text-xs text-slate-600">
-          Notifikasi ini hanya informasi; tidak ada tindakan yang diminta dari Anda.{" "}
+          {notification.note ? "" : "Notifikasi ini hanya informasi; tidak ada tindakan yang diminta dari Anda. "}
           <button type="button" onClick={onAct} className="font-medium text-blue-700 underline-offset-2 hover:underline">Lihat {target.typeLabel}</button>
+        </p>
+      )}
+      {showTarget && !target.ok && notification.note && (
+        <p className="mt-3 text-right text-xs">
+          <button type="button" onClick={onAct} className="font-medium text-blue-700 underline-offset-2 hover:underline">Buka daftarnya</button>
         </p>
       )}
     </div>

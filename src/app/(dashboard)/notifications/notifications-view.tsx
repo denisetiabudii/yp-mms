@@ -23,6 +23,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CURRENT_USER, todayJakarta } from "@/lib/actions";
 import { diffDays } from "@/lib/dates";
 import { PEOPLE } from "@/lib/meetings";
+import { listPage } from "@/lib/notification-done";
 import { prototypeResolver, type TargetResolver } from "@/lib/notification-target";
 import {
   KIND_CATEGORY,
@@ -137,12 +138,22 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
     const target = resolveTarget(n.href);
 
     if (!target.ok) {
+      const list = n.note ? listPage(n.href) : null;
+
+      if (list) {
+        go(list.href);
+        toast.info(n.note!);
+
+        return;
+      }
+
       toast.error(target.reason === "missing" ? "Data terkait sudah tidak tersedia, sehingga tindakan tidak dapat dilakukan." : target.message);
 
       return;
     }
 
     go(target.href);
+    if (n.note) toast.info(n.note);
   }
 
   function go(href: string) {
@@ -152,6 +163,7 @@ export function NotificationsView({ loginName, demo: demoSource, database }: { l
   function openLink(n: Notification, href: string) {
     if (!isRead(n.id)) toggle(n.id);
     go(href);
+    if (n.note) toast.info(n.note);
   }
 
   const unread = list.filter((n) => !isRead(n.id));

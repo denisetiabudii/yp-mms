@@ -1,8 +1,9 @@
+import { PageLoading } from "@/components/layout/page-loading";
+
 /** Tampilan sementara detail notulen: data notulen, versi, dan riwayat dibaca dari server dulu. */
 export default function MinuteDetailLoading() {
   return (
-    <div role="status" aria-busy="true" className="space-y-6">
-      <p className="text-sm font-medium text-blue-800">Memuat notulen… mohon tunggu sebentar.</p>
+    <PageLoading title="Memuat notulen…" detail="Mengambil isi notulen, versi, dan riwayat tinjauannya.">
       <div className="space-y-2">
         <div className="h-4 w-32 animate-pulse rounded bg-slate-100" />
         <div className="h-8 w-2/3 animate-pulse rounded-lg bg-slate-200" />
@@ -19,6 +20,6 @@ export default function MinuteDetailLoading() {
           <div className="h-40 animate-pulse rounded-xl bg-slate-100" />
         </div>
       </div>
-    </div>
+    </PageLoading>
   );
 }

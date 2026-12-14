@@ -113,6 +113,8 @@ export type Notification = {
   urgent?: boolean;
   /** Label tombol tindakan (lihat notification-actions); kosong = hanya informasi, tanpa tombol. */
   action?: string | null;
+  /** Penjelasan bila pekerjaan yang diminta sudah tidak perlu dilakukan (lihat notification-done); ditampilkan saat tujuannya dibuka. */
+  note?: string;
   /** Tombol langsung ke tiap tindakan (satu tombol per tindakan); tampil di kartu tanpa perlu dibuka. */
   links?: NotificationLink[];
 };

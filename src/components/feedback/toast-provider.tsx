@@ -3,6 +3,7 @@
 import * as React from "react";
 import { toast, Toaster } from "sonner";
 
+import { useDark } from "@/components/theme/use-dark";
 import { awaitingText, isAwaitingApproval } from "@/lib/approval-pending";
 
 /**
@@ -30,20 +31,6 @@ const api: ToastApi = {
 export function useToast(): ToastApi {
   return api;
 }
-
-/** Tema aplikasi (kelas `dark` pada <html>), diikuti saat diganti. */
-const useDark = () =>
-  React.useSyncExternalStore(
-    (notify) => {
-      const observer = new MutationObserver(notify);
-
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-
-      return () => observer.disconnect();
-    },
-    () => document.documentElement.classList.contains("dark"),
-    () => false,
-  );
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const dark = useDark();

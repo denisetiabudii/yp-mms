@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 
 import { useAppPathname } from "@/components/app-path";
+import { useToast } from "@/components/feedback/toast-provider";
 import type { NotificationPreview } from "@/lib/notification-preview";
 
 const when = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -24,6 +25,7 @@ export function NotificationMenu({ unreadCount, active, load, onRead, allHref, t
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const pathname = useAppPathname();
   // Terbuka hanya selama halaman masih sama: berpindah halaman menutupnya tanpa effect.
   const [openedAt, setOpenedAt] = React.useState<string | null>(null);
@@ -64,10 +66,11 @@ export function NotificationMenu({ unreadCount, active, load, onRead, allHref, t
     };
   }, [open]);
 
-  const go = (id: string, read: boolean, path: string) => {
+  const go = (id: string, read: boolean, path: string, note?: string) => {
     if (!read) void onRead([id], true);
     setOpenedAt(null);
     router.push(toHref(path));
+    if (note) toast.info(note);
   };
 
   const unread = data?.unread ?? unreadCount;
@@ -115,9 +118,10 @@ export function NotificationMenu({ unreadCount, active, load, onRead, allHref, t
                     {expanded === item.id && (
                       <div className="space-y-2 px-4 pb-3 pl-8">
                         <p className="break-words text-sm text-slate-700">{item.body}</p>
+                        {item.note && <p role="note" className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800">{item.note}</p>}
                         <div className="flex flex-wrap gap-2">
                           {item.links.map((link) => (
-                            <button key={`${link.href}-${link.label}`} type="button" onClick={() => go(item.id, item.read, link.href)} className="inline-flex min-h-8 items-center rounded-lg px-3 py-1 text-left text-xs font-medium btn-primary">
+                            <button key={`${link.href}-${link.label}`} type="button" onClick={() => go(item.id, item.read, link.href, item.note)} className="inline-flex min-h-8 items-center rounded-lg px-3 py-1 text-left text-xs font-medium btn-primary">
                               {link.label}
                             </button>
                           ))}

@@ -1380,3 +1380,17 @@ button[data-loading]::after,
 
   [data-loading] { --yp-motion: none; }
 }
+
+/* Garis loading BProgress: warna merek, di atas header dan menu. */
+:root {
+  --bprogress-color: #2563eb;
+  --bprogress-height: 3px;
+}
+
+.bprogress {
+  pointer-events: none;
+}
+
+.bprogress .bar {
+  z-index: 250 !important;
+}

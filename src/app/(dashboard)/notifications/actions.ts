@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getSessionState } from "@/lib/auth/session";
 import { forSharedReader, unreadCount } from "@/lib/notification-data/model";
 import { loadNotificationFeed } from "@/lib/notification-data/server";
+import { listPage } from "@/lib/notification-done";
 import { createClient } from "@/lib/supabase/server";
 import type { NotificationPreview } from "@/lib/notification-preview";
 
@@ -50,7 +51,8 @@ export async function loadNotificationPreviewAction(): Promise<NotificationPrevi
         body: n.body,
         at: n.at,
         read: feed.readIds.includes(n.id),
-        links: n.links?.length ? n.links : target?.ok ? [{ label: n.action ?? `Lihat ${target.typeLabel}`, href: target.href }] : [],
+        note: n.note,
+        links: n.links?.length ? n.links : target?.ok ? [{ label: n.action ?? `Lihat ${target.typeLabel}`, href: target.href }] : n.note && listPage(n.href) ? [listPage(n.href)!] : [],
       };
     }),
   };
