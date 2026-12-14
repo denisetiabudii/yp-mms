@@ -1,4 +1,6 @@
-import { CalendarPlus, Download, MessageCircle } from "lucide-react";
+import { Download } from "lucide-react";
+
+import { GoogleCalendarLogo, WhatsAppLogo } from "@/components/ui/third-party-logos";
 
 import { googleCalendarUrl } from "@/lib/integrations/calendar";
 import { whatsappShareUrl } from "@/lib/integrations/whatsapp-link";
@@ -22,8 +24,8 @@ export async function MeetingShare({ meeting }: { meeting: Meeting }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label="Kalender dan berbagi">
       <a className={`${link} btn-export`} href={`/meetings/${meeting.id}/ics`} download><Download className="size-4" aria-hidden />Unduh .ics</a>
-      <a className={`${link} btn-info`} href={googleCalendarUrl(cal)} target="_blank" rel="noopener noreferrer"><CalendarPlus className="size-4" aria-hidden />Tambah ke Google Calendar<span className="sr-only"> (tab baru)</span></a>
-      <a className={`${link} btn-info`} href={whatsappShareUrl(text)} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" aria-hidden />Bagikan via WhatsApp<span className="sr-only"> (tab baru)</span></a>
+      <a className={`${link} btn-neutral`} href={googleCalendarUrl(cal)} target="_blank" rel="noopener noreferrer"><GoogleCalendarLogo />Tambah ke Google Calendar<span className="sr-only"> (tab baru)</span></a>
+      <a className={`${link} btn-neutral`} href={whatsappShareUrl(text)} target="_blank" rel="noopener noreferrer"><WhatsAppLogo />Bagikan via WhatsApp<span className="sr-only"> (tab baru)</span></a>
     </div>
   );
 }

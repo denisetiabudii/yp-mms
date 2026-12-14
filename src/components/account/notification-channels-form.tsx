@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsAppLogo } from "@/components/ui/third-party-logos";
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -52,7 +53,7 @@ export function NotificationChannelsForm({ initial, configured, note, onSave }: 
         </label>
 
         <div className="space-y-1">
-          <label htmlFor="channels-whatsapp" className="text-sm font-medium">Nomor WhatsApp</label>
+          <label htmlFor="channels-whatsapp" className="flex items-center gap-1.5 text-sm font-medium"><WhatsAppLogo />Nomor WhatsApp</label>
           <input
             id="channels-whatsapp"
             inputMode="tel"

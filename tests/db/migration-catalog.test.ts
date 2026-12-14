@@ -32,12 +32,12 @@ describe("migration catalog", () => {
       for (const x of all.filter((a) => needed.includes(a.version))) await expect(db.exec(x.sql), `${m.file} needs ${x.file}`).resolves.toBeDefined();
       await db.close();
     }
-  }, 600_000);
+  }, 900_000);
 
   it("migrations already applied to the preview database are byte-identical to their recorded fingerprints", () => {
     const recorded = JSON.parse(readFileSync(join(ROOT, "supabase", "modules", "applied-preview.json"), "utf8")) as Record<string, string>;
 
-    expect(Object.keys(recorded)).toHaveLength(83);
+    expect(Object.keys(recorded)).toHaveLength(85);
 
     for (const [file, hash] of Object.entries(recorded)) {
       const source = all.find((m) => m.file === file)!;

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { GoogleLogo } from "@/components/ui/third-party-logos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MASCOT, mascotImageStyle } from "@/components/auth/mascot";
@@ -442,7 +443,7 @@ export function LoginForm({ next, notice, google = false }: { next: string; noti
                 <p className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200" />atau<span className="h-px flex-1 bg-slate-200" /></p>
                 {/* Tautan biasa (bukan Link): rute ini mengalihkan ke Google dan tidak boleh dimuat lebih dulu. */}
                 <a href={`/auth/google?next=${encodeURIComponent(next)}`} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#d8e5f7] bg-white text-sm font-semibold text-[#263653] transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40">
-                  <span aria-hidden="true" className="text-base font-bold text-[#4285f4]">G</span>
+                  <GoogleLogo />
                   Masuk dengan Google
                 </a>
               </div>
