@@ -1,10 +1,14 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { ChevronDown, ChevronRight, Minus, Plus, ShieldCheck } from "lucide-react";
 
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { buildAccessTree, defaultCollapsed, DIAGRAM_BOX, KIND_LABEL, layoutDiagram, type Holder, type TreeInput, type TreeNode } from "@/lib/access-tree";
+
+// Pustaka peta cukup besar: dimuat hanya saat halaman ini memerlukannya.
+const RoleTree = dynamic(() => import("@/components/settings/role-tree").then((m) => m.RoleTree), { ssr: false, loading: () => <p role="status" className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Memuat peta peran…</p> });
 
 const KIND_TONE: Record<TreeNode["kind"], string> = {
   grup: "bg-violet-100 text-violet-800",
@@ -169,7 +173,8 @@ export function AccessTree({ input, initialSelected, viewerScope, ceoDecides = f
   const [open, setOpen] = React.useState<Set<string>>(() => new Set(model.roots.map((r) => r.id)));
   const [selected, setSelected] = React.useState<string | null>(initialSelected ?? model.roots[0]?.id ?? null);
   const detail = selected ? model.detail(selected) : null;
-  const [view, setView] = React.useState<"diagram" | "daftar">("diagram");
+  // "Peta peran" (contoh) hanya di Produksi (ceoDecides); Mode Demo tetap membuka Diagram.
+  const [view, setView] = React.useState<"peta" | "diagram" | "daftar">(ceoDecides ? "peta" : "diagram");
   // Diagram: node yang diluaskan; bawaan semua node terbuka sehingga seluruh pohon terlihat, dan node BARU ikut terbuka otomatis (yang diciutkan pengguna diingat).
   const [collapsedInDiagram, setCollapsed] = React.useState<Set<string>>(() => defaultCollapsed(model, input.nodes.length));
   const diagramExpanded = React.useMemo(() => new Set(input.nodes.filter((n) => !collapsedInDiagram.has(n.id)).map((n) => n.id)), [input.nodes, collapsedInDiagram]);
@@ -311,14 +316,19 @@ export function AccessTree({ input, initialSelected, viewerScope, ceoDecides = f
   return (
     <div className="space-y-4">
       <div role="tablist" aria-label="Tampilan pohon" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm">
-        {(["diagram", "daftar"] as const).map((v) => (
+        {((ceoDecides ? ["peta", "diagram", "daftar"] : ["diagram", "daftar"]) as ("peta" | "diagram" | "daftar")[]).map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-md px-3 py-1.5 font-medium ${view === v ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-            {v === "diagram" ? "Diagram" : "Daftar"}
+            {v === "peta" ? "Peta peran" : v === "diagram" ? "Diagram" : "Daftar"}
           </button>
         ))}
       </div>
 
-      {view === "diagram" ? (
+      {view === "peta" ? (
+        <div className="space-y-4">
+          <RoleTree model={model} total={input.nodes.length} selected={selected} onSelect={setSelected} viewerScope={viewerScope} />
+          {detailSection}
+        </div>
+      ) : view === "diagram" ? (
         <div className="space-y-4">
           <StructureDiagram model={model} expanded={diagramExpanded} selected={selected} onSelect={setSelected} onToggle={toggleDiagram} viewerScope={viewerScope} ceoDecides={ceoDecides} />
           {detailSection}
