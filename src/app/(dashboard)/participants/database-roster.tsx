@@ -25,6 +25,7 @@ export function DatabaseRoster({
   managed,
   notesSupported,
   initialMeetingId,
+  allowed,
 }: {
   meetings: Meeting[];
   currentUserId: string;
@@ -37,6 +38,8 @@ export function DatabaseRoster({
   managed: string[];
   notesSupported: boolean;
   initialMeetingId?: string;
+  /** Nama yang boleh ditambahkan per rapat. */
+  allowed?: Record<string, string[]>;
 }) {
   const router = useRouter();
   // Versi saat isian dimuat; hanya penyimpanan sendiri yang memajukannya, sehingga perubahan orang lain tidak tertimpa.
@@ -71,7 +74,7 @@ export function DatabaseRoster({
 
   return (
     <DataSourceProvider value={source}>
-      <ParticipantsPageView meetings={meetings} onSave={onSave} access={access} database={{ notesSupported, initialMeetingId }} />
+      <ParticipantsPageView meetings={meetings} onSave={onSave} access={access} database={{ notesSupported, initialMeetingId, allowed }} />
     </DataSourceProvider>
   );
 }

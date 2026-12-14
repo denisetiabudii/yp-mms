@@ -3,6 +3,7 @@ const PAGES: readonly [prefix: string, title: string, detail: string][] = [
   ["/dashboard", "Menyiapkan Dasbor…", "Menghitung rapat, notulen, dan tugas sesuai cakupan Anda."],
   ["/calendar", "Memuat Kalender Rapat…", "Mengambil jadwal rapat yang boleh Anda lihat."],
   ["/meetings", "Memuat Rapat…", "Mengambil daftar rapat, peserta, dan agendanya."],
+  ["/pengajuan-rapat", "Memuat Pengajuan Rapat…", "Mengambil pengajuan rapat lintas unit dan statusnya."],
   ["/participants", "Memuat Peserta Rapat…", "Mengambil daftar peserta dan kehadiran."],
   ["/minutes", "Memuat Notulen…", "Mengambil isi notulen, keputusan, dan riwayat tinjauannya."],
   ["/decisions", "Memuat Keputusan…", "Mengumpulkan keputusan dari notulen yang boleh Anda lihat."],

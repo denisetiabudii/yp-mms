@@ -20,6 +20,7 @@ import {
   FolderLock,
   ShieldAlert,
   ChevronDown,
+  Send,
 } from "lucide-react";
 
 import {
@@ -35,7 +36,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAppHref, useAppPathname } from "@/components/app-path";
 import { BrandLogo } from "@/components/brand-logo";
-import { ADMIN_ROLES, APPROVAL_ROLES, REPORT_ROLES } from "@/lib/auth/capabilities";
+import { ADMIN_ROLES, APPROVAL_ROLES, REPORT_ROLES, REQUEST_ROLES } from "@/lib/auth/capabilities";
 import type { AppRole } from "@/lib/auth/roles";
 import { moduleOf } from "@/lib/module-identity";
 
@@ -59,6 +60,7 @@ export const workspaceItems: NavItem[] = [
   { title: "Dasbor", url: "/dashboard", icon: LayoutDashboard, iconColor: "text-blue-600", workflow: true },
   { title: "Kalender Rapat", url: "/calendar", icon: CalendarDays, iconColor: "text-amber-600", workflow: true },
   { title: "Rapat", url: "/meetings", icon: CalendarCheck, iconColor: "text-blue-600", workflow: true },
+  { title: "Pengajuan Rapat", url: "/pengajuan-rapat", icon: Send, iconColor: "text-teal-600", workflow: true, roles: REQUEST_ROLES },
   { title: "Manajemen Peserta Rapat", url: "/participants", icon: Users, iconColor: "text-violet-600", workflow: true },
   { title: "Notulen Rapat", url: "/minutes", icon: FileText, iconColor: "text-sky-600", workflow: true },
   { title: "Keputusan Rapat", url: "/decisions", icon: Vote, iconColor: "text-purple-600", workflow: true },

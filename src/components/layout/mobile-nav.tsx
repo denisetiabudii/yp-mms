@@ -13,7 +13,7 @@ import type { AppRole } from "@/lib/auth/roles";
 
 /** Nama pendek untuk tombol bawah: label menu yang panjang tidak muat. */
 const SHORT: Record<string, string> = {
-  "/dashboard": "Dasbor", "/meetings": "Rapat", "/action-items": "Tugas", "/approvals": "Setujui", "/minutes": "Notulen", "/calendar": "Kalender",
+  "/dashboard": "Dasbor", "/meetings": "Rapat", "/action-items": "Tugas", "/approvals": "Setujui", "/minutes": "Notulen", "/calendar": "Kalender", "/pengajuan-rapat": "Pengajuan",
   "/organization": "Organisasi", "/users": "Pengguna", "/persetujuan-admin": "Persetujuan", "/audit-log": "Audit", "/shared-meetings": "Dibagikan",
 };
 

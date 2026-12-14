@@ -7,6 +7,8 @@ import { detectMeetingModule, type ProbeClient } from "@/lib/meeting-data/availa
 import { createClient } from "@/lib/supabase/server";
 
 import { listMyDrafts, loadMyDraft } from "@/lib/work-drafts/server";
+import { wibDateTime } from "@/lib/meeting-data/database";
+import { loadMeetingRequests } from "@/lib/meeting-requests";
 import { UUID_PATTERN } from "@/lib/org-validation";
 
 import { MODULE_UNAVAILABLE_PATH } from "@/lib/meeting-data/server";
@@ -17,7 +19,7 @@ export const metadata = { title: "Buat Rapat | YP-MMS" };
 
 type Props = {
   // Next.js 15+: searchParams berupa Promise.
-  searchParams: Promise<{ date?: string | string[]; draft?: string | string[]; created?: string | string[] }>;
+  searchParams: Promise<{ date?: string | string[]; draft?: string | string[]; created?: string | string[]; pengajuan?: string | string[] }>;
 };
 
 /** Hanya terima tanggal nyata berformat YYYY-MM-DD (mis. dari kalender); selain itu diabaikan. */
@@ -33,7 +35,7 @@ import { MeetingCreated } from "./meeting-created";
 
 export default async function NewMeetingPage({ searchParams }: Props) {
   await requireWorkflow();
-  const { date, draft: draftParam, created } = await searchParams;
+  const { date, draft: draftParam, created, pengajuan } = await searchParams;
   const initialDate = validDate(date);
   // Role tanpa kewenangan membuat rapat tidak mendapat halaman ini (database tetap memeriksa ulang saat menyimpan).
   if (!(await getFeatureAccess()).createMeeting) redirect("/meetings");
@@ -54,6 +56,26 @@ export default async function NewMeetingPage({ searchParams }: Props) {
         {DIRECTORY_FAILURE_MESSAGE[result.reason]}
       </p>
     );
+  }
+
+  // Menjadwalkan pengajuan rapat lintas unit: hanya untuk pengajuan yang masih menunggu dan pengguna yang dapat membuat rapat grup.
+  const group = result.directory.group;
+
+  if (typeof pengajuan === "string" && UUID_PATTERN.test(pengajuan) && group) {
+    const found = (await loadMeetingRequests())?.requests.find((r) => r.id === pengajuan && r.status === "diajukan");
+
+    if (found) {
+      const at = found.preferredAt ? wibDateTime(found.preferredAt) : null;
+
+      return (
+        <ProductionMeetingForm
+          key={found.id}
+          directory={result.directory}
+          initialDate={at?.date ?? initialDate}
+          request={{ id: found.id, title: found.title, purpose: `${found.purpose}\n\nDiajukan oleh ${found.nodeName} (${found.requesterName}) bersama ${found.unitNames}.`.slice(0, 2000), groupId: group.id, requesterId: found.requestedBy, unitIds: [found.orgNodeId, ...found.unitIds], date: at?.date ?? initialDate, start: at?.time.slice(0, 5) ?? "09:00" }}
+        />
+      );
+    }
   }
 
   // Pekerjaan belum selesai: dilanjutkan bila diminta (?draft=), atau pengguna memilih lanjut/mulai baru agar draf lama tidak tertimpa diam-diam.

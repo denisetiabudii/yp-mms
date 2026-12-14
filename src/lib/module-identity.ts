@@ -27,6 +27,7 @@ export const MODULE_BY_PREFIX: readonly [string, ModuleId][] = [
   ["/calendar", "calendar"],
   ["/meetings", "meetings"],
   ["/participants", "meetings"],
+  ["/pengajuan-rapat", "meetings"],
   ["/minutes", "minutes"],
   ["/decisions", "minutes"],
   ["/action-items", "actions"],

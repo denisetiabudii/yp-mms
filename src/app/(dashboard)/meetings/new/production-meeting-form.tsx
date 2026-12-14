@@ -10,15 +10,18 @@ import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/components/feedback/toast-provider";
 import { createMeetingAction, updateMeetingAction } from "@/app/(dashboard)/meetings/actions";
 import { closeWorkDraftAction, saveWorkDraftAction } from "@/app/(dashboard)/work-drafts/actions";
+import { scheduleRequestAction } from "@/app/(dashboard)/pengajuan-rapat/actions";
 import { OrgPeoplePicker } from "@/components/meetings/org-people-picker";
+import { RequiredAttendees } from "@/components/meetings/required-attendees";
+import { PersonCombobox } from "@/components/meetings/person-combobox";
 import { ScopeCheckboxList } from "@/components/meetings/meeting-scope-card";
-import { PersonOptions } from "@/components/meetings/person-options";
 import { saveMeetingScopeAction } from "@/app/(dashboard)/meetings/scope-actions";
 import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { groupAllPeopleByOrg, parentQuorumFor, type OrgNodeLite } from "@/domain/org-selection";
+import { directoryTree, participantScope } from "@/lib/participant-scope";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
 import { meetingFormSchema, needsChangeReason, type MeetingFormValues } from "@/lib/meeting-data/form-schema";
 import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
@@ -127,9 +130,18 @@ function applyDraft(base: ReturnType<typeof initialValues>, draft: MeetingDraftP
 
 type RestoredDraft = { id: string; version: number; payload: MeetingDraftPayload };
 
-export function ProductionMeetingForm({ directory, initialDate, meeting, draft }: { directory: MeetingDirectory; initialDate: string; meeting?: Meeting; draft?: RestoredDraft }) {
+/** Pengajuan rapat lintas unit yang sedang dijadwalkan oleh tingkat grup. */
+export type FromRequest = { id: string; title: string; purpose: string; groupId: string; requesterId: string; unitIds: string[]; date: string; start: string };
+
+export function ProductionMeetingForm({ directory, initialDate, meeting, draft, request }: { directory: MeetingDirectory; initialDate: string; meeting?: Meeting; draft?: RestoredDraft; request?: FromRequest }) {
   const [init] = React.useState(() => {
     const base = initialValues(meeting, directory, initialDate);
+
+    if (request) {
+      const blank = applyDraft(base, { title: request.title, purpose: request.purpose, typeCode: "", unitId: request.groupId, subId: "", classification: "internal", mode: "luring", location: "", link: "", date: request.date, start: request.start, end: "", endMode: "open", leaderId: "", notetakerId: "", moderatorId: "", participantIds: [request.requesterId], reason: "", agenda: [] }, directory, request.date || initialDate);
+
+      return blank;
+    }
 
     return draft ? applyDraft(base, draft.payload, directory, initialDate) : base;
   });
@@ -267,7 +279,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   const subChoices = choices.subsOf(unitId);
   const unitIsChoice = !unit || choices.unitSelectable(unit.id);
   // Cakupan rapat (Tahap E): departemen/divisi di bawah node pemilik yang ikut menyertakan rapat. Hanya saat membuat; rapat Rahasia tidak memakainya.
-  const [scopeIds, setScopeIds] = React.useState<string[]>([]);
+  const [scopeIds, setScopeIds] = React.useState<string[]>(request?.unitIds ?? []);
   const ownerNode = subId || unitId;
   const scopeOptions = React.useMemo(
     () =>
@@ -284,17 +296,6 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
   const [filter, setFilter] = React.useState("");
   const effectiveEnd = endMode === "open" ? "" : end;
 
-  const groups = React.useMemo(() => {
-    const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
-      { id: u.id, name: u.name, kind: "unit", parentId: null },
-      ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: u.id })),
-    ]);
-    const needle = filter.trim().toLowerCase();
-    const matching = directory.people.filter((p) => !needle || p.name.toLowerCase().includes(needle) || participantIds.includes(p.id));
-
-    return groupAllPeopleByOrg(nodes, matching.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
-  }, [directory, filter, participantIds, unitId]);
-
   // Pilihan orang pada dropdown (pimpinan, notulis, moderator, pemilik agenda): dikelompokkan per node, tanpa saringan pencarian peserta.
   const pickGroups = React.useMemo(() => {
     const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
@@ -304,7 +305,22 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
     return groupAllPeopleByOrg(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), unitId);
   }, [directory, unitId]);
-  const personOption = (p: { id: string; label: string }) => <option key={p.id} value={p.id}>{p.label}</option>;
+  // Peta struktur untuk menentukan lingkup; node atasan diambil dari unit karena tidak semua pembuat melihat grup.
+  const ownerNodeId = subId || unitId;
+  const orgTree = React.useMemo(() => directoryTree(directory), [directory]);
+  const organizer = orgTree.find((n) => n.id === ownerNodeId);
+  const allowedIds = React.useMemo(() => participantScope(directory, ownerNodeId), [directory, ownerNodeId]);
+  const comboSource = React.useMemo(() => pickGroups.map((g) => ({ ...g, people: g.people.filter((p) => allowedIds.has(p.id)) })).filter((g) => g.people.length > 0), [pickGroups, allowedIds]);
+
+  // Kelompok untuk kotak pilih orang: judulnya menyebut unitnya, bukan "Langsung di unit".
+  const comboGroups = React.useMemo(() => {
+    const unitName = directory.units.find((u) => u.id === unitId)?.name ?? "Unit penyelenggara";
+
+    return comboSource.map((g) => ({
+      label: g.label === "Langsung di unit" ? `${unitName} · tingkat unit` : g.label.replace("Langsung di unit", "tingkat unit"),
+      items: g.people.map((p) => ({ id: p.id, name: p.name, position: p.position })),
+    }));
+  }, [directory.units, comboSource, unitId]);
 
   // Tahap F: rapat wajib menyertakan minimal tiga pengguna dari induk node penyelenggara (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
   const quorum = React.useMemo(() => {
@@ -318,6 +334,16 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
 
     return parentQuorumFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId].filter(Boolean));
   }, [directory, ownerNode, participantIds, leaderId, notetakerId, moderatorId]);
+
+  // Orang di tingkat atas penyelenggara ditampilkan di bagiannya sendiri, jadi tidak diulang di daftar peserta lain.
+  const above = quorum ? orgTree.find((n) => n.id === organizer?.parentId) ?? null : null;
+  const requiredPeople = above ? directory.people.filter((p) => (p.orgNodeIds ?? []).includes(above.id)).sort((a, b) => a.name.localeCompare(b.name, "id")) : [];
+  const requiredIds = new Set(requiredPeople.map((p) => p.id));
+  const otherGroups = comboSource.map((g) => ({ ...g, people: g.people.filter((p) => !requiredIds.has(p.id)) })).filter((g) => g.people.length > 0);
+  const roleOf = (id: string) => (id === leaderId ? "pimpinan rapat" : id === notetakerId ? "notulis" : id === moderatorId ? "moderator" : undefined);
+  const toggleParticipant = (id: string) => setParticipantIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  // Sudah terpilih sebelumnya (mis. rapat lama atau penyelenggara diganti) tetapi di luar lingkup: ditampilkan supaya bisa dilepas.
+  const outside = participantIds.filter((id) => !allowedIds.has(id));
 
   // Peserta yang akunnya nonaktif tidak ada di daftar pilihan: tetap disebut namanya dari data rapat.
   const nameOf = (id: string) => {
@@ -455,6 +481,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
           const scoped = await saveMeetingScopeAction(result.data.meetingId, scopeValid);
 
           if (!scoped.ok) toast.error(`Rapat dibuat, tetapi cakupan belum tersimpan: ${scoped.error}`);
+        }
+
+        if (request) {
+          const marked = await scheduleRequestAction(request.id, result.data.meetingId);
+
+          if (marked.error) toast.error(`Rapat dibuat, tetapi pengajuannya belum ditandai: ${marked.error}`);
         }
 
         setCreated(result.data.meetingId);
@@ -613,33 +645,49 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
         <CardContent className="space-y-5 p-5">
       <div className="grid min-w-0 gap-5 sm:grid-cols-3">
         <Field id="field-leader" label="Pimpinan rapat" required error={errors.leader}>
-          <select id="field-leader" className={control} value={leaderId} onChange={(e) => setLeaderId(e.target.value)} aria-invalid={!!errors.leader}>
-            <option value="">Pilih pimpinan…</option>
-            <PersonOptions groups={pickGroups} all={people} option={personOption} />
-          </select>
+          <PersonCombobox id="field-leader" groups={comboGroups} value={leaderId} onChange={setLeaderId} placeholder="Cari atau pilih pimpinan…" fallbackName={nameOf(leaderId)} invalid={!!errors.leader} />
         </Field>
         <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
-          <select id="field-notetaker" className={control} value={notetakerId} onChange={(e) => setNotetakerId(e.target.value)}>
-            <option value="">Belum ditetapkan</option>
-            <PersonOptions groups={pickGroups} all={people} option={personOption} />
-          </select>
+          <PersonCombobox id="field-notetaker" groups={comboGroups} value={notetakerId} onChange={setNotetakerId} placeholder="Belum ditetapkan" fallbackName={nameOf(notetakerId)} />
         </Field>
         <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
-          <select id="field-moderator" className={control} value={moderatorId} onChange={(e) => setModeratorId(e.target.value)}>
-            <option value="">Tanpa moderator</option>
-            <PersonOptions groups={pickGroups} all={people} option={personOption} />
-          </select>
+          <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder="Tanpa moderator" fallbackName={nameOf(moderatorId)} />
         </Field>
       </div>
       {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab. Anda menjadi penanggung jawab pertamanya.</p>}
 
+      {quorum && above && organizer && (
+        <RequiredAttendees
+          organizerName={organizer.name}
+          parentName={quorum.parentName}
+          members={requiredPeople.map((p) => ({ id: p.id, name: p.name, position: p.position }))}
+          required={quorum.required}
+          selectedIds={participantIds}
+          roleOf={roleOf}
+          onToggle={toggleParticipant}
+          onFill={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}
+        />
+      )}
+
       <fieldset className="min-w-0 space-y-2">
-        <legend className="text-sm font-medium text-slate-700">Peserta ({participantIds.length} dipilih; pimpinan, notulis, dan moderator otomatis ikut)</legend>
+        <legend className="text-sm font-semibold text-slate-800">{quorum ? "2. Peserta lain" : "Peserta"} ({participantIds.filter((id) => !requiredIds.has(id)).length} dipilih)</legend>
+        <p className="text-xs text-slate-600">Pimpinan, notulis, dan moderator sudah otomatis ikut. Ketik nama, jabatan, atau unit untuk mencari.</p>
+        {organizer && organizer.kind !== "grup" && (
+          <p role="note" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+            Hanya menampilkan orang di <strong>{organizer.name}</strong> dan bagian di bawahnya. Rapat yang melibatkan unit lain <Link href="/pengajuan-rapat" className="font-semibold underline">diajukan ke tingkat grup</Link>.
+          </p>
+        )}
+        {outside.length > 0 && (
+          <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <span>Di luar lingkup {organizer?.name}: {outside.map((id) => nameOf(id)).join(", ")}.</span>
+            <button type="button" onClick={() => setParticipantIds((cur) => cur.filter((id) => allowedIds.has(id)))} className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium btn-neutral">Keluarkan mereka</button>
+          </p>
+        )}
         {people.length === 0 ? (
           <p className="text-sm text-slate-500">Belum ada pengguna aktif yang dapat dipilih.</p>
         ) : (
           <>
-            <input id="field-participants" aria-label="Cari peserta" type="search" className={control} placeholder="Cari nama…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <input id="field-participants" aria-label="Cari peserta" type="search" className={control} placeholder="Cari nama, jabatan, atau unit…" value={filter} onChange={(e) => setFilter(e.target.value)} />
             {errors.participants && <p id="field-participants-error" role="alert" className="text-xs font-medium text-red-700">{errors.participants}</p>}
             {(directory.teams?.length ?? 0) > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -649,27 +697,18 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
                   {directory.teams!.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.memberIds.length})</option>)}
                 </select>
                 <button type="button" disabled={!teamId} className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium btn-create"
-                  onClick={() => { const team = directory.teams!.find((t) => t.id === teamId); if (team) setParticipantIds((cur) => [...new Set([...cur, ...team.memberIds])]); setTeamId(""); }}>
+                  onClick={() => { const team = directory.teams!.find((t) => t.id === teamId); if (team) setParticipantIds((cur) => [...new Set([...cur, ...team.memberIds.filter((id) => allowedIds.has(id))])]); setTeamId(""); }}>
                   Tambahkan anggota
                 </button>
               </div>
             )}
-            {quorum && (
-              <p role="status" className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${quorum.included >= quorum.required ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-                <span>Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span> (induk): sudah {quorum.included}.</span>
-                {quorum.included < quorum.required && (
-                  <button type="button" className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium btn-create" onClick={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}>
-                    Tambahkan yang kurang
-                  </button>
-                )}
-              </p>
-            )}
             <OrgPeoplePicker
-              groups={groups}
-              selectedIds={participantIds}
-              onToggle={(id) => setParticipantIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+              groups={otherGroups}
+              query={filter}
+              selectedIds={participantIds.filter((id) => !requiredIds.has(id))}
+              onToggle={toggleParticipant}
               onSetMany={(ids, selected) => setParticipantIds((cur) => (selected ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x))))}
-              emptyMessage="Tidak ada yang cocok."
+              emptyMessage="Tidak ada peserta lain yang dapat dipilih."
             />
           </>
         )}
@@ -686,12 +725,9 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft }
         <legend className="sr-only">Agenda</legend>
         {errors.agenda && <p id="field-agenda-error" role="alert" className="text-xs font-medium text-red-700">{errors.agenda}</p>}
         {agenda.map((a, index) => (
-          <div key={a.key} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_12rem_6rem_auto]">
+          <div key={a.key} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_16rem_6rem_auto]">
             <input id={index === 0 ? "field-agenda" : undefined} aria-invalid={index === 0 && !!errors.agenda} aria-describedby={index === 0 && errors.agenda ? "field-agenda-error" : undefined} aria-label={`Topik agenda ${index + 1}`} className={control} placeholder="Topik" value={a.topic} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, topic: e.target.value } : x)))} maxLength={200} />
-            <select aria-label={`Pemilik agenda ${index + 1}`} className={control} value={a.ownerId} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, ownerId: e.target.value } : x)))}>
-              <option value="">Tanpa pemilik</option>
-              <PersonOptions groups={pickGroups} all={people} option={personOption} />
-            </select>
+            <PersonCombobox ariaLabel={`Pemilik agenda ${index + 1}`} groups={comboGroups} value={a.ownerId} placeholder="Tanpa pemilik" fallbackName={nameOf(a.ownerId)} onChange={(id) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, ownerId: id } : x)))} />
             <input aria-label={`Durasi agenda ${index + 1} (menit)`} className={control} inputMode="numeric" placeholder="Menit" value={a.duration} onChange={(e) => setAgenda((cur) => cur.map((x) => (x.key === a.key ? { ...x, duration: e.target.value.replace(/\D/g, "") } : x)))} />
             <button type="button" className={`${secondary} btn-danger`} aria-label={`Hapus agenda ${index + 1}`} disabled={agenda.length === 1} onClick={() => setAgenda((cur) => cur.filter((x) => x.key !== a.key))}><Trash2 className="size-4" /></button>
           </div>

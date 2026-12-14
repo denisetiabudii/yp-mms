@@ -563,3 +563,11 @@ Pengguna perlu melihat dan mengeluarkan perangkatnya sendiri
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 85 | [20270202000000_login_devices.sql](01-auth-session/migrations/20270202000000_login_devices.sql) | 01-auth-session | Daftar perangkat dan lokasi perkiraan yang sedang masuk, hanya milik sendiri | 20261211000000 |
+
+## Stage M86: Pengajuan rapat lintas unit
+
+Peserta rapat unit dibatasi pada lingkup unit, jadi rapat bersama perlu jalur ke tingkat grup
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 86 | [20270203000000_meeting_requests.sql](05-meetings/migrations/20270203000000_meeting_requests.sql) | 05-meetings | Unit mengajukan rapat bersama unit lain; tingkat grup menjadwalkan atau menolak | 20270125000000 |

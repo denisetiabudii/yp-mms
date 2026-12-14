@@ -48,10 +48,20 @@ export const GUIDE: readonly GuideSection[] = [
     roles: CREATORS,
     body: `- Menu "Rapat" lalu "Buat Rapat". Isi judul, jenis, klasifikasi, unit/departemen, tanggal dan jam, mode dan lokasi, pimpinan rapat, notulis, peserta, dan agenda, lalu "Simpan Rapat".
 - Klasifikasi: Umum dan Internal mengikuti cakupan unit; Rahasia hanya terlihat oleh yang terlibat atau diberi akses.
-- Rapat unit/departemen wajib menyertakan beberapa orang dari tingkat di atasnya; tombol "Tambahkan yang kurang" memilihnya otomatis.
+- Di bagian "Pengelola dan Peserta", isi dulu "Wajib diundang dari ..." (orang dari tingkat di atas unit penyelenggara, biasanya minimal 3); tombol "Pilihkan otomatis" memilihkannya. Lalu pilih "Peserta lain", yaitu orang di unit penyelenggara dan bagian di bawahnya. Rapat yang melibatkan unit lain diajukan ke tingkat grup.
 - Isian tersimpan otomatis sebagai draf dan bisa dilanjutkan.
 - Ubah tanggal, jam, lokasi, atau klasifikasi wajib menyertakan alasan.
 - Hanya penanggung jawab utama rapat yang bisa membatalkan.`,
+  },
+  {
+    id: "pengajuan-rapat",
+    title: "Rapat dengan unit lain (pengajuan)",
+    keywords: "pengajuan ajukan rapat unit lain lintas bersama grup jadwalkan tolak undang unit",
+    roles: ["ceo", "direktur_unit", "manager", "kepala_divisi"],
+    body: `- Rapat di dalam unit sendiri dibuat langsung lewat menu "Rapat".
+- Rapat yang melibatkan unit lain: menu "Pengajuan Rapat", pilih unit yang diajak, isi judul dan alasan, lalu "Kirim pengajuan".
+- Tingkat grup meninjau: "Jadwalkan rapat" (membuat rapat tingkat grup) atau "Tolak" dengan alasan. Pengaju diberi tahu lewat notifikasi.
+- Pengaju dapat membatalkan selama belum diputuskan.`,
   },
   {
     id: "ikut-rapat",

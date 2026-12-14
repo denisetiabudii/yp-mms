@@ -1,0 +1,77 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { createTestDb, type Query, type TestDb } from "./harness";
+
+describe("pengajuan rapat lintas unit", () => {
+  let t: TestDb;
+  let ids: Record<string, string>;
+  let nodes: Record<string, string>;
+  let unitA: string;
+  let unitB: string;
+
+  const submit = (q: Query, node: string, units: string[]) =>
+    q<{ v: string }>("select public.meeting_request_create($1, $2, 'Koordinasi bersama', 'Menyamakan jadwal program', null) as v", [node, units]);
+  const as = async (q: Query, key: string) => {
+    await q("select set_config('request.jwt.claim.sub', $1, true)", [ids[key]]);
+    await q("select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || jsonb_build_object('sub', $1::text))::text, true)", [ids[key]]);
+  };
+
+  beforeAll(async () => {
+    t = await createTestDb();
+    nodes = await t.orgNodes();
+    const units = await t.admin<{ id: string }>("select id from public.org_nodes where kind = 'unit' and is_active order by name limit 2");
+    [unitA, unitB] = units.map((u) => u.id);
+    ids = await t.seedUsers([
+      { key: "manajer", role: "manager", assignments: [[unitA, "Manager"]] },
+      { key: "staf", assignments: [[unitA, "Staff"]] },
+      { key: "grup", role: "manager", assignments: [[nodes.GRUP, "Manager"]] },
+      { key: "ceo", role: "ceo", assignments: [[nodes.GRUP, "CEO"]] },
+    ]);
+  });
+
+  it("hanya pengelola unit yang dapat mengajukan, dan hanya untuk unit lain", async () => {
+    await expect(t.as({ id: ids.staf }, (q) => submit(q, unitA, [unitB]))).rejects.toMatchObject({ code: "42501" });
+    await expect(t.as({ id: ids.manajer }, (q) => submit(q, unitA, [unitA]))).rejects.toMatchObject({ code: "22023" });
+    await expect(t.as({ id: ids.manajer }, (q) => submit(q, unitB, [unitA]))).rejects.toMatchObject({ code: "42501" });
+    await t.as({ id: ids.manajer }, (q) => submit(q, unitA, [unitB]));
+  });
+
+  it("tingkat grup melihat dan memutuskan; orang lain tidak melihatnya; pengaju diberi tahu", async () => {
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "staf");
+      expect(await q("select * from public.meeting_request_list()")).toHaveLength(0);
+      await expect(q("select public.meeting_request_decide($1, 'ditolak', 'tidak perlu', null)", [id])).rejects.toMatchObject({ code: "42501" });
+    });
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "ceo");
+      expect(await q("select id from public.meeting_request_list()")).toHaveLength(1);
+      await q("select public.meeting_request_decide($1, 'ditolak', 'Digabung dengan rapat bulanan', null)", [id]);
+      await as(q, "manajer");
+      expect((await q<{ status: string }>("select status from public.meeting_request_list()"))[0].status).toBe("ditolak");
+      expect(await q("select 1 from public.notifications where title = 'Pengajuan rapat ditolak'")).toHaveLength(1);
+    });
+  });
+
+  it("tidak dapat ditandai dijadwalkan tanpa rapat tingkat grup, dan pengaju dapat membatalkan", async () => {
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "grup");
+      await expect(q("select public.meeting_request_decide($1, 'dijadwalkan', null, $2)", [id, "00000000-0000-4000-8000-000000000000"])).rejects.toMatchObject({ code: "22023" });
+    });
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await q("select public.meeting_request_cancel($1)", [id]);
+      await expect(q("select public.meeting_request_cancel($1)", [id])).rejects.toMatchObject({ code: "P0002" });
+    });
+  });
+
+  it("tabelnya tidak dapat dibaca langsung", async () => {
+    await expect(t.as({ id: ids.ceo }, (q) => q("select * from public.meeting_requests"))).rejects.toMatchObject({ code: "42501" });
+  });
+});

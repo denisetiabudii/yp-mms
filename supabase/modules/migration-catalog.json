@@ -560,6 +560,14 @@
       "versions": [
         "20270202000000"
       ]
+    },
+    {
+      "id": "M86",
+      "title": "Pengajuan rapat lintas unit",
+      "why": "Peserta rapat unit dibatasi pada lingkup unit, jadi rapat bersama perlu jalur ke tingkat grup",
+      "versions": [
+        "20270203000000"
+      ]
     }
   ],
   "migrations": {
@@ -1078,6 +1086,12 @@
       "purpose": "Daftar perangkat dan lokasi perkiraan yang sedang masuk, hanya milik sendiri",
       "needs": [
         "20261211000000"
+      ]
+    },
+    "20270203000000": {
+      "purpose": "Unit mengajukan rapat bersama unit lain; tingkat grup menjadwalkan atau menolak",
+      "needs": [
+        "20270125000000"
       ]
     }
   }

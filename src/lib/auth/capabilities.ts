@@ -27,6 +27,9 @@ export function canCreateMeeting(role: AppRole | null | undefined) {
   return !!role && MEETING_MANAGER_ROLES.includes(role);
 }
 
+/** Pengajuan rapat lintas unit: pengelola unit mengajukan; CEO dan pengelola tingkat grup memprosesnya. */
+export const REQUEST_ROLES: readonly AppRole[] = ["ceo", "direktur_unit", "manager", "kepala_divisi"];
+
 /** PRD 13: Laporan untuk pimpinan sesuai cakupan. Datanya tetap dibatasi RLS. */
 export const REPORT_ROLES: readonly AppRole[] = ["ceo", "direktur_unit", "manager", "kepala_divisi"];
 

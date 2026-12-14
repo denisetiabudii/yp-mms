@@ -15,7 +15,7 @@ export const ADMIN_ROUTE_PREFIXES = ["/users", "/organization", "/shared-meeting
 export const AUDIT_ROUTE_PREFIX = "/audit-log";
 /** Persetujuan Administrasi: Super Admin (pemohon), CEO dan Direktur/Mudir (penyetuju), serta Manager/Kepala Divisi (hanya bila ditunjuk wakil penyetuju unit; halaman memeriksa); role lain ditolak. */
 export const APPROVAL_ROUTE_PREFIX = "/persetujuan-admin";
-export const WORKFLOW_ROUTE_PREFIXES = ["/calendar", "/meetings", "/minutes", "/decisions", "/action-items", "/approvals", "/archive", "/participants", "/reports"] as const;
+export const WORKFLOW_ROUTE_PREFIXES = ["/calendar", "/meetings", "/minutes", "/decisions", "/action-items", "/approvals", "/archive", "/participants", "/reports", "/pengajuan-rapat"] as const;
 
 const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 

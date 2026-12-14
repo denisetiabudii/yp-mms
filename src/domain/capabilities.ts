@@ -20,7 +20,7 @@ export function canCreateAnyAction(db: DemoDb, actor: Actor): boolean {
  * Rute alur kerja bisnis (rapat, notulen, keputusan, tindak lanjut, persetujuan, arsip, laporan, dasbor). Rute administrasi
  * (organisasi, pengguna, audit log) dan akun/notifikasi BUKAN alur kerja.
  */
-export const WORKFLOW_ROUTES = ["/dashboard", "/calendar", "/meetings", "/participants", "/minutes", "/decisions", "/action-items", "/approvals", "/archive", "/reports"] as const;
+export const WORKFLOW_ROUTES = ["/dashboard", "/calendar", "/meetings", "/pengajuan-rapat", "/participants", "/minutes", "/decisions", "/action-items", "/approvals", "/archive", "/reports"] as const;
 
 /** Halaman awal akun tanpa alur kerja (Super Admin): fungsi administrasi pertama. */
 export const ADMIN_HOME_ROUTE = "/organization";

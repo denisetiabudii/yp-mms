@@ -66,7 +66,7 @@ type SaveOutcome = { ok: true } | { ok: false; message: string };
 export type SaveRoster = (meetingId: string, rows: MeetingParticipant[]) => SaveOutcome | Promise<SaveOutcome>;
 
 /** Sumber database: moderator juga tidak dapat dikeluarkan; catatan hanya bila database dapat menyimpannya. */
-export type RosterDatabase = { notesSupported: boolean; initialMeetingId?: string };
+export type RosterDatabase = { notesSupported: boolean; initialMeetingId?: string; /** Nama yang boleh ditambahkan per rapat (lingkup unit penyelenggara). */ allowed?: Record<string, string[]> };
 
 /**
  * Mode Demo: siapa yang boleh mengelola daftar peserta (turunan policy: pengelola rapat dalam cakupan). Tanpa ini (produksi/prototipe)
@@ -116,7 +116,9 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
 
   const count = (...list: AttendanceStatus[]) => rows.filter((r) => list.includes(r.attendance)).length;
 
-  const candidates = PEOPLE.filter((p) => !rows.some((r) => r.name === p.name));
+  // Database: hanya orang dalam lingkup unit penyelenggara rapat ini yang ditawarkan.
+  const scoped = database?.allowed?.[meetingId];
+  const candidates = PEOPLE.filter((p) => !rows.some((r) => r.name === p.name) && (!scoped || scoped.includes(p.name)));
 
   function selectMeeting(id: string) {
     setMeetingId(id);

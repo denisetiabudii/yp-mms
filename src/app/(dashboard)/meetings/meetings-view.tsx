@@ -78,15 +78,17 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     `${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`),
   );
 
+  // Kartu angka mengikuti saringan unit saja (bukan jenis, status, klasifikasi, atau kata kunci), supaya menunjukkan gambaran unit itu.
+  const inUnit = unit === "all" ? MEETINGS : MEETINGS.filter((meeting) => meeting.unitId === unit);
   const count = (s: (typeof MEETING_STATUSES)[number]) =>
-    MEETINGS.filter((meeting) => meeting.status === s).length;
+    inUnit.filter((meeting) => meeting.status === s).length;
 
   const suggest = (q: string) => rankSuggestions(MEETINGS, q, (m) => ({ key: m.id, title: m.title, subtitle: `${m.number || "Tanpa nomor"} · ${formatDate(m.date)} · ${m.leader}`, status: m.status, href: `/meetings/${m.id}`, text: `${m.notetaker} ${m.purpose}` }));
 
   const summary = [
     {
       label: "Total Rapat",
-      value: MEETINGS.length,
+      value: inUnit.length,
       icon: CalendarDays,
       color: "text-blue-600",
       bg: "bg-blue-50",

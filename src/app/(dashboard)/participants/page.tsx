@@ -8,6 +8,8 @@ import { loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/d
 import { getMeetingQueries, MODULE_UNAVAILABLE_PATH } from "@/lib/meeting-data/server";
 import { createClient } from "@/lib/supabase/server";
 
+import { participantScope } from "@/lib/participant-scope";
+
 import { DatabaseRoster } from "./database-roster";
 import { manageableIds } from "@/lib/meeting-data/manageable";
 
@@ -55,8 +57,14 @@ export default async function ParticipantsPage({ searchParams }: Props) {
     participants: m.participants.map((p, i) => ({ ...p, name: labels.get(m.participantIds?.[i] ?? "") ?? p.name })),
   }));
 
+  // Penambahan peserta dibatasi pada lingkup unit penyelenggara tiap rapat (sama dengan formulir rapat).
+  const allowed = directory.ok
+    ? Object.fromEntries(meetings.filter((m) => managed.includes(m.id) && m.orgNodeId).map((m) => [m.id, [...participantScope(directory.directory, m.orgNodeId!)].map((id) => labels.get(id) ?? "").filter(Boolean)]))
+    : undefined;
+
   return (
     <DatabaseRoster
+      allowed={allowed}
       meetings={named}
       currentUserId={session.user.id}
       selfName={labels.get(session.user.id) ?? session.user.fullName}
