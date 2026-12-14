@@ -547,3 +547,19 @@ Daftar pilihan orang dimuat di setiap halaman alur rapat dan memeriksa semua rap
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 83 | [20270130000000_selectable_people_performance.sql](07-decisions-actions/migrations/20270130000000_selectable_people_performance.sql) | 07-decisions-actions | Hanya rapat yang melibatkan pengguna yang diperiksa; aturan tidak berubah | 20270129000000 |
+
+## Stage M84: Verifikasi 2 langkah dan akun undangan saja
+
+Sesi tanpa kode 2 langkah dan akun hasil daftar sendiri harus ditolak di database
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 84 | [20270201000000_sign_in_security.sql](01-auth-session/migrations/20270201000000_sign_in_security.sql) | 01-auth-session | Sesi tanpa kode 2 langkah dan akun hasil daftar sendiri ditolak; tautan rapat harus http/https | 20270122000000 |
+
+## Stage M85: Perangkat yang sedang masuk
+
+Pengguna perlu melihat dan mengeluarkan perangkatnya sendiri
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 85 | [20270202000000_login_devices.sql](01-auth-session/migrations/20270202000000_login_devices.sql) | 01-auth-session | Daftar perangkat dan lokasi perkiraan yang sedang masuk, hanya milik sendiri | 20261211000000 |

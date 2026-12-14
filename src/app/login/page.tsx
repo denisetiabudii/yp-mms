@@ -25,6 +25,14 @@ const NOTICES: Record<string, LoginNotice> = {
     tone: "error",
     text: "Akun Anda tidak aktif. Hubungi administrator.",
   },
+  "google-unregistered": {
+    tone: "error",
+    text: "Akun Google tersebut belum diundang ke YP-MMS. Pakai email yang diundang administrator.",
+  },
+  "google-failed": {
+    tone: "error",
+    text: "Masuk dengan Google tidak berhasil. Coba lagi atau masuk dengan email dan kata sandi.",
+  },
   "session-revoked": {
     tone: "info",
     text: "Sesi Anda diakhiri karena ada perubahan pada akun Anda. Silakan masuk kembali.",
@@ -50,5 +58,6 @@ export default async function LoginPage({ searchParams }: Props) {
     ? NOTICES[reason]
     : undefined;
 
-  return <LoginForm next={safeNextPath(params.next)} notice={notice} />;
+  // Tombol Google hanya tampil setelah penyedia Google dikonfigurasi di Supabase (lihat docs/PANDUAN_LOGIN_KEAMANAN.md).
+  return <LoginForm next={safeNextPath(params.next)} notice={notice} google={process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === "true"} />;
 }

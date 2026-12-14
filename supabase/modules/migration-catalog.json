@@ -544,6 +544,22 @@
       "versions": [
         "20270130000000"
       ]
+    },
+    {
+      "id": "M84",
+      "title": "Verifikasi 2 langkah dan akun undangan saja",
+      "why": "Sesi tanpa kode 2 langkah dan akun hasil daftar sendiri harus ditolak di database",
+      "versions": [
+        "20270201000000"
+      ]
+    },
+    {
+      "id": "M85",
+      "title": "Perangkat yang sedang masuk",
+      "why": "Pengguna perlu melihat dan mengeluarkan perangkatnya sendiri",
+      "versions": [
+        "20270202000000"
+      ]
     }
   ],
   "migrations": {
@@ -1050,6 +1066,18 @@
       "purpose": "Hanya rapat yang melibatkan pengguna yang diperiksa; aturan tidak berubah",
       "needs": [
         "20270129000000"
+      ]
+    },
+    "20270201000000": {
+      "purpose": "Sesi tanpa kode 2 langkah dan akun hasil daftar sendiri ditolak; tautan rapat harus http/https",
+      "needs": [
+        "20270122000000"
+      ]
+    },
+    "20270202000000": {
+      "purpose": "Daftar perangkat dan lokasi perkiraan yang sedang masuk, hanya milik sendiri",
+      "needs": [
+        "20261211000000"
       ]
     }
   }

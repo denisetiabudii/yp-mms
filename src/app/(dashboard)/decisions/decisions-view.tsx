@@ -158,7 +158,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
                     <React.Fragment key={row.key}>
                     <tr className="border-t border-slate-100 align-top transition hover:bg-(--identity-soft)">
                       <td className="max-w-sm px-5 py-4">
-                        <p className="font-semibold text-slate-800">{row.text}</p>
+                        <p className={`font-semibold break-words text-slate-800 ${openKey === row.key ? "" : "line-clamp-3"}`}>{row.text}</p>
                         <button type="button" aria-expanded={openKey === row.key} onClick={() => setOpenKey(openKey === row.key ? null : row.key)} className="mt-1 text-xs font-medium text-blue-700 hover:underline">
                           {openKey === row.key ? "Tutup rincian" : "Rincian keputusan"}
                         </button>
@@ -170,7 +170,7 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
                           </p>
                         )}
                         {row.basis && (
-                          <p className="mt-1 text-xs text-muted-foreground">Dasar: {row.basis}</p>
+                          <p className={`mt-1 text-xs text-muted-foreground ${openKey === row.key ? "" : "line-clamp-2"}`}>Dasar: {row.basis}</p>
                         )}
                       </td>
 

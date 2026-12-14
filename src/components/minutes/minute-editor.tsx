@@ -907,7 +907,7 @@ export function MinuteEditor({
           {/* REVIEW PIMPINAN */}
           {canReview && (
             <Card className="border-amber-200 shadow-sm print:hidden">
-              <CardHeader className="border-b bg-amber-700 text-white">
+              <CardHeader className="border-b bg-card-header">
                 <CardTitle className="text-base">Tinjauan Pimpinan Rapat</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">

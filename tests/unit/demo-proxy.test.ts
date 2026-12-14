@@ -154,7 +154,7 @@ function discoverRoutes(): { route: string; physical: string }[] {
 
 describe("every existing production route stays protected (demo enabled)", () => {
   // /api/notifications/dispatch: open at the proxy but protected by CRON_SECRET in the route itself (tested in proxy.test.ts).
-  const PUBLIC = ["/login", "/forgot-password", "/auth/confirm", "/reset-password", "/api/notifications/dispatch"];
+  const PUBLIC = ["/login", "/forgot-password", "/auth/confirm", "/auth/google", "/auth/callback", "/login/verifikasi", "/reset-password", "/api/notifications/dispatch"];
   const routes = discoverRoutes()
     .map((r) => r.route)
     .filter((r) => !isDemoPath(r));

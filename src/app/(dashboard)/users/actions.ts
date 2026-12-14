@@ -267,3 +267,36 @@ export async function setAuditorAction(userId: string, on: boolean): Promise<Act
 
   return { ok: true };
 }
+
+/**
+ * Ponsel pengguna hilang: lepas verifikasi 2 langkahnya supaya bisa masuk dengan kata sandi lalu memasang ulang.
+ * Hanya Super Admin Grup, bukan untuk akun sendiri, dan tercatat di audit log.
+ */
+export async function resetMfaAction(userId: string): Promise<ActionResult> {
+  const session = await getSessionState();
+
+  if (session.status !== "ok" || session.user.role !== "super_admin" || session.user.adminScope) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(userId) || userId === session.user.id) return fail("Data tidak valid.");
+
+  const admin = createAdminClient();
+
+  if (!admin) return fail("Kunci layanan belum diatur di server.");
+
+  const listed = await admin.auth.admin.mfa.listFactors({ userId });
+
+  if (listed.error) return fail("Verifikasi 2 langkah belum berhasil diperiksa. Coba lagi.");
+  if (!listed.data.factors.length) return fail("Akun ini tidak memakai verifikasi 2 langkah.");
+
+  // Dicatat dulu: pencatatan yang ditolak database (bukan Super Admin Grup) membatalkan pengaturan ulang.
+  const logged = await (await createClient()).rpc("admin_log_mfa_reset", { p_user: userId });
+
+  if (logged.error) return fail(NOT_ALLOWED);
+
+  for (const factor of listed.data.factors) {
+    const { error } = await admin.auth.admin.mfa.deleteFactor({ userId, id: factor.id });
+
+    if (error) return fail("Verifikasi 2 langkah belum berhasil diatur ulang. Coba lagi.");
+  }
+
+  return { ok: true };
+}

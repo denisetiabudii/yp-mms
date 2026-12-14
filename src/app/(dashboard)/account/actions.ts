@@ -1,11 +1,13 @@
 "use server";
 
+import { createClient as createThrowawayClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 
 import { PASSWORD_MAX, validatePassword } from "@/lib/auth/password";
 import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { revokeOtherSessions } from "@/lib/auth/sessions";
 import { getSessionState } from "@/lib/auth/session";
+import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; success?: string };
@@ -55,8 +57,13 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
 
   if (!data?.claims?.sub || !email) return { error: "Sesi berakhir. Silakan masuk lagi." };
 
-  // Verifikasi ulang kata sandi lama agar sesi yang "tertinggal" tidak bisa mengganti sandi.
-  const verify = await supabase.auth.signInWithPassword({ email, password: current });
+  // Verifikasi ulang kata sandi lama agar sesi yang "tertinggal" tidak bisa mengganti sandi. Akun berverifikasi 2 langkah
+  // diperiksa lewat klien sementara: masuk ulang pada sesi ini akan menurunkannya menjadi sesi tanpa kode.
+  // Sesi sementara itu diputus oleh revokeOtherSessions di bawah; tokennya tidak pernah meninggalkan server.
+  const factors = await supabase.auth.mfa?.listFactors();
+  const twoStep = !!factors?.data?.totp.some((f) => f.status === "verified");
+  const checker = twoStep ? createThrowawayClient(getSupabaseEnv().url, getSupabaseEnv().key, { auth: { persistSession: false, autoRefreshToken: false } }) : supabase;
+  const verify = await checker.auth.signInWithPassword({ email, password: current });
 
   if (verify.error) {
     if (verify.error.status === 429 || verify.error.code === "over_request_rate_limit") {

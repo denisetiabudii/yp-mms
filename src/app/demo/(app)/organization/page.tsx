@@ -39,7 +39,7 @@ function NodeRow({ db, node, depth, mode, setMode, run, ask }: { db: DemoDb; nod
   return (
     <li>
       <div data-org-level={node.kind} className="flex flex-wrap items-center gap-2 rounded-lg border border-l-4 border-card-edge border-l-(--identity) bg-card-body px-3 py-2" style={{ marginLeft: depth * 20 }}>
-        <span className="rounded-md bg-card-header px-2 py-0.5 text-[10px] font-semibold uppercase text-card-header-fg">{KIND_LABEL[node.kind]}</span>
+        <span className="rounded-md bg-(--identity-fill) px-2 py-0.5 text-[10px] font-semibold uppercase text-white">{KIND_LABEL[node.kind]}</span>
         <span className={`text-sm font-medium ${node.isActive ? "text-slate-800" : "text-slate-400 line-through"}`}>{node.name}</span>
         {node.code && <span className="font-mono text-xs text-slate-500">{node.code}</span>}
         <span className="text-xs text-slate-400">{members} penugasan</span>

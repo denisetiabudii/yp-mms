@@ -33,9 +33,10 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   if (!claims?.sub) return { status: "anonymous" };
 
   // Profil dan status kata sandi tidak saling bergantung: satu putaran jaringan, bukan dua berurutan.
-  const [{ data: profile }, { data: passwordSet, error: passwordError }] = await Promise.all([
+  const [{ data: profile }, { data: passwordSet, error: passwordError }, sessionValid] = await Promise.all([
     supabase.from("profiles").select("full_name, role, is_active").eq("id", claims.sub).maybeSingle(),
     supabase.rpc("my_password_set"),
+    supabase.rpc("is_session_valid"),
   ]);
 
   // Diperiksa PALING AWAL: sesi tanpa kata sandi juga ditolak database (migrasi 20270122000000), jadi profilnya tidak selalu terbaca.
@@ -47,6 +48,10 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
 
   if (!profile || !isAppRole(role)) return { status: "blocked", reason: "no-profile" };
   if (!profile.is_active) return { status: "blocked", reason: "inactive" };
+
+  // Baris profil sendiri terbaca walau sesinya tidak sah (belum memasukkan kode 2 langkah, sudah keluar, atau dicabut). Aksi server
+  // dapat dipanggil lewat halaman publik yang tidak diperiksa proxy, jadi keabsahan sesi diperiksa juga di sini.
+  if (sessionValid.data === false) return { status: "anonymous" };
 
   // Cakupan administrasi (Tahap C). Tabel belum ada (migrasi belum diterapkan) atau tanpa baris = Super Admin Grup.
   let adminScope: CurrentUser["adminScope"] = null;

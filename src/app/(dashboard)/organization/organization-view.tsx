@@ -135,7 +135,7 @@ function TreeNode({
           <span className="inline-block size-8" aria-hidden="true" />
         )}
 
-        <span className="rounded-md bg-card-header px-2 py-0.5 text-xs font-semibold text-card-header-fg">{node.kind}</span>
+        <span className="rounded-md bg-(--identity-fill) px-2 py-0.5 text-xs font-semibold text-white">{node.kind}</span>
 
         <span className={`font-medium ${node.active ? "text-slate-800" : "text-slate-400 line-through"}`}>
           {node.name}

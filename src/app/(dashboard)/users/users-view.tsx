@@ -32,6 +32,7 @@ import {
   askHandoverAction,
   deleteUserAction,
   openWorkAction,
+  resetMfaAction,
   deactivateWithReplacementAction,
   responsibilityBlockersAction,
   setUserActiveAction,
@@ -254,6 +255,16 @@ export function UsersView({
         setTimeout(() => setCooldownIds((current) => current.filter((id) => id !== user.id)), 30_000);
       },
       (message) => toast.error(`Undangan ke ${user.email} tidak terkirim. ${message}`),
+    );
+  }
+
+  function resetTwoStep(user: UserVM) {
+    if (!window.confirm(`Atur ulang verifikasi 2 langkah untuk ${user.name}? Ia akan masuk hanya dengan kata sandi sampai memasangnya lagi.`)) return;
+
+    run(
+      () => resetMfaAction(user.id),
+      () => toast.success(`Verifikasi 2 langkah ${user.name} sudah diatur ulang.`),
+      (message) => toast.error(`Verifikasi 2 langkah ${user.name} tidak diubah. ${message}`),
     );
   }
 
@@ -701,6 +712,9 @@ export function UsersView({
                                   {pending ? "Menyimpan…" : "Simpan"}
                                 </button>
                                 <button type="button" onClick={cancelEdit} disabled={pending} className={`${secondaryButton} btn-neutral`}>Batal</button>
+                                {groupAdmin && !isSelf && user.status === "Aktif" && (
+                                  <button type="button" onClick={() => resetTwoStep(user)} disabled={pending} title="Dipakai bila ponsel pengguna hilang" className={`${secondaryButton} ml-auto btn-danger`}>Atur ulang verifikasi 2 langkah</button>
+                                )}
                               </div>
                             </form>
                           </td>

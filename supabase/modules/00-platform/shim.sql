@@ -15,7 +15,15 @@ create table auth.users (
   email_confirmed_at timestamptz,
   last_sign_in_at    timestamptz,
   encrypted_password text,
+  confirmation_sent_at timestamptz,
+  raw_app_meta_data  jsonb not null default '{}'::jsonb,
   created_at         timestamptz not null default now()
+);
+
+create table auth.mfa_factors (
+  id      uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  status  text not null
 );
 
 create table auth.sessions (

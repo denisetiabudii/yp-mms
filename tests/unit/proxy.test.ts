@@ -14,6 +14,8 @@ const state = {
   sessionChecks: 0,
   /** Jawaban my_password_set(): false = akun undangan yang belum membuat kata sandi. */
   passwordSet: true,
+  /** Jawaban my_mfa_pending(): true = kata sandi benar tetapi kode 2 langkah belum dimasukkan. */
+  mfaPending: false,
   profileLookups: 0,
 };
 
@@ -28,6 +30,7 @@ vi.mock("@supabase/ssr", () => ({
     },
     rpc: async (fn: string) => {
       if (fn === "my_password_set") return { data: state.passwordSet, error: null };
+      if (fn === "my_mfa_pending") return { data: state.mfaPending, error: null };
       if (fn !== "is_session_valid") throw new Error(`unexpected rpc ${fn}`);
       state.sessionChecks += 1;
       return state.session;
@@ -133,6 +136,21 @@ describe("proxy: account and session validity", () => {
     const res = await updateSession(req("/dashboard"));
     expect(new URL(res.headers.get("location")!).searchParams.get("reason")).toBe("inactive");
     expect(state.signOutScopes).toEqual(["global"]);
+  });
+
+  it("sends a session waiting for its second step to the code page instead of signing it out", async () => {
+    signedIn({ is_active: true, role: "staff" });
+    state.session = { data: false, error: null };
+    state.mfaPending = true;
+    state.signOutScopes = [];
+
+    const res = await updateSession(req("/meetings?tab=baru"));
+    const to = new URL(res.headers.get("location")!);
+
+    expect([res.status, to.pathname, to.searchParams.get("next")]).toEqual([303, "/login/verifikasi", "/meetings?tab=baru"]);
+    expect(state.signOutScopes).toEqual([]);
+    state.mfaPending = false;
+    state.session = { data: true, error: null };
   });
 
   it("ends a session the database no longer accepts, even though its token has not expired", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, UserRound, LogOut } from "lucide-react";
 
 import { useAppHref, useAppPathname } from "@/components/app-path";
@@ -61,6 +61,8 @@ type AppHeaderProps = {
   onRead?: (ids: string[], read: boolean) => Promise<unknown>;
 };
 
+const noSubscribe = () => () => {};
+
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
 
@@ -89,7 +91,12 @@ export function AppHeader({
   const href = useAppHref();
   const searchRoute = workflowHidden ? "/users" : SEARCH_ROUTE;
   const searchLabel = workflowHidden ? "Cari pengguna" : "Cari notulen rapat";
-  const { isMobile, state } = useSidebar();
+  const sidebar = useSidebar();
+  const { state } = sidebar;
+  // Header ini dipasang belakangan (di dalam Suspense), saat penyedia menu sudah tahu layarnya ponsel. Sampai header sendiri
+  // terpasang, ikuti tampilan yang dikirim server; tanpa ini React menolak HTML-nya di ponsel (galat hidrasi).
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const isMobile = hydrated && sidebar.isMobile;
 
   // Simpan halaman tempat dropdown dibuka. Dropdown dianggap terbuka hanya
   // selama pathname masih sama, jadi otomatis tertutup saat pindah halaman

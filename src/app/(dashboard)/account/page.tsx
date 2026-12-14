@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { describeSource } from "@/lib/audit-context-core";
+import { mfaPending } from "@/lib/auth/mfa";
 import { getSessionState } from "@/lib/auth/session";
+import { registerSession } from "@/lib/auth/sign-in";
 import { createClient } from "@/lib/supabase/server";
 
 import { NotificationChannelsForm } from "@/components/account/notification-channels-form";
@@ -9,6 +12,7 @@ import { whatsappConfigured } from "@/lib/integrations/whatsapp";
 
 import { saveNotificationChannelsAction } from "./actions";
 import { AccountView } from "./account-view";
+import { DevicesCard, TwoStepCard, type DeviceRow } from "./security-cards";
 
 export const metadata = { title: "Akun Saya | YP-MMS" };
 
@@ -30,9 +34,32 @@ export default async function AccountPage() {
   const channels = await supabase.from("notification_channels").select("email_enabled, whatsapp_number, whatsapp_consent_at").maybeSingle();
   const row = channels.data as { email_enabled: boolean; whatsapp_number: string | null; whatsapp_consent_at: string | null } | null;
 
+  // Verifikasi 2 langkah dan daftar perangkat: hanya ditampilkan bila database sudah mendukung (migrasi diterapkan).
+  const secured = (await mfaPending(supabase)) !== null;
+  const factors = secured ? await supabase.auth.mfa.listFactors() : null;
+  const mfaEnabled = !!factors?.data?.totp.some((f) => f.status === "verified");
+
+  await registerSession(supabase);
+
+  const listed = await supabase.rpc("my_devices");
+  const when = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+  const devices: DeviceRow[] = ((listed.data ?? []) as { session_id: string; context: { device?: string } | null; signed_in_at: string; is_current: boolean }[]).map((d) => ({
+    sessionId: d.session_id,
+    label: describeSource(d.context) || "Perangkat tidak diketahui",
+    device: d.context?.device ?? "unknown",
+    signedInAt: `${when.format(new Date(d.signed_in_at))} WIB`,
+    current: d.is_current,
+  }));
+
   return (
     <>
       <AccountView fullName={user.fullName} email={user.email} roleLabel={user.roleLabel} assignments={assignments} />
+      {(secured || !listed.error) && (
+        <div className="mx-auto mt-6 max-w-3xl space-y-6">
+          {secured && <TwoStepCard enabled={mfaEnabled} />}
+          {!listed.error && <DevicesCard devices={devices} />}
+        </div>
+      )}
       {!channels.error && (
         <div className="mx-auto mt-6 max-w-3xl">
           <NotificationChannelsForm

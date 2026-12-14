@@ -11,7 +11,7 @@ import { getSupabaseEnv } from "./env";
  * (default deny, PRD 5.1).
  */
 // "/api/notifications/dispatch" dipanggil penjadwal tanpa sesi dan dilindungi sendiri oleh CRON_SECRET (selalu menolak tanpanya).
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/api/notifications/dispatch"];
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/auth/google", "/auth/callback", "/api/notifications/dispatch"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -133,6 +133,18 @@ export async function updateSession(request: NextRequest) {
         loginUrl.search = "?reason=password-pending";
 
         return redirectTo(loginUrl, 303);
+      }
+
+      // Kata sandi/Google sudah benar tetapi kode verifikasi 2 langkah belum dimasukkan: minta kodenya, jangan keluarkan.
+      const mfa = await supabase.rpc("my_mfa_pending");
+
+      if (!mfa.error && mfa.data === true) {
+        const verifyUrl = request.nextUrl.clone();
+        verifyUrl.pathname = "/login/verifikasi";
+        verifyUrl.search = "";
+        verifyUrl.searchParams.set("next", `${pathname}${search}`);
+
+        return redirectTo(verifyUrl, 303);
       }
     }
 

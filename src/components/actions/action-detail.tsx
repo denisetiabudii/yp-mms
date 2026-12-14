@@ -471,7 +471,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
           {/* FORM PROGRES (PIC) */}
           {canUpdate && (
             <Card className="border-blue-200 shadow-sm">
-              <CardHeader className="border-b bg-blue-800 text-white">
+              <CardHeader className="border-b bg-card-header">
                 <CardTitle className="text-base">Perbarui Progres</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 p-5">
@@ -603,7 +603,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
         <SideRail>
           {canVerify && (
             <Card className="border-amber-200 shadow-sm">
-              <CardHeader className="border-b bg-amber-700 text-white">
+              <CardHeader className="border-b bg-card-header">
                 <CardTitle className="text-base">Verifikasi</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">

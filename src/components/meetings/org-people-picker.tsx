@@ -89,7 +89,7 @@ export function OrgPeoplePicker({
                 aria-expanded={expanded}
                 aria-controls={panelId}
                 onClick={() => setOpen((current) => ({ ...current, [group.nodeId]: !expanded }))}
-                className="flex w-full items-center gap-2 bg-card-header px-3 py-2 text-left text-sm font-semibold text-card-header-fg transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--identity)"
+                className="flex w-full items-center gap-2 bg-(--identity-soft) px-3 py-2 text-left text-sm font-semibold text-(--identity-strong) transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--identity)"
               >
                 <ChevronDown className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? "" : "-rotate-90"}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">

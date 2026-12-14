@@ -285,7 +285,7 @@ function DemoUsersInner() {
         </div>
 
         <div className="overflow-hidden rounded-xl border border-card-edge bg-card-body shadow-sm">
-          <div className="bg-card-header px-4 py-3 text-card-header-fg">
+          <div className="bg-(--identity-soft) px-4 py-3 text-(--identity-strong)">
             <h2 className="text-base font-medium">Hak Akses per Peran</h2>
             <p className="text-xs opacity-85">Referensi hanya-baca; dikelompokkan menurut peran.</p>
           </div>
