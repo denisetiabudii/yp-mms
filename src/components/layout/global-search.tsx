@@ -10,7 +10,7 @@ import { useDebouncedValue } from "@/components/layout/search-suggestions";
 import { SuggestionList } from "@/components/ui/suggestion-list";
 import { SEARCH_KIND_LABEL, type SearchSuggestion } from "@/domain/global-search";
 import type { AppRole } from "@/lib/auth/roles";
-import { MIN_SUGGEST_LENGTH, rankSuggestions, type SuggestItem } from "@/lib/suggest";
+import { enterTarget, MIN_SUGGEST_LENGTH, rankSuggestions, type SuggestItem } from "@/lib/suggest";
 
 /**
  * Pencarian global header: SATU implementasi untuk Desktop (kolom di header) dan ponsel/tablet (lembar layar penuh).
@@ -38,12 +38,10 @@ export type GlobalSearchProps = {
   failed?: boolean;
   /** Dipanggil saat pencarian pertama kali dibuka (produksi memuat indeksnya). */
   onActivate?: () => void;
-  /** Tujuan Enter bila tidak ada saran yang dipilih. */
-  fallbackRoute: string;
   label: string;
 };
 
-export function GlobalSearch({ role, workflowHidden, granted, demo, records, loading = false, failed = false, onActivate, fallbackRoute, label }: GlobalSearchProps) {
+export function GlobalSearch({ role, workflowHidden, granted, demo, records, loading = false, failed = false, onActivate, label }: GlobalSearchProps) {
   const router = useRouter();
   const href = useAppHref();
   const [text, setText] = useState("");
@@ -102,23 +100,14 @@ export function GlobalSearch({ role, workflowHidden, granted, demo, records, loa
     router.push(href(item.href));
   }
 
+  // Tanpa kecocokan, Enter tidak berpindah halaman: daftar tetap terbuka dengan pesan "Tidak ada hasil".
   function submit(event: React.FormEvent, list: SuggestItem[], close: () => void) {
     event.preventDefault();
 
-    const trimmed = text.trim();
+    const target = enterTarget(list.length, active, text, debounced);
 
-    if (list.length > 0 && (active >= 0 || trimmed)) {
-      go(list[active >= 0 ? active : 0], close);
-
-      return;
-    }
-
-    if (!trimmed) return;
-
-    // Tidak ada saran: Enter (tindakan eksplisit) membuka daftar yang dapat disaring pada halaman pencarian bawaan.
-    close();
-    setText("");
-    router.push(href(`${fallbackRoute}?q=${encodeURIComponent(trimmed)}`));
+    if (target >= 0) go(list[target], close);
+    else setDesktopOpen(true);
   }
 
   function keyNav(event: React.KeyboardEvent<HTMLInputElement>, list: SuggestItem[], close: () => void) {

@@ -23,7 +23,6 @@ import { signOutAction } from "@/lib/auth/actions";
  * keputusan, dan tindak lanjut, buat halaman pencarian terpadu lalu ganti
  * nilai ini.
  */
-const SEARCH_ROUTE = "/minutes";
 
 type AppHeaderProps = {
   /** Pengguna yang sedang login. Diisi dari sesi oleh layout dashboard. */
@@ -92,8 +91,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const pathname = useAppPathname();
   const href = useAppHref();
-  const searchRoute = workflowHidden ? "/users" : SEARCH_ROUTE;
-  const searchLabel = workflowHidden ? "Cari pengguna" : "Cari notulen rapat";
+  const searchLabel = workflowHidden ? "Cari pengguna" : "Cari rapat, notulen, tugas";
   const sidebar = useSidebar();
   const { state } = sidebar;
   // Header ini dipasang belakangan (di dalam Suspense), saat penyedia menu sudah tahu layarnya ponsel. Sampai header sendiri
@@ -233,7 +231,7 @@ export function AppHeader({
         {/* RIGHT SECTION */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {/* PENCARIAN: satu komponen untuk Desktop (kolom) dan ponsel/tablet (lembar pencarian) */}
-          <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} fallbackRoute={searchRoute} label={searchLabel} />
+          <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} label={searchLabel} />
 
           {/* NOTIFICATION: popup ringkas bila sumbernya ada (Produksi); Mode Demo tetap langsung ke halaman. */}
           {loadPreview && onRead ? (

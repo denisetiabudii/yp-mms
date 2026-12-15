@@ -45,3 +45,14 @@ export function rankSuggestions<T>(items: readonly T[], query: string, toCandida
 
   return scored.filter(({ item }) => !seen.has(item.key) && seen.add(item.key)).slice(0, limit).map((s) => s.item);
 }
+
+/**
+ * Saran yang dibuka saat Enter ditekan di pencarian global; -1 = tetap di halaman. Tanpa kecocokan, saat daftar belum menyusul
+ * ketikan, atau saat daftar hanya pintasan (kata kunci terlalu pendek), Enter tidak memindahkan siapa pun.
+ */
+export function enterTarget(count: number, active: number, text: string, settledText: string): number {
+  if (count === 0) return -1;
+  if (active >= 0) return active < count ? active : -1;
+
+  return text === settledText && text.trim().length >= MIN_SUGGEST_LENGTH ? 0 : -1;
+}

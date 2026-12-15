@@ -1923,3 +1923,5 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 - **Panduan presentasi klien (2026-12-15; belum di-commit):** `docs/PANDUAN_PRESENTASI_KLIEN.md`, disusun dari PRD v1.0 asli (di luar repo, folder Downloads pemilik). Tes M90: 761 lulus + 1 daftar pengecualian diperbaiki, modul 11/11, build lulus. Data uji di database masih berjudul asal-asalan; bersihkan sebelum presentasi.
 
 - **Panduan geladi bersih (2026-12-15; belum di-commit):** `docs/PANDUAN_GELADI_BERSIH.md` (proyek Supabase baru + Vercel Production, dengan cara kembali). `db:apply` kini memaksa UTF-8; jalur psql ke Supabase sungguhan belum pernah diuji.
+
+- **Bug pencarian global (2026-12-15; di-push):** Enter tanpa kecocokan tidak lagi melempar ke halaman Notulen; tetap di halaman dengan pesan "Tidak ada hasil". Label pencarian menjadi "Cari rapat, notulen, tugas". 747 tes unit, lint, build lulus; dicek di build lokal desktop dan ponsel.
