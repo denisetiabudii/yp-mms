@@ -67,6 +67,7 @@ export function MeetingDetailView({
     { icon: MapPin, label: "Tempat", value: `${meeting.location} (${meeting.mode})` },
     { icon: UserRound, label: "Pimpinan rapat", value: meeting.leader },
     { icon: UserRound, label: "Notulis", value: meeting.notetaker || "Belum ditetapkan" },
+    ...(meeting.responsible?.length ? [{ icon: UserRound, label: "Penanggung jawab rapat", value: meeting.responsible.map((r) => (r.primary && meeting.responsible!.length > 1 ? `${r.name} (utama)` : r.name)).join(", ") }] : []),
     ...(meeting.moderator ? [{ icon: UserRound, label: "Moderator", value: meeting.moderator }] : []),
   ];
 

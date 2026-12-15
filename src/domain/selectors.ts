@@ -16,7 +16,7 @@ import {
   PRIORITY_LABEL,
 } from "@/domain/labels";
 import { dateOfIso, timeOfIso } from "@/domain/core";
-import { canManageMeeting, canViewAction, canViewMeeting, getProfile, unitOf } from "@/domain/policy";
+import { canManageMeeting, canViewAction, canViewMeeting, getProfile, responsibleManagers, unitOf } from "@/domain/policy";
 import type { ActionRec, Actor, DemoDb, MeetingRec, MinuteRec } from "@/domain/types";
 import type { ActionItem, ActionUpdate } from "@/lib/actions";
 import type { Meeting } from "@/lib/meeting-data/model";
@@ -61,6 +61,7 @@ export function toMeetingModel(db: DemoDb, rec: MeetingRec): Meeting {
     leader: nameOf(db, rec.leaderId),
     notetaker: nameOf(db, rec.notetakerId),
     moderator: rec.moderatorId ? nameOf(db, rec.moderatorId) : undefined,
+    responsible: responsibleManagers(db, rec).map((id) => ({ name: nameOf(db, id), primary: (db.meetingManagers ?? []).some((m) => m.meetingId === rec.id && m.userId === id && m.isPrimary) })).sort((a, b) => Number(b.primary) - Number(a.primary) || a.name.localeCompare(b.name, "id")),
     classification: CLASSIFICATION_LABEL[rec.classification],
     status: MEETING_STATUS_LABEL[rec.status],
     minuteStatus: MINUTE_STATUS_LABEL[minute?.status ?? "belum_dibuat"],

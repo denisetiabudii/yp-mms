@@ -61,6 +61,8 @@ export type MeetingParticipant = {
 
 export type Meeting = {
   id: string;
+  /** Penanggung jawab rapat (utama lebih dulu), terlihat oleh semua yang boleh melihat rapat. */
+  responsible?: { name: string; primary: boolean }[];
   /** Nomor rapat yang dapat dibaca manusia (format masih keputusan terbuka #4). */
   number: string;
   title: string;

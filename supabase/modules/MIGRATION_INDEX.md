@@ -619,3 +619,11 @@ Keputusan pemilik: CEO melihat semua rapat termasuk Rahasia.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 92 | [20270209000000_ceo_sees_all_meetings.sql](05-meetings/migrations/20270209000000_ceo_sees_all_meetings.sql) | 05-meetings | CEO otomatis melihat semua rapat yang belum dihapus. | 20270113000000 |
+
+## Stage S-responsible-names: Penanggung jawab terlihat
+
+Peserta harus tahu siapa penanggung jawab rapat.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 93 | [20270210000000_meeting_responsible_names.sql](05-meetings/migrations/20270210000000_meeting_responsible_names.sql) | 05-meetings | Nama penanggung jawab terbaca oleh yang boleh melihat rapat. | 20261129000000 |

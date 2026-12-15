@@ -99,15 +99,19 @@ export default async function MeetingDetailPage({ params }: Props) {
     }
   }
 
+  // Nama penanggung jawab terlihat oleh semua yang boleh melihat rapat; sebelum migrasi diterapkan, barisnya tidak ditampilkan.
+  const responsibleRes = isDb && session?.status === "ok" ? await (await createClient()).rpc("meeting_responsible_names", { p_meeting: meeting.id }) : null;
+  const responsible = responsibleRes && !responsibleRes.error ? ((responsibleRes.data ?? []) as { full_name: string; is_primary: boolean }[]).map((r) => ({ name: r.full_name, primary: r.is_primary })) : undefined;
+  const shown = responsible ? { ...meeting, responsible } : meeting;
   const canNote = canNoteRes?.data === true;
   const noteList = (noteRows?.data ?? []) as { id: string; text: string; decision_id: string | null; created_by: string }[];
   const authors = noteList.length ? new Map((await loadActionPeople()).map((p) => [p.id, p.full_name])) : new Map<string, string>();
 
   return (
     <WorkflowSource>
-      {session?.status !== "ok" && <MeetingDetailView meeting={meeting} canManage={canManage} openActionItems={openActionItems} />}
+      {session?.status !== "ok" && <MeetingDetailView meeting={shown} canManage={canManage} openActionItems={openActionItems} />}
       {session?.status === "ok" && (
-        <DatabaseMeetingDetail meeting={meeting} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
+        <DatabaseMeetingDetail meeting={shown} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
       {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
       {scopeCard && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}

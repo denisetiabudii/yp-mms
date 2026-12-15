@@ -48,6 +48,7 @@ export const GUIDE: readonly GuideSection[] = [
     keywords: "buat membuat rapat baru jadwal undang peserta agenda pimpinan notulis klasifikasi rahasia internal umum ubah batalkan draf",
     roles: CREATORS,
     body: `- Menu "Rapat" lalu "Buat Rapat". Isi judul, jenis, klasifikasi, unit/departemen, tanggal dan jam, mode dan lokasi, pimpinan rapat, notulis, peserta, dan agenda, lalu "Simpan Rapat".
+- Di rincian rapat, baris "Penanggung jawab rapat" menunjukkan siapa yang bertanggung jawab; hubungi mereka untuk izin akses atau perubahan.
 - Klasifikasi: Umum dan Internal mengikuti cakupan unit; Rahasia hanya terlihat oleh yang terlibat atau diberi akses, kecuali CEO yang selalu melihat semua rapat.
 - Di bagian "Pengelola dan Peserta", isi dulu "Wajib diundang dari ..." (orang dari SETIAP tingkat di atas penyelenggara sampai grup, masing-masing minimal 3 atau semua yang ada; CEO tidak perlu dipilih karena sudah melihat semua rapat; Anda yang memilih orang yang dipercaya); tombol "Pilihkan otomatis" memilihkannya. Lalu pilih "Peserta lain", yaitu orang di unit penyelenggara dan bagian di bawahnya. Rapat yang melibatkan unit lain diajukan ke tingkat grup.
 - Isian tersimpan otomatis sebagai draf dan bisa dilanjutkan.

@@ -616,6 +616,14 @@
       "versions": [
         "20270209000000"
       ]
+    },
+    {
+      "id": "S-responsible-names",
+      "title": "Penanggung jawab terlihat",
+      "why": "Peserta harus tahu siapa penanggung jawab rapat.",
+      "versions": [
+        "20270210000000"
+      ]
     }
   ],
   "migrations": {
@@ -1176,6 +1184,12 @@
       "purpose": "CEO otomatis melihat semua rapat yang belum dihapus.",
       "needs": [
         "20270113000000"
+      ]
+    },
+    "20270210000000": {
+      "purpose": "Nama penanggung jawab terbaca oleh yang boleh melihat rapat.",
+      "needs": [
+        "20261129000000"
       ]
     }
   }
