@@ -1931,3 +1931,5 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 - **M90, M91, M92 DITERAPKAN (2026-12-15 sore, dengan persetujuan pemilik per migrasi, terverifikasi; bridge ditutup):** halaman Angkat CEO terkunci (tanda selesai sudah ada), kuorum semua tingkat di atas rapat, dan CEO melihat semua rapat termasuk Rahasia kini aktif di database `lilwtmuciqsaftoysama`. Rapat lama tidak diperiksa ulang. Geladi bersih di proyek baru dijadwalkan besok.
 
 - **Penanggung jawab rapat terlihat (2026-12-15; belum di-commit, M93 BELUM diterapkan):** migrasi `20270210000000_meeting_responsible_names` (`meeting_responsible_names`, hanya nama, bagi yang boleh melihat rapat), baris "Penanggung jawab rapat" di rincian rapat (produksi dan Mode Demo). Tes baru `tests/db/meeting-responsible-names.test.ts`. Sebelum M93 diterapkan barisnya tidak tampil di produksi.
+
+- **M93 DITERAPKAN (2026-12-15 sore, dengan persetujuan pemilik, terverifikasi; bridge ditutup):** `meeting_responsible_names` aktif; baris "Penanggung jawab rapat" muncul di rincian rapat produksi.
