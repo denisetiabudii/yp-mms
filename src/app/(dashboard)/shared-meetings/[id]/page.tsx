@@ -35,14 +35,19 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
 
   if (!meeting) notFound();
 
-  const [agendas, participants, minute, unit] = await Promise.all([
+  const [agendas, participants, minute, unit, responsibleRes, grantRes] = await Promise.all([
     supabase.from("meeting_agendas").select("position, topic").eq("meeting_id", id).order("position"),
     supabase.from("meeting_participants").select("user_id, attendance_status").eq("meeting_id", id),
     supabase.from("meeting_minutes").select("status, content").eq("meeting_id", id).maybeSingle<{ status: keyof typeof MINUTE_STATUS_LABEL; content: Content }>(),
     supabase.from("org_nodes").select("name").eq("id", meeting.org_node_id).maybeSingle<{ name: string }>(),
+    // Penanggung jawab rapat dan keterangan pembagian (siapa, kapan, catatan); sebelum migrasi diterapkan, baris penanggung jawab tidak tampil.
+    supabase.rpc("meeting_responsible_names", { p_meeting: id }),
+    supabase.from("meeting_access").select("granted_by, note, created_at").eq("meeting_id", id).maybeSingle<{ granted_by: string | null; note: string | null; created_at: string }>(),
   ]);
   const rows = (participants.data ?? []) as { user_id: string; attendance_status: string }[];
-  const people = [meeting.leader_id, meeting.notetaker_id, ...rows.map((p) => p.user_id)].filter((x): x is string => !!x);
+  const grant = grantRes.data;
+  const responsible = responsibleRes.error ? [] : ((responsibleRes.data ?? []) as { full_name: string; is_primary: boolean }[]);
+  const people = [meeting.leader_id, meeting.notetaker_id, grant?.granted_by, ...rows.map((p) => p.user_id)].filter((x): x is string => !!x);
   const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", people);
   const name = (uid: string | null) => (uid ? ((profiles ?? []).find((p) => p.id === uid)?.full_name as string | undefined) ?? "—" : "—");
   const content = minute.data?.content ?? {};
@@ -62,7 +67,9 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
           ["Bentuk", `${MEETING_MODE_LABEL[meeting.mode] ?? meeting.mode}${meeting.location ? ` · ${meeting.location}` : ""}`],
           ["Pimpinan rapat", name(meeting.leader_id)],
           ["Notulis", name(meeting.notetaker_id)],
+          ...(responsible.length ? [["Penanggung jawab rapat", responsible.map((r) => (r.is_primary && responsible.length > 1 ? `${r.full_name} (utama)` : r.full_name)).join(", ")] as [string, string]] : []),
           ["Tujuan", meeting.purpose || "—"],
+          ...(grant ? [["Dibagikan oleh", `${name(grant.granted_by)}, ${formatDateTime(grant.created_at)}`] as [string, string], ...(grant.note ? [["Catatan pembagian", grant.note] as [string, string]] : [])] : []),
         ],
         participants: rows.map((p) => ({ id: p.user_id, name: name(p.user_id), attendance: p.attendance_status })),
         minute: minute.data

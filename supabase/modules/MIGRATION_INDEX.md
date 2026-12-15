@@ -627,3 +627,11 @@ Peserta harus tahu siapa penanggung jawab rapat.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 93 | [20270210000000_meeting_responsible_names.sql](05-meetings/migrations/20270210000000_meeting_responsible_names.sql) | 05-meetings | Nama penanggung jawab terbaca oleh yang boleh melihat rapat. | 20261228000000 |
+
+## Stage S-request-actor-names: Pelaku pengajuan rapat
+
+Penolakan dan tindakan lain harus menyebut pelakunya.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 94 | [20270211000000_request_actor_names.sql](05-meetings/migrations/20270211000000_request_actor_names.sql) | 05-meetings | Daftar pengajuan dan notifikasi menyebut siapa yang menolak, menjadwalkan, atau meneruskan. | 20270205000000 |

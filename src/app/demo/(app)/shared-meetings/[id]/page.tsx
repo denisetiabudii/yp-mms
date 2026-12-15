@@ -7,7 +7,7 @@ import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useDemoDb, useDemoSession } from "@/components/demo/use-demo";
 import { SharedMeetingDetailView } from "@/components/meetings/shared-meeting-view";
 import { CLASSIFICATION_LABEL, MEETING_MODE_LABEL, MEETING_STATUS_LABEL, MINUTE_STATUS_LABEL } from "@/domain/labels";
-import { canReadSharedMeeting } from "@/domain/policy";
+import { canReadSharedMeeting, responsibleManagers } from "@/domain/policy";
 import { formatDateTime } from "@/lib/dates";
 
 /** Mode Demo: rincian rapat yang dibagikan kepada Super Admin (hanya baca). Tidak dibagikan = tampil sama dengan tidak ada. */
@@ -37,6 +37,9 @@ export default function DemoSharedMeetingPage({ params }: { params: Promise<{ id
   const topics = new Map(db.agendas.filter((a) => a.meetingId === id).map((a) => [a.position, a.topic]));
   const minute = db.minutes.find((m) => m.meetingId === id);
   const c = minute?.content;
+  const managers = responsibleManagers(db, meeting);
+  const primaryId = (db.meetingManagers ?? []).find((m) => m.meetingId === id && m.isPrimary)?.userId;
+  const grant = db.accessGrants.find((g) => g.meetingId === id && g.userId === session.actor.id);
 
   return (
     <DemoAdminOnly>
@@ -53,7 +56,9 @@ export default function DemoSharedMeetingPage({ params }: { params: Promise<{ id
             ["Bentuk", `${MEETING_MODE_LABEL[meeting.mode]}${meeting.location ? ` · ${meeting.location}` : ""}`],
             ["Pimpinan rapat", name(meeting.leaderId)],
             ["Notulis", name(meeting.notetakerId)],
+            ...(managers.length ? [["Penanggung jawab rapat", managers.map((uid) => (uid === primaryId && managers.length > 1 ? `${name(uid)} (utama)` : name(uid))).join(", ")] as [string, string]] : []),
             ["Tujuan", meeting.purpose || "—"],
+            ...(grant ? [["Dibagikan oleh", `${name(grant.grantedBy)}, ${formatDateTime(grant.createdAt)}`] as [string, string], ...(grant.note ? [["Catatan pembagian", grant.note] as [string, string]] : [])] : []),
           ],
           participants: db.participants.filter((p) => p.meetingId === id).map((p) => ({ id: p.userId, name: name(p.userId), attendance: p.attendanceStatus })),
           minute: minute && c

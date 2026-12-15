@@ -624,6 +624,14 @@
       "versions": [
         "20270210000000"
       ]
+    },
+    {
+      "id": "S-request-actor-names",
+      "title": "Pelaku pengajuan rapat",
+      "why": "Penolakan dan tindakan lain harus menyebut pelakunya.",
+      "versions": [
+        "20270211000000"
+      ]
     }
   ],
   "migrations": {
@@ -1190,6 +1198,12 @@
       "purpose": "Nama penanggung jawab terbaca oleh yang boleh melihat rapat.",
       "needs": [
         "20261228000000"
+      ]
+    },
+    "20270211000000": {
+      "purpose": "Daftar pengajuan dan notifikasi menyebut siapa yang menolak, menjadwalkan, atau meneruskan.",
+      "needs": [
+        "20270205000000"
       ]
     }
   }

@@ -43,7 +43,7 @@ import {
 } from "./actions";
 import { resendInviteAction } from "./invite/actions";
 import { pendingPrimaryButton as primaryButton, pendingSecondaryButton as secondaryButton } from "@/components/ui/form-styles";
-import { disablableFilterClass as selectClass } from "@/components/ui/form-styles";
+import { createButtonClass, disablableFilterClass as selectClass } from "@/components/ui/form-styles";
 import { ResponsibilityHandover, type HandoverBlocker } from "@/components/users/responsibility-handover";
 import { DeleteGuide, type OpenWork } from "@/components/users/delete-guide";
 
@@ -744,7 +744,7 @@ export function UsersView({
         </Link>
         <Link
           href="/users/invite"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create"
+          className={createButtonClass}
         >
           <MailPlus className="size-4" />
           Undang Pengguna

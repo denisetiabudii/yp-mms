@@ -24,3 +24,6 @@ export const actionButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 export const actionPrimaryButton = `${actionButton} bg-blue-600 text-white hover:bg-blue-700`;
 export const actionSuccessButton = `${actionButton} bg-emerald-600 text-white hover:bg-emerald-700`;
+
+/** Tombol aksi utama "buat/tambah" di kepala halaman: tinggi, ikon, dan tulisan satu baris yang sama di semua halaman. */
+export const createButtonClass = "inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition focus:outline-none focus-visible:ring-2 btn-create";

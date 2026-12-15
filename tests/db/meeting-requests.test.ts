@@ -51,8 +51,12 @@ describe("pengajuan rapat lintas unit", () => {
       expect(await q("select id from public.meeting_request_list()")).toHaveLength(1);
       await q("select public.meeting_request_decide($1, 'ditolak', 'Digabung dengan rapat bulanan', null)", [id]);
       await as(q, "manajer");
-      expect((await q<{ status: string }>("select status from public.meeting_request_list()"))[0].status).toBe("ditolak");
-      expect(await q("select 1 from public.notifications where title = 'Pengajuan rapat ditolak'")).toHaveLength(1);
+      const [listed] = await q<{ status: string; decider_name: string; decided_at: string }>("select status, decider_name, decided_at from public.meeting_request_list()");
+
+      expect(listed.status).toBe("ditolak");
+      expect(listed.decider_name).toBe("ceo"); // siapa yang menolak terlihat oleh pengaju
+      expect(listed.decided_at).toBeTruthy();
+      expect((await q<{ message: string }>("select message from public.notifications where title = 'Pengajuan rapat ditolak'"))[0].message).toContain("ditolak oleh ceo");
     });
   });
 

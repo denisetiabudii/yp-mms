@@ -1,5 +1,7 @@
 "use client";
 
+import { MailPlus } from "lucide-react";
+import { createButtonClass } from "@/components/ui/form-styles";
 import { nodePositionsOf } from "@/domain/node-positions";
 import { positionsForNode } from "@/lib/node-positions";
 import * as React from "react";
@@ -200,7 +202,7 @@ function DemoUsersInner() {
               <h1 className="text-2xl font-bold tracking-tight">Pengguna &amp; Hak Akses</h1>
               <p className="text-sm text-muted-foreground">Klik sebuah unit pada pohon untuk melihat nama dan jabatan penggunanya. Daftar hanya memuat unit yang dipilih supaya tidak tercampur.</p>
             </div>
-            <Link href="/demo/users/invite" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-create">Undang Pengguna</Link>
+            <Link href="/demo/users/invite" className={createButtonClass}><MailPlus className="size-4" aria-hidden="true" />Undang Pengguna</Link>
           </div>
           <input aria-label="Cari pengguna di semua unit" type="search" placeholder="Cari nama, email, NOID di semua unit…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-full max-w-md rounded-lg border border-slate-200 bg-white px-3 text-sm" />
           <UnitTreeNavigator input={overviewInput} onSelect={(id) => setScope(id)} />
@@ -222,7 +224,7 @@ function DemoUsersInner() {
             <h1 className="text-2xl font-bold tracking-tight">Pengguna &amp; Hak Akses</h1>
             <p className="text-sm text-muted-foreground">Pengguna pada data demo. Perubahan peran dan penugasan langsung memengaruhi apa yang dapat dilihat pengguna.</p>
           </div>
-          <Link href="/demo/users/invite" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-create">Undang Pengguna</Link>
+          <Link href="/demo/users/invite" className={createButtonClass}><MailPlus className="size-4" aria-hidden="true" />Undang Pengguna</Link>
         </div>
 
         {handover && blockers.length > 0 && (

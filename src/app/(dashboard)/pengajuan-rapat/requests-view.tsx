@@ -110,6 +110,12 @@ function RequestCard({ request, processor, canSchedule }: { request: MeetingRequ
           {request.forwardedNote ? ` Catatan: ${request.forwardedNote}` : ""}
         </p>
       )}
+      {request.decidedAt && request.status !== "diajukan" && (
+        <p className="text-xs font-medium text-slate-700">
+          {request.status === "ditolak" ? "Ditolak" : request.status === "dijadwalkan" ? "Dijadwalkan" : "Dibatalkan"} oleh{" "}
+          {request.status === "dibatalkan" ? `pengaju (${request.requesterName})` : (request.deciderName ?? "pihak yang berwenang")}, {formatDateTime(request.decidedAt)}
+        </p>
+      )}
       {request.decisionNote && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">Alasan: {request.decisionNote}</p>}
 
       <div className="flex flex-wrap gap-2 pt-1">

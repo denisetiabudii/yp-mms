@@ -1,3 +1,5 @@
+import { MailPlus } from "lucide-react";
+import { createButtonClass } from "@/components/ui/form-styles";
 import type { PositionRole } from "@/lib/node-positions";
 import Link from "next/link";
 import { accountLabel } from "@/lib/account-label";
@@ -106,7 +108,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             <h1 className="text-2xl font-bold tracking-tight">Pengguna &amp; Hak Akses</h1>
             <p className="text-sm text-muted-foreground">Klik sebuah unit pada pohon untuk melihat nama dan jabatan penggunanya. Daftar hanya memuat unit yang dipilih supaya tidak tercampur. {recentlyActive} akun aktif masuk dalam 30 hari terakhir.</p>
           </div>
-          <Link href="/users/invite" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-create">Undang Pengguna</Link>
+          <Link href="/users/invite" className={createButtonClass}><MailPlus className="size-4" aria-hidden="true" />Undang Pengguna</Link>
         </div>
         <form action="/users" method="get" role="search" className="flex gap-2">
           <input name="q" type="search" aria-label="Cari pengguna di semua unit" placeholder="Cari nama, email, NOID di semua unit…" className="h-9 w-full max-w-md rounded-lg border border-slate-200 bg-white px-3 text-sm" />
