@@ -61,7 +61,7 @@ export const GUIDE: readonly GuideSection[] = [
     roles: ["ceo", "direktur_unit", "manager", "kepala_divisi"],
     body: `- Rapat di dalam unit sendiri dibuat langsung lewat menu "Rapat".
 - Rapat yang melibatkan unit lain: menu "Pengajuan Rapat", pilih unit yang diajak, isi judul dan alasan, lalu "Kirim pengajuan".
-- Tingkat grup meninjau: "Jadwalkan rapat" (membuat rapat tingkat grup) atau "Tolak" dengan alasan. Pengaju diberi tahu lewat notifikasi.
+- Tingkat grup meninjau: yang berwenang membuat rapat menekan "Jadwalkan rapat"; CEO menekan "Teruskan ke pembuat rapat". Keduanya bisa "Tolak" dengan alasan. Pengaju diberi tahu lewat notifikasi.
 - Pengaju dapat membatalkan selama belum diputuskan.`,
   },
   {

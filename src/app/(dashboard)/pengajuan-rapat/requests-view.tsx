@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/dates";
 import type { MeetingRequest } from "@/lib/meeting-requests";
 
-import { cancelRequestAction, rejectRequestAction, submitRequestAction, type RequestState } from "./actions";
+import { cancelRequestAction, forwardRequestAction, rejectRequestAction, submitRequestAction, type RequestState } from "./actions";
 
 type Option = { id: string; name: string };
 
@@ -77,7 +77,8 @@ function SubmitForm({ nodes, units }: { nodes: (Option & { unitId: string })[]; 
 
 function RequestCard({ request, processor, canSchedule }: { request: MeetingRequest; processor: boolean; canSchedule: boolean }) {
   const toast = useToast();
-  const [rejecting, setRejecting] = React.useState(false);
+  // Isian yang sedang terbuka: alasan penolakan atau catatan penerusan.
+  const [panel, setPanel] = React.useState<"tolak" | "teruskan" | null>(null);
   const [note, setNote] = React.useState("");
   const [pending, start] = React.useTransition();
   const run = (action: () => Promise<RequestState>) =>
@@ -88,6 +89,8 @@ function RequestCard({ request, processor, canSchedule }: { request: MeetingRequ
       else if (result.success) toast.success(result.success);
     });
   const open = request.status === "diajukan";
+  // Pemroses yang tidak dapat menjadwalkan adalah CEO: ia meneruskan kepada yang berwenang membuat rapat.
+  const canForward = open && processor && !canSchedule && !request.forwardedAt;
 
   return (
     <li className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
@@ -101,22 +104,40 @@ function RequestCard({ request, processor, canSchedule }: { request: MeetingRequ
         Diajukan {request.requesterName}, {formatDateTime(request.createdAt)}
         {request.preferredAt ? ` · usulan waktu ${formatDateTime(request.preferredAt)}` : ""}
       </p>
+      {request.forwardedAt && (
+        <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          Diteruskan {request.forwarderName ?? "CEO"} pada {formatDateTime(request.forwardedAt)} kepada pembuat rapat tingkat grup.
+          {request.forwardedNote ? ` Catatan: ${request.forwardedNote}` : ""}
+        </p>
+      )}
       {request.decisionNote && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">Alasan: {request.decisionNote}</p>}
 
       <div className="flex flex-wrap gap-2 pt-1">
         {request.meetingId && <Link href={`/meetings/${request.meetingId}`} className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium btn-info">Lihat rapat</Link>}
         {open && canSchedule && <Link href={`/meetings/new?pengajuan=${request.id}`} className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium btn-create">Jadwalkan rapat</Link>}
-        {open && processor && !rejecting && <button type="button" onClick={() => setRejecting(true)} className="h-9 rounded-lg px-3 text-xs font-medium btn-danger">Tolak</button>}
+        {canForward && panel !== "teruskan" && <button type="button" onClick={() => { setPanel("teruskan"); setNote(""); }} className="h-9 rounded-lg px-3 text-xs font-medium btn-primary">Teruskan ke pembuat rapat</button>}
+        {open && processor && panel !== "tolak" && <button type="button" onClick={() => { setPanel("tolak"); setNote(""); }} className="h-9 rounded-lg px-3 text-xs font-medium btn-danger">Tolak</button>}
         {open && request.isMine && <button type="button" disabled={pending} onClick={() => run(() => cancelRequestAction(request.id))} className="h-9 rounded-lg px-3 text-xs font-medium btn-neutral">Batalkan pengajuan</button>}
       </div>
 
-      {rejecting && open && (
+      {panel === "teruskan" && canForward && (
+        <div className="space-y-2">
+          <label htmlFor={`forward-${request.id}`} className="text-xs font-medium text-slate-700">Catatan untuk pembuat rapat (boleh dikosongkan)</label>
+          <textarea id={`forward-${request.id}`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={`${field} py-2`} />
+          <div className="flex gap-2">
+            <button type="button" disabled={pending} data-busy-label="Kirim penerusan" onClick={() => run(() => forwardRequestAction(request.id, note))} className="h-9 rounded-lg px-3 text-xs font-medium btn-primary">Teruskan</button>
+            <button type="button" onClick={() => setPanel(null)} className="h-9 rounded-lg px-3 text-xs font-medium btn-neutral">Batal</button>
+          </div>
+        </div>
+      )}
+
+      {panel === "tolak" && open && (
         <div className="space-y-2">
           <label htmlFor={`note-${request.id}`} className="text-xs font-medium text-slate-700">Alasan penolakan</label>
           <textarea id={`note-${request.id}`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={`${field} py-2`} />
           <div className="flex gap-2">
             <button type="button" disabled={pending || note.trim().length < 5} onClick={() => run(() => rejectRequestAction(request.id, note))} className="h-9 rounded-lg px-3 text-xs font-medium btn-danger">Ya, tolak</button>
-            <button type="button" onClick={() => setRejecting(false)} className="h-9 rounded-lg px-3 text-xs font-medium btn-neutral">Batal</button>
+            <button type="button" onClick={() => setPanel(null)} className="h-9 rounded-lg px-3 text-xs font-medium btn-neutral">Batal</button>
           </div>
         </div>
       )}

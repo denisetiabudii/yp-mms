@@ -18,11 +18,16 @@ export type MeetingRequest = {
   meetingId: string | null;
   createdAt: string;
   isMine: boolean;
+  /** Diteruskan CEO kepada pembuat rapat tingkat grup (migrasi 20270205000000). */
+  forwardedAt: string | null;
+  forwarderName: string | null;
+  forwardedNote: string | null;
 };
 
 type Row = {
   id: string; org_node_id: string; node_name: string; unit_ids: string[]; unit_names: string | null; title: string; purpose: string; preferred_at: string | null;
   status: MeetingRequest["status"]; requested_by: string; requester_name: string; decision_note: string | null; meeting_id: string | null; created_at: string; is_mine: boolean;
+  forwarded_at?: string | null; forwarder_name?: string | null; forwarded_note?: string | null;
 };
 
 /** Pengajuan yang boleh dilihat pengguna (database menentukan). `null` = fitur belum diaktifkan di database ini. */
@@ -41,6 +46,7 @@ export async function loadMeetingRequests(): Promise<{ requests: MeetingRequest[
     requests: ((list.data ?? []) as Row[]).map((r) => ({
       id: r.id, orgNodeId: r.org_node_id, nodeName: r.node_name, unitIds: r.unit_ids, unitNames: r.unit_names ?? "", title: r.title, purpose: r.purpose, preferredAt: r.preferred_at,
       status: r.status, requestedBy: r.requested_by, requesterName: r.requester_name, decisionNote: r.decision_note, meetingId: r.meeting_id, createdAt: r.created_at, isMine: r.is_mine,
+      forwardedAt: r.forwarded_at ?? null, forwarderName: r.forwarder_name ?? null, forwardedNote: r.forwarded_note ?? null,
     })),
   };
 }

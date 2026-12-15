@@ -579,3 +579,11 @@ Pembatasan peserta per unit sebelumnya hanya di tampilan dan bisa dilewati
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 87 | [20270204000000_participant_scope.sql](05-meetings/migrations/20270204000000_participant_scope.sql) | 05-meetings | Peserta baru rapat unit harus dari unit itu ke bawah atau tingkat tepat di atasnya; peserta lama dibiarkan | 20270203000000 |
+
+## Stage M88: Meneruskan pengajuan rapat
+
+CEO tidak membuat rapat sehingga hanya bisa menolak
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 88 | [20270205000000_meeting_request_forward.sql](05-meetings/migrations/20270205000000_meeting_request_forward.sql) | 05-meetings | CEO meneruskan pengajuan kepada pembuat rapat tingkat grup, dengan catatan | 20270203000000 |

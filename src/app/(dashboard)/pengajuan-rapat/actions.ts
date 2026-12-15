@@ -57,6 +57,22 @@ export async function rejectRequestAction(id: string, note: string): Promise<Req
   return { success: "Pengajuan ditolak dan pengajunya diberi tahu." };
 }
 
+/** CEO meneruskan pengajuan kepada yang berwenang membuat rapat tingkat grup. */
+export async function forwardRequestAction(id: string, note: string): Promise<RequestState> {
+  const supabase = await client();
+
+  if (!supabase) return { error: ENDED };
+  if (!UUID_PATTERN.test(id)) return { error: "Data tidak valid." };
+
+  const { error } = await supabase.rpc("meeting_request_forward", { p_id: id, p_note: note.slice(0, 1000) });
+
+  if (error) return { error: error.code === "PGRST202" ? "Fitur meneruskan belum diaktifkan di database ini." : message(error) };
+
+  revalidatePath("/pengajuan-rapat");
+
+  return { success: "Pengajuan diteruskan ke pembuat rapat tingkat grup." };
+}
+
 export async function cancelRequestAction(id: string): Promise<RequestState> {
   const supabase = await client();
 

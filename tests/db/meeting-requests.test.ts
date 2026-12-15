@@ -71,6 +71,33 @@ describe("pengajuan rapat lintas unit", () => {
     });
   });
 
+  it("CEO dapat meneruskan ke pembuat rapat grup, sekali, dan pengajuan tetap menunggu", async () => {
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "grup");
+      await expect(q("select public.meeting_request_forward($1, null)", [id])).rejects.toMatchObject({ code: "42501" });
+    });
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "ceo");
+      await q("select public.meeting_request_forward($1, 'Mohon dijadwalkan minggu depan')", [id]);
+      const [row] = await q<{ status: string; forwarded_note: string }>("select status, forwarded_note from public.meeting_request_list()");
+
+      expect(row).toEqual({ status: "diajukan", forwarded_note: "Mohon dijadwalkan minggu depan" });
+      await as(q, "grup");
+      expect(await q("select 1 from public.notifications where title = 'CEO meneruskan pengajuan rapat'")).toHaveLength(1);
+    });
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "ceo");
+      await q("select public.meeting_request_forward($1, null)", [id]);
+      await expect(q("select public.meeting_request_forward($1, null)", [id])).rejects.toMatchObject({ code: "22023" });
+    });
+  });
+
   it("tabelnya tidak dapat dibaca langsung", async () => {
     await expect(t.as({ id: ids.ceo }, (q) => q("select * from public.meeting_requests"))).rejects.toMatchObject({ code: "42501" });
   });
