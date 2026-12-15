@@ -491,6 +491,9 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                       <option value="Berjalan">Berjalan</option>
                       <option value="Menunggu verifikasi">Selesai — ajukan verifikasi</option>
                     </select>
+                    <p className="text-xs text-slate-600">
+                      {nextStatus === "Menunggu verifikasi" ? "Tugas dikirim ke verifikator. Tombol di bawah berubah menjadi \"Ajukan verifikasi\"." : "Pilih \"Selesai — ajukan verifikasi\" bila pekerjaan sudah beres dan siap diperiksa."}
+                    </p>
                   </div>
 
                   <div className="space-y-1.5">
@@ -607,7 +610,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                 <CardTitle className="text-base">Verifikasi</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-5">
-                <label htmlFor="verify-note" className="text-sm font-medium text-slate-700">Komentar</label>
+                <label htmlFor="verify-note" className="text-sm font-medium text-slate-700">Komentar verifikator <span className="font-normal text-slate-600">(wajib bila meminta perbaikan)</span></label>
                 <textarea
                   id="verify-note"
                   value={verifyNote}
@@ -660,7 +663,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
 
                 <div className="space-y-1.5">
                   <label htmlFor="reason" className="text-sm font-medium text-slate-700">
-                    Alasan <span className="text-red-500">*</span>
+                    Alasan perubahan penugasan <span className="text-red-500">*</span>
                   </label>
                   <textarea
                     id="reason"

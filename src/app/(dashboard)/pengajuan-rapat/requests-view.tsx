@@ -157,7 +157,9 @@ export function RequestsView({ requests, processor, canSchedule, nodes, units }:
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Pengajuan Rapat</h1>
         <p className="text-sm text-muted-foreground">
-          Rapat di dalam unit Anda dibuat sendiri lewat menu Rapat. Rapat yang melibatkan unit lain diajukan di sini, lalu dijadwalkan oleh tingkat grup.
+          {nodes.length > 0
+            ? "Rapat di dalam unit Anda dibuat sendiri lewat menu Rapat. Rapat yang melibatkan unit lain diajukan di sini, lalu dijadwalkan oleh tingkat grup."
+            : "Di sini Anda dapat melihat pengajuan rapat lintas unit milik Anda. Hanya pengelola unit (Direktur/Mudir, Manager, Kepala Divisi) yang dapat mengajukan."}
         </p>
       </div>
 

@@ -849,7 +849,7 @@ export function MinuteEditor({
                           }
                           className="size-4 rounded border-slate-300 accent-blue-600"
                         />
-                        Memerlukan tindak lanjut
+                        Memerlukan tindak lanjut <span className="font-normal text-slate-600">(perlu dibuatkan tugas sebelum notulen disetujui)</span>
                       </label>
                     </div>
 
