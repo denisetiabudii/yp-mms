@@ -81,6 +81,7 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 ## 1. Administrasi (akun: Super Admin)
 
 ### 1.1 Struktur organisasi
+> **Penting:** menambah atau menonaktifkan unit, departemen, divisi, dan membuat tim **perlu persetujuan CEO**. Pertama kali disimpan, muncul "Menunggu persetujuan… ulangi perubahan ini dalam 30 menit" dan permintaan masuk ke **Persetujuan Admin** milik CEO. Setelah CEO menyetujui (dengan kata sandinya sendiri), **ketik dan simpan ulang** perubahan yang sama. Setiap penambahan butuh satu persetujuan; nonaktifkan unit berlaku juga untuk turunannya (dialog menyebut jumlahnya). Bagian di bawah halaman seperti Pengaturan dan Tim terlipat; buka dulu bagiannya.
 1. **Organisasi**: tambah Unit, Departemen di bawahnya, Divisi di bawah departemen; ubah nama; nonaktifkan lalu aktifkan lagi.
 2. ☐ Jenis anak mengikuti induk (unit → departemen → divisi). ☐ Menonaktifkan induk ikut menonaktifkan anak. ☐ Tidak bisa mengaktifkan anak di bawah induk nonaktif.
 3. Tambah jabatan di Master Jabatan. ☐ Jabatan terlihat di daftar.
@@ -397,6 +398,7 @@ Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesu
 ☐ Tidak punya menu alur kerja; URL `/meetings`, `/minutes`, dst. → 403. ☐ Tidak dapat dipilih sebagai peserta, pimpinan, notulis, PIC, atau verifikator.
 
 ### 7.4 Rapat Dibagikan
+> Rincian rapat yang dibagikan memuat **Penanggung jawab rapat**, **Dibagikan oleh {nama, waktu}**, dan **Catatan pembagian**. Waktu selesai yang kosong tertulis "sampai selesai". Akun penerima biasanya Super Admin Unit atau Grup yang dipilih pada daftar "Pengguna yang diberi akses" (cek akun mana yang terpilih).
 (Setelah 2.5 langkah 4) Super Admin → **Rapat Dibagikan**. ☐ Rapat itu tampil, rincian **hanya baca** (info, peserta, notulen), tanpa tombol ubah. ☐ Setelah dicabut, hilang.
 
 ### 7.5 Auditor
