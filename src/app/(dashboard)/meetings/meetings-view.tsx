@@ -1,5 +1,6 @@
 "use client";
 
+import { PickableStat, scrollToList } from "@/components/ui/pickable-stat";
 import * as React from "react";
 import Link from "@/components/app-link";
 import { useDemoPermissions } from "@/components/auth/data-source";
@@ -87,9 +88,16 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
   const suggest = (q: string) => rankSuggestions(MEETINGS, q, (m) => ({ key: m.id, title: m.title, subtitle: `${m.number || "Tanpa nomor"} · ${formatDate(m.date)} · ${m.leader}`, status: m.status, href: `/meetings/${m.id}`, text: `${m.notetaker} ${m.purpose}` }));
 
+  const showStatus = (value: string) => {
+    setStatus(value);
+    scrollToList();
+  };
+
   const summary = [
     {
       label: "Total Rapat",
+      active: status === "all",
+      pick: () => showStatus("all"),
       value: inUnit.length,
       icon: CalendarDays,
       color: "text-blue-600",
@@ -97,6 +105,8 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     },
     {
       label: "Dijadwalkan",
+      active: status === "Dijadwalkan",
+      pick: () => showStatus("Dijadwalkan"),
       value: count("Dijadwalkan"),
       icon: CalendarClock,
       color: "text-indigo-600",
@@ -104,6 +114,8 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     },
     {
       label: "Selesai",
+      active: status === "Selesai",
+      pick: () => showStatus("Selesai"),
       value: count("Selesai"),
       icon: CheckCircle2,
       color: "text-emerald-600",
@@ -111,6 +123,8 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
     },
     {
       label: "Dibatalkan",
+      active: status === "Dibatalkan",
+      pick: () => showStatus("Dibatalkan"),
       value: count("Dibatalkan"),
       icon: XCircle,
       color: "text-red-600",
@@ -157,23 +171,23 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
       {/* SUMMARY CARDS */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summary.map((item) => (
-          <Card
-            key={item.label}
-            className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-              <p className="text-sm font-medium">{item.label}</p>
-              <item.icon className="size-4 shrink-0" />
-            </CardHeader>
-            <CardContent className="px-5 pt-4 pb-1">
-              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
-            </CardContent>
-          </Card>
+          <PickableStat key={item.label} active={item.active} label={item.label} onPick={item.pick}>
+            <Card className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+                <p className="text-sm font-medium">{item.label}</p>
+                <item.icon className="size-4 shrink-0" />
+              </CardHeader>
+              <CardContent className="px-5 pt-4 pb-1">
+                <p className="text-3xl tracking-tight font-bold">{item.value}</p>
+              </CardContent>
+            </Card>
+          </PickableStat>
         ))}
       </div>
 
       {/* LIST */}
-      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+      <Card data-stat-list className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-4 border-b bg-card-toolbar p-5">
           <div>
             <h2 className="font-semibold">Daftar Rapat</h2>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PickableStat, scrollToList } from "@/components/ui/pickable-stat";
 import * as React from "react";
 import { Suspense } from "react";
 import Link from "@/components/app-link";
@@ -22,7 +23,6 @@ import { SuggestSearch } from "@/components/ui/suggest-search";
 import { rankSuggestions } from "@/lib/suggest";
 import { LoadMoreButton, useLoadMore } from "@/components/ui/load-more";
 import {
-  MINUTE_STATUSES,
   classificationStyles,
   formatDate,
   minuteStatusStyles,
@@ -32,7 +32,7 @@ import { UnitDepartmentFilter } from "@/components/meetings/unit-department-filt
 import { matchesOrg, unitNameOf } from "@/lib/meeting-units";
 
 /** Tab status sesuai PRD bagian 13: Draft, Menunggu review, Disetujui, Revisi. */
-const TABS = ["Semua", ...MINUTE_STATUSES.filter((s) => s !== "Belum dibuat")] as const;
+const TABS = ["Semua", "Draf", "Menunggu Tinjauan", "Revisi / Ditolak", "Disetujui"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -101,22 +101,27 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
       .join(" ")
       .toLowerCase();
 
-    return (!keyword || haystack.includes(keyword)) && (tab === "Semua" || status === tab);
+    return (!keyword || haystack.includes(keyword)) && (tab === "Semua" || (tab === "Revisi / Ditolak" ? status === "Revisi" || status === "Ditolak" : status === tab));
   });
 
   const count = (s: MinuteStatus) => rows.filter((row) => row.status === s).length;
 
   const suggest = (q: string) => rankSuggestions(rows, q, ({ meeting, status }) => ({ key: meeting.id, title: meeting.title, subtitle: `${meeting.number || "Tanpa nomor"} · Notulis ${meeting.notetaker || "belum ditetapkan"}`, status, href: `/minutes/${meeting.id}`, text: meeting.leader }));
 
+  const showTab = (value: Tab) => {
+    setTab(value);
+    scrollToList();
+  };
+
   const summary = [
-    { label: "Total Notulen", value: rows.length, icon: FileText, color: "text-blue-600", bg: "bg-blue-50" },
-    { label: "Draf", value: count("Draf"), icon: FileClock, color: "text-slate-600", bg: "bg-slate-100" },
-    { label: "Menunggu Tinjauan", value: count("Menunggu Tinjauan"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
-    { label: "Revisi / Ditolak", value: count("Revisi") + count("Ditolak"), icon: RotateCcw, color: "text-orange-600", bg: "bg-orange-50" },
-    { label: "Disetujui", value: count("Disetujui"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "Total Notulen", active: tab === "Semua", pick: () => showTab("Semua"), value: rows.length, icon: FileText, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "Draf", active: tab === "Draf", pick: () => showTab("Draf"), value: count("Draf"), icon: FileClock, color: "text-slate-600", bg: "bg-slate-100" },
+    { label: "Menunggu Tinjauan", active: tab === "Menunggu Tinjauan", pick: () => showTab("Menunggu Tinjauan"), value: count("Menunggu Tinjauan"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
+    { label: "Revisi / Ditolak", active: tab === "Revisi / Ditolak", pick: () => showTab("Revisi / Ditolak"), value: count("Revisi") + count("Ditolak"), icon: RotateCcw, color: "text-orange-600", bg: "bg-orange-50" },
+    { label: "Disetujui", active: tab === "Disetujui", pick: () => showTab("Disetujui"), value: count("Disetujui"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
   ];
 
-  const tabCount = (t: Tab) => (t === "Semua" ? rows.length : count(t));
+  const tabCount = (t: Tab) => (t === "Semua" ? rows.length : t === "Revisi / Ditolak" ? count("Revisi") + count("Ditolak") : count(t));
 
   const page = useLoadMore(filtered, JSON.stringify([keyword, tab, unit, department]));
 
@@ -133,18 +138,18 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
       {/* SUMMARY CARDS */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {summary.map((item) => (
-          <Card
-            key={item.label}
-            className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-              <p className="text-sm font-medium">{item.label}</p>
-              <item.icon className="size-4 shrink-0" />
-            </CardHeader>
-            <CardContent className="px-5 pt-4 pb-1">
-              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
-            </CardContent>
-          </Card>
+          <PickableStat key={item.label} active={item.active} label={item.label} onPick={item.pick}>
+            <Card className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+                <p className="text-sm font-medium">{item.label}</p>
+                <item.icon className="size-4 shrink-0" />
+              </CardHeader>
+              <CardContent className="px-5 pt-4 pb-1">
+                <p className="text-3xl tracking-tight font-bold">{item.value}</p>
+              </CardContent>
+            </Card>
+          </PickableStat>
         ))}
       </div>
 
@@ -168,7 +173,7 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
       )}
 
       {/* TABLE */}
-      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+      <Card data-stat-list className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-4 border-b bg-card-toolbar p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div role="tablist" aria-label="Saring status notulen" className="flex flex-wrap gap-1.5">

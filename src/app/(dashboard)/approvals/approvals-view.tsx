@@ -1,5 +1,6 @@
 "use client";
 
+import { PickableStat, scrollToList } from "@/components/ui/pickable-stat";
 import * as React from "react";
 import Link from "@/components/app-link";
 import {
@@ -53,6 +54,7 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
   const viewerName = usePrototypeViewer()?.name ?? "";
   const [tab, setTab] = React.useState<Tab>("Perlu saya tinjau");
   const [search, setSearch] = React.useState("");
+  const [lateOnly, setLateOnly] = React.useState(false);
   const [unit, setUnit] = React.useState("all");
   const [department, setDepartment] = React.useState("all");
 
@@ -93,7 +95,7 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
         (tab === "Revisi / Ditolak" && (row.status === "Revisi" || row.status === "Ditolak")) ||
         (tab === "Disetujui" && row.status === "Disetujui");
 
-      return matchesTab && (!keyword || haystack.includes(keyword));
+      return matchesTab && (!keyword || haystack.includes(keyword)) && (!lateOnly || waitingDays(row) > slaDays);
     })
     // yang paling lama menunggu di atas
     .sort((a, b) => (a.submittedAt ?? "").localeCompare(b.submittedAt ?? ""));
@@ -114,11 +116,17 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
 
   const suggest = (q: string) => rankSuggestions(rows, q, ({ meeting, status }) => ({ key: meeting.id, title: meeting.title, subtitle: `${meeting.number || "Tanpa nomor"} · Pimpinan ${meeting.leader}`, status, href: `/minutes/${meeting.id}`, text: meeting.notetaker }));
 
+  const showTab = (value: Tab, late: boolean) => {
+    setTab(value);
+    setLateOnly(late);
+    scrollToList();
+  };
+
   const summary = [
-    { label: "Menunggu Tinjauan", value: count("Menunggu Tinjauan"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
-    { label: `Lewat ${slaDays} Hari`, value: late, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
-    { label: "Revisi / Ditolak", value: count("Revisi") + count("Ditolak"), icon: RotateCcw, color: "text-orange-600", bg: "bg-orange-50" },
-    { label: "Disetujui", value: count("Disetujui"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "Menunggu Tinjauan", active: tab === "Menunggu tinjauan" && !lateOnly, pick: () => showTab("Menunggu tinjauan", false), value: count("Menunggu Tinjauan"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
+    { label: `Lewat ${slaDays} Hari`, active: lateOnly, pick: () => showTab("Menunggu tinjauan", true), value: late, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
+    { label: "Revisi / Ditolak", active: tab === "Revisi / Ditolak", pick: () => showTab("Revisi / Ditolak", false), value: count("Revisi") + count("Ditolak"), icon: RotateCcw, color: "text-orange-600", bg: "bg-orange-50" },
+    { label: "Disetujui", active: tab === "Disetujui", pick: () => showTab("Disetujui", false), value: count("Disetujui"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
   ];
 
   return (
@@ -133,19 +141,21 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summary.map((item) => (
-          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-              <p className="text-sm font-medium">{item.label}</p>
-              <item.icon className="size-4 shrink-0" />
-            </CardHeader>
-            <CardContent className="px-5 pt-4 pb-1">
-              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
-            </CardContent>
-          </Card>
+          <PickableStat key={item.label} active={item.active} label={item.label} onPick={item.pick}>
+            <Card className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+                <p className="text-sm font-medium">{item.label}</p>
+                <item.icon className="size-4 shrink-0" />
+              </CardHeader>
+              <CardContent className="px-5 pt-4 pb-1">
+                <p className="text-3xl tracking-tight font-bold">{item.value}</p>
+              </CardContent>
+            </Card>
+          </PickableStat>
         ))}
       </div>
 
-      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+      <Card data-stat-list className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-4 border-b bg-card-toolbar p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div role="tablist" aria-label="Saring persetujuan" className="flex flex-wrap gap-1.5">
@@ -155,7 +165,7 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
                   type="button"
                   role="tab"
                   aria-selected={tab === t}
-                  onClick={() => setTab(t)}
+                  onClick={() => { setTab(t); setLateOnly(false); }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                     tab === t ? "bg-blue-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-blue-50"
                   }`}

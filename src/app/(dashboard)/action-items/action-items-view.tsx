@@ -1,5 +1,6 @@
 "use client";
 
+import { PickableStat, scrollToList } from "@/components/ui/pickable-stat";
 import * as React from "react";
 import Link from "@/components/app-link";
 import {
@@ -107,7 +108,7 @@ export default function ActionItemsView() {
     return (
       matchesTab &&
       (!keyword || haystack.includes(keyword)) &&
-      (status === "all" || item.status === status) &&
+      (status === "all" || (status === "aktif" ? item.status === "Berjalan" || item.status === "Belum dimulai" : item.status === status)) &&
       (priority === "all" || item.priority === priority) &&
       (unit === "all" || (unit === "langsung" ? !item.meetingId : lookupMeeting(item.meetingId ?? "")?.unitId === unit)) &&
       (department === "all" || lookupMeeting(item.meetingId ?? "")?.departmentId === department)
@@ -123,12 +124,18 @@ export default function ActionItemsView() {
 
   const suggest = (q: string) => rankSuggestions(ACTION_ITEMS, q, (i) => ({ key: i.id, title: i.title, subtitle: `${i.number} · PIC ${i.pic}`, status: i.status, href: `/action-items/${i.id}`, text: `${i.verifier} ${getMeetingTitle(i.meetingId) ?? ""}` }));
 
+  const show = (nextTab: Tab, nextStatus: string) => {
+    setTab(nextTab);
+    setStatus(nextStatus);
+    scrollToList();
+  };
+
   const summary = [
-    { label: "Total", value: ACTION_ITEMS.length, icon: ListTodo, color: "text-blue-600", bg: "bg-blue-50" },
-    { label: "Berjalan", value: count("Berjalan") + count("Belum dimulai"), icon: Clock3, color: "text-indigo-600", bg: "bg-indigo-50" },
-    { label: "Menunggu Verifikasi", value: count("Menunggu verifikasi"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
-    { label: "Selesai", value: count("Selesai"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
-    { label: "Terlambat", value: overdueCount, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
+    { label: "Total", active: status === "all" && tab === "Semua", pick: () => show("Semua", "all"), value: ACTION_ITEMS.length, icon: ListTodo, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "Berjalan", active: status === "aktif", pick: () => show("Semua", "aktif"), value: count("Berjalan") + count("Belum dimulai"), icon: Clock3, color: "text-indigo-600", bg: "bg-indigo-50" },
+    { label: "Menunggu Verifikasi", active: status === "Menunggu verifikasi", pick: () => show("Semua", "Menunggu verifikasi"), value: count("Menunggu verifikasi"), icon: Clock3, color: "text-amber-600", bg: "bg-amber-50" },
+    { label: "Selesai", active: status === "Selesai", pick: () => show("Semua", "Selesai"), value: count("Selesai"), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "Terlambat", active: tab === "Terlambat", pick: () => show("Terlambat", "all"), value: overdueCount, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
   ];
 
   const tabCount = (t: Tab) => (t === "Semua" ? ACTION_ITEMS.length : t === "Tugas saya" ? mineCount : t === "Tugas unit" ? ACTION_ITEMS.length - mineCount : overdueCount);
@@ -158,15 +165,17 @@ export default function ActionItemsView() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {summary.map((item) => (
-          <Card key={item.label} className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-              <p className="text-sm font-medium">{item.label}</p>
-              <item.icon className="size-4 shrink-0" />
-            </CardHeader>
-            <CardContent className="px-5 pt-4 pb-1">
-              <p className="text-3xl tracking-tight font-bold">{item.value}</p>
-            </CardContent>
-          </Card>
+          <PickableStat key={item.label} active={item.active} label={item.label} onPick={item.pick}>
+            <Card className="gap-0 border-card-edge shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+                <p className="text-sm font-medium">{item.label}</p>
+                <item.icon className="size-4 shrink-0" />
+              </CardHeader>
+              <CardContent className="px-5 pt-4 pb-1">
+                <p className="text-3xl tracking-tight font-bold">{item.value}</p>
+              </CardContent>
+            </Card>
+          </PickableStat>
         ))}
       </div>
 
@@ -177,7 +186,7 @@ export default function ActionItemsView() {
         (dari tugas yang selesai; dibatalkan tidak dihitung).
       </p>
 
-      <Card className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
+      <Card data-stat-list className="gap-0 overflow-hidden border-card-edge py-0 shadow-sm">
         <div className="space-y-4 border-b bg-card-toolbar p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div role="tablist" aria-label="Saring tugas" className="flex flex-wrap gap-1.5">
@@ -226,6 +235,7 @@ export default function ActionItemsView() {
             {view === "daftar" && (
               <select aria-label="Saring status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
                 <option value="all">Semua Status</option>
+                <option value="aktif">Berjalan dan belum dimulai</option>
                 {ACTION_STATUSES.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}

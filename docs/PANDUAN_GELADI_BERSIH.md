@@ -1,59 +1,58 @@
-# Geladi bersih: mulai dari database kosong di situs online
+# Geladi bersih: coba aplikasi dari nol
 
-Tujuan: mencoba alur dari nol, persis seperti saat klien pertama kali memakai. Akun Supabase tetap yang sekarang, **proyek baru**, lalu situs Vercel yang sekarang diarahkan ke sana.
+Tujuan: nyobain alurnya dari database kosong, persis kayak klien pas pertama kali pakai. Akun Supabase tetap yang sekarang, tapi bikin **proyek baru**, terus situs Vercel yang sekarang diarahin ke sana.
 
 **Biaya:** Rp0 (paket gratis).
 
-## Yang perlu dipahami dulu
+## Baca dulu biar nggak kaget
 
-- Selama geladi, **situs online memakai database kosong**. Data uji yang lama tidak hilang, hanya tidak terlihat. Jangan lakukan saat klien atau teman sedang mencoba.
-- Supabase Free hanya mengizinkan **2 proyek aktif**. Kalau sudah dua, jeda salah satu yang tidak dipakai (jangan yang berisi data uji bila mau kembali cepat, dan jangan dihapus).
-- Langkah pemasang migrasi (`db:apply`) **belum pernah dijalankan ke Supabase sungguhan**. Geladi ini sekaligus ujiannya.
+- Selama geladi, **situs online pakai database kosong**. Data uji yang lama nggak hilang, cuma nggak kelihatan. Jangan geladi pas ada temen atau klien lagi nyoba.
+- Supabase gratis cuma boleh **2 proyek aktif**. Kalau udah dua, jeda satu yang nggak dipakai (jangan dihapus).
+- Perintah pasang migrasi (`db:apply`) **belum pernah jalan di Supabase beneran**. Geladi ini sekalian ujiannya. Kalau error, berhenti dulu dan kirim pesan error-nya ke gua (tanpa password).
+- Mau aman? Jalanin di laptop aja: isi `.env.local` dari proyek baru, terus `npm run dev`. Alurnya sama persis.
 
-Pilihan lebih aman bila tidak mau mengganggu situs: jalankan di komputer sendiri dengan mengisi `.env.local` dari proyek baru, lalu `npm run dev`. Alurnya sama.
+## A. Siap-siap
 
-## A. Persiapan
-
-- [ ] Kode terbaru sudah di-push ke `main` dan Vercel selesai membangun. Tanpa ini halaman **Angkat CEO** belum ada di situs.
-- [ ] `psql` terpasang. Di PowerShell:
+- [ ] Kode terbaru udah di-push ke `main` dan Vercel selesai build. Kalau belum, halaman Angkat CEO belum ada.
+- [ ] `psql` udah kepasang (program buat kirim SQL ke database dari terminal). Di PowerShell:
 
 ```powershell
 winget install PostgreSQL.PostgreSQL.17
 ```
 
-Lalu buka terminal baru dan tambahkan `C:\Program Files\PostgreSQL\17\bin` ke PATH bila perintah `psql --version` belum dikenali.
+Pas install, cukup centang **Command Line Tools**. Buka terminal baru, cek `psql --version`. Kalau belum kenal, tambah `C:\Program Files\PostgreSQL\17\bin` ke PATH.
 
-- [ ] Catat tiga nilai lama untuk kembali. Ambil dari proyek **lama** di Supabase (**Project Settings → API Keys**): URL, publishable key, secret key. Simpan di berkas pribadi, bukan di chat.
+- [ ] Catat 3 nilai lama buat jaga-jaga balik lagi. Ambil dari proyek **lama** (Supabase → **Project Settings → API Keys**): URL, publishable key, secret key. Simpan di catatan pribadi, jangan di chat.
 
-## B. Buat proyek Supabase baru
+## B. Bikin proyek Supabase baru
 
-1. supabase.com → **New project**, nama misalnya `yp-mms-geladi`, wilayah **Singapore**.
-2. Simpan kata sandi database.
+1. supabase.com → **New project**. Nama bebas, misal `yp-mms-geladi`. Wilayah **Singapore**.
+2. Simpan password database-nya.
 
 ## C. Pasang struktur database
 
-1. Di proyek baru tekan **Connect** → salin **Session pooler** connection string.
-2. Di folder proyek:
+1. Di proyek baru klik **Connect**, salin **Session pooler** connection string.
+2. Di folder proyek, jalanin:
 
 ```bash
-npm run db:apply -- --url "postgresql://postgres.<ref-baru>:<kata-sandi>@<host>:5432/postgres"
+npm run db:apply -- --url "postgresql://postgres.<ref-baru>:<password>@<host>:5432/postgres"
 ```
 
-- [ ] Selesai tanpa galat. Perintah boleh diulang.
-- **Periksa `<ref-baru>` benar.** Jangan pernah memakai alamat proyek lama.
-- Bila berhenti dengan galat, jangan lanjut; catat pesannya (tanpa kata sandi).
+- [ ] Selesai tanpa error. Aman diulang kok.
+- **Cek `<ref-baru>` udah bener.** Jangan sampai nembak ke proyek lama.
+- Berhenti di error? Jangan lanjut. Catat pesannya.
 
-## D. Setelan proyek baru di Supabase
+## D. Atur proyek baru di Supabase
 
-- [ ] **Authentication → Sign In / Providers:** matikan **Allow new users to sign up**.
+- [ ] **Authentication → Sign In / Providers:** matiin **Allow new users to sign up**.
 - [ ] **Authentication → URL Configuration:** Site URL `https://yp-mms.vercel.app`, Redirect URL `https://yp-mms.vercel.app/**`.
 - [ ] **Authentication → Password security:** minimal 10 karakter.
 
-SMTP dilewati: akun dibuat langsung dari Supabase.
+SMTP skip dulu. Akun dibuat langsung dari dashboard Supabase.
 
-## E. Arahkan situs ke database baru
+## E. Arahin situs ke database baru
 
-Vercel → proyek `yp-mms` → **Settings → Environment Variables**, ubah yang berlingkup **Production**:
+Vercel → proyek `yp-mms` → **Settings → Environment Variables**, ganti yang **Production**:
 
 | Nama | Isi |
 |---|---|
@@ -61,90 +60,90 @@ Vercel → proyek `yp-mms` → **Settings → Environment Variables**, ubah yang
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable key baru |
 | `SUPABASE_SECRET_KEY` | secret key baru |
 | `NEXT_PUBLIC_DEMO_MODE_ENABLED` | `false` |
-| `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `false` (Google perlu setelan ulang untuk proyek baru) |
+| `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `false` (Google perlu diatur ulang buat proyek baru) |
 
-Lalu **Deployments** → titik tiga → **Redeploy**, dengan **Use existing Build Cache dimatikan**.
+Terus **Deployments** → titik tiga → **Redeploy**, dan **matiin Use existing Build Cache**.
 
-## F. Admin pertama
+## F. Bikin admin pertama
 
-1. Buat `.env.baru.local` di folder proyek (tidak ikut Git):
+1. Bikin file `.env.baru.local` di folder proyek (nggak ikut Git):
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://<ref-baru>.supabase.co
 SUPABASE_SECRET_KEY=<secret key baru>
 ```
 
-2. Jalankan:
+2. Jalanin:
 
 ```bash
 npm run db:first-admin -- .env.baru.local
 ```
 
-Untuk geladi, email boleh karangan seperti `admin@example.com` karena tidak ada email yang dikirim.
+Buat geladi, email boleh ngarang kayak `admin@example.com` karena nggak ada email yang dikirim.
 
-## G. Jalankan alur dari awal
+## G. Jalanin alurnya dari awal
 
 Buka situs di jendela **Incognito**.
 
 ### 1. Angkat CEO
 - [ ] Masuk sebagai admin. Yang muncul harus halaman **Angkat CEO pertama**.
-- [ ] Di Supabase: **Authentication → Users → Add user → Create new user**, email `ceo@example.com`, kata sandi sementara, centang **Auto Confirm User**. **Buat satu akun ini saja dulu**; bila ada akun lain, halaman itu tidak berlaku.
-- [ ] Muat ulang halaman, tekan **Angkat sebagai CEO**.
-- [ ] Muncul **Dasbor Admin**. Halaman Angkat CEO tidak bisa dibuka lagi.
+- [ ] Di Supabase: **Authentication → Users → Add user → Create new user**, email `ceo@example.com`, password sementara, centang **Auto Confirm User**. **Bikin akun ini aja dulu.** Kalau udah ada akun lain, halaman itu nggak berlaku.
+- [ ] Muat ulang halaman, klik **Angkat sebagai CEO**.
+- [ ] Masuk ke **Dasbor Admin**. Halaman Angkat CEO nggak bisa dibuka lagi.
 
-### 2. Lengkapi CEO
-- [ ] **Pengguna & Hak Akses**: rapikan nama CEO.
-- [ ] Masuk sebagai CEO (jendela lain), pastikan bisa masuk.
-- [ ] CEO → **Persetujuan Admin**: beri admin **izin sementara** agar pengisian pengguna tidak disetujui satu per satu.
+### 2. Lengkapin CEO
+- [ ] **Pengguna & Hak Akses**: rapiin nama CEO.
+- [ ] Masuk sebagai CEO (jendela lain), pastiin bisa login.
+- [ ] CEO → **Persetujuan Admin**: kasih admin **izin sementara** biar nambah pengguna nggak perlu disetujui satu-satu.
 
 ### 3. Tambah pengguna
 
-Buat di Supabase (cara yang sama), lalu beri jabatan di **Pengguna & Hak Akses**.
+Bikin di Supabase (cara yang sama), terus kasih jabatan di **Pengguna & Hak Akses**.
 
-| Akun | Jabatan di | Untuk mencoba |
+| Akun | Jabatan di | Buat nyoba |
 |---|---|---|
 | `direktur@example.com` | satu unit, sebagai Direktur/Mudir | laporan unit |
-| `manager@example.com` | unit itu, sebagai Manager | membuat rapat |
-| `notulis@example.com` | unit itu, sebagai Staff | mengisi notulen |
+| `manager@example.com` | unit itu, sebagai Manager | bikin rapat |
+| `notulis@example.com` | unit itu, sebagai Staff | isi notulen |
 | `staff@example.com` | unit itu, sebagai Staff | tugas |
-| `admin2@example.com` | dijadikan Super Admin | admin cadangan |
+| `admin2@example.com` | dijadiin Super Admin | admin cadangan |
 
-- [ ] Kalau muncul "perlu persetujuan", setujui sebagai CEO di **Persetujuan Admin**.
+- [ ] Kalau muncul "perlu persetujuan", setujuin sebagai CEO di **Persetujuan Admin**.
 
-### 4. Satu rapat sampai selesai
+### 4. Satu rapat sampai tuntas
 
-- [ ] Manager membuat rapat di unit itu. **Sertakan CEO sebagai peserta**: rapat wajib menyertakan pengguna dari tingkat induk (sebanyak yang ada, sampai 3).
-- [ ] Pilih Notulis, agenda, waktu hari ini.
-- [ ] Staff melihat undangan dan menyimpan kehadiran.
-- [ ] Manager memulai rapat, lalu menyelesaikannya.
-- [ ] Notulis mengisi notulen dan keputusan, lalu **Ajukan**.
-- [ ] Pimpinan rapat: **Minta revisi**, notulis perbaiki, lalu **Setujui**.
-- [ ] Manager membuat tindak lanjut untuk Staff.
-- [ ] Staff mengisi progres dan bukti, **Ajukan verifikasi**; verifikator **Verifikasi**.
-- [ ] CEO melihat **Dasbor**, **Arsip Rapat**, **Laporan**, lalu cetak PDF notulen.
+- [ ] Manager bikin rapat di unit itu. Bagian **Wajib diundang** muncul satu blok per tingkat di atas (unit, terus grup). Pilih orangnya, atau pencet **Pilihkan otomatis**. CEO nggak masuk daftar karena udah otomatis lihat semua rapat.
+- [ ] Pilih Notulis, agenda, waktu.
+- [ ] Staff lihat undangan dan simpan kehadiran.
+- [ ] Manager **Mulai rapat**, terus **Selesaikan rapat**.
+- [ ] Notulis isi notulen dan keputusan, terus **Kirim untuk tinjauan**.
+- [ ] Pimpinan rapat: **Minta revisi**, notulis benerin, terus **Setujui**.
+- [ ] Manager bikin tindak lanjut buat Staff.
+- [ ] Staff isi progres dan bukti, **Ajukan verifikasi**. Verifikator **Verifikasi**.
+- [ ] CEO lihat **Dasbor**, **Arsip Rapat**, **Laporan**, terus cetak PDF notulen.
 
-### 5. Uji yang harus ditolak
+### 5. Yang harusnya ditolak
 
-- [ ] Rapat **Rahasia** tanpa Staff: tidak muncul di akun Staff, termasuk lewat pencarian.
-- [ ] Staff membuka `/users` dan `/audit-log` lewat alamat: ditolak.
-- [ ] Manager membuka `/dasbor-admin`: ditolak.
+- [ ] Rapat **Rahasia** tanpa Staff: nggak muncul di akun Staff, termasuk di pencarian.
+- [ ] Staff buka `/users` dan `/audit-log` lewat alamat: ditolak.
+- [ ] Manager buka `/dasbor-admin`: ditolak.
 
 ### 6. Cek sistem
 
-- [ ] Super Admin → **Organisasi → Kesehatan Sistem**: tidak ada tanda merah.
-- [ ] **Audit Log** mencatat pengangkatan CEO.
-- [ ] Besok pagi: notifikasi **Ringkasan hari ini** muncul pukul 07.00 WIB bagi yang punya rapat atau tugas hari itu.
+- [ ] Super Admin → **Organisasi → Kesehatan Sistem**: nggak ada tanda merah.
+- [ ] **Audit Log** nyatat pengangkatan CEO.
+- [ ] Besok pagi: notifikasi **Ringkasan hari ini** muncul jam 07.00 WIB buat yang punya rapat atau tugas hari itu.
 
-## H. Kembali ke database lama
+## H. Balik ke database lama
 
-1. Vercel: kembalikan tiga nilai lama, serta `NEXT_PUBLIC_DEMO_MODE_ENABLED` dan `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` seperti semula (`true`).
+1. Vercel: balikin tiga nilai lama, plus `NEXT_PUBLIC_DEMO_MODE_ENABLED` dan `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` kayak semula (`true`).
 2. **Redeploy** tanpa build cache.
-3. Masuk dengan akun uji lama untuk memastikan.
-4. Hapus `.env.baru.local`. Proyek geladi boleh dijeda atau dihapus kalau sudah tidak dipakai.
+3. Login pakai akun uji lama buat mastiin.
+4. Hapus `.env.baru.local`. Proyek geladi boleh dijeda atau dihapus kalau udah nggak dipakai.
 
 ## Catatan hasil
 
-| Langkah | Berhasil? | Masalah yang ditemukan |
+| Langkah | Berhasil? | Masalah yang ketemu |
 |---|---|---|
 | Pasang migrasi | | |
 | Angkat CEO | | |

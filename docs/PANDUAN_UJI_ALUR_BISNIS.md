@@ -297,7 +297,7 @@ Meminta akses:
 
 ### 3.1 Menyusun (akun: Notulis)
 1. **Notulen Rapat** → buka rapat → isi pembahasan per agenda, kesimpulan, kendala, rekomendasi. ☐ Kerangka template muncul bila diatur di 1.2.
-2. Tambah keputusan: satu bertanda **Memerlukan tindak lanjut**, satu tidak. Tetapkan penanggung jawab keputusan.
+2. **Tambah keputusan** dua kali. Kotak **Memerlukan tindak lanjut** sudah **tercentang sendiri** untuk keputusan baru: biarkan di keputusan pertama, dan **hilangkan centangnya** di keputusan kedua. Tetapkan penanggung jawab keputusan.
 3. **Simpan draf.** Muat ulang halaman. ☐ Isi tetap.
 
 ### 3.2 Asisten AI (bila diaktifkan; rapat Umum/Internal)
@@ -322,7 +322,7 @@ Di kartu **Lampiran**, tekan **Pilih berkas** (tidak ada kotak "Telusuri" bawaan
 7. **Tolak** (pada rapat lain) dengan alasan. ☐ Notulis mendapat notifikasi.
 
 ### 3.5 Amandemen
-(Pimpinan atau Notulis) **Mulai amandemen** dengan alasan. ☐ Status kembali draf; versi lama tetap tersimpan. Ajukan dan setujui lagi.
+(Pimpinan atau Notulis) pada notulen yang sudah disetujui, tekan **Ajukan amandemen** (kadang tertulis **Mulai amandemen**) dan isi alasan. ☐ Status kembali draf; versi lama tetap tersimpan. Ajukan dan setujui lagi.
 
 ### 3.6 Cetak
 **Cetak / simpan PDF**. ☐ Kop surat, identitas rapat, kehadiran, pembahasan, keputusan, tindak lanjut, dan tabel riwayat versi; tanpa halaman kosong.
@@ -337,10 +337,10 @@ Di kartu **Lampiran**, tekan **Pilih berkas** (tidak ada kotak "Telusuri" bawaan
 
 ### 4.2 Mengerjakan (akun: Staff/PIC)
 1. **Tindak Lanjut → Tugas saya** → buka → **Perbarui Progres**: status Berjalan, 50%, catatan, kendala → **Simpan progres**.
-2. Unggah bukti (lampiran) → **Selesai — ajukan verifikasi**. ☐ Bila aturan unit "bukti wajib", tanpa bukti ditolak. ☐ Verifikator mendapat notifikasi.
+2. Pilih status **Selesai — ajukan verifikasi** di daftar status. **Tombol di bawahnya otomatis berganti dari "Simpan progres" menjadi "Ajukan verifikasi"**; tekan tombol itu. Bukti bisa berupa tautan di kolom **Bukti** atau berkas lewat **Pilih berkas**. ☐ Tanpa bukti tetap bisa diajukan, **kecuali** unit mengatur "bukti wajib" (maka ditolak). ☐ Verifikator mendapat notifikasi "Diajukan ke … untuk verifikasi".
 
 ### 4.3 Verifikasi (akun: verifikator)
-**Verifikasi** → **Minta perbaikan** dengan komentar. ☐ Kembali Berjalan; PIC mendapat notifikasi. Ajukan lagi → **Verifikasi** diterima. ☐ Selesai; PIC mendapat notifikasi.
+Di halaman tugas yang berstatus Menunggu verifikasi ada dua tombol: **Verifikasi selesai** dan **Minta perbaikan**. Isi kolom komentar verifikator (**bukan** kolom "Alasan" untuk ubah penugasan di bawahnya), lalu **Minta perbaikan**. ☐ Tanpa komentar ditolak ("Komentar wajib diisi"). ☐ Kembali Berjalan dan komentar terlihat oleh PIC; PIC mendapat notifikasi. PIC ajukan lagi → **Verifikasi selesai**. ☐ Status Selesai; PIC mendapat notifikasi.
 
 ### 4.4 Perubahan
 (Pembuat/pengelola) **Ubah Penugasan**: ganti tenggat atau PIC dengan alasan. ☐ Tercatat di riwayat; PIC baru mendapat notifikasi. **Batalkan tindak lanjut** dengan alasan. ☐ Tidak lagi dihitung terbuka.
@@ -378,7 +378,7 @@ Di kartu **Lampiran**, tekan **Pilih berkas** (tidak ada kotak "Telusuri" bawaan
 2. **Pencarian global** (Ctrl K). ☐ Saran halaman sesuai peran; rapat/notulen hanya yang boleh dilihat.
 3. Daftar Rapat/Notulen/Keputusan/Kalender: ☐ keterangan "Menampilkan rapat sejak … (12 bulan terakhir)". Rapat lebih lama dicari lewat Arsip.
 4. **Dasbor** (Manager, Direktur, CEO): ☐ angka sesuai data; filter periode termasuk rentang tanggal; "notulen lengkap" terpisah dari "disetujui".
-5. **Laporan** (hanya CEO, Direktur, Manager, Kepala Divisi): filter periode/unit/departemen/jenis/pimpinan; ekspor. ☐ Staff tidak melihat menu Laporan dan URL-nya ditolak.
+5. **Laporan** (hanya CEO, Direktur, Manager, Kepala Divisi): filter periode/unit/departemen/jenis/pimpinan; ekspor. ☐ Staff dan Notulis tidak melihat menu Laporan; bila membuka alamat `/reports`, mereka **dikembalikan ke Dasbor** (tanpa pesan), bukan halaman "Akses ditolak".
 6. **Persetujuan**: daftar notulen menunggu tinjauan untuk pimpinan.
 
 ---
@@ -389,6 +389,8 @@ Di kartu **Lampiran**, tekan **Pilih berkas** (tidak ada kotak "Telusuri" bawaan
 Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesuai matriks. ☐ Membuka URL rapat yang tidak boleh dilihat menampilkan "tidak ditemukan" (tidak membocorkan keberadaannya).
 
 ### 7.2 Akun Unit B
+> Catatan: akun uji **Staf Unit B** (`staf.unit.b`) sekarang berperan **Super Admin Unit** (sisa uji "Super Admin eksklusif"), jadi tidak bisa dipakai untuk uji ini. Gunakan akun Staff lain di Unit B, atau ubah kembali perannya.
+
 ☐ Tidak melihat rapat Unit A apa pun kecuali diundang atau diberi izin.
 
 ### 7.3 Super Admin
