@@ -27,7 +27,8 @@ function report(problems, ok) {
 
 function psqlExecutor(url) {
   const run = (sql, extra = []) => {
-    const r = spawnSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-X", "-q", ...extra], { input: sql, encoding: "utf8" });
+    // Berkas migrasi UTF-8; tanpa ini psql di Windows membacanya dengan kode halaman lokal.
+    const r = spawnSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-X", "-q", ...extra], { input: sql, encoding: "utf8", env: { ...process.env, PGCLIENTENCODING: "UTF8" } });
 
     if (r.error) throw new Error(`psql tidak dapat dijalankan: ${r.error.message}`);
     if (r.status !== 0) throw new Error(`psql gagal: ${r.stderr}`);
@@ -40,7 +41,7 @@ function psqlExecutor(url) {
     query: async (sql) => {
       const out = run(sql, ["-A", "-t", "-F", "|"]).trim();
 
-      return out ? out.split("\n").map((l) => { const [version, checksum] = l.split("|"); return { version, checksum }; }) : [];
+      return out ? out.split(/\r?\n/).map((l) => { const [version, checksum] = l.split("|"); return { version, checksum }; }) : [];
     },
   };
 }

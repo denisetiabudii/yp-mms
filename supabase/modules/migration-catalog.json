@@ -592,6 +592,14 @@
       "versions": [
         "20270206000000"
       ]
+    },
+    {
+      "id": "S-initial-setup",
+      "title": "Pemasangan awal",
+      "why": "Database baru perlu CEO pertama tanpa penyetuju.",
+      "versions": [
+        "20270207000000"
+      ]
     }
   ],
   "migrations": {
@@ -1134,6 +1142,12 @@
       "purpose": "Tiap pukul 07.00 WIB satu notifikasi ringkasan untuk yang punya sesuatu hari itu",
       "needs": [
         "20270125000000"
+      ]
+    },
+    "20270207000000": {
+      "purpose": "Halaman wajib mengangkat CEO pertama, terkunci sekali pakai.",
+      "needs": [
+        "20270206000000"
       ]
     }
   }

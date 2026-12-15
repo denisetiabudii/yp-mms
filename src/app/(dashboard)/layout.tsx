@@ -19,6 +19,7 @@ import { ViewerProvider } from "@/components/auth/viewer-provider";
 import type { AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { getFeatureAccess } from "@/lib/auth/workflow-access";
+import { loadInitialSetup } from "@/lib/initial-setup";
 import { dispatchEnabled, scheduleDispatch } from "@/lib/integrations/dispatch";
 import { appOrigin } from "@/lib/integrations/meeting-links";
 import { ProductionPermissionsProvider } from "@/components/auth/data-source";
@@ -72,6 +73,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   if (session.status === "blocked") return <AccountBlocked reason={session.reason} />;
 
   const { user } = session;
+
+  // Database baru: Super Admin wajib mengangkat CEO pertama sebelum memakai halaman lain.
+  if (user.role === "super_admin" && (await loadInitialSetup()).required) redirect("/pemasangan-awal");
 
   const access = await getFeatureAccess();
   // Pilihan menu lebar/ciut yang terakhir dipakai (cookie ditulis komponen sidebar).

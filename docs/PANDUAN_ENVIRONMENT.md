@@ -200,6 +200,8 @@ Vercel paket gratis hanya menjalankan cron sekali sehari. Untuk tiap 5 menit per
 
 Notifikasi ringkasan pagi pukul 07.00 WIB dinyalakan lewat perubahan database (migrasi M89), bukan lewat setelan di Vercel.
 
+Memindahkan aplikasi ke database kosong dan menambah pengguna: lihat `PANDUAN_DATABASE_BARU.md`.
+
 ## 7. Sumber harga
 
 - https://vercel.com/pricing dan https://vercel.com/docs/cron-jobs/usage-and-pricing

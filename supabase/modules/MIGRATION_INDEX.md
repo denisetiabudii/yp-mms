@@ -595,3 +595,11 @@ Pengguna ingin diingatkan tanpa harus membuka aplikasi dulu
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 89 | [20270206000000_morning_digest.sql](08-notifications/migrations/20270206000000_morning_digest.sql) | 08-notifications | Tiap pukul 07.00 WIB satu notifikasi ringkasan untuk yang punya sesuatu hari itu | 20270125000000 |
+
+## Stage S-initial-setup: Pemasangan awal
+
+Database baru perlu CEO pertama tanpa penyetuju.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 90 | [20270207000000_initial_setup.sql](03-user-management/migrations/20270207000000_initial_setup.sql) | 03-user-management | Halaman wajib mengangkat CEO pertama, terkunci sekali pakai. | 20270206000000 |
