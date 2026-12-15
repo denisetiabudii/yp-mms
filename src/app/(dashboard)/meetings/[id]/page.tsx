@@ -113,7 +113,7 @@ export default async function MeetingDetailPage({ params }: Props) {
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={shown} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
-      {session?.status === "ok" && <DatabaseMeetingControls meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
+      {session?.status === "ok" && <DatabaseMeetingControls ceoIds={directory?.ok ? directory.directory.people.filter((p) => p.isCeo).map((p) => p.id) : []} meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
       {scopeCard && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}
       {notesClient && (canNote || noteList.length > 0) && (
         <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />

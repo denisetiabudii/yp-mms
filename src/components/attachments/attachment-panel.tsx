@@ -6,6 +6,7 @@ import { Download, Eye, FileText, Paperclip, Trash2, Upload, X } from "lucide-re
 
 import { attachmentUrlAction, registerAttachmentAction, removeAttachmentAction } from "@/app/(dashboard)/attachments/actions";
 import { extensionOf, formatSize, isInlineViewable, storagePath, validateFile, type AttachmentItem, type AttachmentKind, type AttachmentLimits, QUARANTINE_BUCKET } from "@/lib/attachments/model";
+import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 const small = "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium";
@@ -103,6 +104,8 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
     else window.open(r.url, "_blank", "noopener,noreferrer");
   }
 
+  const confirm = useConfirmDialog();
+
   async function remove(item: AttachmentItem) {
     setMessage(null);
 
@@ -120,6 +123,8 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
   const chosenViewable = !!chosen && isInlineViewable(chosen.name);
 
   return (
+    <>
+    {confirm.dialog}
     <section aria-label={title} className={`rounded-xl border border-slate-200 bg-white p-5 ${items.length === 0 ? "print:hidden" : ""}`}>
       <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-800"><Paperclip className="size-4" aria-hidden />{title} ({items.length})</h2>
 
@@ -133,7 +138,7 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
               <span className="flex gap-2 print:hidden">
                 {isInlineViewable(a.fileName) && <button type="button" className={`${small} btn-info`} disabled={busy} onClick={() => void open(a, true)} aria-label={`Lihat ${a.fileName}`}><Eye className="size-3.5" aria-hidden />Lihat</button>}
                 <button type="button" className={`${small} btn-export`} disabled={busy} onClick={() => void open(a, false)} aria-label={`Unduh ${a.fileName}`}><Download className="size-3.5" aria-hidden />Unduh</button>
-                {a.canRemove && <button type="button" className={`${small} btn-danger`} disabled={busy} onClick={() => void remove(a)} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
+                {a.canRemove && <button type="button" className={`${small} btn-danger`} disabled={busy} onClick={() => confirm.ask({ title: "Hapus lampiran?", itemLabel: a.fileName, warning: "Berkas tidak lagi tampil di daftar. Penghapusan tercatat di Audit Log.", confirmLabel: "Ya, hapus", execute: () => remove(a) })} aria-label={`Hapus ${a.fileName}`}><Trash2 className="size-3.5" aria-hidden />Hapus</button>}
               </span>
             </li>
           ))}
@@ -187,5 +192,6 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
         </div>
       )}
     </section>
+    </>
   );
 }

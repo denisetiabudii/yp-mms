@@ -121,7 +121,8 @@ export const GUIDE: readonly GuideSection[] = [
     roles: WORKFLOW,
     body: `- Yang terlihat mengikuti peran, unit, dan keterlibatan Anda. Rapat Rahasia hanya untuk yang terlibat atau diberi akses oleh penanggung jawab rapat; CEO melihat semua rapat.
 - Bila Anda kehilangan hak atas rapat yang pekerjaannya belum disimpan, buka Dasbor bagian "Pekerjaan belum selesai" lalu "Ajukan Akses".
-- Selain itu, minta penanggung jawab rapat memberi akses.`,
+- Selain itu, minta penanggung jawab rapat memberi akses.
+- Membuat rapat hanya bisa dilakukan pengelola rapat (Direktur/Mudir, Manager, Kepala Divisi). Staff dan Notulis mengikuti rapat yang mengundang mereka; untuk meminta rapat baru, hubungi pengelola unit Anda.`,
   },
   {
     id: "admin-pengguna",

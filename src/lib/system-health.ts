@@ -25,7 +25,7 @@ export function evaluateHealth(env: EnvReport, db: DbReport, now = Date.now()): 
     c("env-secret", "Kunci rahasia server (SUPABASE_SECRET_KEY)", env.secretKey ? "ok" : "fail", env.secretKey ? "Terpasang di server." : "Belum terpasang: undangan, blokir login akun nonaktif, audit masuk gagal, dan metadata perangkat/lokasi tidak aktif."),
     c("env-signing", "Kunci tanda tangan konteks audit", env.signingKeyReadable ? "ok" : "warn", env.signingKeyReadable ? "Server dapat membaca kunci (perangkat/lokasi tercatat di audit)." : "Server tidak dapat membaca kunci: audit tetap tercatat tanpa perangkat/lokasi."),
     c("env-geo", "Lokasi perkiraan dari hosting", env.onVercel ? "ok" : "warn", env.onVercel ? "Berjalan di Vercel: header geolokasi dipercaya." : "Bukan Vercel: lokasi dicatat sebagai \"unknown\" (aman)."),
-    c("env-demo", "Mode Demo dimatikan di produksi", env.demoEnabled ? "warn" : "ok", env.demoEnabled ? "NEXT_PUBLIC_DEMO_MODE_ENABLED=true: halaman /demo aktif." : "Demo tidak aktif."),
+    c("env-demo", "Mode Demo", env.demoEnabled ? "warn" : "ok", env.demoEnabled ? "Masih AKTIF (NEXT_PUBLIC_DEMO_MODE_ENABLED=true): halaman /demo terbuka. Matikan sebelum dipakai klien." : "Tidak aktif (benar untuk produksi)."),
   ];
 
   if (!db) return [...out, c("db", "Laporan basis data", "fail", "system_health() tidak dapat dibaca (migrasi belum diterapkan atau Anda bukan Super Admin).")];
