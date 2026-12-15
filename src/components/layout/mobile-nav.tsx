@@ -14,12 +14,12 @@ import type { AppRole } from "@/lib/auth/roles";
 /** Nama pendek untuk tombol bawah: label menu yang panjang tidak muat. */
 const SHORT: Record<string, string> = {
   "/dashboard": "Dasbor", "/meetings": "Rapat", "/action-items": "Tugas", "/approvals": "Setujui", "/minutes": "Notulen", "/calendar": "Kalender", "/pengajuan-rapat": "Pengajuan",
-  "/organization": "Organisasi", "/users": "Pengguna", "/persetujuan-admin": "Persetujuan", "/audit-log": "Audit", "/shared-meetings": "Dibagikan",
+  "/dasbor-admin": "Dasbor", "/organization": "Organisasi", "/users": "Pengguna", "/persetujuan-admin": "Persetujuan", "/audit-log": "Audit", "/shared-meetings": "Dibagikan",
 };
 
 /** Empat menu yang paling sering dipakai tiap peran; yang tidak boleh dibuka dilewati dan diisi menu berikutnya. */
 function preferred(role: AppRole) {
-  if (role === "super_admin") return ["/organization", "/users", "/persetujuan-admin", "/audit-log"];
+  if (role === "super_admin") return ["/dasbor-admin", "/users", "/persetujuan-admin", "/organization"];
 
   return ["/dashboard", "/meetings", "/action-items", role === "ceo" || role === "direktur_unit" ? "/approvals" : "/minutes"];
 }

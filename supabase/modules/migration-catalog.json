@@ -584,6 +584,14 @@
       "versions": [
         "20270205000000"
       ]
+    },
+    {
+      "id": "M89",
+      "title": "Ringkasan pagi",
+      "why": "Pengguna ingin diingatkan tanpa harus membuka aplikasi dulu",
+      "versions": [
+        "20270206000000"
+      ]
     }
   ],
   "migrations": {
@@ -1120,6 +1128,12 @@
       "purpose": "CEO meneruskan pengajuan kepada pembuat rapat tingkat grup, dengan catatan",
       "needs": [
         "20270203000000"
+      ]
+    },
+    "20270206000000": {
+      "purpose": "Tiap pukul 07.00 WIB satu notifikasi ringkasan untuk yang punya sesuatu hari itu",
+      "needs": [
+        "20270125000000"
       ]
     }
   }

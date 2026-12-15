@@ -12,6 +12,7 @@ const PAGES: readonly [prefix: string, title: string, detail: string][] = [
   ["/persetujuan-admin", "Memuat Persetujuan Admin…", "Mengambil permintaan perubahan hak akses."],
   ["/archive", "Membuka Arsip…", "Mencari rapat lama; arsip yang besar perlu waktu sedikit lebih lama."],
   ["/reports", "Menyusun Laporan…", "Menghitung angka laporan untuk periode yang dipilih."],
+  ["/dasbor-admin", "Menyiapkan Dasbor Admin…", "Menghitung akun, hak akses, dan catatan keamanan."],
   ["/organization", "Memuat Organisasi…", "Mengambil struktur unit, departemen, dan jabatan."],
   ["/users", "Memuat Pengguna…", "Mengambil akun, peran, dan penugasan."],
   ["/mutasi-personel", "Memuat Mutasi Personel…", "Mengambil permintaan perpindahan antar unit."],

@@ -587,3 +587,11 @@ CEO tidak membuat rapat sehingga hanya bisa menolak
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 88 | [20270205000000_meeting_request_forward.sql](05-meetings/migrations/20270205000000_meeting_request_forward.sql) | 05-meetings | CEO meneruskan pengajuan kepada pembuat rapat tingkat grup, dengan catatan | 20270203000000 |
+
+## Stage M89: Ringkasan pagi
+
+Pengguna ingin diingatkan tanpa harus membuka aplikasi dulu
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 89 | [20270206000000_morning_digest.sql](08-notifications/migrations/20270206000000_morning_digest.sql) | 08-notifications | Tiap pukul 07.00 WIB satu notifikasi ringkasan untuk yang punya sesuatu hari itu | 20270125000000 |

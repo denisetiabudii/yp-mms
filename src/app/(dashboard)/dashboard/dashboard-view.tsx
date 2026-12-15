@@ -146,7 +146,7 @@ function Bars({
   );
 }
 
-export function DashboardView({ meetings: allMeetings, notices }: { meetings: Meeting[]; /** Pemberitahuan dan pekerjaan tertunda, ditampilkan di bawah judul. */ notices?: React.ReactNode }) {
+export function DashboardView({ meetings: allMeetings, notices, intro }: { meetings: Meeting[]; /** Pemberitahuan dan pekerjaan tertunda, ditampilkan di bawah judul. */ notices?: React.ReactNode; /** Sapaan dan ringkasan hari ini (Produksi), di atas judul. */ intro?: React.ReactNode }) {
   const allActions = useVisibleActions();
   const getMeeting = useMeetingLookup();
   const MINUTES_LIST = useMinutesList();
@@ -304,6 +304,7 @@ export function DashboardView({ meetings: allMeetings, notices }: { meetings: Me
 
   return (
     <div className="space-y-6">
+      {intro}
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dasbor</h1>

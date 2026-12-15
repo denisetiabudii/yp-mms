@@ -121,7 +121,7 @@ export function DemoController() {
         aria-expanded={open}
         aria-controls="demo-controller-panel"
         aria-label={on ? "Kontrol Mode Demo (aktif)" : "Kontrol Mode Demo"}
-        className={`fixed bottom-4 right-4 z-[90] inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${on ? "bg-amber-500 text-white hover:bg-amber-600" : "bg-slate-800 text-white hover:bg-slate-900"}`}
+        className={`fixed bottom-20 right-4 lg:bottom-4 z-[90] inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${on ? "bg-amber-500 text-white hover:bg-amber-600" : "bg-slate-800 text-white hover:bg-slate-900"}`}
       >
         <FlaskConical className="size-4" />
         <span className="hidden sm:inline">{on ? "Demo aktif" : "Mode Demo"}</span>
@@ -132,7 +132,7 @@ export function DemoController() {
           id="demo-controller-panel"
           role="dialog"
           aria-label="Kontrol Mode Demo"
-          className="fixed bottom-20 right-4 z-[90] flex max-h-[min(80vh,640px)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          className="fixed bottom-36 right-4 lg:bottom-20 z-[90] flex max-h-[min(70vh,640px)] lg:max-h-[min(80vh,640px)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         >
           <header className="flex items-center justify-between border-b bg-slate-50 px-4 py-3">
             <div>

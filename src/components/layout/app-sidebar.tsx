@@ -72,6 +72,7 @@ export const workspaceItems: NavItem[] = [
 export const managementItems: NavItem[] = [
   { title: "Arsip Rapat", url: "/archive", icon: Archive, iconColor: "text-amber-600", workflow: true },
   { title: "Laporan", url: "/reports", icon: BarChart3, iconColor: "text-cyan-600", workflow: true, roles: REPORT_ROLES },
+  { title: "Dasbor Admin", url: "/dasbor-admin", icon: LayoutDashboard, iconColor: "text-blue-600", roles: ADMIN_ONLY },
   { title: "Organisasi", url: "/organization", icon: Building2, iconColor: "text-violet-600", roles: ADMIN_ONLY },
   { title: "Pengguna & Hak Akses", url: "/users", icon: ShieldCheck, iconColor: "text-emerald-600", roles: ADMIN_ONLY },
   { title: "Rapat Dibagikan", url: "/shared-meetings", icon: FolderLock, iconColor: "text-blue-600", roles: ADMIN_ONLY },

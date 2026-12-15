@@ -7,6 +7,9 @@ import { listHandoffInbox, listMyDrafts, listMyHandoffs, listUnreadNotices } fro
 
 import { DashboardView } from "./dashboard-view";
 import { ListWindowNotice } from "@/components/work/list-window-notice";
+import { Greeting } from "@/components/dashboard/greeting";
+import { TodayCard } from "@/components/dashboard/today-card";
+import { loadGreeting } from "@/lib/greeting-data";
 
 /** Hanya data yang dipakai layar ini. */
 const NEED: WorkflowNeed = { minutes: true, actions: true, names: true };
@@ -17,12 +20,20 @@ export default async function DashboardPage() {
   await requireWorkflow();
   prefetchWorkflowData(NEED);
   const queries = await getMeetingQueries();
-  const [meetings, drafts, notices, handoffs, inbox] = await Promise.all([queries.listVisible(), listMyDrafts(), listUnreadNotices(), listMyHandoffs(), listHandoffInbox()]);
+  const [meetings, drafts, notices, handoffs, inbox, greeting] = await Promise.all([queries.listVisible(), listMyDrafts(), listUnreadNotices(), listMyHandoffs(), listHandoffInbox(), loadGreeting()]);
 
   return (
     <WorkflowSource need={NEED} actionsNotice>
       <DashboardView
         meetings={meetings}
+        intro={
+          greeting && (
+            <>
+              <Greeting name={greeting.name} isNew={greeting.isNew} serverHour={greeting.serverHour} />
+              <TodayCard meetings={meetings} viewerId={greeting.id} />
+            </>
+          )
+        }
         notices={
           <>
             <ListWindowNotice />

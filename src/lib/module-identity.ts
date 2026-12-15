@@ -24,6 +24,7 @@ export type ModuleId =
 /** Awalan rute (tanpa /demo) -> modul. Halaman detail, buat, dan ubah mewarisi modul induknya. */
 export const MODULE_BY_PREFIX: readonly [string, ModuleId][] = [
   ["/dashboard", "dashboard"],
+  ["/dasbor-admin", "dashboard"],
   ["/calendar", "calendar"],
   ["/meetings", "meetings"],
   ["/participants", "meetings"],

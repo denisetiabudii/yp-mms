@@ -108,7 +108,8 @@ export const GUIDE: readonly GuideSection[] = [
     title: "Dasbor, arsip, dan laporan",
     keywords: "dasbor arsip cari lama laporan ekspor statistik",
     roles: WORKFLOW,
-    body: `- "Dasbor" menampilkan ringkasan sesuai cakupan Anda dan pekerjaan yang belum selesai.
+    body: `- "Dasbor" diawali kartu "Hari Ini": rapat hari ini, tugas jatuh tempo, dan yang menunggu Anda. Tiap pukul 07.00 WIB ada notifikasi ringkasan bila ada yang perlu dikerjakan.
+- "Dasbor" menampilkan ringkasan sesuai cakupan Anda dan pekerjaan yang belum selesai.
 - "Arsip Rapat" untuk mencari rapat lama, termasuk kata di isi notulen.
 - "Laporan" hanya untuk CEO, Direktur/Mudir, Manager, dan Kepala Divisi.`,
   },
@@ -141,6 +142,7 @@ export const GUIDE: readonly GuideSection[] = [
 - "Organisasi" bagian pengaturan: jenis rapat, batas waktu tinjauan notulen, ukuran dan jenis lampiran, batas umur sesi.
 - "Mutasi Personel" untuk memindahkan orang antar unit.
 - "Audit Log" mencatat tindakan penting dan bisa diunduh sebagai CSV.
+- "Dasbor Admin" (halaman awal Super Admin): persetujuan dan permintaan akses yang menunggu, jumlah akun, login gagal 24 jam, unit yang hak aksesnya belum lengkap, dan aktivitas administrasi terbaru.
 - Super Admin tidak membuat atau membaca isi rapat.`,
   },
 ];

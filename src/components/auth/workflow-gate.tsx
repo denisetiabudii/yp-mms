@@ -11,7 +11,7 @@ export async function WorkflowGate({ children, landing = false }: { children: Re
   if ((await getFeatureAccess()).workflow) return <>{children}</>;
 
   // Halaman awal bagi akun tanpa alur kerja adalah administrasi, bukan dasbor kosong.
-  if (landing) redirect("/organization");
+  if (landing) redirect("/dasbor-admin");
 
   forbidden();
 }
