@@ -632,6 +632,14 @@
       "versions": [
         "20270211000000"
       ]
+    },
+    {
+      "id": "S-viewer-names",
+      "title": "Nama orang di rapat terbaca",
+      "why": "Super Admin Unit melihat tanda hubung pada nama.",
+      "versions": [
+        "20270212000000"
+      ]
     }
   ],
   "migrations": {
@@ -1204,6 +1212,12 @@
       "purpose": "Daftar pengajuan dan notifikasi menyebut siapa yang menolak, menjadwalkan, atau meneruskan.",
       "needs": [
         "20270205000000"
+      ]
+    },
+    "20270212000000": {
+      "purpose": "Nama orang yang terlibat terbaca oleh yang boleh melihat rapat.",
+      "needs": [
+        "20270210000000"
       ]
     }
   }

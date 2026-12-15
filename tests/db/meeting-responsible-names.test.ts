@@ -42,6 +42,14 @@ describe("nama penanggung jawab rapat terlihat oleh yang boleh melihat rapat", (
     expect(rows[1].is_primary).toBe(false);
   });
 
+  it("nama orang di rapat terbaca oleh peserta, dan tidak oleh yang tidak boleh melihat rapat", async () => {
+    const asMember = await t.as({ id: u.member }, (q) => q<{ user_id: string; full_name: string }>("select * from public.meeting_viewer_names($1)", [meeting]));
+    const asOutsider = await t.as({ id: u.outsider }, (q) => q("select * from public.meeting_viewer_names($1)", [meeting]));
+
+    expect(asMember.map((r) => r.user_id)).toEqual(expect.arrayContaining([u.mgr, u.member]));
+    expect(asOutsider).toEqual([]);
+  });
+
   it("yang tidak boleh melihat rapat tidak mendapat apa pun, dan daftar aslinya tetap tertutup bagi peserta", async () => {
     expect(await names("outsider")).toEqual([]);
     expect(await t.as({ id: u.member }, (q) => q("select * from public.meeting_managers"))).toEqual([]);

@@ -635,3 +635,11 @@ Penolakan dan tindakan lain harus menyebut pelakunya.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 94 | [20270211000000_request_actor_names.sql](05-meetings/migrations/20270211000000_request_actor_names.sql) | 05-meetings | Daftar pengajuan dan notifikasi menyebut siapa yang menolak, menjadwalkan, atau meneruskan. | 20270205000000 |
+
+## Stage S-viewer-names: Nama orang di rapat terbaca
+
+Super Admin Unit melihat tanda hubung pada nama.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 95 | [20270212000000_meeting_viewer_names.sql](05-meetings/migrations/20270212000000_meeting_viewer_names.sql) | 05-meetings | Nama orang yang terlibat terbaca oleh yang boleh melihat rapat. | 20270210000000 |

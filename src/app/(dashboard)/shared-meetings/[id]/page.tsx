@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Meeting = {
   id: string; meeting_number: string | null; title: string; purpose: string | null; classification: keyof typeof CLASSIFICATION_LABEL;
-  status: keyof typeof MEETING_STATUS_LABEL; mode: keyof typeof MEETING_MODE_LABEL; location: string | null; starts_at: string; ends_at: string;
+  status: keyof typeof MEETING_STATUS_LABEL; mode: keyof typeof MEETING_MODE_LABEL; location: string | null; starts_at: string; ends_at: string | null;
   leader_id: string; notetaker_id: string | null; org_node_id: string;
 };
 type Decision = { id?: string; text?: string; basis?: string; needsAction?: boolean };
@@ -35,7 +35,7 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
 
   if (!meeting) notFound();
 
-  const [agendas, participants, minute, unit, responsibleRes, grantRes] = await Promise.all([
+  const [agendas, participants, minute, unit, responsibleRes, grantRes, namesRes] = await Promise.all([
     supabase.from("meeting_agendas").select("position, topic").eq("meeting_id", id).order("position"),
     supabase.from("meeting_participants").select("user_id, attendance_status").eq("meeting_id", id),
     supabase.from("meeting_minutes").select("status, content").eq("meeting_id", id).maybeSingle<{ status: keyof typeof MINUTE_STATUS_LABEL; content: Content }>(),
@@ -43,12 +43,16 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
     // Penanggung jawab rapat dan keterangan pembagian (siapa, kapan, catatan); sebelum migrasi diterapkan, baris penanggung jawab tidak tampil.
     supabase.rpc("meeting_responsible_names", { p_meeting: id }),
     supabase.from("meeting_access").select("granted_by, note, created_at").eq("meeting_id", id).maybeSingle<{ granted_by: string | null; note: string | null; created_at: string }>(),
+    // Nama orang di rapat ini, terbaca oleh yang boleh melihat rapat (Super Admin Unit tidak membaca profil di luar unitnya); sebelum migrasi diterapkan: pembacaan profil biasa.
+    supabase.rpc("meeting_viewer_names", { p_meeting: id }),
   ]);
   const rows = (participants.data ?? []) as { user_id: string; attendance_status: string }[];
   const grant = grantRes.data;
   const responsible = responsibleRes.error ? [] : ((responsibleRes.data ?? []) as { full_name: string; is_primary: boolean }[]);
   const people = [meeting.leader_id, meeting.notetaker_id, grant?.granted_by, ...rows.map((p) => p.user_id)].filter((x): x is string => !!x);
-  const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", people);
+  const viewerNames = namesRes.error ? null : ((namesRes.data ?? []) as { user_id: string; full_name: string }[]);
+  const { data: profileRows } = viewerNames ? { data: null } : await supabase.from("profiles").select("id, full_name").in("id", people);
+  const profiles = viewerNames ? viewerNames.map((n) => ({ id: n.user_id, full_name: n.full_name })) : profileRows;
   const name = (uid: string | null) => (uid ? ((profiles ?? []).find((p) => p.id === uid)?.full_name as string | undefined) ?? "—" : "—");
   const content = minute.data?.content ?? {};
   const topics = new Map(((agendas.data ?? []) as { position: number; topic: string }[]).map((a) => [a.position, a.topic]));
@@ -62,7 +66,7 @@ export default async function SharedMeetingPage({ params }: { params: Promise<{ 
         classification: CLASSIFICATION_LABEL[meeting.classification] ?? meeting.classification,
         status: MEETING_STATUS_LABEL[meeting.status] ?? meeting.status,
         info: [
-          ["Waktu", `${formatDateTime(meeting.starts_at)} – ${formatDateTime(meeting.ends_at)}`],
+          ["Waktu", `${formatDateTime(meeting.starts_at)} – ${meeting.ends_at ? formatDateTime(meeting.ends_at) : "sampai selesai"}`],
           ["Unit", unit.data?.name ?? "—"],
           ["Bentuk", `${MEETING_MODE_LABEL[meeting.mode] ?? meeting.mode}${meeting.location ? ` · ${meeting.location}` : ""}`],
           ["Pimpinan rapat", name(meeting.leader_id)],
