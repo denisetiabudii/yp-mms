@@ -603,3 +603,19 @@ Database baru perlu CEO pertama tanpa penyetuju.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 90 | [20270207000000_initial_setup.sql](03-user-management/migrations/20270207000000_initial_setup.sql) | 03-user-management | Halaman wajib mengangkat CEO pertama, terkunci sekali pakai. | 20270206000000 |
+
+## Stage S-all-levels-above-know: Semua tingkat di atas tahu
+
+Setiap tingkat di atas rapat, sampai grup, harus tahu.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 91 | [20270208000000_all_levels_above_know.sql](05-meetings/migrations/20270208000000_all_levels_above_know.sql) | 05-meetings | Rapat wajib menyertakan wakil dari setiap tingkat di atasnya, dipilih pembuat rapat. | 20270204000000 |
+
+## Stage S-ceo-sees-all: CEO melihat semua rapat
+
+Keputusan pemilik: CEO melihat semua rapat termasuk Rahasia.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 92 | [20270209000000_ceo_sees_all_meetings.sql](05-meetings/migrations/20270209000000_ceo_sees_all_meetings.sql) | 05-meetings | CEO otomatis melihat semua rapat yang belum dihapus. | 20270113000000 |

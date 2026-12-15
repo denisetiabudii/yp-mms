@@ -25,7 +25,8 @@ import {
   decisionStatusStyles,
 } from "@/lib/actions";
 import { formatDate, minuteStatusStyles } from "@/lib/meetings";
-import { unitNameOf } from "@/lib/meeting-units";
+import { UnitDepartmentFilter } from "@/components/meetings/unit-department-filter";
+import { matchesOrg, unitNameOf } from "@/lib/meeting-units";
 import { listFilterClass as selectClass } from "@/components/ui/form-styles";
 
 export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meetings: Meeting[]; initialQuery?: string }) {
@@ -38,6 +39,8 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
   const visibleMeetingIds = new Set(MEETINGS.map((m) => m.id));
   const [search, setSearch] = React.useState(initialQuery);
   const [status, setStatus] = React.useState("all");
+  const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
 
   const rows = buildDecisionRows(ACTION_ITEMS, MINUTES_LIST).filter((row) => visibleMeetingIds.has(row.meetingId));
   const keyword = search.trim().toLowerCase();
@@ -48,10 +51,10 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
       .join(" ")
       .toLowerCase();
 
-    return (!keyword || haystack.includes(keyword)) && (status === "all" || row.status === status);
+    return (!keyword || haystack.includes(keyword)) && (status === "all" || row.status === status) && (!meeting || matchesOrg(meeting, unit, department));
   });
 
-  const page = useLoadMore(filtered, `${keyword}|${status}`);
+  const page = useLoadMore(filtered, `${keyword}|${status}|${unit}|${department}`);
   // Rincian satu keputusan (PRD FR-008) dibuka di bawah barisnya.
   const [openKey, setOpenKey] = React.useState<string | null>(null);
 
@@ -124,9 +127,10 @@ export function DecisionsView({ meetings: MEETINGS, initialQuery = "" }: { meeti
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <SuggestSearch id="search-decisions" label="Cari keputusan" placeholder="Cari keputusan..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
 
+            <UnitDepartmentFilter meetings={MEETINGS} unit={unit} department={department} onUnit={setUnit} onDepartment={setDepartment} />
             <select aria-label="Saring status keputusan" value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
               <option value="all">Semua Status</option>
               {DECISION_STATUSES.map((s) => (

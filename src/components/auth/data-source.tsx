@@ -20,6 +20,8 @@ export type Person = {
   unitId: string;
   /** Node organisasi tempat pengguna ditugaskan (unit/departemen/divisi). Dasar penyaringan pilihan pada formulir rapat. */
   orgNodeIds: readonly string[];
+  /** CEO sudah otomatis melihat semua rapat, jadi tidak masuk pilihan wajib diundang. */
+  isCeo?: boolean;
 };
 
 export type DataSourceValue = {

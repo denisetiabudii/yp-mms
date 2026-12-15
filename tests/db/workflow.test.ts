@@ -299,11 +299,14 @@ describe("production workflow", () => {
         expect(await seen(q, "meetings", "id", secret)).toBe(0);
         expect(await seen(q, "action_items", "id", direct)).toBe(0);
 
-        for (const who of [u.admin, u.ceo, u.director, u.support]) {
+        for (const who of [u.admin, u.director, u.support]) {
           await become(q, who);
           expect(await seen(q, "action_items", "id", fromSecret)).toBe(0);
           expect(await seen(q, "action_updates", "action_id", fromSecret)).toBe(0);
         }
+        // The CEO sees every meeting, so the tasks of a confidential meeting too (owner decision 2026-12-15).
+        await become(q, u.ceo);
+        expect(await seen(q, "action_items", "id", fromSecret)).toBe(1);
         await become(q, u.ceo);
         expect(await seen(q, "action_items", "id", direct)).toBe(1);
         expect(await codeOf(q, () => q("update public.action_items set status = 'selesai' where id = $1", [direct]))).toBe("42501");

@@ -10,7 +10,7 @@ import { createTestDb, type TestDb } from "./harness";
  *  - rahasia  : leader, notetaker, participants and explicit meeting_access grants ONLY.
  *  - internal : the above + managerial roles whose scope covers the meeting's org node.
  *  - umum     : the above + anyone assigned to the same unit.
- *  - super_admin and ceo get no automatic access to rahasia content.
+ *  - super_admin gets no automatic access to rahasia content; the ceo sees every meeting (owner decision 2026-12-15).
  */
 describe("meetings: can_view_meeting and RLS", () => {
   let t: TestDb;
@@ -142,8 +142,8 @@ describe("meetings: can_view_meeting and RLS", () => {
       expect(await visibleTo("dirLaz")).toEqual([INTERNAL, UMUM]);
     });
 
-    it("a group-wide CEO sees umum and internal everywhere, but NOT rahasia without an invitation", async () => {
-      expect(await visibleTo("ceo")).toEqual([INTERNAL, UMUM, WKF]);
+    it("a group-wide CEO sees every meeting everywhere, rahasia included, without an invitation", async () => {
+      expect(await visibleTo("ceo")).toEqual([INTERNAL, RAHASIA, UMUM, WKF]);
     });
 
     it("a super admin has no automatic access to meeting content", async () => {
@@ -201,7 +201,6 @@ describe("meetings: can_view_meeting and RLS", () => {
         }));
 
       expect(await q("staffPrg")).toEqual({ participants: 0, agendas: 0, grants: 0 });
-      expect(await q("ceo")).toEqual({ participants: 0, agendas: 0, grants: 0 });
       expect(await q("outsider")).toEqual({ participants: 0, agendas: 0, grants: 0 });
     });
 
@@ -213,13 +212,24 @@ describe("meetings: can_view_meeting and RLS", () => {
       expect(invited).toEqual({ participants: 2, agendas: 1 });
     });
 
+    it("the CEO reads the child rows of any meeting too, but access grants stay private to grantee and leader", async () => {
+      const rows = await t.as({ id: u.ceo }, async (query) => ({
+        participants: (await query("select * from public.meeting_participants where meeting_id = $1", [m.rahasia])).length,
+        agendas: (await query("select * from public.meeting_agendas where meeting_id = $1", [m.rahasia])).length,
+        grants: (await query("select * from public.meeting_access where meeting_id = $1", [m.rahasia])).length,
+      }));
+
+      expect(rows).toEqual({ participants: 2, agendas: 1, grants: 0 });
+    });
+
     it("a title search never returns rahasia meetings to people who may not open them", async () => {
       const search = (who: string) =>
         t.as({ id: u[who] }, (q) => q<{ title: string }>("select title from public.meetings where title ilike $1", ["%rahasia%"]));
 
-      for (const who of ["staffPrg", "mgrKeu", "dirLaz", "ceo", "admin", "outsider", "staffWkf"]) {
+      for (const who of ["staffPrg", "mgrKeu", "dirLaz", "admin", "outsider", "staffWkf"]) {
         expect(await search(who)).toEqual([]);
       }
+      expect((await search("ceo")).map((r) => r.title)).toEqual([RAHASIA]); // the CEO sees every meeting
       expect((await search("invited")).map((r) => r.title)).toEqual([RAHASIA]);
       expect((await search("granted")).map((r) => r.title)).toEqual([RAHASIA]);
     });

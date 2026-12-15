@@ -13,7 +13,7 @@
  */
 
 export type OrgNodeLite = { id: string; name: string; kind: string; parentId: string | null };
-export type PersonLite = { id: string; name: string; position: string; orgNodeIds: readonly string[] };
+export type PersonLite = { id: string; name: string; position: string; orgNodeIds: readonly string[]; /** CEO tidak mengisi kewajiban "wajib diundang": ia sudah melihat semua rapat. */ isCeo?: boolean };
 
 export type OrgGroup = {
   nodeId: string;
@@ -129,32 +129,45 @@ export function reconcileSelection(ids: readonly string[], eligibleIds: Readonly
   return { kept, removed };
 }
 
+export type LevelQuorum = { nodeId: string; parentName: string; required: number; included: number; missingIds: string[] };
+
 /**
- * Kewajiban menyertakan pengguna dari INDUK node pemilik rapat (Tahap F; padanan meeting_parent_quorum di database): minimal tiga, atau semua yang ada
- * bila kurang dari tiga. null bila tidak ada kewajiban (rapat tanpa induk, atau induk tanpa pengguna). Hanya bantuan tampilan; database dan perintah domain
- * menegakkannya. `involvedIds` = peserta, pimpinan, notulis, dan moderator.
+ * Kewajiban menyertakan pengguna dari SETIAP tingkat di atas node pemilik rapat, dari induk langsung sampai grup (padanan meeting_parent_quorum di
+ * database): minimal tiga per tingkat, atau semua yang ada bila kurang dari tiga; tingkat tanpa pengguna tidak mewajibkan apa pun. Daftar kosong bila
+ * tidak ada kewajiban (rapat tingkat grup). Hanya bantuan tampilan; database dan perintah domain menegakkannya. `involvedIds` = peserta, pimpinan,
+ * notulis, dan moderator.
  */
-export function parentQuorumFor(
+export function levelQuorumsFor(
   nodes: readonly OrgNodeLite[],
   people: readonly PersonLite[],
   ownerNodeId: string,
   involvedIds: readonly string[],
-): { parentName: string; required: number; included: number; missingIds: string[] } | null {
-  const owner = nodes.find((n) => n.id === ownerNodeId);
-  const parent = owner?.parentId ? nodes.find((n) => n.id === owner.parentId) : undefined;
-
-  if (!parent) return null;
-
-  const users = people.filter((p) => p.orgNodeIds.includes(parent.id));
-
-  if (users.length === 0) return null;
-
+): LevelQuorum[] {
   const have = new Set(involvedIds);
+  const result: LevelQuorum[] = [];
+  const seen = new Set<string>([ownerNodeId]);
 
-  return {
-    parentName: parent.name,
-    required: Math.min(3, users.length),
-    included: users.filter((p) => have.has(p.id)).length,
-    missingIds: users.filter((p) => !have.has(p.id)).map((p) => p.id),
-  };
+  for (let cur = nodes.find((n) => n.id === ownerNodeId)?.parentId; cur && !seen.has(cur); ) {
+    seen.add(cur);
+
+    const node = nodes.find((n) => n.id === cur);
+
+    if (!node) break;
+
+    const users = people.filter((p) => !p.isCeo && p.orgNodeIds.includes(node.id));
+
+    if (users.length > 0) {
+      result.push({
+        nodeId: node.id,
+        parentName: node.name,
+        required: Math.min(3, users.length),
+        included: users.filter((p) => have.has(p.id)).length,
+        missingIds: users.filter((p) => !have.has(p.id)).map((p) => p.id),
+      });
+    }
+
+    cur = node.parentId;
+  }
+
+  return result;
 }

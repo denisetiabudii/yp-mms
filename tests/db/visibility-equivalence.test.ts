@@ -61,11 +61,11 @@ describe("meeting visibility: new context-based rules equal the previous definit
       }
     }
 
-    // The previous definition (20261213000000) with the Tahap E change (20270113000000): Umum by assignment scope, not by whole unit. Kept only as the reference for this test.
+    // The previous definition (20261213000000) with the Tahap E change (20270113000000) and the owner decision of 2026-12-15 (20270209000000: the CEO sees every meeting). Kept only as the reference for this test.
     await t.db.exec(`
       create function public.ref_can_view_meeting_v1(p_meeting uuid) returns boolean language sql stable security definer set search_path = '' as $$
         select coalesce((select m.deleted_at is null and public.is_workflow_user() and (
-          m.leader_id = (select auth.uid()) or m.notetaker_id = (select auth.uid())
+          public.my_role() = 'ceo' or m.leader_id = (select auth.uid()) or m.notetaker_id = (select auth.uid())
           or exists (select 1 from public.meeting_participants mp where mp.meeting_id = m.id and mp.user_id = (select auth.uid()))
           or exists (select 1 from public.meeting_access ma where ma.meeting_id = m.id and ma.user_id = (select auth.uid()))
           or public.can_manage_access(m.id)

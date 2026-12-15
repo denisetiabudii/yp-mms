@@ -51,3 +51,7 @@ export function departmentOptions(meetings: readonly Meeting[], unitId: string):
 
   return [...found.values()].sort(byName);
 }
+
+/** Apakah rapat ini masuk saringan unit dan departemen/divisi terpilih ("all" = tanpa saringan). */
+export const matchesOrg = (m: Meeting, unit: string, department: string): boolean =>
+  (unit === "all" || m.unitId === unit) && (department === "all" || m.departmentId === department);

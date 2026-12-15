@@ -28,7 +28,8 @@ import {
   minuteStatusStyles,
   type MinuteStatus,
 } from "@/lib/meetings";
-import { unitNameOf } from "@/lib/meeting-units";
+import { UnitDepartmentFilter } from "@/components/meetings/unit-department-filter";
+import { matchesOrg, unitNameOf } from "@/lib/meeting-units";
 
 /** Tab status sesuai PRD bagian 13: Draft, Menunggu review, Disetujui, Revisi. */
 const TABS = ["Semua", ...MINUTE_STATUSES.filter((s) => s !== "Belum dibuat")] as const;
@@ -57,9 +58,11 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
   const MINUTES = useMinutesList();
   const [search, setSearch] = React.useState(initialSearch);
   const [tab, setTab] = React.useState<Tab>("Semua");
+  const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
 
   // Gabungkan rapat + notulennya. Status & versi diambil dari data notulen.
-  const rows = MEETINGS.flatMap((meeting) => {
+  const rows = MEETINGS.filter((meeting) => matchesOrg(meeting, unit, department)).flatMap((meeting) => {
     const minute = MINUTES.find((m) => m.meetingId === meeting.id);
     const status: MinuteStatus = minute?.status ?? meeting.minuteStatus;
 
@@ -78,6 +81,7 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
   // Rapat selesai yang belum punya notulen: perlu ditindaklanjuti notulis.
   const missing = MEETINGS.filter(
     (meeting) =>
+      matchesOrg(meeting, unit, department) &&
       meeting.status === "Selesai" &&
       !MINUTES.some((m) => m.meetingId === meeting.id) &&
       meeting.minuteStatus === "Belum dibuat",
@@ -114,7 +118,7 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
 
   const tabCount = (t: Tab) => (t === "Semua" ? rows.length : count(t));
 
-  const page = useLoadMore(filtered, JSON.stringify([keyword, tab]));
+  const page = useLoadMore(filtered, JSON.stringify([keyword, tab, unit, department]));
 
   return (
     <div className="space-y-6">
@@ -186,7 +190,10 @@ function MinutesView({ initialSearch, meetings: MEETINGS }: { initialSearch: str
               ))}
             </div>
 
-            <SuggestSearch id="search-minutes" label="Cari notulen" placeholder="Cari notulen..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <UnitDepartmentFilter meetings={MEETINGS} unit={unit} department={department} onUnit={setUnit} onDepartment={setDepartment} />
+              <SuggestSearch id="search-minutes" label="Cari notulen" placeholder="Cari notulen..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
+            </div>
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMeeting, saveRoster, updateMeeting, type MeetingInput } from "@/domain/commands/meetings";
-import { parentNodeUsers, parentQuorum, parentQuorumSwitch } from "@/domain/policy";
+import { levelQuorums, parentNodeUsers, parentQuorum, parentQuorumSwitch } from "@/domain/policy";
 import { buildSeed } from "@/data/demo/seed";
 import type { Actor, CommandResult, DemoDb } from "@/domain/types";
 
@@ -32,7 +32,10 @@ const baseInput = (db: DemoDb, participantIds: string[]): MeetingInput => ({
   agenda: [{ topic: "Pembukaan", ownerId: null, durationMinutes: null }],
 });
 
-describe("demo: at least three users of the parent in every meeting (Tahap F)", () => {
+/** Pengguna yang cukup untuk memenuhi kewajiban SEMUA tingkat di atas node itu. */
+const picks = (db: DemoDb, node: string) => levelQuorums(db, node, []).flatMap((q) => q.missing.slice(0, q.required));
+
+describe("demo: at least three users of every level above in every meeting", () => {
   beforeAll(() => {
     parentQuorumSwitch.enforced = true;
   });
@@ -40,39 +43,44 @@ describe("demo: at least three users of the parent in every meeting (Tahap F)", 
     parentQuorumSwitch.enforced = false;
   });
 
-  it("the parent of a department is its unit; its active users are required (up to three)", () => {
+  it("every level above a department is required: the unit first, then the group (up to three each)", () => {
     const db = buildSeed();
     const users = parentNodeUsers(db, "laz-program");
-    const q = parentQuorum(db, "laz-program", []);
+    const levels = levelQuorums(db, "laz-program", []);
 
     expect(users.length).toBeGreaterThan(0);
-    expect(q?.required).toBe(Math.min(3, users.length));
-    expect(q?.included).toBe(0);
-    expect(q?.missing.sort()).toEqual([...users].sort());
-    expect(parentQuorum(db, "laz-program", users)?.included).toBe(users.length);
-    // A unit's parent is the group; the group node itself has none.
-    expect(parentNodeUsers(db, "grup")).toEqual([]);
+    expect(levels[0].required).toBe(Math.min(3, users.length));
+    expect(levels[0].included).toBe(0);
+    expect(levels[0].missing.sort()).toEqual([...users].sort());
+    expect(levels.length).toBeGreaterThanOrEqual(1);
+    expect(levelQuorums(db, "laz-program", picks(db, "laz-program")).every((q) => q.included >= q.required)).toBe(true);
+    expect(parentQuorum(db, "laz-program", picks(db, "laz-program"))?.included).toBe(users.length < 3 ? users.length : 3);
+    // The group node itself has nobody above it.
+    expect(levelQuorums(db, "grup", [])).toEqual([]);
   });
 
   it("creating or editing a meeting without enough parent users is refused; with them it works; any classification", () => {
     const db = buildSeed();
-    const users = parentNodeUsers(db, "laz-program");
-    const need = Math.min(3, users.length);
+    const need = picks(db, "laz-program");
+    const levels = levelQuorums(db, "laz-program", []);
 
     for (const classification of ["umum", "internal"] as const) {
       expect(createMeeting(db, manager, { ...baseInput(db, ["demo-staff"]), classification }).ok, classification).toBe(false);
     }
 
-    const created = must(createMeeting(db, manager, baseInput(db, ["demo-staff", ...users.slice(0, need)])));
+    const created = must(createMeeting(db, manager, baseInput(db, ["demo-staff", ...need])));
     const id = created.data.meetingId;
 
-    // Editing: dropping the parent users again is refused.
+    // A meeting that satisfies only the nearest level is refused when a higher level (the group) also has users.
+    if (levels.length > 1) expect(createMeeting(db, manager, baseInput(db, ["demo-staff", ...levels[0].missing.slice(0, levels[0].required)])).ok).toBe(false);
+
+    // Editing: dropping the required users again is refused.
     expect(updateMeeting(created.db, manager, id, baseInput(db, ["demo-staff"])).ok).toBe(false);
-    expect(updateMeeting(created.db, manager, id, { ...baseInput(db, ["demo-staff", ...users.slice(0, need)]), title: "UJI Induk (ubah)" }).ok).toBe(true);
+    expect(updateMeeting(created.db, manager, id, { ...baseInput(db, ["demo-staff", ...need]), title: "UJI Induk (ubah)" }).ok).toBe(true);
 
     // The roster: removing a parent user is refused; changing only attendance is not checked.
     const rows = created.db.participants.filter((p) => p.meetingId === id).map((p) => ({ userId: p.userId, attendanceStatus: p.attendanceStatus, absenceNote: p.absenceNote ?? "" }));
-    const withoutParent = rows.filter((r) => r.userId !== users[0]);
+    const withoutParent = rows.filter((r) => r.userId !== need[0]);
 
     expect(saveRoster(created.db, manager, id, withoutParent).ok).toBe(false);
     expect(saveRoster(created.db, manager, id, rows.map((r) => (r.userId === "demo-staff" ? { ...r, attendanceStatus: "Hadir" } : r))).ok).toBe(true);
@@ -80,8 +88,7 @@ describe("demo: at least three users of the parent in every meeting (Tahap F)", 
 
   it("the check is only for scheduled meetings", () => {
     const db = buildSeed();
-    const users = parentNodeUsers(db, "laz-program");
-    const created = must(createMeeting(db, manager, baseInput(db, ["demo-staff", ...users.slice(0, 3)])));
+    const created = must(createMeeting(db, manager, baseInput(db, ["demo-staff", ...picks(db, "laz-program")])));
     const finished: DemoDb = { ...created.db, meetings: created.db.meetings.map((m) => (m.id === created.data.meetingId ? { ...m, status: "selesai" as const } : m)) };
 
     expect(parentQuorum(finished, "laz-program", [])).not.toBeNull(); // the rule itself is the same

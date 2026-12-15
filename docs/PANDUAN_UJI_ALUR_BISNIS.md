@@ -238,6 +238,8 @@ Berlaku setelah M78 dan M79 diterapkan. Menggantikan aturan "Direktur/wakil unit
 3. **Tambah dari tim/komite**: pilih "[UJI] Komite Audit" → **Tambahkan anggota**. ☐ Anggota yang dapat dipilih ikut tercentang.
 4. **Simpan Rapat.** ☐ "Rapat berhasil dibuat". ☐ Nomor rapat berformat `YP/<unit>/<departemen>/<urut>/<bulan Romawi>/<tahun>`.
 5. Ulangi dengan klasifikasi **Umum** dan **Rahasia** (dipakai di bagian 7).
+6. **Wajib diundang:** rapat departemen meminta wakil dari unit DAN dari grup (minimal 3 atau semua yang ada, dipilih sendiri; CEO tidak masuk daftar karena sudah melihat semua rapat). ☐ Tanpa itu **Simpan Rapat** ditolak dengan pesan jelas.
+7. **Cakupan rapat:** ☐ ada pilihan "Seluruh … dan semua turunannya"; ☐ mencentang satu bagian ikut mencentang turunannya.
 
 ### 2.2 Draf otomatis
 1. Mulai buat rapat baru, isi judul, tunggu beberapa detik (☐ "Draf tersimpan otomatis…"), tutup tab.
@@ -255,8 +257,8 @@ Berlaku setelah M78 dan M79 diterapkan. Menggantikan aturan "Direktur/wakil unit
 4. Buat rapat lain lalu **Batalkan rapat** dengan alasan. ☐ Peserta mendapat notifikasi pembatalan; rapat tidak bisa diubah lagi.
 
 ### 2.5 Pengelola dan izin akses (akun: Manager sebagai pengelola rapat Rahasia)
-1. Di rapat Rahasia: **Beri akses** kepada CEO dengan catatan. ☐ CEO kini melihat rapat itu; sebelumnya tidak.
-2. Biarkan CEO membuka rapat itu di peramban lain, lalu **Cabut** akses. ☐ Paling lama sekitar 5 detik halaman CEO dibekukan (isi disembunyikan, pesan "Akses Anda ke rapat ini sudah dicabut") lalu pindah ke Dasbor. ☐ CEO tidak melihatnya lagi.
+1. Di rapat Rahasia: **Beri akses** kepada Direktur dengan catatan. ☐ Direktur kini melihat rapat itu; sebelumnya tidak. (CEO selalu melihat semua rapat, termasuk Rahasia.)
+2. Biarkan Direktur membuka rapat itu di peramban lain, lalu **Cabut** akses. ☐ Paling lama sekitar 5 detik halaman Direktur dibekukan (isi disembunyikan, pesan "Akses Anda ke rapat ini sudah dicabut") lalu pindah ke Dasbor. ☐ Direktur tidak melihatnya lagi.
 2b. Buka rapat Rahasia, lalu putuskan internet (atau DevTools → Network → Offline). ☐ Isi disembunyikan dengan pesan "Koneksi terputus"; sambungkan lagi → ☐ tampil kembali tanpa kehilangan isian.
 3. Pembuat rapat tampil sebagai penanggung jawab **Utama**. Tambah penanggung jawab kedua (Direktur). ☐ Yang utama tidak punya tombol Cabut.
 3a. (Direktur) buka rapat itu. ☐ Tidak bisa menambah atau mencabut penanggung jawab (termasuk dirinya), tetapi masih bisa memberi/mencabut izin akses.
@@ -436,7 +438,7 @@ Buka `/demo/login` (bila Mode Demo diaktifkan di server) → **Aktifkan Demo** �
 | Terlibat (pimpinan, notulis, peserta) | ✔ | ✔ | ✔ |
 | Diberi izin / akses sementara aktif | ✔ | ✔ | ✔ |
 | Penanggung jawab rapat | ✔ | ✔ | ✔ |
-| CEO | ✔ | ✔ (seluruh grup) | Hanya bila terlibat/diizinkan |
+| CEO | ✔ | ✔ (seluruh grup) | ✔ (selalu; keputusan pemilik 2026-12-15) |
 | Direktur Unit, Manager, Kepala Divisi | ✔ | ✔ (cakupannya) | Hanya bila terlibat/diizinkan |
 | Notulis, Pimpinan Rapat, Staff | ✔ (unitnya) | Hanya bila terlibat/diizinkan | Hanya bila terlibat/diizinkan |
 | Super Admin | ✘ | ✘ | ✘ — kecuali dibagikan (hanya baca, menu Rapat Dibagikan) |

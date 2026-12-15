@@ -7,6 +7,7 @@ import { CheckCircle2, UsersRound } from "lucide-react";
  * daftar peserta lain supaya jelas siapa yang harus dipilih dan mengapa. Hanya bantuan tampilan; database yang menegakkan.
  */
 export function RequiredAttendees({
+  step = 1,
   organizerName,
   parentName,
   members,
@@ -16,6 +17,8 @@ export function RequiredAttendees({
   onToggle,
   onFill,
 }: {
+  /** Nomor bagian, karena ada satu bagian untuk tiap tingkat di atas penyelenggara. */
+  step?: number;
   organizerName: string;
   parentName: string;
   members: readonly { id: string; name: string; position: string }[];
@@ -34,12 +37,12 @@ export function RequiredAttendees({
     <fieldset className={`min-w-0 space-y-3 rounded-xl border-2 p-3 ${done ? "border-emerald-300" : "border-amber-400"}`}>
       <legend className="flex items-center gap-1.5 px-1.5 text-sm font-semibold text-slate-800">
         <UsersRound className="size-4" aria-hidden="true" />
-        1. Wajib diundang dari {parentName}
+        {step}. Wajib diundang dari {parentName}
       </legend>
 
       <p className="text-sm text-slate-600">
         <strong>{organizerName}</strong> berada di bawah <strong>{parentName}</strong>. Karena itu setiap rapat {organizerName} harus mengundang minimal{" "}
-        <strong>{required} orang</strong> dari {parentName}.
+        <strong>{required} orang</strong> dari {parentName}. Pilih orang yang Anda percaya: merekalah yang ikut mengetahui rapat ini dari tingkat itu.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">

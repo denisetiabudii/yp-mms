@@ -1,6 +1,6 @@
 /**
- * Lingkup peserta sebuah rapat (murni): orang di node penyelenggara dan bagian di bawahnya, ditambah orang di tingkat tepat di
- * atasnya (wajib diundang). Rapat tingkat grup mencakup semua unit. Rapat bersama unit lain diajukan ke tingkat grup.
+ * Lingkup peserta sebuah rapat (murni): orang di node penyelenggara dan bagian di bawahnya, ditambah orang di SEMUA tingkat di
+ * atasnya sampai grup (wajib diundang). Rapat tingkat grup mencakup semua unit. Rapat bersama unit lain diajukan ke tingkat grup.
  */
 import { subtreeIds, type OrgNodeLite } from "@/domain/org-selection";
 import type { MeetingDirectory } from "@/lib/meeting-data/directory";
@@ -26,7 +26,9 @@ export function participantScope(directory: MeetingDirectory, ownerNodeId: strin
 
   const tree = directoryTree(directory);
   const inside = subtreeIds(tree, ownerNodeId);
-  const parentId = tree.find((n) => n.id === ownerNodeId)?.parentId;
+  const above = new Set<string>();
 
-  return new Set(directory.people.filter((p) => (p.orgNodeIds ?? []).some((id) => inside.has(id) || id === parentId)).map((p) => p.id));
+  for (let cur = tree.find((n) => n.id === ownerNodeId)?.parentId; cur && !above.has(cur); cur = tree.find((n) => n.id === cur)?.parentId) above.add(cur);
+
+  return new Set(directory.people.filter((p) => (p.orgNodeIds ?? []).some((id) => inside.has(id) || above.has(id))).map((p) => p.id));
 }

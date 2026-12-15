@@ -33,7 +33,7 @@ import {
   type ActionItem,
 } from "@/lib/actions";
 import { formatDate } from "@/lib/meetings";
-import { unitOptions } from "@/lib/meeting-units";
+import { departmentOptions, unitOptions } from "@/lib/meeting-units";
 import { listFilterClass as selectClass } from "@/components/ui/form-styles";
 
 const TABS = ["Semua", "Tugas saya", "Tugas unit", "Terlambat"] as const;
@@ -83,8 +83,11 @@ export default function ActionItemsView() {
   const [priority, setPriority] = React.useState("all");
   // Tugas per unit (unit rapat asal); instruksi langsung tidak melekat pada rapat sehingga punya pilihan sendiri.
   const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
   const units = unitOptions(ACTION_ITEMS.flatMap((a) => (a.meetingId ? (lookupMeeting(a.meetingId) ?? []) : [])));
   const [view, setView] = React.useState<"daftar" | "kanban">("daftar");
+  const sourceMeetings = ACTION_ITEMS.flatMap((a) => (a.meetingId ? (lookupMeeting(a.meetingId) ?? []) : []));
+  const departments = unit === "all" || unit === "langsung" ? [] : departmentOptions(sourceMeetings, unit);
 
   const today = todayJakarta();
   const keyword = search.trim().toLowerCase();
@@ -106,7 +109,8 @@ export default function ActionItemsView() {
       (!keyword || haystack.includes(keyword)) &&
       (status === "all" || item.status === status) &&
       (priority === "all" || item.priority === priority) &&
-      (unit === "all" || (unit === "langsung" ? !item.meetingId : lookupMeeting(item.meetingId ?? "")?.unitId === unit))
+      (unit === "all" || (unit === "langsung" ? !item.meetingId : lookupMeeting(item.meetingId ?? "")?.unitId === unit)) &&
+      (department === "all" || lookupMeeting(item.meetingId ?? "")?.departmentId === department)
     );
   }).sort((a, b) => a.deadline.localeCompare(b.deadline));
 
@@ -129,7 +133,7 @@ export default function ActionItemsView() {
 
   const tabCount = (t: Tab) => (t === "Semua" ? ACTION_ITEMS.length : t === "Tugas saya" ? mineCount : t === "Tugas unit" ? ACTION_ITEMS.length - mineCount : overdueCount);
 
-  const page = useLoadMore(filtered, JSON.stringify([keyword, tab, status, priority, unit]));
+  const page = useLoadMore(filtered, JSON.stringify([keyword, tab, status, priority, unit, department]));
 
   return (
     <div className="space-y-6">
@@ -235,12 +239,19 @@ export default function ActionItemsView() {
               ))}
             </select>
 
-            <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
+            <select aria-label="Saring unit" value={unit} onChange={(e) => { setUnit(e.target.value); setDepartment("all"); }} className={selectClass}>
               <option value="all">Semua Unit</option>
               {units.map((u) => (
                 <option key={u.id} value={u.id}>{u.name}</option>
               ))}
               <option value="langsung">Instruksi langsung</option>
+            </select>
+
+            <select aria-label="Saring departemen atau divisi" value={department} onChange={(e) => setDepartment(e.target.value)} disabled={departments.length === 0} className={`${selectClass} disabled:cursor-not-allowed disabled:border-dashed disabled:text-slate-500`}>
+              <option value="all">{unit === "all" || unit === "langsung" ? "Pilih unit dahulu" : departments.length === 0 ? "Tanpa departemen" : "Semua departemen/divisi"}</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
             </select>
           </div>
         </div>

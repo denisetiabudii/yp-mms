@@ -48,8 +48,8 @@ export const GUIDE: readonly GuideSection[] = [
     keywords: "buat membuat rapat baru jadwal undang peserta agenda pimpinan notulis klasifikasi rahasia internal umum ubah batalkan draf",
     roles: CREATORS,
     body: `- Menu "Rapat" lalu "Buat Rapat". Isi judul, jenis, klasifikasi, unit/departemen, tanggal dan jam, mode dan lokasi, pimpinan rapat, notulis, peserta, dan agenda, lalu "Simpan Rapat".
-- Klasifikasi: Umum dan Internal mengikuti cakupan unit; Rahasia hanya terlihat oleh yang terlibat atau diberi akses.
-- Di bagian "Pengelola dan Peserta", isi dulu "Wajib diundang dari ..." (orang dari tingkat di atas unit penyelenggara, biasanya minimal 3); tombol "Pilihkan otomatis" memilihkannya. Lalu pilih "Peserta lain", yaitu orang di unit penyelenggara dan bagian di bawahnya. Rapat yang melibatkan unit lain diajukan ke tingkat grup.
+- Klasifikasi: Umum dan Internal mengikuti cakupan unit; Rahasia hanya terlihat oleh yang terlibat atau diberi akses, kecuali CEO yang selalu melihat semua rapat.
+- Di bagian "Pengelola dan Peserta", isi dulu "Wajib diundang dari ..." (orang dari SETIAP tingkat di atas penyelenggara sampai grup, masing-masing minimal 3 atau semua yang ada; CEO tidak perlu dipilih karena sudah melihat semua rapat; Anda yang memilih orang yang dipercaya); tombol "Pilihkan otomatis" memilihkannya. Lalu pilih "Peserta lain", yaitu orang di unit penyelenggara dan bagian di bawahnya. Rapat yang melibatkan unit lain diajukan ke tingkat grup.
 - Isian tersimpan otomatis sebagai draf dan bisa dilanjutkan.
 - Ubah tanggal, jam, lokasi, atau klasifikasi wajib menyertakan alasan.
 - Hanya penanggung jawab utama rapat yang bisa membatalkan.`,
@@ -118,7 +118,7 @@ export const GUIDE: readonly GuideSection[] = [
     title: "Tidak bisa melihat rapat atau halaman",
     keywords: "tidak bisa lihat akses ditolak hilang tidak ditemukan izin akses sementara rahasia",
     roles: WORKFLOW,
-    body: `- Yang terlihat mengikuti peran, unit, dan keterlibatan Anda. Rapat Rahasia hanya untuk yang terlibat atau diberi akses oleh penanggung jawab rapat.
+    body: `- Yang terlihat mengikuti peran, unit, dan keterlibatan Anda. Rapat Rahasia hanya untuk yang terlibat atau diberi akses oleh penanggung jawab rapat; CEO melihat semua rapat.
 - Bila Anda kehilangan hak atas rapat yang pekerjaannya belum disimpan, buka Dasbor bagian "Pekerjaan belum selesai" lalu "Ajukan Akses".
 - Selain itu, minta penanggung jawab rapat memberi akses.`,
   },

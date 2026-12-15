@@ -133,30 +133,53 @@ export function myUnitIds(db: DemoDb, userId: string): Set<string> {
 
 /* --------------------- Minimal tiga pengguna dari induk (Tahap F) --------------------- */
 
-/** Akun aktif (bukan Super Admin) yang bertugas langsung di induk node p_node. Padanan parent_node_users(). */
+/** Akun aktif (bukan Super Admin, bukan CEO) yang bertugas langsung di induk node p_node. Padanan parent_node_users(). */
 export function parentNodeUsers(db: DemoDb, nodeId: string): string[] {
   const parent = byId(db.orgNodes, nodeId)?.parentId;
 
   if (!parent) return [];
 
-  return [...new Set(db.assignments.filter((a) => a.orgNodeId === parent && isWorkflowPerson(db, a.userId)).map((a) => a.userId))];
+  return [...new Set(db.assignments.filter((a) => a.orgNodeId === parent && isWorkflowPerson(db, a.userId) && getProfile(db, a.userId)?.role !== "ceo").map((a) => a.userId))];
 }
 
 /** Hanya uji: uji lain membuat rapat tanpa pengguna induk, jadi penegakan dimatikan oleh tests/setup/quorum-off.ts dan dinyalakan kembali di uji khususnya. */
 export const parentQuorumSwitch = { enforced: true };
 
-/** Kewajiban menyertakan pengguna induk (padanan meeting_parent_quorum); null bila tidak ada kewajiban. */
-export function parentQuorum(db: DemoDb, orgNodeId: string, involved: readonly (string | null | undefined)[]): { parentName: string; required: number; included: number; missing: string[] } | null {
-  if (!parentQuorumSwitch.enforced) return null;
+export type LevelQuorumDemo = { parentName: string; required: number; included: number; missing: string[] };
 
-  const users = parentNodeUsers(db, orgNodeId);
+/** Akun aktif (bukan Super Admin) yang bertugas langsung di node nodeId. Padanan meeting_node_users(). */
+function nodeUsers(db: DemoDb, nodeId: string): string[] {
+  // CEO sudah otomatis melihat semua rapat, jadi tidak masuk kewajiban.
+  return [...new Set(db.assignments.filter((a) => a.orgNodeId === nodeId && isWorkflowPerson(db, a.userId) && getProfile(db, a.userId)?.role !== "ceo").map((a) => a.userId))];
+}
 
-  if (users.length === 0) return null;
+/**
+ * Kewajiban menyertakan pengguna dari SETIAP tingkat di atas node pemilik rapat, dari induk langsung sampai grup (padanan meeting_parent_quorum):
+ * minimal tiga per tingkat (semua bila kurang); tingkat tanpa pengguna tidak mewajibkan apa pun. Kosong bila tidak ada kewajiban.
+ */
+export function levelQuorums(db: DemoDb, orgNodeId: string, involved: readonly (string | null | undefined)[]): LevelQuorumDemo[] {
+  if (!parentQuorumSwitch.enforced) return [];
 
   const have = new Set(involved.filter((x): x is string => !!x));
-  const included = users.filter((u) => have.has(u));
+  const result: LevelQuorumDemo[] = [];
+  const seen = new Set<string>([orgNodeId]);
 
-  return { parentName: byId(db.orgNodes, byId(db.orgNodes, orgNodeId)?.parentId)?.name ?? "induk", required: Math.min(3, users.length), included: included.length, missing: users.filter((u) => !have.has(u)) };
+  for (let node = byId(db.orgNodes, byId(db.orgNodes, orgNodeId)?.parentId); node && !seen.has(node.id); node = byId(db.orgNodes, node.parentId)) {
+    seen.add(node.id);
+
+    const users = nodeUsers(db, node.id);
+
+    if (users.length > 0) result.push({ parentName: node.name, required: Math.min(3, users.length), included: users.filter((u) => have.has(u)).length, missing: users.filter((u) => !have.has(u)) });
+  }
+
+  return result;
+}
+
+/** Kewajiban yang belum terpenuhi (yang terdekat lebih dulu); bila semua terpenuhi, yang terdekat; null bila tidak ada kewajiban. */
+export function parentQuorum(db: DemoDb, orgNodeId: string, involved: readonly (string | null | undefined)[]): LevelQuorumDemo | null {
+  const all = levelQuorums(db, orgNodeId, involved);
+
+  return all.find((q) => q.included < q.required) ?? all[0] ?? null;
 }
 
 export const parentQuorumMessage = (q: { parentName: string; required: number; included: number }) =>
@@ -237,7 +260,7 @@ export function canViewAdminUser(db: DemoDb, actor: Actor, userId: string): bool
  *     (SATU-SATUNYA jalur ke Rahasia).
  *  2. Umum: unit rapat termasuk unit pengguna.
  *  3. Internal: role pemegang kewenangan dan node rapat dalam cakupan.
- * Super Admin dan CEO TIDAK otomatis melihat isi Rahasia (interim D1).
+ * Super Admin TIDAK otomatis melihat isi Rahasia (interim D1). CEO melihat semua rapat, termasuk Rahasia (keputusan pemilik 2026-12-15).
  */
 export function canViewMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): boolean {
   if (meeting.deletedAt) return false;
@@ -245,6 +268,9 @@ export function canViewMeeting(db: DemoDb, actor: Actor, meeting: MeetingRec): b
   if (!isWorkflowPerson(db, actor.id)) return false;
 
   const profile = getProfile(db, actor.id)!;
+
+  // CEO melihat semua rapat, termasuk Rahasia (keputusan pemilik 2026-12-15). Hak mengubah tidak ikut.
+  if (profile.role === "ceo") return true;
 
   if (meeting.leaderId === actor.id || meeting.notetakerId === actor.id) return true;
   if (db.participants.some((p) => p.meetingId === meeting.id && p.userId === actor.id)) return true;

@@ -20,7 +20,7 @@ import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
-import { groupAllPeopleByOrg, parentQuorumFor, type OrgNodeLite } from "@/domain/org-selection";
+import { groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite } from "@/domain/org-selection";
 import { directoryTree, participantScope } from "@/lib/participant-scope";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
 import { meetingFormSchema, needsChangeReason, type MeetingFormValues } from "@/lib/meeting-data/form-schema";
@@ -322,9 +322,9 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
     }));
   }, [directory.units, comboSource, unitId]);
 
-  // Tahap F: rapat wajib menyertakan minimal tiga pengguna dari induk node penyelenggara (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
-  const quorum = React.useMemo(() => {
-    if (!ownerNode) return null;
+  // Rapat wajib menyertakan minimal tiga pengguna dari SETIAP tingkat di atas penyelenggara, sampai grup (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
+  const quorums = React.useMemo(() => {
+    if (!ownerNode) return [];
 
     const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
       ...(u.parent ? [{ id: u.parent.id, name: u.parent.name, kind: "grup", parentId: null }] : []),
@@ -332,13 +332,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? u.id })),
     ]);
 
-    return parentQuorumFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [] })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId].filter(Boolean));
+    return levelQuorumsFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [], isCeo: p.isCeo })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId].filter(Boolean));
   }, [directory, ownerNode, participantIds, leaderId, notetakerId, moderatorId]);
 
   // Orang di tingkat atas penyelenggara ditampilkan di bagiannya sendiri, jadi tidak diulang di daftar peserta lain.
-  const above = quorum ? orgTree.find((n) => n.id === organizer?.parentId) ?? null : null;
-  const requiredPeople = above ? directory.people.filter((p) => (p.orgNodeIds ?? []).includes(above.id)).sort((a, b) => a.name.localeCompare(b.name, "id")) : [];
-  const requiredIds = new Set(requiredPeople.map((p) => p.id));
+  const requiredLevels = quorums.map((quorum) => ({ quorum, people: directory.people.filter((p) => !p.isCeo && (p.orgNodeIds ?? []).includes(quorum.nodeId)).sort((a, b) => a.name.localeCompare(b.name, "id")) }));
+  const requiredIds = new Set(requiredLevels.flatMap((level) => level.people.map((p) => p.id)));
   const otherGroups = comboSource.map((g) => ({ ...g, people: g.people.filter((p) => !requiredIds.has(p.id)) })).filter((g) => g.people.length > 0);
   const roleOf = (id: string) => (id === leaderId ? "pimpinan rapat" : id === notetakerId ? "notulis" : id === moderatorId ? "moderator" : undefined);
   const toggleParticipant = (id: string) => setParticipantIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -579,7 +578,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           <fieldset className="space-y-2 rounded-lg border border-card-edge px-4 py-3 sm:col-span-2">
             <legend className="px-1 text-sm font-medium text-slate-700">Cakupan rapat (opsional)</legend>
             <p className="text-xs text-slate-600">Centang departemen atau divisi di bawah penyelenggara yang ikut menyertakan rapat ini, supaya yang bertugas di sana dapat melihatnya. Tanpa centang, hanya penyelenggara dan induknya yang melihat. Dapat diubah nanti di halaman rapat.</p>
-            <ScopeCheckboxList options={scopeOptions} chosen={scopeValid} onToggle={(id) => setScopeIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))} />
+            <ScopeCheckboxList options={scopeOptions} chosen={scopeValid} onChange={setScopeIds} />
           </fieldset>
         )}
         <div className="rounded-lg border border-dashed border-card-edge bg-card-body px-4 py-3 sm:col-span-2">
@@ -656,21 +655,23 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       </div>
       {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab. Anda menjadi penanggung jawab pertamanya.</p>}
 
-      {quorum && above && organizer && (
+      {organizer && requiredLevels.map(({ quorum, people: levelPeople }, index) => (
         <RequiredAttendees
+          key={quorum.nodeId}
+          step={index + 1}
           organizerName={organizer.name}
           parentName={quorum.parentName}
-          members={requiredPeople.map((p) => ({ id: p.id, name: p.name, position: p.position }))}
+          members={levelPeople.map((p) => ({ id: p.id, name: p.name, position: p.position }))}
           required={quorum.required}
           selectedIds={participantIds}
           roleOf={roleOf}
           onToggle={toggleParticipant}
           onFill={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}
         />
-      )}
+      ))}
 
       <fieldset className="min-w-0 space-y-2">
-        <legend className="text-sm font-semibold text-slate-800">{quorum ? "2. Peserta lain" : "Peserta"} ({participantIds.filter((id) => !requiredIds.has(id)).length} dipilih)</legend>
+        <legend className="text-sm font-semibold text-slate-800">{quorums.length > 0 ? `${quorums.length + 1}. Peserta lain` : "Peserta"} ({participantIds.filter((id) => !requiredIds.has(id)).length} dipilih)</legend>
         <p className="text-xs text-slate-600">Pimpinan, notulis, dan moderator sudah otomatis ikut. Ketik nama, jabatan, atau unit untuk mencari.</p>
         {organizer && organizer.kind !== "grup" && (
           <p role="note" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">

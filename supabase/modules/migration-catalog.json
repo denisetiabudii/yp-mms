@@ -600,6 +600,22 @@
       "versions": [
         "20270207000000"
       ]
+    },
+    {
+      "id": "S-all-levels-above-know",
+      "title": "Semua tingkat di atas tahu",
+      "why": "Setiap tingkat di atas rapat, sampai grup, harus tahu.",
+      "versions": [
+        "20270208000000"
+      ]
+    },
+    {
+      "id": "S-ceo-sees-all",
+      "title": "CEO melihat semua rapat",
+      "why": "Keputusan pemilik: CEO melihat semua rapat termasuk Rahasia.",
+      "versions": [
+        "20270209000000"
+      ]
     }
   ],
   "migrations": {
@@ -1148,6 +1164,18 @@
       "purpose": "Halaman wajib mengangkat CEO pertama, terkunci sekali pakai.",
       "needs": [
         "20270206000000"
+      ]
+    },
+    "20270208000000": {
+      "purpose": "Rapat wajib menyertakan wakil dari setiap tingkat di atasnya, dipilih pembuat rapat.",
+      "needs": [
+        "20270204000000"
+      ]
+    },
+    "20270209000000": {
+      "purpose": "CEO otomatis melihat semua rapat yang belum dihapus.",
+      "needs": [
+        "20270113000000"
       ]
     }
   }

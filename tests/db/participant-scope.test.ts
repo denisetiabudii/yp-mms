@@ -31,6 +31,15 @@ describe("lingkup peserta rapat ditegakkan database", () => {
     expect(await allowed(nodes.GRUP, "b")).toBe(true);
   });
 
+  it("menerima orang di SEMUA tingkat di atas penyelenggara, bukan hanya induk langsungnya", async () => {
+    const [dept] = await t.admin<{ id: string }>("insert into public.org_nodes (parent_id, kind, name) values ($1, 'departemen', 'Departemen Uji Lingkup') returning id", [unitA]);
+    const [division] = await t.admin<{ id: string }>("insert into public.org_nodes (parent_id, kind, name) values ($1, 'divisi', 'Divisi Uji Lingkup') returning id", [dept.id]);
+
+    expect(await allowed(division.id, "a")).toBe(true); // unit di atas departemen
+    expect(await allowed(division.id, "ceo")).toBe(true); // grup teratas
+    expect(await allowed(division.id, "b")).toBe(false); // unit lain tetap ditolak
+  });
+
   it("memasang pemeriksaan pada peserta baru saja", async () => {
     const [row] = await t.admin<{ def: string }>("select pg_get_triggerdef(oid) as def from pg_trigger where tgname = 'meeting_participants_scope'");
 

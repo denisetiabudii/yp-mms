@@ -27,3 +27,35 @@ export function scopeOptionsBelow(nodes: readonly ScopeSourceNode[], ownerId: st
 
   return options;
 }
+
+/** Pilihan di bawah opsi ke-index: yang berurutan sesudahnya dengan kedalaman lebih besar (urutan pilihan berjenjang). */
+function descendantsOf(options: readonly ScopeNodeOption[], index: number): ScopeNodeOption[] {
+  const out: ScopeNodeOption[] = [];
+
+  for (let i = index + 1; i < options.length && options[i].depth > options[index].depth; i++) out.push(options[i]);
+
+  return out;
+}
+
+/** Mencentang sebuah bagian ikut mencentang semua turunannya; melepasnya melepas semua turunannya juga. */
+export function toggleScope(options: readonly ScopeNodeOption[], chosen: readonly string[], id: string): string[] {
+  const index = options.findIndex((o) => o.id === id);
+
+  if (index < 0) return [...chosen];
+
+  const group = [options[index].id, ...descendantsOf(options, index).map((o) => o.id)];
+
+  return chosen.includes(id) ? chosen.filter((x) => !group.includes(x)) : [...new Set([...chosen, ...group])];
+}
+
+/** Semua pilihan sekaligus, atau tidak satu pun bila semuanya sudah terpilih. */
+export function toggleAllScope(options: readonly ScopeNodeOption[], chosen: readonly string[]): string[] {
+  return options.every((o) => chosen.includes(o.id)) ? [] : options.map((o) => o.id);
+}
+
+/** Tulisan pilihan "seluruh": mengikuti jenis tingkat pertama di bawah pemilik (mis. "Seluruh unit dan semua turunannya"). */
+export function wholeScopeLabel(options: readonly ScopeNodeOption[]): string {
+  const kinds = [...new Set(options.filter((o) => o.depth === 0).map((o) => o.kindLabel.toLowerCase()))];
+
+  return `Seluruh ${kinds.length === 1 ? kinds[0] : "bagian di bawahnya"} dan semua turunannya`;
+}

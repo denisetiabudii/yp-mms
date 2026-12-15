@@ -41,7 +41,7 @@ export const CONFIDENTIAL: Step[] = [
   { do: "grant", by: "staff", target: "ceo", expect: "forbidden", why: "ordinary participant" },
   { do: "grant", by: "leader", target: "ceo", expect: "forbidden", why: "leader without responsibility" },
   { do: "grant", by: "admin", target: "admin", expect: "not_found", why: "super admin has no workflow authority" },
-  { do: "grant", by: "ceo", target: "ceo", expect: "not_found", why: "ceo uninvolved" },
+  { do: "grant", by: "ceo", target: "ceo", expect: "forbidden", why: "ceo sees every meeting but does not manage its access" },
   { do: "grant", by: "outsider", target: "ceo", expect: "not_found", why: "out of scope and uninvolved" },
   { do: "grant", by: "creator", target: "outsider", expect: "ok", why: "view may be granted outside scope" },
   { do: "grant", by: "outsider", target: "ceo", expect: "forbidden", why: "grant plus an unrelated role gives nothing" },

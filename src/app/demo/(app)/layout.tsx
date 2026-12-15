@@ -79,7 +79,7 @@ function DemoShell({ children }: { children: React.ReactNode }) {
             actions: selectVisibleActions(db, session.actor),
             orgNodes: db.orgNodes.filter((n) => n.isActive).map((n) => ({ id: n.id, name: n.name, kind: n.kind, parentId: n.parentId })),
             // Sama dengan Produksi: daftar orang hanya untuk yang berwenang menugaskan; Super Admin tidak pernah menjadi pilihan.
-            people: mayPickPeople(db, session.actor) ? selectDirectory(db).filter((p) => p.role !== "super_admin").map((p) => ({ id: p.id, name: p.name, position: p.position, unitId: p.unitId, orgNodeIds: p.orgNodeIds })) : [],
+            people: mayPickPeople(db, session.actor) ? selectDirectory(db).filter((p) => p.role !== "super_admin").map((p) => ({ id: p.id, name: p.name, position: p.position, unitId: p.unitId, orgNodeIds: p.orgNodeIds, isCeo: p.role === "ceo" })) : [],
             // Nama penanggung jawab keputusan tetap terbaca tanpa daftar orang.
           }
         : { meetings: [], minutes: [], actions: [], people: [], orgNodes: [] },

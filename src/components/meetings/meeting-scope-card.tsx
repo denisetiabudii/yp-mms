@@ -5,26 +5,37 @@ import { useRouter } from "next/navigation";
 
 import type { SettingsResult } from "@/components/settings/workflow-settings";
 
-import type { ScopeNodeOption } from "@/lib/scope-options";
+import { toggleAllScope, toggleScope, wholeScopeLabel, type ScopeNodeOption } from "@/lib/scope-options";
 
 export type { ScopeNodeOption };
 
 const button = "inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60 btn-primary";
 
-/** Daftar centang node di bawah pemilik rapat (berjenjang). Dipakai kartu cakupan dan formulir pembuatan rapat. */
-export function ScopeCheckboxList({ options, chosen, onToggle }: { options: ScopeNodeOption[]; chosen: string[]; onToggle: (id: string) => void }) {
+/**
+ * Daftar centang node di bawah pemilik rapat (berjenjang), dengan pilihan "Seluruh … dan semua turunannya" di paling atas. Mencentang sebuah bagian
+ * ikut mencentang semua turunannya; hilangkan centang pada turunan yang tidak perlu. Dipakai kartu cakupan dan formulir pembuatan rapat.
+ */
+export function ScopeCheckboxList({ options, chosen, onChange }: { options: ScopeNodeOption[]; chosen: string[]; onChange: (next: string[]) => void }) {
+  const all = options.length > 0 && options.every((o) => chosen.includes(o.id));
+
   return (
-    <ul className="space-y-1">
-      {options.map((o) => (
-        <li key={o.id} style={{ marginLeft: o.depth * 16 }}>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={chosen.includes(o.id)} onChange={() => onToggle(o.id)} className="size-4 rounded border-slate-300" />
-            <span>{o.name}</span>
-            <span className="text-xs text-slate-400">{o.kindLabel}</span>
-          </label>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm font-medium text-slate-800">
+        <input type="checkbox" checked={all} onChange={() => onChange(toggleAllScope(options, chosen))} className="size-4 rounded border-slate-300" />
+        {wholeScopeLabel(options)}
+      </label>
+      <ul className="space-y-1">
+        {options.map((o) => (
+          <li key={o.id} style={{ marginLeft: o.depth * 16 }}>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={chosen.includes(o.id)} onChange={() => onChange(toggleScope(options, chosen, o.id))} className="size-4 rounded border-slate-300" />
+              <span>{o.name}</span>
+              <span className="text-xs text-slate-400">{o.kindLabel}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -47,8 +58,6 @@ export function MeetingScopeCard({ ownerName, options, selected, onSave }: {
 
   if (options.length === 0) return null;
 
-  const toggle = (id: string) => setChosen((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-
   return (
     <section aria-labelledby="scope-title" className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
       <div>
@@ -61,7 +70,7 @@ export function MeetingScopeCard({ ownerName, options, selected, onSave }: {
 
       {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
 
-      <ScopeCheckboxList options={options} chosen={chosen} onToggle={toggle} />
+      <ScopeCheckboxList options={options} chosen={chosen} onChange={setChosen} />
 
       <button
         type="button"

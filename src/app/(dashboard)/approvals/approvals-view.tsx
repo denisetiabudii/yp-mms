@@ -26,7 +26,8 @@ import {
   type Meeting,
   type MinuteStatus,
 } from "@/lib/meetings";
-import { unitNameOf } from "@/lib/meeting-units";
+import { UnitDepartmentFilter } from "@/components/meetings/unit-department-filter";
+import { matchesOrg, unitNameOf } from "@/lib/meeting-units";
 import { formatDateTime, type Minute } from "@/lib/minutes";
 import { dateOf } from "@/lib/notifications";
 import { DEFAULT_REVIEW_SLA_DAYS } from "@/lib/workflow-settings";
@@ -52,11 +53,13 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
   const viewerName = usePrototypeViewer()?.name ?? "";
   const [tab, setTab] = React.useState<Tab>("Perlu saya tinjau");
   const [search, setSearch] = React.useState("");
+  const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
 
   const today = todayJakarta();
   const keyword = search.trim().toLowerCase();
 
-  const rows: Row[] = MEETINGS.flatMap((meeting) => {
+  const rows: Row[] = MEETINGS.filter((meeting) => matchesOrg(meeting, unit, department)).flatMap((meeting) => {
     const minute = MINUTES.find((m) => m.meetingId === meeting.id);
 
     if (!minute || !FLOW.includes(minute.status)) return [];
@@ -162,7 +165,10 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
               ))}
             </div>
 
-            <SuggestSearch id="search-approvals" label="Cari notulen" placeholder="Cari notulen, pimpinan, notulis..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <UnitDepartmentFilter meetings={MEETINGS} unit={unit} department={department} onUnit={setUnit} onDepartment={setDepartment} />
+              <SuggestSearch id="search-approvals" label="Cari notulen" placeholder="Cari notulen, pimpinan, notulis..." value={search} onSubmit={setSearch} suggest={suggest} className="relative" />
+            </div>
           </div>
         </div>
 

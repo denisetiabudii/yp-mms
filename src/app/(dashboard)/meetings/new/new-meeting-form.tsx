@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScopeCheckboxList } from "@/components/meetings/meeting-scope-card";
 import { PersonOptions } from "@/components/meetings/person-options";
-import { groupAllPeopleByOrg, parentQuorumFor, type OrgGroup } from "@/domain/org-selection";
+import { groupAllPeopleByOrg, levelQuorumsFor, type OrgGroup } from "@/domain/org-selection";
 import { scopeOptionsBelow } from "@/lib/scope-options";
 import { MEETING_FIELD_ORDER, validateMeetingFields, type MeetingFieldErrors } from "@/domain/validation";
 import { firstInvalid, focusField, meetingErrorField } from "@/lib/form-focus";
@@ -160,10 +160,10 @@ export function NewMeetingForm({
   const pool = React.useMemo(() => ({ all: PEOPLE }), [PEOPLE]);
   const groups = React.useMemo<OrgGroup[]>(() => groupAllPeopleByOrg(orgNodes, PEOPLE, unitId), [orgNodes, PEOPLE, unitId]);
   // Tahap F: setiap rapat menyertakan minimal tiga pengguna dari induk node pemilik rapat (semua yang ada bila kurang dari tiga).
-  const quorum = React.useMemo(() => {
+  const quorums = React.useMemo(() => {
     const owner = departmentId || unitId;
 
-    return owner ? parentQuorumFor(orgNodes, PEOPLE, owner, [...participantIds, leader, notetaker, moderator].filter(Boolean)) : null;
+    return owner ? levelQuorumsFor(orgNodes, PEOPLE, owner, [...participantIds, leader, notetaker, moderator].filter(Boolean)) : [];
   }, [orgNodes, PEOPLE, departmentId, unitId, participantIds, leader, notetaker, moderator]);
 
   // Mode ubah: bandingkan dengan data asli untuk tahu apa yang berubah dan apakah alasan wajib.
@@ -495,7 +495,7 @@ export function NewMeetingForm({
               <fieldset className="space-y-2 rounded-lg border border-slate-200 px-4 py-3 sm:col-span-2">
                 <legend className="px-1 text-sm font-medium text-slate-700">Cakupan rapat (opsional)</legend>
                 <p className="text-xs text-slate-600">Centang departemen atau divisi di bawah penyelenggara yang ikut menyertakan rapat ini, supaya yang bertugas di sana dapat melihatnya. Tanpa centang, hanya penyelenggara dan induknya yang melihat. Dapat diubah nanti di halaman rapat.</p>
-                <ScopeCheckboxList options={scopeOptions} chosen={scopeValid} onToggle={(id) => setScopeIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))} />
+                <ScopeCheckboxList options={scopeOptions} chosen={scopeValid} onChange={setScopeIds} />
               </fieldset>
             )}
 
@@ -719,10 +719,10 @@ export function NewMeetingForm({
                   </button>
                 </div>
               )}
-              {quorum && (
-                <p role="status" className={`mb-2 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${quorum.included >= quorum.required ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+              {quorums.map((quorum) => (
+                <p key={quorum.nodeId} role="status" className={`mb-2 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${quorum.included >= quorum.required ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
                   <span>
-                    Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span> (induk): sudah {quorum.included}.
+                    Wajib menyertakan minimal {quorum.required} pengguna dari <span className="font-medium">{quorum.parentName}</span>: sudah {quorum.included}.
                   </span>
                   {quorum.included < quorum.required && (
                     <button type="button" className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium btn-create" onClick={() => setManyParticipants(quorum.missingIds.slice(0, quorum.required - quorum.included), true)}>
@@ -730,7 +730,7 @@ export function NewMeetingForm({
                     </button>
                   )}
                 </p>
-              )}
+              ))}
               <OrgPeoplePicker
                 groups={groups}
                 selectedIds={participantIds}

@@ -1,6 +1,6 @@
 # Panduan presentasi YP-MMS ke klien
 
-Acuan: PRD YP-MMS v1.0 (5 November 2026). Perkiraan durasi 40 menit: 5 pembukaan, 20 peragaan, 5 keamanan, 10 keputusan dan tanya jawab.
+Acuan: PRD YP-MMS v1.0 (5 November 2026). PRD disusun dengan bantuan AI dan berfungsi sebagai gambaran awal; beberapa aturannya sudah diubah mengikuti kebutuhan sebenarnya (misalnya hak lihat CEO dan wakil setiap tingkat di atas rapat). Perkiraan durasi 40 menit: 5 pembukaan, 20 peragaan, 5 keamanan, 10 keputusan dan tanya jawab.
 
 **Kalimat inti:** "PRD menyebut tujuh masalah. Saya tunjukkan satu per satu bagaimana aplikasi ini menjawabnya, lalu apa yang masih kita perlukan dari Bapak/Ibu."
 
@@ -67,7 +67,8 @@ Tutup peragaan dengan membuka aplikasi di **ponsel** (navigasi bawah, bisa dipas
 | Akun | Layar yang ditampilkan | Yang dibuktikan |
 |---|---|---|
 | Staff | **Rapat**, **Kalender Rapat**, pencarian di atas layar | Rapat **Rahasia** yang tidak melibatkannya tidak muncul di mana pun |
-| CEO | **Rapat** | CEO pun tidak otomatis membuka rapat rahasia (PRD 5.1) |
+| CEO | **Rapat** | CEO melihat semua rapat, termasuk Rahasia; keputusan pemilik (PRD 5.1 hanya asumsi awal, klien tidak menyatakannya) |
+| Manager | form **Buat Rapat** | Rapat wajib menyertakan wakil dari setiap tingkat di atasnya sampai grup, dipilih pembuat rapat |
 | Super Admin | **Dasbor Admin** (`/dasbor-admin`) | Akun dan keamanan saja, tanpa isi rapat |
 | Super Admin | **Audit Log** (`/audit-log`) | Siapa melakukan apa dan kapan |
 | Super Admin | **Persetujuan Admin** (`/persetujuan-admin`) | Perubahan hak akses perlu persetujuan |
@@ -120,7 +121,7 @@ Bawa daftar ini dan isi saat pertemuan.
 
 | No | Keputusan | Yang berlaku di aplikasi sekarang | Jawaban klien |
 |---|---|---|---|
-| 1 | Akses CEO | Melihat lintas unit; rahasia hanya bila terlibat atau diberi akses | |
+| 1 | Akses CEO | Melihat semua rapat, termasuk Rahasia (keputusan pemilik; PRD 5.1 hanya asumsi awal) | |
 | 2 | Alur persetujuan notulen | Satu tahap: notulis → pimpinan rapat | |
 | 3 | Klasifikasi | Umum, Internal, Rahasia | |
 | 4 | Nomor rapat | `YP/unit/departemen/urutan/bulan romawi/tahun` | |

@@ -71,7 +71,8 @@ describe("confidential meetings and access grants", () => {
       const id = await create(q);
 
       for (const who of ["mgr", "leader", "member"]) expect(await sees(q, who, id), who).toBe(true);
-      for (const who of ["admin", "ceo", "director"]) expect(await sees(q, who, id), who).toBe(false);
+      for (const who of ["admin", "director"]) expect(await sees(q, who, id), who).toBe(false);
+      expect(await sees(q, "ceo", id), "ceo").toBe(true); // the CEO sees every meeting (owner decision 2026-12-15)
       await q("reset role");
       expect(await q("select user_id, assigned_by from public.meeting_managers where meeting_id = $1", [id])).toEqual([{ user_id: u.mgr, assigned_by: u.mgr }]);
       expect(await q("select 1 from public.meeting_access where meeting_id = $1", [id])).toEqual([]); // tanggung jawab, bukan izin
@@ -107,7 +108,7 @@ describe("confidential meetings and access grants", () => {
     await inTx(async (q) => {
       const id = await create(q);
 
-      for (const [who, code] of [["admin", "P0002"], ["ceo", "P0002"], ["director", "P0002"], ["member", "42501"], ["leader", "42501"]] as const) {
+      for (const [who, code] of [["admin", "P0002"], ["director", "P0002"], ["ceo", "42501"], ["member", "42501"], ["leader", "42501"]] as const) {
         await become(q, who);
         expect(await codeOf(q, () => grant(q, id, who === "member" ? "director" : "member")), who).toBe(code);
         expect(await codeOf(q, () => revoke(q, id, "mgr")), who).toBe(code);

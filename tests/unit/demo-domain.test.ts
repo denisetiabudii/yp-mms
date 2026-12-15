@@ -117,10 +117,11 @@ describe("visibility (port of can_view_meeting, documented rules)", () => {
     for (const user of ["demo-super-admin", "demo-manager", "demo-kepala-divisi", "demo-staff", "demo-pimpinan"]) expect(sees(user, "mtg-103"), user).toBe(false);
   });
 
-  it("CEO loses the Rahasia meeting once the grant is revoked", () => {
+  it("CEO sees the Rahasia meeting with or without a grant (owner decision 2026-12-15); Super Admin still does not", () => {
     const stripped: DemoDb = { ...db, accessGrants: [] };
 
-    expect(canViewMeeting(stripped, actorOf(db, "demo-ceo"), db.meetings.find((m) => m.id === "mtg-103")!)).toBe(false);
+    expect(canViewMeeting(stripped, actorOf(db, "demo-ceo"), db.meetings.find((m) => m.id === "mtg-103")!)).toBe(true);
+    expect(canViewMeeting(stripped, actorOf(db, "demo-super-admin"), db.meetings.find((m) => m.id === "mtg-103")!)).toBe(false);
   });
 
   it("Internal needs a managerial role AND scope (or involvement); staff and super admin do not see it", () => {

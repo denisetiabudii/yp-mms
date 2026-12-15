@@ -31,7 +31,8 @@ import {
   typeOptions,
   meetingTypeName,
 } from "@/lib/meetings";
-import { departmentNameOf, unitNameOf, unitOptions } from "@/lib/meeting-units";
+import { UnitDepartmentFilter } from "@/components/meetings/unit-department-filter";
+import { departmentNameOf, matchesOrg, unitNameOf } from "@/lib/meeting-units";
 import { listFilterClass as selectClass } from "@/components/ui/form-styles";
 
 /**
@@ -44,6 +45,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
   const canCreate = permissions ? permissions.createMeeting : true;
   const [search, setSearch] = React.useState("");
   const [unit, setUnit] = React.useState("all");
+  const [department, setDepartment] = React.useState("all");
   const [type, setType] = React.useState("all");
   const [status, setStatus] = React.useState("all");
   const [classification, setClassification] = React.useState("all");
@@ -69,7 +71,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
 
     return (
       (!keyword || haystack.includes(keyword)) &&
-      (unit === "all" || meeting.unitId === unit) &&
+      matchesOrg(meeting, unit, department) &&
       (type === "all" || meeting.typeId === type) &&
       (status === "all" || meeting.status === status) &&
       (classification === "all" || meeting.classification === classification)
@@ -79,7 +81,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
   );
 
   // Kartu angka mengikuti saringan unit saja (bukan jenis, status, klasifikasi, atau kata kunci), supaya menunjukkan gambaran unit itu.
-  const inUnit = unit === "all" ? MEETINGS : MEETINGS.filter((meeting) => meeting.unitId === unit);
+  const inUnit = MEETINGS.filter((meeting) => matchesOrg(meeting, unit, department));
   const count = (s: (typeof MEETING_STATUSES)[number]) =>
     inUnit.filter((meeting) => meeting.status === s).length;
 
@@ -117,17 +119,18 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
   ];
 
   const hasFilter =
-    keyword || unit !== "all" || type !== "all" || status !== "all" || classification !== "all";
+    keyword || unit !== "all" || department !== "all" || type !== "all" || status !== "all" || classification !== "all";
 
   function resetFilters() {
     setSearch("");
     setUnit("all");
+    setDepartment("all");
     setType("all");
     setStatus("all");
     setClassification("all");
   }
 
-  const page = useLoadMore(filtered, JSON.stringify([keyword, unit, type, status, classification]));
+  const page = useLoadMore(filtered, JSON.stringify([keyword, unit, department, type, status, classification]));
 
   return (
     <div className="space-y-6">
@@ -182,12 +185,7 @@ export function MeetingsView({ meetings: MEETINGS }: { meetings: Meeting[] }) {
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
             <SuggestSearch id="search-meetings" label="Cari rapat" placeholder="Cari judul, nomor, pimpinan..." value={search} onSubmit={setSearch} suggest={suggest} className="relative lg:w-72" />
 
-            <select aria-label="Saring unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
-              <option value="all">Semua Unit</option>
-              {unitOptions(MEETINGS).map((u) => (
-                <option key={u.id} value={u.id}>{u.name}</option>
-              ))}
-            </select>
+            <UnitDepartmentFilter meetings={MEETINGS} unit={unit} department={department} onUnit={setUnit} onDepartment={setDepartment} />
 
             <select aria-label="Saring jenis rapat" value={type} onChange={(e) => setType(e.target.value)} className={selectClass}>
               <option value="all">Semua Jenis</option>

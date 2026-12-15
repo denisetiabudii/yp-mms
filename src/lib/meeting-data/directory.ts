@@ -15,7 +15,7 @@ export type DirectoryTypeRow = { code: string; name: string; is_active: boolean;
 export type DirectoryPersonRow = { id: string; full_name: string; position_label: string | null };
 
 export type DirectoryUnit = { id: string; name: string; /** Induk unit (grup), untuk menghitung kewajiban pengguna induk pada rapat (Tahap F). Tidak dapat dipilih sebagai penyelenggara. */ parent?: { id: string; name: string }; sub: { id: string; name: string; kind: "departemen" | "divisi"; parentId?: string | null }[] };
-export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[] };
+export type DirectoryPerson = { id: string; name: string; position: string; orgNodeIds?: string[]; /** CEO: sudah otomatis melihat semua rapat, jadi tidak masuk daftar wajib diundang. */ isCeo?: boolean };
 /** Tim/komite (PRD §6): kelompok orang untuk mengundang peserta sekaligus. Tidak memberi hak akses. */
 export type DirectoryTeam = { id: string; name: string; memberIds: string[] };
 export type MeetingDirectory = { units: DirectoryUnit[]; /** Node (unit, departemen, divisi) yang boleh menjadi penyelenggara rapat bagi pengguna ini (cakupan role pengelolanya). Kosong/undefined = tidak disaring; basis data tetap menegakkan. */ creatableNodes?: string[]; /** Grup induk, hanya bila pengguna boleh membuat rapat tingkat grup (can_create_meeting_at). */ group?: { id: string; name: string }; types: { code: string; name: string }[]; people: DirectoryPerson[]; teams?: DirectoryTeam[] };
@@ -136,7 +136,11 @@ export async function loadMeetingDirectory(client: DirectoryClient): Promise<Dir
   // Penempatan hanya untuk pengelompokan: bila belum tersedia, orang tetap dapat dipilih tanpa kelompok.
   const nodes = placements.error ? [] : ((placements.data ?? []) as { user_id: string; org_node_id: string }[]);
 
-  const directory = buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[], nodes);
+  // Akun CEO: bila fungsinya belum ada (migrasi belum diterapkan) tidak ada yang ditandai.
+  const ceo = await Promise.resolve(client.rpc("meeting_ceo_ids")).then((r) => r, () => null);
+  const ceoIds = new Set(ceo && !ceo.error && Array.isArray(ceo.data) ? (ceo.data as unknown[]).filter((id): id is string => typeof id === "string") : []);
+  const built = buildDirectory((org.data ?? []) as DirectoryOrgRow[], (types.data ?? []) as DirectoryTypeRow[], (people.data ?? []) as DirectoryPersonRow[], nodes);
+  const directory = ceoIds.size ? { ...built, people: built.people.map((p) => (ceoIds.has(p.id) ? { ...p, isCeo: true } : p)) } : built;
   // Tim hanya kemudahan memilih: bila belum tersedia (migrasi belum diterapkan), formulir tetap berjalan tanpa tim.
   const teamList = teams.error || members.error ? [] : buildTeams((teams.data ?? []) as { id: string; name: string }[], (members.data ?? []) as { team_id: string; user_id: string }[], new Set(directory.people.map((p) => p.id)));
 
