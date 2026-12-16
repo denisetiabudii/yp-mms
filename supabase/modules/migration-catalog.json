@@ -672,6 +672,14 @@
       "versions": [
         "20270216000000"
       ]
+    },
+    {
+      "id": "S-session-context",
+      "title": "Konteks sesi dalam satu panggilan",
+      "why": "Satu halaman memicu sekitar 22 kueri; sepertiganya hanya untuk mengenali pengguna dan hak fiturnya.",
+      "versions": [
+        "20270217000000"
+      ]
     }
   ],
   "migrations": {
@@ -1274,6 +1282,12 @@
       "purpose": "Nama pelaku, judul notifikasi, dan audit menyebut wakil CEO bila tindakan dilakukan sebagai wakil.",
       "needs": [
         "20270215000000"
+      ]
+    },
+    "20270217000000": {
+      "purpose": "session_context() mengembalikan profil, kata sandi, keabsahan sesi, cakupan admin, Auditor, wakil pengusul, dan penugasan sekaligus.",
+      "needs": [
+        "20270216000000"
       ]
     }
   }

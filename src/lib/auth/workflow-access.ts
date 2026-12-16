@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { canCreateMeeting } from "@/lib/auth/capabilities";
-import { getSessionState } from "@/lib/auth/session";
+import { getSessionState, loadSessionContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -23,6 +23,19 @@ export const getFeatureAccess = cache(async (): Promise<{ workflow: boolean; cre
   const supabase = await createClient();
   // Super Admin tidak pernah memiliki alur kerja, walau tercatat terlibat (peran administrasi dan keamanan murni).
   const workflow = role !== "super_admin";
+  // Satu panggilan database (session_context) menjawab ketiganya dengan syarat peran yang sama seperti di bawah.
+  const ctx = await loadSessionContext();
+
+  if (ctx) {
+    return {
+      workflow,
+      createMeeting: canCreateMeeting(role) && ctx.has_assignment === true,
+      auditor: role !== "super_admin" && ctx.auditor === true,
+      unitApprover: (role === "manager" || role === "kepala_divisi") && ctx.unit_approver === true,
+    };
+  }
+
+  // Fungsinya belum ada atau gagal: tiga pemeriksaan terpisah.
   // Tiga pemeriksaan ini tidak saling bergantung dan ditunggu layout sebelum halaman tampil: dijalankan bersamaan.
   const [assigned, auditorCheck, approverCheck] = await Promise.all([
     canCreateMeeting(role) ? supabase.from("user_assignments").select("id").eq("user_id", id).limit(1) : null,

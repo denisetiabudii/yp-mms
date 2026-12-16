@@ -20,6 +20,30 @@ export type SessionState =
   | { status: "blocked"; reason: "no-profile" | "inactive" }
   | { status: "ok"; user: CurrentUser };
 
+/** Isi fungsi database session_context(): semua yang dibutuhkan kerangka halaman untuk mengenali pengguna dan hak fiturnya. */
+export type SessionContext = {
+  profile: { full_name: string; role: string; is_active: boolean } | null;
+  password_set: boolean | null;
+  session_valid: boolean | null;
+  admin_scope: { node_id: string; node_name: string | null } | null;
+  auditor: boolean | null;
+  unit_approver: boolean | null;
+  has_assignment: boolean;
+};
+
+/**
+ * Konteks sesi dalam SATU panggilan database (migrasi 20270217000000), dibagi getSessionState dan getFeatureAccess dalam satu request.
+ * `null` = fungsinya belum diterapkan atau gagal: pemanggil memakai kueri terpisah seperti sebelumnya, jadi aturan tidak berubah.
+ */
+export const loadSessionContext = cache(async (): Promise<SessionContext | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("session_context");
+
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) return null;
+
+  return data as SessionContext;
+});
+
 /**
  * Status sesi untuk Server Component. Identitas diverifikasi lewat
  * getClaims(); profil/role dibaca dari tabel profiles (dibatasi RLS).
@@ -32,12 +56,16 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
 
   if (!claims?.sub) return { status: "anonymous" };
 
-  // Profil dan status kata sandi tidak saling bergantung: satu putaran jaringan, bukan dua berurutan.
-  const [{ data: profile }, { data: passwordSet, error: passwordError }, sessionValid] = await Promise.all([
-    supabase.from("profiles").select("full_name, role, is_active").eq("id", claims.sub).maybeSingle(),
-    supabase.rpc("my_password_set"),
-    supabase.rpc("is_session_valid"),
-  ]);
+  // Satu panggilan untuk profil, kata sandi, keabsahan sesi, dan cakupan admin; bila fungsinya belum ada, tiga kueri terpisah
+  // (tidak saling bergantung: satu putaran jaringan, bukan tiga berurutan).
+  const ctx = await loadSessionContext();
+  const [{ data: profile }, { data: passwordSet, error: passwordError }, sessionValid] = ctx
+    ? [{ data: ctx.profile }, { data: ctx.password_set, error: null }, { data: ctx.session_valid }]
+    : await Promise.all([
+        supabase.from("profiles").select("full_name, role, is_active").eq("id", claims.sub).maybeSingle(),
+        supabase.rpc("my_password_set"),
+        supabase.rpc("is_session_valid"),
+      ]);
 
   // Diperiksa PALING AWAL: sesi tanpa kata sandi juga ditolak database (migrasi 20270122000000), jadi profilnya tidak selalu terbaca.
   // Galat pemeriksaan tidak mengunci semua orang; penegaknya is_session_valid() di database.
@@ -56,7 +84,9 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   // Cakupan administrasi (Tahap C). Tabel belum ada (migrasi belum diterapkan) atau tanpa baris = Super Admin Grup.
   let adminScope: CurrentUser["adminScope"] = null;
 
-  if (role === "super_admin") {
+  if (role === "super_admin" && ctx) {
+    if (ctx.admin_scope) adminScope = { nodeId: ctx.admin_scope.node_id, nodeName: ctx.admin_scope.node_name ?? "" };
+  } else if (role === "super_admin") {
     const { data: scope } = await supabase.from("admin_scopes").select("org_node_id, org_nodes(name)").eq("user_id", claims.sub).maybeSingle();
     const node = scope?.org_nodes as { name: string } | { name: string }[] | null | undefined;
 

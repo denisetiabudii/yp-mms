@@ -675,3 +675,11 @@ Pembaca bingung mengapa seorang Direktur unit memutuskan pengajuan tingkat grup.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 99 | [20270216000000_request_deputy_label.sql](05-meetings/migrations/20270216000000_request_deputy_label.sql) | 05-meetings | Nama pelaku, judul notifikasi, dan audit menyebut wakil CEO bila tindakan dilakukan sebagai wakil. | 20270215000000 |
+
+## Stage S-session-context: Konteks sesi dalam satu panggilan
+
+Satu halaman memicu sekitar 22 kueri; sepertiganya hanya untuk mengenali pengguna dan hak fiturnya.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 100 | [20270217000000_session_context.sql](01-auth-session/migrations/20270217000000_session_context.sql) | 01-auth-session | session_context() mengembalikan profil, kata sandi, keabsahan sesi, cakupan admin, Auditor, wakil pengusul, dan penugasan sekaligus. | 20270216000000 |
