@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useDemoDb } from "@/components/demo/use-demo";

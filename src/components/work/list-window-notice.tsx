@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { LIST_WINDOW_MONTHS, listWindowStart } from "@/lib/meeting-data/window";
 

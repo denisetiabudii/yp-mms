@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { ArrowLeft } from "lucide-react";
 
 import { ADMIN_ROLES } from "@/lib/auth/capabilities";

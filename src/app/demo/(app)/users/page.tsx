@@ -5,7 +5,7 @@ import { createButtonClass } from "@/components/ui/form-styles";
 import { nodePositionsOf } from "@/domain/node-positions";
 import { positionsForNode } from "@/lib/node-positions";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { useSearchParams } from "next/navigation";
 
 import { DemoAdminOnly } from "@/components/demo/admin-guard";

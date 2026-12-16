@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Send } from "lucide-react";
 
 import { useToast } from "@/components/feedback/toast-provider";

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { useDataSource } from "@/components/auth/data-source";
 import { ActionDetail, type ActionDemoBinding } from "@/components/actions/action-detail";

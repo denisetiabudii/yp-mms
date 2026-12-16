@@ -3,7 +3,7 @@
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 
 import { useToast } from "@/components/feedback/toast-provider";

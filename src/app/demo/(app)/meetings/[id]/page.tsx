@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { MeetingDetailView } from "@/app/(dashboard)/meetings/[id]/meeting-detail-view";
 import { useDataSource } from "@/components/auth/data-source";

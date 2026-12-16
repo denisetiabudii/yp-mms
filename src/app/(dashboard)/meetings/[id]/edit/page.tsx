@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { requireWorkflow } from "@/lib/auth/guards";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";

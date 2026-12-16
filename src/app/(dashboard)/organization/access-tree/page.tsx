@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { AccessTree } from "@/components/settings/access-tree";
 import { ViewerPosition } from "@/components/users/viewer-position";

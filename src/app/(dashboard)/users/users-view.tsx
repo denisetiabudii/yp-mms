@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { accountLabel } from "@/lib/account-label";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { MailPlus, Pencil, Plus, ShieldCheck, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";

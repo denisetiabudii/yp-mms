@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import Image from "next/image";
 import { MASCOT, mascotImageStyle } from "@/components/auth/mascot";
 import {

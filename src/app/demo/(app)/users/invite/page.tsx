@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { DemoAdminOnly } from "@/components/demo/admin-guard";
 import { useDemoAction } from "@/components/demo/use-demo-action";

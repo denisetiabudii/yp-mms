@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Lock } from "lucide-react";
 
 import { getSessionState } from "@/lib/auth/session";

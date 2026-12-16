@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Lock } from "lucide-react";
 
 import { NewMeetingForm, type MeetingFormPayload, type MeetingFormResult } from "@/app/(dashboard)/meetings/new/new-meeting-form";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Compass } from "lucide-react";
 
 export const metadata = { title: "Halaman tidak ditemukan · YP-MMS" };

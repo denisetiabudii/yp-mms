@@ -1,7 +1,7 @@
 import { MailPlus } from "lucide-react";
 import { createButtonClass } from "@/components/ui/form-styles";
 import type { PositionRole } from "@/lib/node-positions";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { accountLabel } from "@/lib/account-label";
 import { hoursAgoIso } from "@/lib/audit";
 import { ADMIN_ROLES } from "@/lib/auth/capabilities";

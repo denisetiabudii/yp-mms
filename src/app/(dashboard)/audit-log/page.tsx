@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { requireAuditReader } from "@/lib/auth/guards";
 import { Activity, ChevronLeft, ChevronRight, Download, ScrollText, Search } from "lucide-react";
 

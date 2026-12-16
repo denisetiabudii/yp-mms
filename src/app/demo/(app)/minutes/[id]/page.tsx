@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { MinuteEditor, type MinuteDemoBinding } from "@/components/minutes/minute-editor";
 import { useDemoDb, useDemoRun, useDemoSession } from "@/components/demo/use-demo";

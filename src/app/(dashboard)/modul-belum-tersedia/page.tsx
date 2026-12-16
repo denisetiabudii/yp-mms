@@ -1,5 +1,5 @@
 import { DatabaseZap } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 
 import { requireWorkflow } from "@/lib/auth/guards";
 

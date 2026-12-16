@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { useEffect } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 

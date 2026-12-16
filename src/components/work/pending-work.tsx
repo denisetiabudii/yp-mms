@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { FileClock } from "lucide-react";
 
 import { HANDOFF_STATUS_LABEL, type AccountNotice, type DraftSummary, type HandoffInboxRow, type MyHandoff } from "@/lib/work-drafts/model";

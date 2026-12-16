@@ -1,5 +1,5 @@
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Building2, Network, ShieldCheck, UserX } from "lucide-react";
 
 import type { OverviewCard } from "@/lib/users-overview";

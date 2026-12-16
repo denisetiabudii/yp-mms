@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, CircleHelp, UserRound, LogOut } from "lucide-react";
 

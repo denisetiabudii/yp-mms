@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Lock } from "lucide-react";
 
 import { ADMIN_HOME_ROUTE } from "@/domain/capabilities";

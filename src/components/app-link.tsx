@@ -12,5 +12,6 @@ import { prefixPath, useBasePath } from "@/components/app-path";
 export default function AppLink({ href, ...props }: React.ComponentProps<typeof NextLink>) {
   const basePath = useBasePath();
 
-  return <NextLink href={typeof href === "string" ? prefixPath(basePath, href) : href} {...props} />;
+  // Prefetch mati sebagai bawaan (lihat plain-link.tsx); tautan tertentu dapat menyalakannya dengan `prefetch` eksplisit.
+  return <NextLink prefetch={false} href={typeof href === "string" ? prefixPath(basePath, href) : href} {...props} />;
 }

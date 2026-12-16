@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { Moon, Sparkles, Sun, Sunrise, Sunset } from "lucide-react";
 
 import { firstName, greetingFor } from "@/lib/greeting";

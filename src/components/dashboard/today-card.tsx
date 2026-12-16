@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/plain-link";
 import { CalendarCheck, CheckCircle2, ClipboardCheck, ClipboardList, FileText } from "lucide-react";
 
 import { useMeetingLookup, useMinutesList } from "@/components/auth/data-source";
