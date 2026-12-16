@@ -32,6 +32,11 @@ export type TransferView = {
 export type OpenableUnit = { id: string; name: string; positions: { id: string; name: string }[] };
 export type Candidate = { id: string; name: string; label: string };
 
+/** Calon hanya yang berjabatan sesuai kebutuhan (label jabatan berawalan nama jabatan, mis. "Manager [Unit] Departemen"). */
+function matching(list: readonly Candidate[] | undefined, positionName: string): Candidate[] {
+  return (list ?? []).filter((c) => c.label === positionName || c.label.startsWith(positionName + " "));
+}
+
 const STATUS: Record<TransferView["status"], { label: string; tone: string }> = {
   dicari: { label: "Mencari calon", tone: "bg-blue-100 text-blue-800" },
   menunggu_sumber: { label: "Menunggu keputusan unit sumber", tone: "bg-amber-100 text-amber-800" },
@@ -169,8 +174,11 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
                       <label htmlFor={`cand-${t.id}`} className="mb-1 block text-xs font-medium text-slate-600">Calon</label>
                       <select id={`cand-${t.id}`} className={field} value={candidate[t.id] ?? ""} onChange={(e) => setCandidate({ ...candidate, [t.id]: e.target.value })}>
                         <option value="">Pilih calon…</option>
-                        {(candidates[t.id] ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} — {c.label}</option>)}
+                        {matching(candidates[t.id], t.positionName).map((c) => <option key={c.id} value={c.id}>{c.name} — {c.label}</option>)}
                       </select>
+                      {source[t.id] && candidates[t.id] && matching(candidates[t.id], t.positionName).length === 0 && (
+                        <p role="note" className="mt-1 text-xs text-amber-800">Unit itu tidak punya personel berjabatan {t.positionName}. Pilih unit sumber lain.</p>
+                      )}
                     </div>
                     <div>
                       <label htmlFor={`nn-${t.id}`} className="mb-1 block text-xs font-medium text-slate-600">Catatan untuk unit sumber</label>
