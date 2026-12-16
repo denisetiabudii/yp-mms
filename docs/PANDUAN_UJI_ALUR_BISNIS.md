@@ -283,7 +283,7 @@ Siapkan kondisinya (akun: Direktur = Rina, Manager = Dimas, Super Admin):
 
 Meminta akses:
 5. (Dimas) di **Dasbor** → bagian **Pekerjaan belum selesai** → tombol **Ajukan Akses** → tulis alasan → **Kirim permintaan**.
-6. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → buka bagian **Menunggu keputusan**, pilih **Durasi** 1 jam di kolom pilihan (bawaannya 24 jam), lalu **Setujui**. Bagian "Akses sedang berlaku" dan "Riwayat" terlipat; klik judulnya untuk membuka.
+6. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → buka bagian **Menunggu keputusan**, cek kolom **Durasi** (bawaannya 1 jam; pilihan 1, 4, 24, 72 jam), lalu **Setujui**. Bagian "Akses sedang berlaku" dan "Riwayat" terlipat; klik judulnya untuk membuka.
 7. ☐ Dimas dapat membaca rapat (tidak dapat mengubah). **Cabut akses sekarang** → ☐ akses berhenti. ☐ Bila dibiarkan, akses berakhir otomatis tepat saat kedaluwarsa.
 
 ☐ Notifikasi: Super Admin menerima "Ada permintaan akses sementara"; pemohon menerima hasil keputusannya.

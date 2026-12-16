@@ -12,7 +12,7 @@ const when = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "med
 function Row({ row }: { row: AccessRequestRow }) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
-  const [hours, setHours] = React.useState<number>(24);
+  const [hours, setHours] = React.useState<number>(1);
   const [message, setMessage] = React.useState("");
   const run = (job: () => Promise<{ ok: true } | { ok: false; error: string }>) => start(async () => { const r = await job(); if (r.ok) router.refresh(); else setMessage(r.error); });
   const active = row.status === "approved" && row.expiresAt !== null && new Date(row.expiresAt) > new Date();
