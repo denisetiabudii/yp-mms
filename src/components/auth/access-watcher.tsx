@@ -16,8 +16,14 @@ import { pageTarget } from "@/lib/page-access-target";
  * Hak yang dicabut selagi pengguna di halaman lain: layar dibekukan dengan "Memperbarui hak akses…" sementara data dan menu
  * dibaca ulang OTOMATIS (router.refresh, isian yang sedang diketik tetap ada), sehingga menu atau halaman lama tidak sempat
  * dipakai. Penugasan baru juga disegarkan otomatis, tanpa membekukan. Setelah itu kartu kecil di pojok menjelaskan apa yang
- * terjadi (tidak memblokir, tidak mengambil fokus). Tab peramban yang tersembunyi tetap diperiksa. Judul rapat tidak pernah disebut (bisa jadi Rahasia).
+ * terjadi (tidak memblokir, tidak mengambil fokus). Judul rapat tidak pernah disebut (bisa jadi Rahasia).
  * Diperiksa berkala dengan sesi pengguna sendiri (RLS yang menentukan).
+ *
+ * Beban database dijaga kecil: tiap 5 detik hanya halaman rapat/notulen/tugas yang sedang dibuka (satu query; di Audit Log
+ * ditambah status Auditor). Pemeriksaan lainnya (penanggung jawab, izin akses, Auditor di halaman lain) tiap 30 detik, dan
+ * langsung penuh begitu tab dibuka lagi, fokus kembali, atau jaringan pulih. Tab tersembunyi tidak bertanya ke server; isi
+ * Rahasia di tab itu tetap gagal-tertutup (disembunyikan setelah MAX_UNVERIFIED_MS tanpa konfirmasi) dan dikonfirmasi ulang
+ * seketika saat tab dibuka lagi.
  *
  * Rapat RAHASIA (dan tugasnya) gagal-tertutup: bila peramban offline, atau hak akses tidak dapat dikonfirmasi selama beberapa
  * detik, isi disembunyikan sampai server mengonfirmasi lagi (isian tidak hilang). Tanpa ini, memutus jaringan akan membuat
@@ -28,6 +34,8 @@ import { pageTarget } from "@/lib/page-access-target";
 type Lost = "meeting" | "action" | "auditor";
 
 const EVERY_MS = 5000;
+/** Pemeriksaan yang tidak terkait halaman yang sedang dibuka (penanggung jawab, izin akses, Auditor di halaman lain). */
+const SLOW_EVERY_MS = 30000;
 const AUTO_LEAVE_SECONDS = 8;
 /** Lama maksimum isi Rahasia tetap tampil tanpa konfirmasi dari server. */
 const MAX_UNVERIFIED_MS = 12000;
@@ -77,6 +85,8 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
   const [unverified, setUnverified] = React.useState(false);
   /** Halaman yang sedang dibuka: Rahasia atau bukan (belum diketahui = dianggap Rahasia) dan kapan terakhir dikonfirmasi. */
   const guard = React.useRef<{ key: string; confidential: boolean; okAt: number }>({ key: "", confidential: true, okAt: 0 });
+  /** Kapan pemeriksaan penuh terakhir dimulai (0 = belum pernah, jadi yang pertama selalu penuh). */
+  const lastFull = React.useRef(0);
 
   React.useEffect(() => {
     pathRef.current = pathname;
@@ -121,11 +131,12 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
     let stopped = false;
     let running = false;
 
-    async function check() {
-      // Tab tersembunyi tetap diperiksa: halaman di tab lain tidak boleh terus menampilkan isi yang haknya sudah dicabut.
+    /** `full` = termasuk pemeriksaan yang tidak terkait halaman yang dibuka; jika tidak, hanya sasaran halaman (dan Auditor di Audit Log). */
+    async function check(full: boolean) {
       if (stopped || running) return;
 
       running = true;
+      if (full) lastFull.current = Date.now();
 
       try {
         // Tanpa sesi yang sudah dimuat, permintaan menjadi anonim dan hasil kosongnya tidak berarti apa-apa.
@@ -134,7 +145,7 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
         if (!session.data.session) return;
 
         // Super Admin tidak pernah "Auditor" (aksesnya lewat role), jadi tidak ditanyakan.
-        if (canBeAuditor) {
+        if (canBeAuditor && (full || inAuditLog(pathRef.current))) {
           const result = await supabase!.rpc("is_auditor");
 
           if (stopped) return;
@@ -168,6 +179,8 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
             setUnverified(false);
           } else if (!result.error && seen.current.has(key)) return setLost(target.kind);
         }
+
+        if (!full) return;
 
         // Peran penanggung jawab saya: dicabut atau tidak lagi utama -> beri tahu dan segarkan otomatis (kontrolnya berubah).
         const mine = await supabase!.from("meeting_managers").select("meeting_id, is_primary").eq("user_id", userId);
@@ -227,25 +240,29 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
       if (!navigator.onLine || Date.now() - g.okAt > MAX_UNVERIFIED_MS) setUnverified(true);
     }
 
-    const run = () => {
+    /** `force` = pemeriksaan penuh sekarang (tab dibuka lagi, fokus kembali, jaringan pulih). Tab tersembunyi tidak bertanya ke server. */
+    const run = (force: boolean) => {
       failClosed();
-      void check().catch(() => {});
+      if (document.hidden) return;
+      void check(force || Date.now() - lastFull.current >= SLOW_EVERY_MS).catch(() => {});
     };
-    const timer = window.setInterval(run, EVERY_MS);
+    const tick = () => run(false);
+    const wake = () => run(true);
+    const timer = window.setInterval(tick, EVERY_MS);
 
-    run();
+    run(false);
     window.addEventListener("offline", failClosed);
-    window.addEventListener("online", run);
-    document.addEventListener("visibilitychange", run);
-    window.addEventListener("focus", run);
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
 
     return () => {
       stopped = true;
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", run);
-      window.removeEventListener("focus", run);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
       window.removeEventListener("offline", failClosed);
-      window.removeEventListener("online", run);
+      window.removeEventListener("online", wake);
     };
   }, [auditor, canBeAuditor, userId, lost, pathname, changed]);
 
