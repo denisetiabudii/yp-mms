@@ -184,6 +184,20 @@ describe("approval of access-right changes", () => {
     });
   });
 
+  it("the audit log names the requester and the approver, on the decision and on the executed change", async () => {
+    await t.as({ id: u.gsa }, async (q) => {
+      await approved(q, u.gsa, "cabut_super_admin", { user: u.usa });
+      await become(q, u.gsa);
+      expect(await codeOf(q, "select public.admin_remove_node_admin($1)", [u.usa])).toBe("ok");
+      await q("reset role");
+
+      const rows = await q<{ action: string; summary: string }>("select action, summary from public.audit_logs order by id desc limit 8");
+
+      expect(rows.some((r) => r.action === "Setujui" && r.summary.includes("Pengaju: gsa") && r.summary.includes("Penyetuju: ceo"))).toBe(true);
+      expect(rows.filter((r) => r.action !== "Setujui" && r.summary.includes("[Pengaju: gsa · Penyetuju: ceo (")).length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
   it("rejecting needs a reason; the reason and the decider's name reach the requester", async () => {
     await t.as({ id: u.gsa }, async (q) => {
       const id = await ask(q, u.gsa, "cabut_super_admin", { user: u.usa });

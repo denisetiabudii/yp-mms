@@ -648,6 +648,14 @@
       "versions": [
         "20270213000000"
       ]
+    },
+    {
+      "id": "S-audit-requester-approver",
+      "title": "Audit menyebut pengaju dan penyetuju",
+      "why": "Pertanggungjawaban tindakan yang perlu persetujuan harus terbaca di Audit Log.",
+      "versions": [
+        "20270214000000"
+      ]
     }
   ],
   "migrations": {
@@ -1232,6 +1240,12 @@
       "purpose": "Menolak wajib beralasan; notifikasi menyebut nama pemutus dan alasan.",
       "needs": [
         "20270125000000"
+      ]
+    },
+    "20270214000000": {
+      "purpose": "Audit memuat pengaju dan penyetuju untuk tindakan yang perlu persetujuan.",
+      "needs": [
+        "20270213000000"
       ]
     }
   }

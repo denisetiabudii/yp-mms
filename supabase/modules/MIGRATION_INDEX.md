@@ -651,3 +651,11 @@ Penolakan harus beralasan dan menyebut pelakunya.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 96 | [20270213000000_approval_decision_note.sql](03-user-management/migrations/20270213000000_approval_decision_note.sql) | 03-user-management | Menolak wajib beralasan; notifikasi menyebut nama pemutus dan alasan. | 20270125000000 |
+
+## Stage S-audit-requester-approver: Audit menyebut pengaju dan penyetuju
+
+Pertanggungjawaban tindakan yang perlu persetujuan harus terbaca di Audit Log.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 97 | [20270214000000_audit_requester_approver.sql](03-user-management/migrations/20270214000000_audit_requester_approver.sql) | 03-user-management | Audit memuat pengaju dan penyetuju untuk tindakan yang perlu persetujuan. | 20270213000000 |
