@@ -45,8 +45,8 @@ function UnitCard({ id, data }: NodeProps<UnitNode>) {
           {data.mine && <span>● Posisi Anda</span>}
         </span>
         <span className="truncate text-sm font-bold text-slate-900" title={node.name}>{node.name}</span>
-        <span className="text-[11px] text-slate-600">{node.kind === "grup" ? `${total} akun di tingkat grup` : `${total} akun · ${active} aktif`}</span>
-        <span className="truncate text-[11px] text-slate-600">{admin ? `✓ Super Admin: ${admin}` : node.kind === "grup" ? "Super Admin Grup" : "klik untuk membuka"}</span>
+        <span className="text-[11px] text-slate-700">{node.kind === "grup" ? `${total} akun di tingkat grup` : `${total} akun · ${active} aktif`}</span>
+        <span className="truncate text-[11px] text-slate-700">{admin ? `✓ Super Admin: ${admin}` : node.kind === "grup" ? "Super Admin Grup" : "klik untuk membuka"}</span>
       </div>
       {data.hasChildren && (
         <button type="button" aria-expanded={data.expanded} aria-label={`${data.expanded ? "Ringkas" : "Luaskan"} ${node.name}`} onClick={() => data.onToggle(id)} className="nodrag absolute -bottom-3 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border border-(--identity) bg-white text-sm font-bold text-(--identity-strong)">

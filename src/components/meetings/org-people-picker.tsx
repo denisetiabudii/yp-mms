@@ -131,7 +131,7 @@ export function OrgPeoplePicker({
                   {tidy(group.label)}
                   <span className="ml-2 text-xs font-normal opacity-80">{labelOfKind(group.kind)}</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-xs font-medium">
+                <span className="shrink-0 rounded-full bg-white/20 dark:bg-black/25 px-2 py-0.5 text-xs font-medium">
                   {count}/{ids.length} dipilih
                 </span>
               </button>

@@ -1456,3 +1456,8 @@ button[data-loading]::after,
 @media (pointer: coarse) {
   :is(.btn-primary, .btn-create, .btn-success, .btn-edit, .btn-danger, .btn-neutral, .btn-info, .btn-export) { min-height: 40px; }
 }
+
+/* Atribusi React Flow (pustaka diagram) tetap tampil, tetapi cukup kontras di kedua tema. */
+.react-flow__attribution { background: transparent !important; }
+.react-flow__attribution a { color: #475569 !important; }
+.dark .react-flow__attribution a { color: #cbd5e1 !important; }
