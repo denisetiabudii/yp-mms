@@ -91,6 +91,7 @@ describe("pengajuan rapat lintas unit", () => {
       const [row] = await q<{ status: string; forwarded_note: string }>("select status, forwarded_note from public.meeting_request_list()");
 
       expect(row).toEqual({ status: "diajukan", forwarded_note: "Mohon dijadwalkan minggu depan" });
+      expect((await q<{ n: string }>("select forwarder_name as n from public.meeting_request_list() where forwarded_note = 'Mohon dijadwalkan minggu depan'"))[0].n).not.toContain("wakil CEO");
       await as(q, "grup");
       expect(await q("select 1 from public.notifications where title = 'CEO meneruskan pengajuan rapat'")).toHaveLength(1);
     });
@@ -122,9 +123,16 @@ describe("pengajuan rapat lintas unit", () => {
       expect((await q("select 1 from public.meeting_request_list() where id = $1 and not is_mine", [id])).length).toBe(1);
       await q("select public.meeting_request_forward($1, 'Diteruskan wakil')", [id]);
       expect(await q("select 1 from public.meeting_request_list() where id = $1 and forwarded_note = 'Diteruskan wakil'", [id])).toHaveLength(1);
+      expect((await q<{ n: string }>("select forwarder_name as n from public.meeting_request_list() where id = $1", [id]))[0].n).toMatch(/ \(wakil CEO\)$/);
+      await as(q, "grup");
+      expect(await q("select 1 from public.notifications where title = 'Wakil CEO meneruskan pengajuan rapat'")).toHaveLength(1);
+      await as(q, "wakil");
 
       await q("select public.meeting_request_decide($1, 'ditolak', 'Belum perlu sekarang', null)", [id]);
       expect(await q("select 1 from public.meeting_request_list() where id = $1 and status = 'ditolak'", [id])).toHaveLength(1);
+      expect((await q<{ n: string }>("select decider_name as n from public.meeting_request_list() where id = $1", [id]))[0].n).toMatch(/ \(wakil CEO\)$/);
+      await as(q, "manajer");
+      expect((await q<{ message: string }>("select message from public.notifications where title = 'Pengajuan rapat ditolak' order by created_at desc limit 1"))[0].message).toContain("(wakil CEO)");
     });
     await t.as({ id: ids.manajer }, async (q) => {
       const [{ v: id }] = await submit(q, unitA, [unitB]);

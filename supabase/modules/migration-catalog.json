@@ -664,6 +664,14 @@
       "versions": [
         "20270215000000"
       ]
+    },
+    {
+      "id": "S-request-deputy-label",
+      "title": "Keterangan wakil CEO pada pengajuan rapat",
+      "why": "Pembaca bingung mengapa seorang Direktur unit memutuskan pengajuan tingkat grup.",
+      "versions": [
+        "20270216000000"
+      ]
     }
   ],
   "migrations": {
@@ -1260,6 +1268,12 @@
       "purpose": "Wakil CEO menerima pemberitahuan pengajuan rapat lintas unit, melihat daftar yang masuk, menolak, dan meneruskannya.",
       "needs": [
         "20270211000000"
+      ]
+    },
+    "20270216000000": {
+      "purpose": "Nama pelaku, judul notifikasi, dan audit menyebut wakil CEO bila tindakan dilakukan sebagai wakil.",
+      "needs": [
+        "20270215000000"
       ]
     }
   }

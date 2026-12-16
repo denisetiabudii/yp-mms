@@ -667,3 +667,11 @@ CEO tidak membuat rapat, dan wakil CEO bertindak atas namanya, sehingga wakil pe
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 98 | [20270215000000_ceo_deputy_meeting_requests.sql](05-meetings/migrations/20270215000000_ceo_deputy_meeting_requests.sql) | 05-meetings | Wakil CEO menerima pemberitahuan pengajuan rapat lintas unit, melihat daftar yang masuk, menolak, dan meneruskannya. | 20270211000000 |
+
+## Stage S-request-deputy-label: Keterangan wakil CEO pada pengajuan rapat
+
+Pembaca bingung mengapa seorang Direktur unit memutuskan pengajuan tingkat grup.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 99 | [20270216000000_request_deputy_label.sql](05-meetings/migrations/20270216000000_request_deputy_label.sql) | 05-meetings | Nama pelaku, judul notifikasi, dan audit menyebut wakil CEO bila tindakan dilakukan sebagai wakil. | 20270215000000 |
