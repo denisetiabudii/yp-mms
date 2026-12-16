@@ -656,6 +656,14 @@
       "versions": [
         "20270214000000"
       ]
+    },
+    {
+      "id": "S-ceo-deputy-requests",
+      "title": "Wakil CEO memproses pengajuan rapat",
+      "why": "CEO tidak membuat rapat, dan wakil CEO bertindak atas namanya, sehingga wakil perlu diberi tahu dan dapat menolak atau meneruskan pengajuan.",
+      "versions": [
+        "20270215000000"
+      ]
     }
   ],
   "migrations": {
@@ -1246,6 +1254,12 @@
       "purpose": "Audit memuat pengaju dan penyetuju untuk tindakan yang perlu persetujuan.",
       "needs": [
         "20270213000000"
+      ]
+    },
+    "20270215000000": {
+      "purpose": "Wakil CEO menerima pemberitahuan pengajuan rapat lintas unit, melihat daftar yang masuk, menolak, dan meneruskannya.",
+      "needs": [
+        "20270211000000"
       ]
     }
   }

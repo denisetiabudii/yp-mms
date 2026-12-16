@@ -26,6 +26,7 @@ describe("pengajuan rapat lintas unit", () => {
       { key: "staf", assignments: [[unitA, "Staff"]] },
       { key: "grup", role: "manager", assignments: [[nodes.GRUP, "Manager"]] },
       { key: "ceo", role: "ceo", assignments: [[nodes.GRUP, "CEO"]] },
+      { key: "wakil", role: "manager", assignments: [[unitB, "Manager"]] },
     ]);
   });
 
@@ -99,6 +100,37 @@ describe("pengajuan rapat lintas unit", () => {
       await as(q, "ceo");
       await q("select public.meeting_request_forward($1, null)", [id]);
       await expect(q("select public.meeting_request_forward($1, null)", [id])).rejects.toMatchObject({ code: "22023" });
+    });
+  });
+
+  it("wakil CEO diberi tahu, melihat pengajuan yang masuk, menolak, dan meneruskannya; sebelum ditunjuk tidak", async () => {
+    await t.as({ id: ids.manajer }, async (q) => {
+      await submit(q, unitA, [unitB]);
+
+      await as(q, "wakil");
+      expect(await q("select 1 from public.meeting_request_list() where not is_mine")).toHaveLength(0);
+      expect(await q("select 1 from public.notifications where title = 'Pengajuan rapat lintas unit'")).toHaveLength(0);
+    });
+
+    await t.admin("insert into public.approval_delegates (user_id, delegated_by) values ($1, $2)", [ids.wakil, ids.ceo]);
+
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "wakil");
+      expect(await q("select 1 from public.notifications where title = 'Pengajuan rapat lintas unit'")).toHaveLength(1);
+      expect((await q("select 1 from public.meeting_request_list() where id = $1 and not is_mine", [id])).length).toBe(1);
+      await q("select public.meeting_request_forward($1, 'Diteruskan wakil')", [id]);
+      expect(await q("select 1 from public.meeting_request_list() where id = $1 and forwarded_note = 'Diteruskan wakil'", [id])).toHaveLength(1);
+
+      await q("select public.meeting_request_decide($1, 'ditolak', 'Belum perlu sekarang', null)", [id]);
+      expect(await q("select 1 from public.meeting_request_list() where id = $1 and status = 'ditolak'", [id])).toHaveLength(1);
+    });
+    await t.as({ id: ids.manajer }, async (q) => {
+      const [{ v: id }] = await submit(q, unitA, [unitB]);
+
+      await as(q, "wakil");
+      await expect(q("select public.meeting_request_decide($1, 'dijadwalkan', null, gen_random_uuid())", [id])).rejects.toMatchObject({ code: "22023" });
     });
   });
 

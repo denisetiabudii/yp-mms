@@ -659,3 +659,11 @@ Pertanggungjawaban tindakan yang perlu persetujuan harus terbaca di Audit Log.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 97 | [20270214000000_audit_requester_approver.sql](03-user-management/migrations/20270214000000_audit_requester_approver.sql) | 03-user-management | Audit memuat pengaju dan penyetuju untuk tindakan yang perlu persetujuan. | 20270213000000 |
+
+## Stage S-ceo-deputy-requests: Wakil CEO memproses pengajuan rapat
+
+CEO tidak membuat rapat, dan wakil CEO bertindak atas namanya, sehingga wakil perlu diberi tahu dan dapat menolak atau meneruskan pengajuan.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 98 | [20270215000000_ceo_deputy_meeting_requests.sql](05-meetings/migrations/20270215000000_ceo_deputy_meeting_requests.sql) | 05-meetings | Wakil CEO menerima pemberitahuan pengajuan rapat lintas unit, melihat daftar yang masuk, menolak, dan meneruskannya. | 20270211000000 |
