@@ -46,8 +46,8 @@ describe("production role gaps", () => {
   it("the new-meeting page redirects roles that cannot create, before loading anything", () => {
     const page = read("src/app/(dashboard)/meetings/new/page.tsx");
 
-    expect(page.indexOf('redirect("/meetings")')).toBeGreaterThan(-1);
-    expect(page.indexOf('redirect("/meetings")')).toBeLessThan(page.indexOf("loadMeetingDirectory(supabase"));
+    expect(page.indexOf('redirect("/meetings?info=tanpa-buat-rapat")')).toBeGreaterThan(-1);
+    expect(page.indexOf('redirect("/meetings?info=tanpa-buat-rapat")')).toBeLessThan(page.indexOf("loadMeetingDirectory(supabase"));
   });
 
   it("deactivating blocks new sessions through the official Admin API, only after the database authorised the change", () => {

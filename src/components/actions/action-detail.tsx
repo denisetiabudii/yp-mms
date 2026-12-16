@@ -655,7 +655,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                   <label htmlFor="new-pic" className="text-sm font-medium text-slate-700">PIC baru</label>
                   <select id="new-pic" value={newPic} onChange={(e) => { setNewPic(e.target.value); setReasonError(""); }} className={selectClass}>
                     <option value="">Tidak diubah</option>
-                    {PEOPLE.filter((p) => p.name !== item.pic).map((p) => (
+                    {PEOPLE.filter((p) => p.name !== item.pic && !p.isCeo).map((p) => (
                       <option key={p.id} value={p.name}>{p.name} — {p.position}</option>
                     ))}
                   </select>

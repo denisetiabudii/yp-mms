@@ -72,14 +72,18 @@ const loadParts = cache(async (withMinutes: boolean, withActions: boolean, withN
 
     return { meetings, minutes: withMinutes ? await loadMinutes(meetings) : null };
   };
-  const [{ meetings, minutes }, actionRows, visiblePeople, selectable, access, org] = await Promise.all([
+  // CEO adalah pengendali, bukan pelaksana: ditandai agar tidak ditawarkan sebagai PIC. Fungsi belum ada = tidak ada yang ditandai.
+  const ceoRead = withSelectable ? Promise.resolve(supabase.rpc("meeting_ceo_ids")).then((r) => r, () => null) : Promise.resolve(null);
+  const [{ meetings, minutes }, actionRows, visiblePeople, selectable, access, org, ceoResult] = await Promise.all([
     meetingsAndMinutes(),
     actionRead,
     withNames ? loadActionPeople() : Promise.resolve([] as PersonRow[]),
     withSelectable ? loadSelectablePeople() : Promise.resolve(null),
     getFeatureAccess(),
     withOrg ? supabase.from("org_nodes").select("id, parent_id, kind, name, is_active") : Promise.resolve({ data: [] }),
+    ceoRead,
   ]);
+  const ceoIds = new Set(ceoResult && !ceoResult.error && Array.isArray(ceoResult.data) ? (ceoResult.data as unknown[]).filter((v): v is string => typeof v === "string") : []);
 
   const people = new Map<string, PersonRow>();
 
@@ -101,7 +105,7 @@ const loadParts = cache(async (withMinutes: boolean, withActions: boolean, withN
       minutes: (minutes?.list ?? []).map((m) => m.minute),
       actions: (actionRows ?? []).map((row) => toActionItem(row, nameOf)),
       // Hanya pengguna yang berwenang menerima daftar pilihan; yang lain tidak memerlukannya.
-      people: (selectable ?? []).map((p) => ({ id: p.id, name: nameOf(p.id), position: p.position_label ?? "", unitId: "", orgNodeIds: [] })),
+      people: (selectable ?? []).map((p) => ({ id: p.id, name: nameOf(p.id), position: p.position_label ?? "", unitId: "", orgNodeIds: [], isCeo: ceoIds.has(p.id) })),
       orgNodes: ((org.data ?? []) as OrgRow[]).filter((n) => n.is_active).map((n) => ({ id: n.id, name: n.name, kind: n.kind, parentId: n.parent_id })),
       permissions: { createMeeting: access.createMeeting, createAction },
     },

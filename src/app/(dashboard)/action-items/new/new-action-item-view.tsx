@@ -333,7 +333,7 @@ function NewActionItemForm({
                 className={controlClass}
               >
                 <option value="">Pilih PIC…</option>
-                {PEOPLE.map((p) => (
+                {PEOPLE.filter((p) => !p.isCeo).map((p) => (
                   <option key={p.id} value={p.name}>{p.name} — {p.position}</option>
                 ))}
               </select>
