@@ -20,7 +20,7 @@ import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
-import { groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite } from "@/domain/org-selection";
+import { emptyLevelNames, groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite } from "@/domain/org-selection";
 import { directoryTree, participantScope } from "@/lib/participant-scope";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
 import { meetingFormSchema, needsChangeReason, type MeetingFormValues } from "@/lib/meeting-data/form-schema";
@@ -323,17 +323,19 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   }, [directory.units, comboSource, unitId]);
 
   // Rapat wajib menyertakan minimal tiga pengguna dari SETIAP tingkat di atas penyelenggara, sampai grup (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
+  const levelNodes = React.useMemo<OrgNodeLite[]>(() => directory.units.flatMap((u) => [
+    ...(u.parent ? [{ id: u.parent.id, name: u.parent.name, kind: "grup", parentId: null }] : []),
+    { id: u.id, name: u.name, kind: "unit", parentId: u.parent?.id ?? null },
+    ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? u.id })),
+  ]), [directory]);
+  const emptyLevels = React.useMemo(() => (ownerNode ? emptyLevelNames(levelNodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [], isCeo: p.isCeo })), ownerNode) : []), [directory, levelNodes, ownerNode]);
   const quorums = React.useMemo(() => {
     if (!ownerNode) return [];
 
-    const nodes: OrgNodeLite[] = directory.units.flatMap((u) => [
-      ...(u.parent ? [{ id: u.parent.id, name: u.parent.name, kind: "grup", parentId: null }] : []),
-      { id: u.id, name: u.name, kind: "unit", parentId: u.parent?.id ?? null },
-      ...u.sub.map((x) => ({ id: x.id, name: x.name, kind: x.kind, parentId: x.parentId ?? u.id })),
-    ]);
+    const nodes = levelNodes;
 
     return levelQuorumsFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [], isCeo: p.isCeo })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId].filter(Boolean));
-  }, [directory, ownerNode, participantIds, leaderId, notetakerId, moderatorId]);
+  }, [directory, levelNodes, ownerNode, participantIds, leaderId, notetakerId, moderatorId]);
 
   // Orang di tingkat atas penyelenggara ditampilkan di bagiannya sendiri, jadi tidak diulang di daftar peserta lain.
   const requiredLevels = quorums.map((quorum) => ({ quorum, people: directory.people.filter((p) => !p.isCeo && (p.orgNodeIds ?? []).includes(quorum.nodeId)).sort((a, b) => a.name.localeCompare(b.name, "id")) }));
@@ -655,6 +657,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       </div>
       {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab. Anda menjadi penanggung jawab pertamanya.</p>}
 
+      {organizer && emptyLevels.length > 0 && (
+        <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+          Tingkat {emptyLevels.join(" dan ")} belum punya anggota terdaftar, jadi tidak ada yang diwajibkan dari tingkat itu. Bila seharusnya ada, minta administrator menempatkan anggotanya di organisasi.
+        </p>
+      )}
       {organizer && requiredLevels.map(({ quorum, people: levelPeople }, index) => (
         <RequiredAttendees
           key={quorum.nodeId}

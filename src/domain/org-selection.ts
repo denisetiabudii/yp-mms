@@ -131,12 +131,30 @@ export function reconcileSelection(ids: readonly string[], eligibleIds: Readonly
 
 export type LevelQuorum = { nodeId: string; parentName: string; required: number; included: number; missingIds: string[] };
 
+/** Tingkat di atas penyelenggara yang belum punya satu pun pengguna aktif (selain CEO): tidak mewajibkan apa pun, tetapi perlu diberi tahu agar tidak dikira hilang. */
 /**
  * Kewajiban menyertakan pengguna dari SETIAP tingkat di atas node pemilik rapat, dari induk langsung sampai grup (padanan meeting_parent_quorum di
  * database): minimal tiga per tingkat, atau semua yang ada bila kurang dari tiga; tingkat tanpa pengguna tidak mewajibkan apa pun. Daftar kosong bila
  * tidak ada kewajiban (rapat tingkat grup). Hanya bantuan tampilan; database dan perintah domain menegakkannya. `involvedIds` = peserta, pimpinan,
  * notulis, dan moderator.
  */
+export function emptyLevelNames(nodes: readonly OrgNodeLite[], people: readonly PersonLite[], ownerNodeId: string): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>([ownerNodeId]);
+
+  for (let cur = nodes.find((n) => n.id === ownerNodeId)?.parentId; cur && !seen.has(cur); ) {
+    seen.add(cur);
+
+    const node = nodes.find((n) => n.id === cur);
+
+    if (!node) break;
+    if (!people.some((p) => !p.isCeo && p.orgNodeIds.includes(node.id))) names.push(node.name);
+    cur = node.parentId;
+  }
+
+  return names;
+}
+
 export function levelQuorumsFor(
   nodes: readonly OrgNodeLite[],
   people: readonly PersonLite[],

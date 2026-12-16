@@ -15,7 +15,7 @@ export const GUIDE: readonly GuideSection[] = [
     id: "masuk",
     title: "Masuk, undangan, dan kata sandi",
     keywords: "masuk login daftar akun undangan email kata sandi password lupa reset google keluar terkunci",
-    body: `- Akun tidak bisa didaftarkan sendiri. Administrator mengundang lewat email; buka tautan di email lalu buat kata sandi (minimal 8 karakter, huruf dan angka).
+    body: `- Akun tidak bisa didaftarkan sendiri. Administrator mengundang lewat email; buka tautan di email lalu buat kata sandi (minimal 10 karakter, huruf dan angka).
 - Masuk dengan email dan kata sandi, atau tombol "Masuk dengan Google" memakai email yang sama dengan yang diundang. Akun baru harus membuat kata sandi dulu sebelum bisa memakai Google.
 - Lupa kata sandi: di halaman masuk pilih "Lupa kata sandi?", lalu buka tautan di email.
 - Setelah beberapa kali salah kata sandi, akun dikunci sementara sekitar 15 menit.
