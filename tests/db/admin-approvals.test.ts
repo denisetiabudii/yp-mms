@@ -69,7 +69,7 @@ describe("approval of access-right changes", () => {
     await reauth(q, approver);
     await become(q, approver);
 
-    return codeOf(q, "select public.admin_decide_approval($1, $2)", [id, approve]);
+    return codeOf(q, "select public.admin_decide_approval($1, $2, $3)", [id, approve, approve ? null : "Alasan uji penolakan"]);
   };
   /** Request, approve by the given approver (default CEO) and return the id. */
   const approved = async (q: Query, who: string, action: string, args: Record<string, unknown>, approver = u.ceo) => {
@@ -181,6 +181,29 @@ describe("approval of access-right changes", () => {
       expect(await decide(q, u.gsa, third)).toBe("42501");
       expect(await decide(q, u.gsa2, third)).toBe("42501");
       expect(await decide(q, u.usa, third)).toBe("42501");
+    });
+  });
+
+  it("rejecting needs a reason; the reason and the decider's name reach the requester", async () => {
+    await t.as({ id: u.gsa }, async (q) => {
+      const id = await ask(q, u.gsa, "cabut_super_admin", { user: u.usa });
+
+      await q("reset role");
+      await q("select public.approval_record_reauth($1)", [u.ceo]);
+      await become(q, u.ceo);
+      // Without a reason (also through the old two-argument entry point) the rejection is refused.
+      expect(await codeOf(q, "select public.admin_decide_approval($1, false, null)", [id])).toBe("22023");
+      expect(await codeOf(q, "select public.admin_decide_approval($1, false, 'baik')", [id])).toBe("22023");
+      expect(await codeOf(q, "select public.admin_decide_approval($1, false)", [id])).toBe("22023");
+      expect(await codeOf(q, "select public.admin_decide_approval($1, false, 'Belum waktunya, tunggu bulan depan')", [id])).toBe("ok");
+
+      await q("reset role");
+      const [row] = await q<{ decision_note: string }>("select decision_note from public.admin_approvals where id = $1", [id]);
+      const [note] = await q<{ message: string }>("select message from public.notifications where recipient_id = $1 and title like 'Ditolak%' order by created_at desc limit 1", [u.gsa]);
+
+      expect(row.decision_note).toBe("Belum waktunya, tunggu bulan depan");
+      expect(note.message).toContain("ditolak oleh");
+      expect(note.message).toContain("Alasan: Belum waktunya, tunggu bulan depan");
     });
   });
 

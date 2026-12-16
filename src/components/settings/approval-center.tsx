@@ -31,7 +31,7 @@ export function ApprovalCenter({ canRequest, showMine = canRequest, canDecide, t
   /** Hanya untuk CEO: calon wakil penyetuju. Kosong/undefined = bagian disembunyikan. */
   delegates?: DelegateCandidate[];
   onRequest: (action: string, targetId: string, reason: string) => Promise<SettingsResult>;
-  onDecide: (id: string, approve: boolean, password: string) => Promise<SettingsResult>;
+  onDecide: (id: string, approve: boolean, password: string, note?: string) => Promise<SettingsResult>;
   onDelegate?: (userId: string, on: boolean) => Promise<SettingsResult>;
   demo?: boolean;
 }) {
@@ -40,6 +40,7 @@ export function ApprovalCenter({ canRequest, showMine = canRequest, canDecide, t
   const [target, setTarget] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [passwords, setPasswords] = React.useState<Record<string, string>>({});
+  const [notes, setNotes] = React.useState<Record<string, string>>({});
   const toast = useToast();
   const [status, setStatus] = React.useState("");
   const [pendingState, start] = React.useTransition();
@@ -82,7 +83,11 @@ export function ApprovalCenter({ canRequest, showMine = canRequest, canDecide, t
                       <input id={`pw-${p.id}`} type="password" autoComplete="current-password" className={field} value={passwords[p.id] ?? ""} onChange={(e) => setPasswords({ ...passwords, [p.id]: e.target.value })} />
                     </div>
                     <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={button} onClick={() => run(() => onDecide(p.id, true, passwords[p.id] ?? ""), `Permintaan disetujui: ${p.summary || `${p.actionLabel} ${p.targetName}`}. ${p.requesterName} dapat melakukannya dalam 30 menit.`, () => setPasswords({ ...passwords, [p.id]: "" }))}>Setujui</button>
-                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "")} className={`${small} btn-danger`} onClick={() => run(() => onDecide(p.id, false, passwords[p.id] ?? ""), `Permintaan ditolak: ${p.summary || `${p.actionLabel} ${p.targetName}`}.`, () => setPasswords({ ...passwords, [p.id]: "" }))}>Tolak</button>
+                    <button type="button" disabled={pendingState || !(passwords[p.id] ?? "") || (notes[p.id] ?? "").trim().length < 5} className={`${small} btn-danger`} onClick={() => run(() => onDecide(p.id, false, passwords[p.id] ?? "", notes[p.id] ?? ""), `Permintaan ditolak: ${p.summary || `${p.actionLabel} ${p.targetName}`}.`, () => setPasswords({ ...passwords, [p.id]: "" }))}>Tolak</button>
+                    <div className="w-full">
+                      <label htmlFor={`note-${p.id}`} className="mb-1 block text-xs font-medium text-slate-600">Alasan penolakan <span className="font-normal">(wajib bila menolak)</span></label>
+                      <textarea id={`note-${p.id}`} rows={2} maxLength={1000} className={`${field} py-2`} value={notes[p.id] ?? ""} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} />
+                    </div>
                   </div>
                 </li>
               ))}

@@ -643,3 +643,11 @@ Super Admin Unit melihat tanda hubung pada nama.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 95 | [20270212000000_meeting_viewer_names.sql](05-meetings/migrations/20270212000000_meeting_viewer_names.sql) | 05-meetings | Nama orang yang terlibat terbaca oleh yang boleh melihat rapat. | 20270210000000 |
+
+## Stage S-approval-decision-note: Alasan penolakan persetujuan
+
+Penolakan harus beralasan dan menyebut pelakunya.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 96 | [20270213000000_approval_decision_note.sql](03-user-management/migrations/20270213000000_approval_decision_note.sql) | 03-user-management | Menolak wajib beralasan; notifikasi menyebut nama pemutus dan alasan. | 20270125000000 |

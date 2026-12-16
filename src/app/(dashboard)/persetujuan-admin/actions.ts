@@ -88,15 +88,17 @@ export async function requestApprovalAction(action: string, targetId: string, re
  * masuk baru di peramban), lalu server mencatat verifikasi itu di database dengan kunci rahasia; fungsi keputusan hanya sah bila verifikasi baru.
  * Kata sandi tidak disimpan, dicatat, atau dikirim ke tempat lain.
  */
-export async function decideApprovalAction(id: string, approve: boolean, password: string): Promise<SettingsResult> {
-  return decideApprovalsAction([id], approve, password);
+export async function decideApprovalAction(id: string, approve: boolean, password: string, note?: string): Promise<SettingsResult> {
+  return decideApprovalsAction([id], approve, password, note);
 }
 
 /** Sama untuk beberapa permintaan sekaligus: satu verifikasi kata sandi, semua atau tidak sama sekali. */
-export async function decideApprovalsAction(ids: string[], approve: boolean, password: string): Promise<SettingsResult> {
+export async function decideApprovalsAction(ids: string[], approve: boolean, password: string, note?: string): Promise<SettingsResult> {
   const session = await getSessionState();
+  const reason = typeof note === "string" ? note.trim() : "";
 
   if (session.status !== "ok") return fail("Sesi Anda berakhir. Masuk lagi.");
+  if (!approve && (reason.length < 5 || reason.length > 1000)) return fail("Tulis alasan penolakan (minimal 5 karakter).");
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 50 || !ids.every((id) => UUID_PATTERN.test(id)) || typeof password !== "string" || password.length < 1 || password.length > 200) return fail("Data tidak valid.");
   if (!allowRequest(`approval-pw:${session.user.id}`, 5, 10 * 60_000)) return fail("Terlalu banyak percobaan. Tunggu beberapa menit.");
 
@@ -118,8 +120,8 @@ export async function decideApprovalsAction(ids: string[], approve: boolean, pas
 
   const supabase = await createClient();
   const { error } = ids.length === 1
-    ? await supabase.rpc("admin_decide_approval", { p_id: ids[0], p_approve: approve })
-    : await supabase.rpc("admin_decide_approvals", { p_ids: ids, p_approve: approve });
+    ? await supabase.rpc("admin_decide_approval", { p_id: ids[0], p_approve: approve, p_note: approve ? null : reason })
+    : await supabase.rpc("admin_decide_approvals", { p_ids: ids, p_approve: approve, p_note: approve ? null : reason });
 
   if (error) return fail(mapError(error));
 

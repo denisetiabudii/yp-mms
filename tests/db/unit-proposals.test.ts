@@ -95,7 +95,7 @@ describe("usulan unit ke CEO dan Super Admin eksklusif", () => {
       await reauth(q, u.ceo);
       await q("select public.admin_decide_approvals($1::uuid[], true)", [[yes]]);
       await reauth(q, u.ceo);
-      await q("select public.admin_decide_approvals($1::uuid[], false)", [[no]]);
+      await q("select public.admin_decide_approvals($1::uuid[], false, 'Alasan uji penolakan')", [[no]]);
       expect(await pendingIds(q)).toEqual([]);
 
       await become(q, u.gsa);

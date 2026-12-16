@@ -640,6 +640,14 @@
       "versions": [
         "20270212000000"
       ]
+    },
+    {
+      "id": "S-approval-decision-note",
+      "title": "Alasan penolakan persetujuan",
+      "why": "Penolakan harus beralasan dan menyebut pelakunya.",
+      "versions": [
+        "20270213000000"
+      ]
     }
   ],
   "migrations": {
@@ -1218,6 +1226,12 @@
       "purpose": "Nama orang yang terlibat terbaca oleh yang boleh melihat rapat.",
       "needs": [
         "20270210000000"
+      ]
+    },
+    "20270213000000": {
+      "purpose": "Menolak wajib beralasan; notifikasi menyebut nama pemutus dan alasan.",
+      "needs": [
+        "20270125000000"
       ]
     }
   }

@@ -46,7 +46,7 @@ describe("notifikasi sesuai hak penerima", () => {
     await q("reset role");
     await q("select public.approval_record_reauth($1)", [u.ceo]);
     await become(q, u.ceo);
-    await q("select public.admin_decide_approval($1, false)", [id]);
+    await q("select public.admin_decide_approval($1, false, 'Alasan uji penolakan')", [id]);
   };
 
   it("permintaan menunggu hilang dari CEO setelah diputuskan atau kedaluwarsa; hasilnya tetap terlihat pemohon", async () => {
