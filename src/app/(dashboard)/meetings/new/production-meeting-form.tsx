@@ -20,6 +20,7 @@ import { scopeOptionsBelow } from "@/lib/scope-options";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
+import { usePrototypeViewer } from "@/components/auth/viewer-provider";
 import { emptyLevelNames, groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite } from "@/domain/org-selection";
 import { directoryTree, participantScope } from "@/lib/participant-scope";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
@@ -134,6 +135,7 @@ type RestoredDraft = { id: string; version: number; payload: MeetingDraftPayload
 export type FromRequest = { id: string; title: string; purpose: string; groupId: string; requesterId: string; unitIds: string[]; date: string; start: string };
 
 export function ProductionMeetingForm({ directory, initialDate, meeting, draft, request }: { directory: MeetingDirectory; initialDate: string; meeting?: Meeting; draft?: RestoredDraft; request?: FromRequest }) {
+  const viewer = usePrototypeViewer();
   const [init] = React.useState(() => {
     const base = initialValues(meeting, directory, initialDate);
 
@@ -205,6 +207,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const setNotetakerId = (v: string) => update("notetakerId", v);
   const setModeratorId = (v: string) => update("moderatorId", v);
   const setParticipantIds = (v: string[] | ((c: string[]) => string[])) => update("participantIds", v);
+  // Pembuat rapat baru otomatis ikut sebagai peserta dan dihitung memenuhi kuorum; tidak perlu memilih dirinya sendiri.
+  const creatorId = !meeting && viewer && directory.people.some((p) => p.id === viewer.id) ? viewer.id : "";
   const setAgenda = (v: Agenda[] | ((c: Agenda[]) => Agenda[])) => update("agenda", v);
   const setReason = (v: string) => update("reason", v);
   const [saved, setSaved] = React.useState(false);
@@ -334,14 +338,14 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
 
     const nodes = levelNodes;
 
-    return levelQuorumsFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [], isCeo: p.isCeo })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId].filter(Boolean));
-  }, [directory, levelNodes, ownerNode, participantIds, leaderId, notetakerId, moderatorId]);
+    return levelQuorumsFor(nodes, directory.people.map((p) => ({ id: p.id, name: p.name, position: p.position, orgNodeIds: p.orgNodeIds ?? [], isCeo: p.isCeo })), ownerNode, [...participantIds, leaderId, notetakerId, moderatorId, creatorId].filter(Boolean));
+  }, [directory, levelNodes, ownerNode, participantIds, leaderId, notetakerId, moderatorId, creatorId]);
 
   // Orang di tingkat atas penyelenggara ditampilkan di bagiannya sendiri, jadi tidak diulang di daftar peserta lain.
   const requiredLevels = quorums.map((quorum) => ({ quorum, people: directory.people.filter((p) => !p.isCeo && (p.orgNodeIds ?? []).includes(quorum.nodeId)).sort((a, b) => a.name.localeCompare(b.name, "id")) }));
   const requiredIds = new Set(requiredLevels.flatMap((level) => level.people.map((p) => p.id)));
   const otherGroups = comboSource.map((g) => ({ ...g, people: g.people.filter((p) => !requiredIds.has(p.id)) })).filter((g) => g.people.length > 0);
-  const roleOf = (id: string) => (id === leaderId ? "pimpinan rapat" : id === notetakerId ? "notulis" : id === moderatorId ? "moderator" : undefined);
+  const roleOf = (id: string) => (id === leaderId ? "pimpinan rapat" : id === notetakerId ? "notulis" : id === moderatorId ? "moderator" : id === creatorId ? "pembuat rapat" : undefined);
   const toggleParticipant = (id: string) => setParticipantIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   // Sudah terpilih sebelumnya (mis. rapat lama atau penyelenggara diganti) tetapi di luar lingkup: ditampilkan supaya bisa dilepas.
   const outside = participantIds.filter((id) => !allowedIds.has(id));
@@ -441,7 +445,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       leaderId,
       notetakerId: notetakerId || null,
       moderatorId: moderatorId || null,
-      participantIds,
+      participantIds: creatorId && !participantIds.includes(creatorId) ? [...participantIds, creatorId] : participantIds,
       agenda: agenda.filter((a) => a.topic.trim()).map((a) => ({ topic: a.topic, ownerId: a.ownerId || null, durationMinutes: a.duration.trim() ? Number(a.duration) : null })),
     };
     const invalid = validateMeetingWrite(input);
