@@ -206,6 +206,7 @@ export function AppHeader({
 
           {/* BRAND: hanya di ponsel; di desktop ada di puncak menu samping. */}
           <Link
+            prefetch={false}
             href={href(workflowHidden ? "/organization" : "/dashboard")}
             className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40 sm:gap-3 lg:hidden"
           >
@@ -240,6 +241,7 @@ export function AppHeader({
             </NotificationMenu>
           ) : (
           <Link
+            prefetch={false}
             href={href("/notifications")}
             aria-label={
               unreadCount > 0
@@ -318,6 +320,7 @@ export function AppHeader({
 
                 {/* ACCOUNT */}
                 <Link
+                  prefetch={false}
                   href={href("/account")}
                   aria-current={isAccountActive ? "page" : undefined}
                   onClick={closeProfile}
@@ -334,7 +337,7 @@ export function AppHeader({
                 <Separator className="my-1 bg-[#E2E8F0]" />
 
                 {bottomNav && (
-                  <Link href={href("/bantuan")} onClick={closeProfile} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-[#475569] transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed]">
+                  <Link prefetch={false} href={href("/bantuan")} onClick={closeProfile} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-[#475569] transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed]">
                     <CircleHelp className="h-4 w-4" />
                     Bantuan
                   </Link>

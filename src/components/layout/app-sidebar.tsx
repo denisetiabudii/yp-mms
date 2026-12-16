@@ -142,7 +142,7 @@ export function AppSidebar({ role, workflowHidden = false, demo = false, granted
       return (
         <SidebarMenuItem key={item.url} data-module={moduleOf(item.url) ?? undefined}>
           <SidebarMenuButton
-            render={<Link href={href(item.url)} />}
+            render={<Link prefetch={false} href={href(item.url)} />}
             isActive={isActive}
             tooltip={item.title}
             className="
@@ -182,7 +182,7 @@ export function AppSidebar({ role, workflowHidden = false, demo = false, granted
       {/* Identitas aplikasi di puncak menu (desktop); di ponsel sudah ada pada header. */}
       {!isMobile && (
         <SidebarHeader className="h-16 shrink-0 justify-center border-b border-slate-200 px-3 group-data-[collapsible=icon]:px-1">
-          <Link href={href(workflowHidden ? "/organization" : "/dashboard")} className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 group-data-[collapsible=icon]:justify-center">
+          <Link prefetch={false} href={href(workflowHidden ? "/organization" : "/dashboard")} className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 group-data-[collapsible=icon]:justify-center">
             <BrandLogo className="h-9 shrink-0 group-data-[collapsible=icon]:h-7" />
             <span className="min-w-0 group-data-[collapsible=icon]:hidden">
               <span className="block text-sm font-extrabold leading-none tracking-wide text-slate-900">YP-MMS</span>

@@ -43,7 +43,7 @@ export function MobileNav({ user, role, workflowHidden, granted }: { user: { nam
     <>
       <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-[65] flex justify-center gap-1 sm:gap-3 border-t border-slate-200 bg-white px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden print:hidden">
         {primary.map((item) => (
-          <Link key={item.url} href={item.url} aria-current={active(item.url) ? "page" : undefined} className={tab(active(item.url))}>
+          <Link prefetch={false} key={item.url} href={item.url} aria-current={active(item.url) ? "page" : undefined} className={tab(active(item.url))}>
             <item.icon className="size-5" />
             <span className="max-w-full truncate">{SHORT[item.url] ?? item.title}</span>
           </Link>
@@ -61,10 +61,10 @@ export function MobileNav({ user, role, workflowHidden, granted }: { user: { nam
             <p className="text-xs text-muted-foreground">{user.role}</p>
           </SheetHeader>
           <div className="grid grid-cols-3 gap-2 px-4">
-            <Link href="/account" onClick={() => setOpenedAt(null)} className={tile}><UserRound className="size-5 text-blue-600" />Akun Saya</Link>
-            <Link href="/bantuan" onClick={() => setOpenedAt(null)} className={tile}><CircleHelp className="size-5 text-blue-600" />Bantuan</Link>
+            <Link prefetch={false} href="/account" onClick={() => setOpenedAt(null)} className={tile}><UserRound className="size-5 text-blue-600" />Akun Saya</Link>
+            <Link prefetch={false} href="/bantuan" onClick={() => setOpenedAt(null)} className={tile}><CircleHelp className="size-5 text-blue-600" />Bantuan</Link>
             {rest.map((item) => (
-              <Link key={item.url} href={item.url} onClick={() => setOpenedAt(null)} className={tile}>
+              <Link prefetch={false} key={item.url} href={item.url} onClick={() => setOpenedAt(null)} className={tile}>
                 <item.icon className={`size-5 ${item.iconColor}`} />
                 {item.title}
               </Link>

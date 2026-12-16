@@ -134,7 +134,7 @@ export function NotificationMenu({ unreadCount, active, load, onRead, allHref, t
             )}
           </div>
 
-          <Link href={allHref} onClick={() => setOpenedAt(null)} className="border-t border-slate-200 px-4 py-3 text-center text-sm font-semibold text-blue-700 hover:bg-slate-50">
+          <Link prefetch={false} href={allHref} onClick={() => setOpenedAt(null)} className="border-t border-slate-200 px-4 py-3 text-center text-sm font-semibold text-blue-700 hover:bg-slate-50">
             Lihat semua notifikasi
           </Link>
         </div>
