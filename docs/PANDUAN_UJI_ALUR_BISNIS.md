@@ -283,14 +283,15 @@ Siapkan kondisinya (akun: Direktur = Rina, Manager = Dimas, Super Admin):
 
 Meminta akses:
 5. (Dimas) di **Dasbor** → bagian **Pekerjaan belum selesai** → tombol **Ajukan Akses** → tulis alasan → **Kirim permintaan**.
-6. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → setujui 1 jam.
+6. (Super Admin) muncul pemberitahuan permintaan → **Pengguna → Permintaan akses** → buka bagian **Menunggu keputusan**, pilih **Durasi** 1 jam di kolom pilihan (bawaannya 24 jam), lalu **Setujui**. Bagian "Akses sedang berlaku" dan "Riwayat" terlipat; klik judulnya untuk membuka.
 7. ☐ Dimas dapat membaca rapat (tidak dapat mengubah). **Cabut akses sekarang** → ☐ akses berhenti. ☐ Bila dibiarkan, akses berakhir otomatis tepat saat kedaluwarsa.
 
 ☐ Notifikasi: Super Admin menerima "Ada permintaan akses sementara"; pemohon menerima hasil keputusannya.
 
 ### 2.7 Penyerahan draf (bila pengubah kehilangan hak)
 1. (Staff yang sedang mengubah rapat dan haknya berubah) **Serahkan ke pengelola rapat**.
-2. (Manager) **Pekerjaan belum selesai** di dasbor → **Terima dan tinjau** atau **Tolak**. ☐ Tidak ada perubahan yang diterapkan otomatis.
+1a. ☐ Di dasbor penyerah, drafnya berstatus "Diserahkan, menunggu pengelola rapat" dengan tombol **Tarik penyerahan**. Klik **Serahkan** sekali lagi setelah mengisi catatan (opsional) pada formulir yang terbuka.
+2. (Penanggung jawab rapat, mis. Direktur pembuat rapat) di dasbor bagian **Draf diserahkan kepada Anda** → **Terima dan tinjau** atau **Tolak**. ☐ Menerima membuka formulir ubah rapat berisi draf itu; judul rapat asli tidak berubah sampai Anda menyimpannya sendiri.
 
 ---
 
