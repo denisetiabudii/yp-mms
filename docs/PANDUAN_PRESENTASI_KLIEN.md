@@ -115,6 +115,62 @@ PRD meminta strategi "gratis dulu". Sampaikan apa adanya:
 
 Rincian dan sumber harga: `PANDUAN_ENVIRONMENT.md`.
 
+### Mengapa database berbayar dibutuhkan (penjelasan untuk klien yang tidak teknis)
+
+Klien tidak membeli "database". Mereka membeli **keamanan arsip rapat organisasinya** dan **aplikasi yang tidak macet saat dipakai ramai**. Jelaskan dua hal itu dulu, baru angka.
+
+**Perumpamaan yang bisa dipakai**
+
+> "Aplikasi ini seperti kantor. Tampilan yang Bapak/Ibu lihat adalah mejanya. Database adalah **lemari arsip beserta petugas arsipnya**: semua notulen, keputusan, tugas, dan siapa boleh melihat apa tersimpan di sana. Setiap kali ada yang membuka satu halaman, aplikasi bertanya ke petugas arsip."
+
+**Bagaimana cara kerjanya (tiga langkah, tanpa istilah teknis)**
+
+1. Seseorang membuka satu halaman, misalnya daftar rapat.
+2. Aplikasi bertanya ke database sekitar **20 pertanyaan kecil**: "ini siapa?", "boleh melihat rapat yang mana?", "ada notifikasi apa?", "rapatnya apa saja?". Semua rapat Rahasia diperiksa haknya satu per satu, jadi pertanyaannya banyak.
+3. Database menjawab, lalu halaman ditampilkan.
+
+Satu petugas arsip bisa menjawab banyak orang sekaligus, tetapi **ada batas kecepatannya**. Kalau pertanyaan datang lebih cepat daripada jawabannya, terjadi antrean, seperti satu kasir di jam ramai.
+
+**Hasil uji kami (angka asli, 16 Desember 2026, paket gratis)**
+
+Kami menyuruh pengguna tiruan membuka halaman terus-menerus di situs yang berjalan. Pengguna tiruan membuka halaman tiap 2 sampai 6 detik, jauh lebih sering daripada orang sungguhan (kira-kira sekali tiap 20 detik). Kolom kanan adalah perkiraan setaranya.
+
+| Pengguna tiruan | Setara kira-kira | Waktu buka halaman (tengah) | Yang gagal |
+|---|---|---|---|
+| 10 | 35 orang | sekitar 2 detik | tidak ada |
+| 25 | 90 orang | sekitar 8 detik, yang paling lambat 22 detik | 1 dari 127 |
+| 50 | 200 orang | sekitar 19 detik | 42 dari 158 (hampir sepertiga) |
+
+Artinya: pada paket gratis, aplikasi **nyaman untuk puluhan orang yang aktif bersamaan**, lalu melambat tajam setelah itu. Penyebabnya terbukti ada di database: waktu jawab satu pertanyaan naik dari sekitar 0,2 detik menjadi sekitar 2,3 detik saat ramai.
+
+> Catatan jujur: ini perkiraan, bukan janji. Angka setara memakai anggapan "satu halaman tiap 20 detik per orang". Yang diukur persis adalah kolom pengguna tiruan. Uji ini belum diulang di paket berbayar, jadi **jangan menyebut angka kapasitas paket berbayar sebelum diuji**.
+
+**Empat alasan paket gratis tidak cukup untuk pemakaian resmi**
+
+1. **Tenaganya kecil.** Paket gratis memakai mesin terkecil yang dibagi dengan pengguna lain. Itu cukup untuk mencoba, bukan untuk dipakai satu organisasi setiap hari. Paket berbayar memberi mesin yang lebih kuat dan **bisa dinaikkan bertahap** sesuai jumlah pengguna.
+2. **Tidak ada cadangan otomatis.** Kalau data terhapus atau rusak, **tidak ada salinan untuk dikembalikan**. Notulen dan keputusan adalah dokumen resmi organisasi. Perumpamaannya: arsip penting tanpa fotokopi. Paket berbayar menyimpan cadangan harian beberapa hari ke belakang.
+3. **Bisa dijeda bila lama tidak dipakai.** Proyek di paket gratis dapat dihentikan sementara kalau lama tidak ada aktivitas, dan baru jalan lagi setelah dihidupkan. Itu tidak pantas untuk aplikasi yang dipakai pimpinan.
+4. **Syarat pemakaian.** Tempat aplikasi berjalan (Vercel) di paket gratisnya hanya untuk pemakaian pribadi nonkomersial, dan tugas terjadwal paling sering sekali sehari. Pengingat rapat dan ringkasan harian butuh paket berbayar.
+
+> Cek ulang syarat dan angka terbaru di halaman harga resmi Supabase dan Vercel sehari sebelum presentasi. Harga dan batas paket bisa berubah.
+
+**Soal biaya (supaya terasa kecil)**
+
+- Database berbayar mulai sekitar **US$25 per bulan, kira-kira Rp400 ribu**, atau **sekitar Rp13 ribu per hari**.
+- Bandingkan dengan akibat kehilangan notulen dan keputusan satu tahun, atau aplikasi yang macet saat rapat besar.
+- Total pemakaian resmi yang disarankan tetap **US$45 per bulan** (database US$25 + tempat aplikasi US$20), lihat bagian di atas.
+
+**Kalimat singkat untuk diucapkan (sekitar 30 detik)**
+
+> "Untuk uji coba, gratis tidak masalah. Tetapi begitu notulen dan keputusan resmi masuk, dua hal wajib terjamin: **datanya punya cadangan**, dan **aplikasinya tidak macet saat banyak orang membuka bersamaan**. Paket gratis tidak memberi keduanya. Biaya database sekitar Rp400 ribu sebulan, kurang dari Rp13 ribu sehari, untuk arsip organisasi yang tidak boleh hilang."
+
+**Kalau klien bertanya**
+
+- *"Bisa mulai gratis dulu, nanti naik?"* Bisa, **untuk uji coba dan data tiruan**. Begitu data resmi masuk, pindah ke berbayar. Memindahkan data setelah dipakai lebih repot daripada mulai langsung di paket yang benar.
+- *"Kenapa tidak pakai Redis atau cache saja supaya cepat?"* Cache mempercepat data yang sama untuk semua orang. Di sini hampir semua data dibatasi per orang (apalagi rapat Rahasia), jadi cache bersama berisiko menampilkan data ke orang yang salah. Cara yang aman adalah **mesin database yang cukup kuat**.
+- *"Apakah aplikasinya yang lambat?"* Sebagian sudah kami perbaiki (pemeriksaan hak akses di tiap tab sudah dikurangi sekitar 85 persen). Pekerjaan berikutnya adalah mengurangi jumlah pertanyaan per halaman. Tetapi sebesar apa pun penghematannya, database yang terlalu kecil tetap menjadi batas.
+- *"Berapa orang yang muat?"* Jawab: "Di paket gratis nyaman untuk puluhan orang aktif bersamaan. Angka untuk paket berbayar akan kami ukur dengan uji yang sama setelah dipasang, dan kami laporkan."
+
 ## 8. Keputusan yang harus diambil klien (PRD 20.2)
 
 Bawa daftar ini dan isi saat pertemuan.
