@@ -38,7 +38,7 @@ export default async function NewMeetingPage({ searchParams }: Props) {
   const { date, draft: draftParam, created, pengajuan } = await searchParams;
   const initialDate = validDate(date);
   // Role tanpa kewenangan membuat rapat tidak mendapat halaman ini (database tetap memeriksa ulang saat menyimpan).
-  if (!(await getFeatureAccess()).createMeeting) redirect("/meetings");
+  if (!(await getFeatureAccess()).createMeeting) redirect("/meetings?info=tanpa-buat-rapat");
 
   // Rapat baru saja dibuat: konfirmasi ditampilkan dari URL (tetap ada setelah render ulang server).
   if (typeof created === "string" && UUID_PATTERN.test(created)) return <MeetingCreated id={created} />;

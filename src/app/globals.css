@@ -1451,3 +1451,8 @@ button[data-loading]::after,
     opacity: 0.6;
   }
 }
+
+/* Layar sentuh: tombol bergaya btn-* diberi area tap minimal 40px agar tidak sulit ditekan (desktop tidak berubah). */
+@media (pointer: coarse) {
+  :is(.btn-primary, .btn-create, .btn-success, .btn-edit, .btn-danger, .btn-neutral, .btn-info, .btn-export) { min-height: 40px; }
+}

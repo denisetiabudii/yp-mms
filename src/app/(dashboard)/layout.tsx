@@ -25,6 +25,7 @@ import { appOrigin } from "@/lib/integrations/meeting-links";
 import { ProductionPermissionsProvider } from "@/components/auth/data-source";
 import { unreadCount } from "@/lib/notification-data/model";
 import { loadNotificationFeed } from "@/lib/notification-data/server";
+import { RedirectNotice } from "@/components/feedback/redirect-notice";
 import { AccessWatcher } from "@/components/auth/access-watcher";
 
 /** Angka lonceng dari database. Modul belum ada atau gagal dibaca: tanpa angka (halaman lain tetap berjalan). */
@@ -89,6 +90,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
     <ToastProvider>
     <ViewerProvider viewer={{ id: user.id, name: user.fullName, role: user.role }}>
     <AccessWatcher userId={user.id} auditor={access.auditor} canBeAuditor={user.role !== "super_admin"} home={user.role === "super_admin" ? "/shared-meetings" : "/dashboard"} />
+    <Suspense fallback={null}><RedirectNotice /></Suspense>
     <AccountNoticeListener userId={user.id} />
     {user.role !== "super_admin" && <NotificationLive userId={user.id} />}
     {user.role === "super_admin" && (

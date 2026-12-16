@@ -16,7 +16,7 @@ export default async function ReportsPage() {
   const session = await getSessionState();
 
   if (session.status !== "ok") redirect("/login");
-  if (!canViewReports(session.user.role)) redirect("/dashboard");
+  if (!canViewReports(session.user.role)) redirect("/dashboard?info=tanpa-laporan");
 
   // Data database (sudah dibatasi RLS); tanpa modul database, tampilan prototipe yang ada tidak berubah.
   const data = await loadWorkflowData();
