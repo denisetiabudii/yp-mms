@@ -181,7 +181,20 @@ export function AccessWatcher({ userId, auditor, canBeAuditor, home = "/dashboar
           if (before) {
             if ([...before.keys()].some((meetingId) => !next.has(meetingId))) changed("Anda tidak lagi menjadi penanggung jawab sebuah rapat.", true);
             else if ([...before].some(([meetingId, primary]) => primary && next.get(meetingId) === false)) changed("Anda tidak lagi menjadi penanggung jawab utama sebuah rapat.", true);
-            else if ([...next].some(([meetingId, primary]) => !before.has(meetingId) || (primary && before.get(meetingId) === false))) changed("Anda mendapat tanggung jawab baru atas sebuah rapat.", false);
+            else {
+              const promoted = [...next].some(([meetingId, primary]) => before.has(meetingId) && primary && before.get(meetingId) === false);
+              const added = [...next.keys()].filter((meetingId) => !before.has(meetingId));
+              let fromOthers = promoted;
+
+              // Rapat yang baru saya buat sendiri tidak perlu diberitahukan sebagai "tanggung jawab baru".
+              if (!fromOthers && added.length) {
+                const made = await supabase!.from("meetings").select("id").in("id", added).eq("created_by", userId);
+
+                if (stopped) return;
+                fromOthers = made.error ? true : added.length > (made.data?.length ?? 0);
+              }
+              if (fromOthers) changed("Anda mendapat tanggung jawab baru atas sebuah rapat.", false);
+            }
           }
         }
 
