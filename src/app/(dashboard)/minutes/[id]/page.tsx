@@ -1,3 +1,4 @@
+import Link from "@/components/plain-link";
 import { notFound } from "next/navigation";
 
 import { accountLabel } from "@/lib/account-label";
@@ -41,6 +42,20 @@ export default async function MinuteDetailPage({ params }: Props) {
   // Rapat database: notulen dibaca dan disimpan di database; tidak pernah memakai editor prototipe yang tidak menyimpan.
   if (meeting.source === "database") {
     const session = await getSessionState();
+    // Rapat Rahasia: tanpa penjelasan, notulen yang disembunyikan database terlihat seperti belum dibuat.
+    if (session.status === "ok" && meeting.classification === "Rahasia") {
+      const { data: allowed } = await (await createClient()).rpc("can_view_minute", { p_meeting: meeting.id });
+
+      if (allowed === false) {
+        return (
+          <div role="status" className="mx-auto max-w-md space-y-2 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
+            <p>Notulen rapat Rahasia hanya dapat dibaca oleh peserta yang tercatat hadir, pimpinan rapat, CEO, atau yang diberi akses.</p>
+            <Link href={`/meetings/${meeting.id}`} className="font-medium underline">Kembali ke detail rapat</Link>
+          </div>
+        );
+      }
+    }
+
     // Tiga pembacaan ini tidak saling bergantung: satu putaran jaringan, bukan tiga berurutan.
     const [loaded, selectable, typeRow] = session.status === "ok"
       ? await Promise.all([loadMinute(meeting), loadSelectablePeople(), createClient().then((c) => c.from("meeting_types").select("minute_template").eq("code", meeting.typeId).maybeSingle())])
