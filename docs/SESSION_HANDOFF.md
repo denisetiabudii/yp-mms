@@ -2072,3 +2072,4 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - **M105:** Super Admin unit lain tidak dapat diberi izin akses; seunit/di atas/di bawah dan Grup tetap dapat. Izin lama tidak dicabut. Batasan untuk
   pegawai biasa masih hanya di daftar pilihan (belum ditolak database).
 - Tes: database 520/520, unit 747/747. Penerapan: lihat catatan di bawah.
+- M104 (APPROVE V4R7K4) dan M105 (APPROVE VRE949) diterapkan ke database dev dan diverifikasi; tidak ada izin lama lintas unit untuk admin. Jembatan dihentikan. Belum: uji alur 2A/2B di situs live.
