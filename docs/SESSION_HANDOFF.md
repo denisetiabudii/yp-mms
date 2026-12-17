@@ -2081,3 +2081,9 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - Umum: notulis lain (jabatan Notulis) baru bisa menulis setelah hadir; manager yang hadir tetap hanya baca.
 - Izin akses pada rapat Unit Pengujian tidak memuat Admin Unit A/B. Kasus positif admin seunit tidak diuji di live (tes database saja).
 - Data uji: rapat `[UJI] Rahasia tahap 2` (baru, notulen disetujui); pada `[UJI] Rapat Umum undangan otomatis` notulis diganti ke Rina.
+
+## 2026-12-17 — M106: batas unit izin akses juga ditolak database
+
+- Pemilik meminta batas unit pegawai biasa dikunci di database. Ini membalik aturan lama "izin lihat boleh ke luar cakupan"; Mode Demo dan
+  skenario bersama (`tests/parity/ownership-scenarios.ts`) disamakan. Izin lama tidak dicabut. Jalur pemulihan Super Admin
+  (`admin_grant_meeting_access`) tidak diubah. Tes: database 521/521, unit 747/747.

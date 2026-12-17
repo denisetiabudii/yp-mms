@@ -15,6 +15,8 @@ describe("izin akses untuk akun admin mengikuti unit", () => {
       { key: "mgr", role: "manager", assignments: [[org.PRG, "Manager"]] },
       { key: "leader", role: "staff", assignments: [[org.PRG, "Staff"]] },
       { key: "grup", role: "super_admin" },
+      { key: "rekan", role: "staff", assignments: [[org.PRG, "Staff"]] },
+      { key: "luar", role: "staff", assignments: [[org.WKF, "Staff"]] },
       { key: "seunit", role: "super_admin" },
       { key: "lain", role: "super_admin" },
     ]);
@@ -51,6 +53,22 @@ describe("izin akses untuk akun admin mengikuti unit", () => {
       await q("rollback to savepoint s");
       await q("select public.meeting_grant_access($1, $2, null)", [id, u.seunit]);
       await q("select public.meeting_grant_access($1, $2, null)", [id, u.grup]);
+    });
+  });
+
+  it("pegawai biasa di luar unit ditolak database; yang seunit dapat (migrasi 20270223000000)", async () => {
+    await t.as({ id: u.mgr }, async (q) => {
+      await become(q, u.mgr);
+      const [{ id }] = await q<{ id: string }>(
+        `select public.meeting_create(null, 'Rapat Pegawai', 'Tujuan', 'koordinasi', $1, 'internal', 'luring', 'Ruang A', null,
+                '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $2, null, null, '{}'::uuid[], '[{"topic":"Pembukaan"}]') as id`,
+        [org.PRG, u.leader],
+      );
+
+      await q("savepoint s");
+      await expect(q("select public.meeting_grant_access($1, $2, null)", [id, u.luar])).rejects.toMatchObject({ code: "22023" });
+      await q("rollback to savepoint s");
+      await q("select public.meeting_grant_access($1, $2, null)", [id, u.rekan]);
     });
   });
 });

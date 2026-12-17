@@ -723,3 +723,11 @@ Keputusan pemilik: batas unit juga berlaku untuk akun admin.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 105 | [20270222000000_admin_access_unit_scope.sql](05-meetings/migrations/20270222000000_admin_access_unit_scope.sql) | 05-meetings | Super Admin unit lain tidak dapat diberi akses ke rapat di luar cakupannya. | 20270221000000 |
+
+## Stage S-access-grant-scope: Batas unit izin akses di database
+
+Keputusan pemilik: batas unit untuk pegawai juga ditolak database.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 106 | [20270223000000_access_grant_unit_scope.sql](05-meetings/migrations/20270223000000_access_grant_unit_scope.sql) | 05-meetings | Izin akses hanya untuk yang berada dalam cakupan unit rapat. | 20270222000000 |

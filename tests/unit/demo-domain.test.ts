@@ -295,9 +295,12 @@ describe("meeting commands", () => {
 
     expect(grantMeetingAccess(db, actorOf(db, "demo-staff"), "mtg-101", "demo-kepala-divisi", "").ok).toBe(false);
 
-    const { db: next } = must(grantMeetingAccess(db, actorOf(db, "demo-manager"), "mtg-101", "demo-kepala-divisi", "Pemantau divisi"));
+    // Kepala divisi Fundraising berada di luar unit rapat Program, sehingga tidak dapat diberi akses.
+    expect(grantMeetingAccess(db, actorOf(db, "demo-manager"), "mtg-101", "demo-kepala-divisi", "").ok).toBe(false);
 
-    expect(canViewMeeting(next, actorOf(next, "demo-kepala-divisi"), next.meetings.find((m) => m.id === "mtg-101")!)).toBe(true);
+    const { db: next } = must(grantMeetingAccess(db, actorOf(db, "demo-manager"), "mtg-101", "demo-notulis", "Pemantau"));
+
+    expect(canViewMeeting(next, actorOf(next, "demo-notulis"), next.meetings.find((m) => m.id === "mtg-101")!)).toBe(true);
     expect(next.audit.at(-1)).toMatchObject({ action: "Beri akses rapat", objectType: "Akses Rapat" });
   });
 

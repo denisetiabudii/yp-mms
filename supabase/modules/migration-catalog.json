@@ -720,6 +720,14 @@
       "versions": [
         "20270222000000"
       ]
+    },
+    {
+      "id": "S-access-grant-scope",
+      "title": "Batas unit izin akses di database",
+      "why": "Keputusan pemilik: batas unit untuk pegawai juga ditolak database.",
+      "versions": [
+        "20270223000000"
+      ]
     }
   ],
   "migrations": {
@@ -1358,6 +1366,12 @@
       "purpose": "Super Admin unit lain tidak dapat diberi akses ke rapat di luar cakupannya.",
       "needs": [
         "20270221000000"
+      ]
+    },
+    "20270223000000": {
+      "purpose": "Izin akses hanya untuk yang berada dalam cakupan unit rapat.",
+      "needs": [
+        "20270222000000"
       ]
     }
   }

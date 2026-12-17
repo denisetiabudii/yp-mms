@@ -646,6 +646,10 @@ export function grantMeetingAccess(db: DemoDb, actor: Actor, meetingId: string, 
 
   if (!isWorkflowPerson(db, userId) && !superAdminReader) return fail("invalid", "Pengguna harus aktif.", "user");
   if (canEdit && superAdminReader) return fail("invalid", "Super Admin hanya dapat diberi akses baca.", "user");
+  // Sama dengan database (20270223000000): selain Super Admin, hanya orang di unit rapat, di bawahnya, atau di tingkat atasnya.
+  const inMeetingScope = db.assignments.some((a) => a.userId === userId && (descendantsOf(db, [meeting.orgNodeId]).has(a.orgNodeId) || descendantsOf(db, [a.orgNodeId]).has(meeting.orgNodeId)));
+
+  if (!superAdminReader && !inMeetingScope) return fail("invalid", "Pengguna di luar unit rapat ini tidak dapat diberi akses.", "user");
   if (responsibleManagers(db, meeting).includes(userId)) return fail("duplicate", "Penanggung jawab rapat sudah memiliki akses.");
   if (db.accessGrants.some((g) => g.meetingId === meetingId && g.userId === userId)) return fail("duplicate", "Pengguna ini sudah memiliki izin akses.");
   if (note.length > 300) return fail("invalid", "Catatan maksimal 300 karakter.", "note");

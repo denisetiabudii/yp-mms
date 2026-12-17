@@ -20,7 +20,7 @@ describe("primary manager and edit grants", () => {
       { key: "third", role: "manager", assignments: [[org.PRG, "Manager"]] },
       { key: "unitmgr", role: "manager", assignments: [[org.PRG, "Manager"]] },
       { key: "staff", role: "staff", assignments: [[org.PRG, "Staff"]] },
-      { key: "viewer", role: "staff", assignments: [[org.WKF, "Staff"]] },
+      { key: "viewer", role: "staff", assignments: [[org.PRG, "Staff"]] },
     ]);
 
     const type = (await t.admin<{ id: string }>("select id from public.meeting_types where code = 'rutin'"))[0].id;
