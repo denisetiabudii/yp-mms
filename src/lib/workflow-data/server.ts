@@ -74,15 +74,23 @@ const loadParts = cache(async (withMinutes: boolean, withActions: boolean, withN
   };
   // CEO adalah pengendali, bukan pelaksana: ditandai agar tidak ditawarkan sebagai PIC. Fungsi belum ada = tidak ada yang ditandai.
   const ceoRead = withSelectable ? Promise.resolve(supabase.rpc("meeting_ceo_ids")).then((r) => r, () => null) : Promise.resolve(null);
-  const [{ meetings, minutes }, actionRows, visiblePeople, selectable, access, org, ceoResult] = await Promise.all([
+  // Penempatan orang: dasar pembatasan pilihan PIC/verifikator menurut cakupan rapatnya. Tidak berwenang atau belum ada = tidak disaring.
+  const placementRead = withSelectable ? Promise.resolve(supabase.rpc("assignable_people_nodes")).then((r) => r, () => null) : Promise.resolve(null);
+  const [{ meetings, minutes }, actionRows, visiblePeople, selectable, access, org, ceoResult, placementResult] = await Promise.all([
     meetingsAndMinutes(),
     actionRead,
     withNames ? loadActionPeople() : Promise.resolve([] as PersonRow[]),
     withSelectable ? loadSelectablePeople() : Promise.resolve(null),
     getFeatureAccess(),
-    withOrg ? supabase.from("org_nodes").select("id, parent_id, kind, name, is_active") : Promise.resolve({ data: [] }),
+    withOrg || withSelectable ? supabase.from("org_nodes").select("id, parent_id, kind, name, is_active") : Promise.resolve({ data: [] }),
     ceoRead,
+    placementRead,
   ]);
+  const placements = new Map<string, string[]>();
+
+  if (placementResult && !placementResult.error) {
+    for (const row of (placementResult.data ?? []) as { user_id: string; org_node_id: string }[]) placements.set(row.user_id, [...(placements.get(row.user_id) ?? []), row.org_node_id]);
+  }
   const ceoIds = new Set(ceoResult && !ceoResult.error && Array.isArray(ceoResult.data) ? (ceoResult.data as unknown[]).filter((v): v is string => typeof v === "string") : []);
 
   const people = new Map<string, PersonRow>();
@@ -105,7 +113,7 @@ const loadParts = cache(async (withMinutes: boolean, withActions: boolean, withN
       minutes: (minutes?.list ?? []).map((m) => m.minute),
       actions: (actionRows ?? []).map((row) => toActionItem(row, nameOf)),
       // Hanya pengguna yang berwenang menerima daftar pilihan; yang lain tidak memerlukannya.
-      people: (selectable ?? []).map((p) => ({ id: p.id, name: nameOf(p.id), position: p.position_label ?? "", unitId: "", orgNodeIds: [], isCeo: ceoIds.has(p.id) })),
+      people: (selectable ?? []).map((p) => ({ id: p.id, name: nameOf(p.id), position: p.position_label ?? "", unitId: "", orgNodeIds: placements.get(p.id) ?? [], isCeo: ceoIds.has(p.id) })),
       orgNodes: ((org.data ?? []) as OrgRow[]).filter((n) => n.is_active).map((n) => ({ id: n.id, name: n.name, kind: n.kind, parentId: n.parent_id })),
       permissions: { createMeeting: access.createMeeting, createAction },
     },

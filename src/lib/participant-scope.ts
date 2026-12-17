@@ -32,3 +32,30 @@ export function participantScope(directory: MeetingDirectory, ownerNodeId: strin
 
   return new Set(directory.people.filter((p) => (p.orgNodeIds ?? []).some((id) => inside.has(id) || above.has(id))).map((p) => p.id));
 }
+
+/**
+ * Orang dalam cakupan sebuah rapat (unit penyelenggara beserta turunannya dan tingkat di atasnya), untuk pilihan PIC, pendukung, dan
+ * verifikator tindak lanjut. Tanpa rapat, atau bila data penempatan tidak tersedia, daftar tidak disaring.
+ */
+export function peopleInMeetingScope<T extends { orgNodeIds?: readonly string[] }>(people: readonly T[], nodes: readonly { id: string; parentId?: string | null }[], meetingNodeId: string | undefined): readonly T[] {
+  if (!meetingNodeId || !people.some((p) => p.orgNodeIds?.length)) return people;
+
+  const allowed = new Set<string>([meetingNodeId]);
+
+  // Turunan: tambahkan anak sampai tidak ada yang baru.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const n of nodes) {
+      if (!n.parentId || !allowed.has(n.parentId) || allowed.has(n.id)) continue;
+      allowed.add(n.id);
+      grew = true;
+    }
+  }
+  // Tingkat di atasnya sampai grup.
+  for (let cur = nodes.find((n) => n.id === meetingNodeId)?.parentId; cur; cur = nodes.find((n) => n.id === cur)?.parentId) {
+    if (allowed.has(cur)) break;
+    allowed.add(cur);
+  }
+
+  return people.filter((p) => p.orgNodeIds?.some((id) => allowed.has(id)));
+}

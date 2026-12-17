@@ -29,7 +29,8 @@ import {
   type ActionStatus,
   type ActionUpdate,
 } from "@/lib/actions";
-import { useMeetingLookup, usePeople } from "@/components/auth/data-source";
+import { useMeetingLookup, useOrgNodes, usePeople } from "@/components/auth/data-source";
+import { peopleInMeetingScope } from "@/lib/participant-scope";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { formatDate } from "@/lib/meetings";
 import { formatDateTime } from "@/lib/minutes";
@@ -84,7 +85,8 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
     }
   }
   const [confirmCancel, setConfirmCancel] = React.useState(false);
-  const PEOPLE = usePeople();
+  const everyone = usePeople();
+  const orgNodes = useOrgNodes();
   const getMeeting = useMeetingLookup();
   /*
     SIMULASI PERAN: ganti dengan peran dari sesi masuk dan tegakkan juga
@@ -668,7 +670,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                   <label htmlFor="new-pic" className="text-sm font-medium text-slate-700">PIC baru</label>
                   <select id="new-pic" value={newPic} onChange={(e) => { setNewPic(e.target.value); setReasonError(""); }} className={selectClass}>
                     <option value="">Tidak diubah</option>
-                    {PEOPLE.filter((p) => p.name !== item.pic && !p.isCeo).map((p) => (
+                    {peopleInMeetingScope(everyone, orgNodes, getMeeting(item.meetingId)?.orgNodeId).filter((p) => p.name !== item.pic && !p.isCeo).map((p) => (
                       <option key={p.id} value={p.name}>{p.name} — {p.position}</option>
                     ))}
                   </select>

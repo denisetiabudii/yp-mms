@@ -6,6 +6,7 @@ import { loadActionPeople } from "@/lib/action-data/server";
 import { ACTION_ITEMS, isOpen } from "@/lib/actions";
 import { getSessionState } from "@/lib/auth/session";
 import { labelPeople, loadMeetingDirectory, type DirectoryClient } from "@/lib/meeting-data/directory";
+import { participantScope } from "@/lib/participant-scope";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { loadAccessRows, loadManagerRows } from "@/lib/meeting-data/access-rows";
 import { createClient } from "@/lib/supabase/server";
@@ -65,6 +66,10 @@ export default async function MeetingDetailPage({ params }: Props) {
   const staffPeople = directory?.ok ? labelPeople(directory.directory.people) : [];
   const adminPeople = ((admins?.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, label: `${p.full_name} (Super Admin, hanya baca)` }));
   const people = staffPeople;
+  // Pilihan notulis dan izin akses dibatasi seperti saat membuat rapat: unit penyelenggara beserta turunannya, ditambah tingkat
+  // di atasnya sampai grup. `people` yang lengkap tetap dipakai untuk menampilkan nama yang sudah tercatat.
+  const inScope = directory?.ok && meeting.orgNodeId ? participantScope(directory.directory, meeting.orgNodeId) : null;
+  const scopedPeople = inScope ? people.filter((p) => inScope.has(p.id)) : people;
   // Akun nonaktif tetap disebut namanya; akun yang sudah dihapus dinyatakan begitu (migrasi 20261231000000).
   const known = supabase && canManageAccess ? await supabase.rpc("meeting_people_names", { p_meeting: meeting.id }) : null;
   const namesById = new Map(((known?.data ?? []) as { user_id: string; full_name: string; is_active: boolean }[]).map((p) => [p.user_id, p.is_active ? p.full_name : `${p.full_name} (akun nonaktif)`]));
@@ -113,7 +118,7 @@ export default async function MeetingDetailPage({ params }: Props) {
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={shown} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
-      {session?.status === "ok" && <DatabaseMeetingControls ceoIds={directory?.ok ? directory.directory.people.filter((p) => p.isCeo).map((p) => p.id) : []} meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={people} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
+      {session?.status === "ok" && <DatabaseMeetingControls ceoIds={directory?.ok ? directory.directory.people.filter((p) => p.isCeo).map((p) => p.id) : []} meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={scopedPeople} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
       {scopeCard && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}
       {notesClient && (canNote || noteList.length > 0) && (
         <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />

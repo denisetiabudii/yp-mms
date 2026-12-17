@@ -323,7 +323,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const orgTree = React.useMemo(() => directoryTree(directory), [directory]);
   const organizer = orgTree.find((n) => n.id === ownerNodeId);
   const allowedIds = React.useMemo(() => participantScope(directory, ownerNodeId), [directory, ownerNodeId]);
-  const comboSource = React.useMemo(() => pickGroups.map((g) => ({ ...g, people: g.people.filter((p) => allowedIds.has(p.id)) })).filter((g) => g.people.length > 0), [pickGroups, allowedIds]);
+  // Sebelum unit penyelenggara dipilih belum ada cakupan, jadi belum ada orang yang ditawarkan.
+  const comboSource = React.useMemo(() => (ownerNodeId ? pickGroups.map((g) => ({ ...g, people: g.people.filter((p) => allowedIds.has(p.id)) })).filter((g) => g.people.length > 0) : []), [pickGroups, allowedIds, ownerNodeId]);
 
   // Kelompok untuk kotak pilih orang: judulnya menyebut unitnya, bukan "Langsung di unit".
   const comboGroups = React.useMemo(() => {
@@ -703,13 +704,13 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
         <CardContent className="space-y-5 p-5">
       <div className="grid min-w-0 gap-5 sm:grid-cols-3">
         <Field id="field-leader" label="Pimpinan rapat" required error={errors.leader}>
-          <PersonCombobox id="field-leader" groups={comboGroups} value={leaderId} onChange={setLeaderId} placeholder="Cari atau pilih pimpinan…" fallbackName={nameOf(leaderId)} invalid={!!errors.leader} />
+          <PersonCombobox id="field-leader" groups={comboGroups} value={leaderId} onChange={setLeaderId} placeholder={ownerNodeId ? "Cari atau pilih pimpinan…" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(leaderId)} invalid={!!errors.leader} />
         </Field>
         <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
-          <PersonCombobox id="field-notetaker" groups={comboGroups} value={notetakerId} onChange={setNotetakerId} placeholder="Belum ditetapkan" fallbackName={nameOf(notetakerId)} />
+          <PersonCombobox id="field-notetaker" groups={comboGroups} value={notetakerId} onChange={setNotetakerId} placeholder={ownerNodeId ? "Belum ditetapkan" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(notetakerId)} />
         </Field>
         <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
-          <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder="Tanpa moderator" fallbackName={nameOf(moderatorId)} />
+          <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder={ownerNodeId ? "Tanpa moderator" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(moderatorId)} />
         </Field>
       </div>
       {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab. Anda menjadi penanggung jawab pertamanya.</p>}
@@ -788,7 +789,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
               selectedIds={otherSelected}
               onToggle={toggleParticipant}
               onSetMany={(ids, selected) => setParticipantIds((cur) => (selected ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x))))}
-              emptyMessage="Tidak ada peserta lain yang dapat dipilih."
+              emptyMessage={ownerNodeId ? "Tidak ada peserta lain yang dapat dipilih." : "Pilih unit penyelenggara dahulu."}
             />
           </>
         )}

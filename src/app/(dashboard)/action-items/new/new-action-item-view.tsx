@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PRIORITIES, todayJakarta, type Priority } from "@/lib/actions";
 import type { Meeting } from "@/lib/meeting-data/model";
-import { useMinuteLookup, usePeople } from "@/components/auth/data-source";
+import { useMinuteLookup, useOrgNodes, usePeople } from "@/components/auth/data-source";
+import { peopleInMeetingScope } from "@/lib/participant-scope";
 import { primaryButton, secondaryButton, textareaClass } from "@/components/ui/form-styles";
 import { Field } from "@/components/ui/form-field";
 
@@ -82,7 +83,8 @@ function NewActionItemForm({
   onSave?: Save;
   savedNote?: string;
 }) {
-  const PEOPLE = usePeople();
+  const everyone = usePeople();
+  const orgNodes = useOrgNodes();
   const getMinute = useMinuteLookup();
   // Hanya rapat yang boleh dilihat pengguna yang dapat dipilih (data dummy; RLS menentukan nanti).
   const initialMeeting = initialMeetingId ? MEETINGS.find((m) => m.id === initialMeetingId) : undefined;
@@ -149,6 +151,8 @@ function NewActionItemForm({
     return next;
   }
 
+  // Pilihan orang dibatasi pada cakupan rapat asal; instruksi langsung (tanpa rapat) tidak punya cakupan.
+  const PEOPLE = peopleInMeetingScope(everyone, orgNodes, MEETINGS.find((m) => m.id === meetingId)?.orgNodeId);
   const fieldsNow = JSON.stringify([title, pic, deadline, deadlineTime, verifier]);
   const stillWrong = validate();
   const errors: FormErrors = Object.fromEntries(
