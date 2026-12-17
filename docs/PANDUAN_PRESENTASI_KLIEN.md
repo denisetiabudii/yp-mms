@@ -154,6 +154,8 @@ Artinya: pada paket gratis, aplikasi **nyaman untuk puluhan orang yang aktif ber
 
 > Cek ulang syarat dan angka terbaru di halaman harga resmi Supabase dan Vercel sehari sebelum presentasi. Harga dan batas paket bisa berubah.
 
+> Penting, jangan menjanjikan lebih: mesin bawaan paket Pro (Micro) **masih berbagi CPU** dan hanya sedikit lebih besar dari mesin gratis. Uji kami (17 Desember 2026) menunjukkan CPU database yang kehabisan tenaga saat ramai, jadi untuk pemakai aktif yang banyak bisa perlu mesin yang lebih besar dengan biaya tambahan. Perkiraan tambahan di atas US$25 per bulan (setelah kredit US$10): Small sekitar US$5, Medium sekitar US$50, Large (CPU khusus) sekitar US$100. Angka ini dari halaman dokumentasi dan sumber pihak ketiga; **cek ulang di supabase.com/pricing** sebelum disampaikan. Sarannya: mulai dari Pro, ukur ulang dengan uji yang sama, baru naikkan bila perlu.
+
 **Soal biaya (supaya terasa kecil)**
 
 - Database berbayar mulai sekitar **US$25 per bulan, kira-kira Rp400 ribu**, atau **sekitar Rp13 ribu per hari**.
