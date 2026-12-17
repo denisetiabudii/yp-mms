@@ -2087,3 +2087,4 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - Pemilik meminta batas unit pegawai biasa dikunci di database. Ini membalik aturan lama "izin lihat boleh ke luar cakupan"; Mode Demo dan
   skenario bersama (`tests/parity/ownership-scenarios.ts`) disamakan. Izin lama tidak dicabut. Jalur pemulihan Super Admin
   (`admin_grant_meeting_access`) tidak diubah. Tes: database 521/521, unit 747/747.
+- M106 diterapkan ke database dev (APPROVE V8S4AQ) dan diverifikasi; tidak ada izin lama ke luar unit. Jembatan dihentikan dan koneksinya dihapus.
