@@ -346,7 +346,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const notetakerGroups = React.useMemo(() => {
     const ceos = new Set(directory.people.filter((p) => p.isCeo).map((p) => p.id));
 
-    return comboGroups.map((g) => ({ ...g, people: g.people.filter((p) => !ceos.has(p.id)) })).filter((g) => g.people.length > 0);
+    return comboGroups.map((g) => ({ ...g, items: g.items.filter((p) => !ceos.has(p.id)) })).filter((g) => g.items.length > 0);
   }, [comboGroups, directory.people]);
 
   // Rapat wajib menyertakan minimal tiga pengguna dari SETIAP tingkat di atas penyelenggara, sampai grup (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
