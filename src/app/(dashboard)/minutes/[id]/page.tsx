@@ -69,8 +69,11 @@ export default async function MinuteDetailPage({ params }: Props) {
       );
     }
 
-    // Sama dengan database dan Mode Demo: notulis yang sedang ditugaskan, rapat tidak dibatalkan.
-    const canEdit = meeting.notetakerId === session.user.id && meeting.status !== "Dibatalkan";
+    // Database yang menentukan penulis (notulis yang ditunjuk; pada rapat Umum juga notulis lain yang hadir). Bila fungsinya belum
+    // ada di database, berlaku aturan lama: hanya notulis yang ditunjuk.
+    const { data: mayWrite } = await (await createClient()).rpc("can_write_minute", { p_meeting: meeting.id });
+    const writer = typeof mayWrite === "boolean" ? mayWrite : meeting.notetakerId === session.user.id;
+    const canEdit = writer && meeting.status !== "Dibatalkan";
     const isLeader = meeting.leaderId === session.user.id;
     // Penanggung jawab keputusan: pengguna aktif (sama dengan Demo) bila database menyediakan daftarnya; bila tidak, peserta rapat.
     const people = selectable
@@ -90,7 +93,7 @@ export default async function MinuteDetailPage({ params }: Props) {
           version={loaded.version}
           canEdit={canEdit}
           canReview={isLeader && loaded.minute.status === "Menunggu Tinjauan"}
-          canAmend={(isLeader || meeting.notetakerId === session.user.id) && loaded.minute.status === "Disetujui"}
+          canAmend={(isLeader || writer) && loaded.minute.status === "Disetujui"}
           workflow={loaded.workflow}
           people={people}
           below={

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { addManagerAction, advanceMeetingAction, grantAccessAction, removeManagerAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
+import { addManagerAction, advanceMeetingAction, grantAccessAction, removeManagerAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
 import type { Meeting } from "@/lib/meeting-data/model";
@@ -21,6 +21,7 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [notetakerChoice, setNotetakerChoice] = React.useState("");
   const [grantee, setGrantee] = React.useState("");
+  const [leaderChoice, setLeaderChoice] = React.useState("");
   const [grantNote, setGrantNote] = React.useState("");
   const [successor, setSuccessor] = React.useState("");
   const [grantEdit, setGrantEdit] = React.useState(false);
@@ -40,6 +41,11 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   // Internal dan Rahasia: notulis hanya dari yang sudah diundang.
   const invited = meeting.classification === "Umum" ? null : new Set(meeting.participantIds ?? []);
   const candidates = people.filter((p) => p.id !== meeting.notetakerId && !ceoIds.includes(p.id) && (!invited || invited.has(p.id)));
+
+  // Rapat Rahasia: pimpinan yang tercatat tidak hadir diganti sebelum notulen disetujui.
+  const attendanceOf = (userId: string) => meeting.participants[meeting.participantIds?.indexOf(userId) ?? -1]?.attendance ?? "";
+  const leaderAbsent = canManage && meeting.classification === "Rahasia" && meeting.status !== "Dibatalkan" && ["Izin", "Sakit", "Tidak hadir"].includes(attendanceOf(meeting.leaderId ?? ""));
+  const stand = leaderAbsent ? (meeting.participantIds ?? []).map((id, i) => ({ id, name: meeting.participants[i]?.name ?? "", status: meeting.participants[i]?.attendance ?? "" })).filter((p) => ["Hadir", "Online", "Terlambat"].includes(p.status) && !ceoIds.includes(p.id)) : [];
 
   /** Konfirmasi sebelum mengalihkan peran utama: setelahnya hanya yang baru yang mengatur penanggung jawab. */
   const askPrimary = (userId: string, name: string) =>
@@ -61,6 +67,7 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
         setMessage({ tone: "ok", text: success });
         setNotetakerChoice("");
         setGrantee("");
+        setLeaderChoice("");
         setGrantNote("");
         setSuccessor("");
       } else {
@@ -112,6 +119,28 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
               Tetapkan notulis
             </button>
           </div>
+        </div>
+      )}
+
+      {leaderAbsent && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-slate-700">Pimpinan rapat tercatat tidak hadir</p>
+          <p className="text-xs text-slate-500">Ganti dengan peserta yang hadir agar notulen dapat disetujui. Pimpinan lama tetap dapat membaca notulen.</p>
+          {stand.length === 0 ? (
+            <p className="text-xs text-slate-500">Belum ada peserta yang tercatat hadir.</p>
+          ) : (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <select aria-label="Pimpinan pengganti" className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm" value={leaderChoice} disabled={pending} onChange={(e) => setLeaderChoice(e.target.value)}>
+                <option value="">Pilih pimpinan pengganti…</option>
+                {stand.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+              <button type="button" disabled={pending || !leaderChoice} className={`${small} btn-create`} onClick={() => run(() => replaceAbsentLeaderAction(meeting.id, meeting.version!, leaderChoice), "Pimpinan rapat berhasil diganti.")}>
+                Ganti pimpinan
+              </button>
+            </div>
+          )}
         </div>
       )}
 

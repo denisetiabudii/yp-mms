@@ -696,6 +696,14 @@
       "versions": [
         "20270219000000"
       ]
+    },
+    {
+      "id": "S-minute-writers",
+      "title": "Siapa yang menulis notulen",
+      "why": "Menulis notulen mensyaratkan kehadiran; rapat Umum dapat dikerjakan semua notulis yang hadir.",
+      "versions": [
+        "20270220000000"
+      ]
     }
   ],
   "migrations": {
@@ -1316,6 +1324,12 @@
       "purpose": "Audit kembali memuat email pelaku, pemrakarsa, akun sasaran, dan rujukan sesi.",
       "needs": [
         "20270214000000"
+      ]
+    },
+    "20270220000000": {
+      "purpose": "Wewenang menulis notulen menurut klasifikasi dan kehadiran; penggantian pimpinan rapat Rahasia yang tidak hadir.",
+      "needs": [
+        "20270218000000"
       ]
     }
   }

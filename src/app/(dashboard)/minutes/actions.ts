@@ -85,7 +85,9 @@ export async function draftConclusionAction(meetingId: string): Promise<{ ok: tr
 
   const detail = await (await getMeetingQueries()).getById(meetingId);
 
-  if (!detail || detail.meeting.notetakerId !== session.user.id) return { ok: false, error: "Hanya notulis rapat yang dapat memakai asisten ini." };
+  const { data: mayWrite } = await (await createClient()).rpc("can_write_minute", { p_meeting: meetingId });
+
+  if (!detail || !(typeof mayWrite === "boolean" ? mayWrite : detail.meeting.notetakerId === session.user.id)) return { ok: false, error: "Hanya notulis rapat yang dapat memakai asisten ini." };
 
   const { data } = await (await createClient()).from("meeting_minutes").select("content").eq("meeting_id", meetingId).maybeSingle();
   const content = (data?.content ?? {}) as Partial<MinuteContent>;

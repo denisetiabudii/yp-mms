@@ -156,6 +156,25 @@ export async function setNotetakerAction(meetingId: string, expectedVersion: num
   return { ok: true, data: { version: Number(data) } };
 }
 
+/** Ganti pimpinan rapat Rahasia yang tercatat tidak hadir (`meeting_replace_absent_leader`, migrasi 20270220000000). */
+export async function replaceAbsentLeaderAction(meetingId: string, expectedVersion: number, leaderId: string): Promise<MeetingActionResult<{ version: number }>> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || !Number.isInteger(expectedVersion) || expectedVersion < 1 || !UUID_PATTERN.test(leaderId ?? "")) return fail("Data tidak valid.");
+
+  const { data, error } = await ctx.supabase.rpc("meeting_replace_absent_leader", { p_meeting: meetingId, p_expected_version: expectedVersion, p_leader: leaderId });
+
+  if (error) {
+    return fail(error.code === "PGRST202" || error.code === "42883" ? "Penggantian pimpinan belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
+  }
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true, data: { version: Number(data) } };
+}
+
 const ACCESS_OFF = "Izin akses belum diaktifkan di lingkungan ini.";
 
 /** Beri izin akses eksplisit (`meeting_grant_access`, migrasi 20261126000000). Satu-satunya jalur selain keterlibatan untuk Rahasia. */

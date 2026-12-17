@@ -2056,3 +2056,10 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 **Pembaruan 2026-12-17:** M102 (APPROVE 9B2KPX) dan M101 (APPROVE 25TS6E) sudah diterapkan ke database dev dan diverifikasi (aturan baca memakai
 `can_view_minute`, isi notulen Rahasia tidak ada di indeks, pemicu pimpinan lama ada, fungsi audit memuat lagi email/pemrakarsa/sasaran/sesi).
 Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untuk undangan yang tidak hadir di situs live; tahap 2B.
+
+## 2026-12-17 — Tahap 2B klasifikasi (M103): siapa yang menulis notulen
+
+- Notulis yang ditunjuk dapat menulis selama tidak tercatat Izin/Sakit/Tidak hadir; rapat Umum juga semua peserta berjabatan Notulis yang tercatat
+  Hadir/Online/Terlambat. Rapat Rahasia: pimpinan yang tercatat tidak hadir harus diganti (tombol di detail rapat) sebelum notulen disetujui.
+- Halaman notulen menjelaskan bila notulen Rahasia disembunyikan. Tes: database 519/519, unit 747/747.
+- Penerapan M103 ke database dev: lihat catatan di bawah. Belum: uji alur 2A/2B di situs live.

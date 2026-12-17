@@ -169,7 +169,9 @@ export function MinuteEditor({
         ? "notulen sudah disetujui dan terkunci. Perubahan hanya lewat amandemen oleh notulis atau pimpinan rapat."
         : !EDITABLE.includes(status)
           ? "notulen sedang menunggu tinjauan pimpinan rapat. Isinya terbuka lagi bila pimpinan meminta revisi."
-          : `hanya notulis rapat ini (${meeting.notetaker || "belum ditetapkan"}) yang dapat menyusunnya.`;
+          : database
+            ? `hanya notulis yang ditunjuk (${meeting.notetaker || "belum ditetapkan"})${meeting.classification === "Umum" ? " atau peserta berjabatan Notulis yang tercatat hadir" : ""} yang dapat menyusunnya. Notulis yang tercatat izin, sakit, atau tidak hadir tidak dapat menulis.`
+            : `hanya notulis rapat ini (${meeting.notetaker || "belum ditetapkan"}) yang dapat menyusunnya.`;
   const canSubmit = canEdit;
   const workflow = database?.workflow;
   const canReview = (database ? !!workflow?.canReview : demo ? demo.canReview : role === "pimpinan") && status === "Menunggu Tinjauan" && !snapshot;

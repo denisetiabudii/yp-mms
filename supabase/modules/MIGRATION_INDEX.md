@@ -699,3 +699,11 @@ Migrasi 20270214000000 menghapus pengisian email pelaku, pemrakarsa, akun sasara
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 102 | [20270219000000_audit_actor_restore.sql](03-user-management/migrations/20270219000000_audit_actor_restore.sql) | 03-user-management | Audit kembali memuat email pelaku, pemrakarsa, akun sasaran, dan rujukan sesi. | 20270214000000 |
+
+## Stage S-minute-writers: Siapa yang menulis notulen
+
+Menulis notulen mensyaratkan kehadiran; rapat Umum dapat dikerjakan semua notulis yang hadir.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 103 | [20270220000000_minute_writers.sql](06-minutes-approval/migrations/20270220000000_minute_writers.sql) | 06-minutes-approval | Wewenang menulis notulen menurut klasifikasi dan kehadiran; penggantian pimpinan rapat Rahasia yang tidak hadir. | 20270218000000 |
