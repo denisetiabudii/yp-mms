@@ -342,6 +342,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       items: g.people.map((p) => ({ id: p.id, name: p.name, position: p.position })),
     }));
   }, [directory.units, comboSource, unitId]);
+  // CEO pengendali, bukan pelaksana: tidak ditawarkan sebagai notulis.
+  const notetakerGroups = React.useMemo(() => {
+    const ceos = new Set(directory.people.filter((p) => p.isCeo).map((p) => p.id));
+
+    return comboGroups.map((g) => ({ ...g, people: g.people.filter((p) => !ceos.has(p.id)) })).filter((g) => g.people.length > 0);
+  }, [comboGroups, directory.people]);
 
   // Rapat wajib menyertakan minimal tiga pengguna dari SETIAP tingkat di atas penyelenggara, sampai grup (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
   const levelNodes = React.useMemo<OrgNodeLite[]>(() => directory.units.flatMap((u) => [
@@ -715,7 +721,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           <PersonCombobox id="field-leader" groups={comboGroups} value={leaderId} onChange={setLeaderId} placeholder={ownerNodeId ? "Cari atau pilih pimpinan…" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(leaderId)} invalid={!!errors.leader} />
         </Field>
         <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
-          <PersonCombobox id="field-notetaker" groups={comboGroups} value={notetakerId} onChange={setNotetakerId} placeholder={ownerNodeId ? "Belum ditetapkan" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(notetakerId)} />
+          <PersonCombobox id="field-notetaker" groups={notetakerGroups} value={notetakerId} onChange={setNotetakerId} placeholder={ownerNodeId ? "Belum ditetapkan" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(notetakerId)} />
         </Field>
         <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
           <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder={ownerNodeId ? "Tanpa moderator" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(moderatorId)} />
