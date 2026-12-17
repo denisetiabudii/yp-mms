@@ -16,7 +16,6 @@ export function RequiredAttendees({
   roleOf,
   onToggle,
   onFill,
-  creatorNote,
 }: {
   /** Nomor bagian, karena ada satu bagian untuk tiap tingkat di atas penyelenggara. */
   step?: number;
@@ -29,13 +28,10 @@ export function RequiredAttendees({
   roleOf: (id: string) => string | undefined;
   onToggle: (id: string) => void;
   onFill: () => void;
-  /** Pembuat rapat duduk di tingkat ini: sudah dihitung otomatis dan tidak ditampilkan sebagai pilihan. */
-  creatorNote?: string;
 }) {
   const selected = new Set(selectedIds);
   const included = members.filter((m) => selected.has(m.id) || roleOf(m.id)).length;
   const done = included >= required;
-  const noneLeft = required <= 0;
 
   return (
     <fieldset className={`min-w-0 space-y-3 rounded-xl border-2 p-3 ${done ? "border-emerald-300" : "border-amber-400"}`}>
@@ -44,13 +40,10 @@ export function RequiredAttendees({
         {step}. Wajib diundang dari {parentName}
       </legend>
 
-      {!noneLeft && (
-        <p className="text-sm text-slate-600">
-          <strong>{organizerName}</strong> berada di bawah <strong>{parentName}</strong>. Karena itu setiap rapat {organizerName} harus mengundang minimal{" "}
-          <strong>{required} orang</strong> dari {parentName}. Pilih orang yang Anda percaya: merekalah yang ikut mengetahui rapat ini dari tingkat itu.
-        </p>
-      )}
-      {creatorNote && <p role="note" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{creatorNote}</p>}
+      <p className="text-sm text-slate-600">
+        <strong>{organizerName}</strong> berada di bawah <strong>{parentName}</strong>. Karena itu setiap rapat {organizerName} harus mengundang minimal{" "}
+        <strong>{required} orang</strong> dari {parentName}. Pilih orang yang Anda percaya: merekalah yang ikut mengetahui rapat ini dari tingkat itu.
+      </p>
 
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${done ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>

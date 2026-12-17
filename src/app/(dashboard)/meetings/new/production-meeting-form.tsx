@@ -345,8 +345,16 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   // Orang di tingkat atas penyelenggara ditampilkan di bagiannya sendiri, jadi tidak diulang di daftar peserta lain.
   const requiredLevels = quorums.map((quorum) => ({ quorum, people: directory.people.filter((p) => !p.isCeo && (p.orgNodeIds ?? []).includes(quorum.nodeId)).sort((a, b) => a.name.localeCompare(b.name, "id")) }));
   const requiredIds = new Set(requiredLevels.flatMap((level) => level.people.map((p) => p.id)));
-  const otherGroups = comboSource.map((g) => ({ ...g, people: g.people.filter((p) => !requiredIds.has(p.id)) })).filter((g) => g.people.length > 0);
-  const roleOf = (id: string) => (id === leaderId ? "pimpinan rapat" : id === notetakerId ? "notulis" : id === moderatorId ? "moderator" : undefined);
+  const roleOf = (id: string) => (id === leaderId ? "pimpinan rapat" : id === notetakerId ? "notulis" : id === moderatorId ? "moderator" : id === creatorId ? "pembuat rapat (penanggung jawab awal)" : undefined);
+  // Yang sudah ikut karena jabatan rapat (atau sebagai pembuat) tidak ditawarkan lagi di "Peserta lain": daftar itu hanya untuk yang belum dipilih.
+  const autoIds = new Set([leaderId, notetakerId, moderatorId, creatorId].filter(Boolean));
+  const otherGroups = comboSource.map((g) => ({ ...g, people: g.people.filter((p) => !requiredIds.has(p.id) && !autoIds.has(p.id)) })).filter((g) => g.people.length > 0);
+  const otherSelected = participantIds.filter((id) => !requiredIds.has(id) && !autoIds.has(id));
+  // Pemegang jabatan rapat yang belum tampil di daftar wajib: ditunjukkan tercentang dan terkunci.
+  const roleHolders = [...autoIds].filter((id) => !requiredIds.has(id)).map((id) => ({
+    id,
+    roles: [id === leaderId && "pimpinan rapat", id === notetakerId && "notulis", id === moderatorId && "moderator", id === creatorId && "pembuat rapat (penanggung jawab awal)"].filter(Boolean).join(", "),
+  }));
   const toggleParticipant = (id: string) => setParticipantIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   // Sudah terpilih sebelumnya (mis. rapat lama atau penyelenggara diganti) tetapi di luar lingkup: ditampilkan supaya bisa dilepas.
   const outside = participantIds.filter((id) => !allowedIds.has(id));
@@ -693,30 +701,39 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           Tingkat {emptyLevels.join(" dan ")} belum punya anggota terdaftar, jadi tidak ada yang diwajibkan dari tingkat itu. Bila seharusnya ada, minta administrator menempatkan anggotanya di organisasi.
         </p>
       )}
-      {organizer && requiredLevels.map(({ quorum, people: levelPeople }, index) => {
-        // Pembuat rapat yang duduk di tingkat ini sudah dihitung otomatis; ia tidak ditampilkan sebagai pilihan.
-        const creatorHere = !!creatorId && levelPeople.some((p) => p.id === creatorId);
-
-        return (
+      {organizer && requiredLevels.map(({ quorum, people: levelPeople }, index) => (
         <RequiredAttendees
           key={quorum.nodeId}
           step={index + 1}
           organizerName={organizer.name}
           parentName={quorum.parentName}
-          members={levelPeople.filter((p) => p.id !== creatorId).map((p) => ({ id: p.id, name: p.name, position: p.position }))}
-          required={quorum.required - (creatorHere ? 1 : 0)}
-          creatorNote={creatorHere ? `Anda sendiri berasal dari ${quorum.parentName}, jadi Anda otomatis ikut dan sudah dihitung dari tingkat ini sebagai pembuat rapat (penanggung jawab awal).` : undefined}
+          members={levelPeople.map((p) => ({ id: p.id, name: p.name, position: p.position }))}
+          required={quorum.required}
           selectedIds={participantIds}
           roleOf={roleOf}
           onToggle={toggleParticipant}
           onFill={() => setParticipantIds((cur) => [...new Set([...cur, ...quorum.missingIds.slice(0, quorum.required - quorum.included)])])}
         />
-        );
-      })}
+      ))}
 
       <fieldset className="min-w-0 space-y-2">
-        <legend className="text-sm font-semibold text-slate-800">{quorums.length > 0 ? `${quorums.length + 1}. Peserta lain` : "Peserta"} ({participantIds.filter((id) => !requiredIds.has(id)).length} dipilih)</legend>
-        <p className="text-xs text-slate-600">Pimpinan, notulis, dan moderator sudah otomatis ikut{creatorId ? "; begitu juga Anda sebagai pembuat rapat, yang otomatis menjadi penanggung jawab awal, jadi tidak perlu memilih diri sendiri" : ""}. Ketik nama, jabatan, atau unit untuk mencari.</p>
+        <legend className="text-sm font-semibold text-slate-800">{quorums.length > 0 ? `${quorums.length + 1}. Peserta lain` : "Peserta"} ({otherSelected.length} dipilih)</legend>
+        <p className="text-xs text-slate-600">Pimpinan, notulis, moderator{creatorId ? ", dan Anda sebagai pembuat rapat" : ""} sudah otomatis ikut (tercentang dan tidak bisa dilepas), jadi tidak ditawarkan lagi di sini. Ketik nama, jabatan, atau unit untuk mencari.</p>
+        {roleHolders.length > 0 && (
+          <ul aria-label="Sudah ikut karena jabatan rapat" className="grid gap-1.5 sm:grid-cols-2">
+            {roleHolders.map((holder) => (
+              <li key={holder.id}>
+                <label className="flex min-h-11 items-start gap-2.5 rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-sm">
+                  <input type="checkbox" checked disabled readOnly className="mt-0.5 size-4" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-slate-800">{nameOf(holder.id)}</span>
+                    <span className="block truncate text-xs text-slate-600">Sudah ikut sebagai {holder.roles}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
         {organizer && organizer.kind !== "grup" && (
           <p role="note" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
             Hanya menampilkan orang di <strong>{organizer.name}</strong> dan bagian di bawahnya. Rapat yang melibatkan unit lain <Link href="/pengajuan-rapat" className="font-semibold underline">diajukan ke tingkat grup</Link>.
@@ -750,7 +767,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
             <OrgPeoplePicker
               groups={otherGroups}
               query={filter}
-              selectedIds={participantIds.filter((id) => !requiredIds.has(id))}
+              selectedIds={otherSelected}
               onToggle={toggleParticipant}
               onSetMany={(ids, selected) => setParticipantIds((cur) => (selected ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x))))}
               emptyMessage="Tidak ada peserta lain yang dapat dipilih."
