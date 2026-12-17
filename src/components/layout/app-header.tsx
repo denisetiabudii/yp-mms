@@ -7,6 +7,7 @@ import { ChevronDown, CircleHelp, UserRound, LogOut } from "lucide-react";
 import { useAppHref, useAppPathname } from "@/components/app-path";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
+import { HELP_TOGGLE_EVENT } from "@/components/help/help-panel";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationMenu } from "@/components/layout/notification-menu";
 import type { NotificationPreview } from "@/lib/notification-preview";
@@ -59,6 +60,8 @@ type AppHeaderProps = {
   loadPreview?: () => Promise<NotificationPreview | null>;
   /** Ada navigasi bawah di ponsel: menu samping dan menu akun tidak ditampilkan di header. */
   bottomNav?: boolean;
+  /** Tombol "?" yang membuka panel bantuan mengambang (hanya kerangka yang memasang panelnya). */
+  helpButton?: boolean;
   onRead?: (ids: string[], read: boolean) => Promise<unknown>;
 };
 
@@ -88,6 +91,7 @@ export function AppHeader({
   loadPreview,
   onRead,
   bottomNav = false,
+  helpButton = false,
 }: AppHeaderProps) {
   const pathname = useAppPathname();
   const href = useAppHref();
@@ -236,6 +240,18 @@ export function AppHeader({
           <div className="flex items-center lg:mr-auto">
             <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} label={searchLabel} />
           </div>
+
+          {helpButton && (
+            <button
+              type="button"
+              aria-label="Bantuan"
+              title="Bantuan (bisa dibaca sambil mengerjakan)"
+              onClick={() => window.dispatchEvent(new Event(HELP_TOGGLE_EVENT))}
+              className="flex size-10 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#EFF6FF] hover:text-[#0865ed] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0865ed]/40"
+            >
+              <CircleHelp className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
 
           {/* NOTIFICATION: popup ringkas bila sumbernya ada (Produksi); Mode Demo tetap langsung ke halaman. */}
           {loadPreview && onRead ? (

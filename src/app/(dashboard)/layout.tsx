@@ -27,6 +27,9 @@ import { unreadCount } from "@/lib/notification-data/model";
 import { loadNotificationFeed } from "@/lib/notification-data/server";
 import { RedirectNotice } from "@/components/feedback/redirect-notice";
 import { AccessWatcher } from "@/components/auth/access-watcher";
+import { HelpPanel } from "@/components/help/help-panel";
+import { helpAssistantConfigured } from "@/lib/help/ask";
+import { guideFor } from "@/lib/help/guide";
 
 /** Angka lonceng dari database. Modul belum ada atau gagal dibaca: tanpa angka (halaman lain tetap berjalan). */
 async function countUnread(userId: string) {
@@ -124,6 +127,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         </SidebarInset>
       </div>
       <ResponsiveTables />
+      <HelpPanel sections={[...guideFor(user.role)]} assistant={helpAssistantConfigured()} />
       <MobileNav user={{ name: user.fullName, role: user.roleLabel }} role={user.role} workflowHidden={!access.workflow} granted={granted} />
     </SidebarProvider>
     </ViewerProvider>
