@@ -2063,3 +2063,4 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
   Hadir/Online/Terlambat. Rapat Rahasia: pimpinan yang tercatat tidak hadir harus diganti (tombol di detail rapat) sebelum notulen disetujui.
 - Halaman notulen menjelaskan bila notulen Rahasia disembunyikan. Tes: database 519/519, unit 747/747.
 - Penerapan M103 ke database dev: lihat catatan di bawah. Belum: uji alur 2A/2B di situs live.
+- M103 diterapkan ke database dev (APPROVE YJVFXC) dan diverifikasi; jembatan dihentikan dan koneksinya dihapus. Menunggu pemilik: apakah notulis yang ditunjuk harus sudah tercatat hadir sebelum boleh mengajukan.
