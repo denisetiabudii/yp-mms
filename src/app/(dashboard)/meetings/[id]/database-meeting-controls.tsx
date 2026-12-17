@@ -37,7 +37,9 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   // Sama dengan database dan Mode Demo: hanya pengelola, kapan pun selama rapat belum dibatalkan.
   const assignable = canManage && meeting.status !== "Dibatalkan";
   // CEO pengendali, bukan pelaksana: tidak ditawarkan sebagai notulis.
-  const candidates = people.filter((p) => p.id !== meeting.notetakerId && !ceoIds.includes(p.id));
+  // Internal dan Rahasia: notulis hanya dari yang sudah diundang.
+  const invited = meeting.classification === "Umum" ? null : new Set(meeting.participantIds ?? []);
+  const candidates = people.filter((p) => p.id !== meeting.notetakerId && !ceoIds.includes(p.id) && (!invited || invited.has(p.id)));
 
   /** Konfirmasi sebelum mengalihkan peran utama: setelahnya hanya yang baru yang mengatur penanggung jawab. */
   const askPrimary = (userId: string, name: string) =>

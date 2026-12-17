@@ -23,7 +23,7 @@ import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meet
 import type { Meeting } from "@/lib/meeting-data/model";
 import { usePrototypeViewer } from "@/components/auth/viewer-provider";
 import { unstable_rethrow } from "next/navigation";
-import { emptyLevelNames, groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite } from "@/domain/org-selection";
+import { emptyLevelNames, groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite, subtreeIds } from "@/domain/org-selection";
 import { directoryTree, participantScope } from "@/lib/participant-scope";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
 import { meetingFormSchema, needsChangeReason, type MeetingFormValues } from "@/lib/meeting-data/form-schema";
@@ -343,11 +343,22 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
     }));
   }, [directory.units, comboSource, unitId]);
   // CEO pengendali, bukan pelaksana: tidak ditawarkan sebagai notulis.
+  // Rapat Umum baru: semua orang di unit penyelenggara beserta turunannya otomatis diundang (CEO tidak termasuk; ia sudah melihat semua).
+  const inviteAll = !meeting && classification === "umum" && !!ownerNodeId;
+  const everyoneIds = React.useMemo(() => {
+    if (!ownerNodeId) return [];
+    const inside = subtreeIds(orgTree, ownerNodeId);
+
+    return directory.people.filter((p) => !p.isCeo && (p.orgNodeIds ?? []).some((id) => inside.has(id))).map((p) => p.id);
+  }, [directory.people, orgTree, ownerNodeId]);
   const notetakerGroups = React.useMemo(() => {
     const ceos = new Set(directory.people.filter((p) => p.isCeo).map((p) => p.id));
 
-    return comboGroups.map((g) => ({ ...g, items: g.items.filter((p) => !ceos.has(p.id)) })).filter((g) => g.items.length > 0);
-  }, [comboGroups, directory.people]);
+    // Internal dan Rahasia: notulis hanya dari orang yang diundang ke rapat ini.
+    const invited = classification === "umum" ? null : new Set([...participantIds, leaderId, moderatorId, creatorId, notetakerId].filter(Boolean));
+
+    return comboGroups.map((g) => ({ ...g, items: g.items.filter((p) => !ceos.has(p.id) && (!invited || invited.has(p.id))) })).filter((g) => g.items.length > 0);
+  }, [comboGroups, directory.people, classification, participantIds, leaderId, moderatorId, creatorId, notetakerId]);
 
   // Rapat wajib menyertakan minimal tiga pengguna dari SETIAP tingkat di atas penyelenggara, sampai grup (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
   const levelNodes = React.useMemo<OrgNodeLite[]>(() => directory.units.flatMap((u) => [
@@ -502,7 +513,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       leaderId,
       notetakerId: notetakerId || null,
       moderatorId: moderatorId || null,
-      participantIds: creatorId && !participantIds.includes(creatorId) ? [...participantIds, creatorId] : participantIds,
+      participantIds: [...new Set([...participantIds, ...(creatorId ? [creatorId] : []), ...(inviteAll ? everyoneIds : [])])],
       agenda: agenda.filter((a) => a.topic.trim()).map((a) => ({ topic: a.topic, ownerId: a.ownerId || null, durationMinutes: a.duration.trim() ? Number(a.duration) : null })),
     };
     const invalid = validateMeetingWrite(input);
@@ -721,7 +732,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           <PersonCombobox id="field-leader" groups={comboGroups} value={leaderId} onChange={setLeaderId} placeholder={ownerNodeId ? "Cari atau pilih pimpinan…" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(leaderId)} invalid={!!errors.leader} />
         </Field>
         <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
-          <PersonCombobox id="field-notetaker" groups={notetakerGroups} value={notetakerId} onChange={setNotetakerId} placeholder={ownerNodeId ? "Belum ditetapkan" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(notetakerId)} />
+          <PersonCombobox id="field-notetaker" groups={notetakerGroups} value={notetakerId} onChange={setNotetakerId} placeholder={!ownerNodeId ? "Pilih unit penyelenggara dahulu" : classification !== "umum" && notetakerGroups.length === 0 ? "Undang orangnya dulu di bagian peserta" : "Belum ditetapkan"} fallbackName={nameOf(notetakerId)} />
         </Field>
         <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
           <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder={ownerNodeId ? "Tanpa moderator" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(moderatorId)} />
@@ -749,6 +760,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
         />
       ))}
 
+      {inviteAll ? (
+        <p role="note" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <strong>Rapat Umum:</strong> semua orang di {organizer?.name ?? "unit penyelenggara"} dan bagian di bawahnya ({everyoneIds.length} orang) otomatis diundang saat disimpan. Peserta lain tidak perlu dipilih.
+        </p>
+      ) : (
       <fieldset className="min-w-0 space-y-2">
         <legend className="text-sm font-semibold text-slate-800">{quorums.length > 0 ? `${quorums.length + 1}. Peserta lain` : "Peserta"} ({otherSelected.length} dipilih)</legend>
         <p className="text-xs text-slate-600">Pimpinan, notulis, moderator{creatorId ? ", dan Anda sebagai pembuat rapat" : ""} sudah otomatis ikut (tercentang dan tidak bisa dilepas), jadi tidak ditawarkan lagi di sini. Ketik nama, jabatan, atau unit untuk mencari.</p>
@@ -808,6 +824,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           </>
         )}
       </fieldset>
+      )}
         </CardContent>
       </Card>
 
