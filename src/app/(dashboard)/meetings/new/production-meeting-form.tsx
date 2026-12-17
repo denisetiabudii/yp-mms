@@ -291,6 +291,13 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const choices = React.useMemo(() => organizerChoices(directory, [meeting?.orgNodeId ?? ""]), [directory, meeting?.orgNodeId]);
   const subChoices = choices.subsOf(unitId);
   const unitIsChoice = !unit || choices.unitSelectable(unit.id);
+  // Tidak berhak atas seluruh unit dan hanya satu departemen/divisi yang boleh: langsung terpilih, tidak perlu memilih apa pun.
+  const onlySubId = !unitIsChoice && subChoices.length === 1 ? subChoices[0].id : "";
+  const { setValue } = form;
+
+  React.useEffect(() => {
+    if (onlySubId && !subId) setValue("subId", onlySubId, { shouldDirty: true });
+  }, [onlySubId, subId, setValue]);
   // Cakupan rapat (Tahap E): departemen/divisi di bawah node pemilik yang ikut menyertakan rapat. Hanya saat membuat; rapat Rahasia tidak memakainya.
   const [scopeIds, setScopeIds] = React.useState<string[]>(request?.unitIds ?? []);
   const ownerNode = subId || unitId;
@@ -630,7 +637,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
         </Field>
         <Field id="field-sub" label="Departemen/divisi">
           <select id="field-sub" className={control} value={subId} onChange={(e) => setSubId(e.target.value)} disabled={!unit || subChoices.length === 0}>
-            <option value="">{!unit ? "Pilih unit dahulu" : unitIsChoice ? "Seluruh unit / tanpa departemen" : "Pilih departemen/divisi…"}</option>
+            {/* Yang tidak berhak atas seluruh unit tidak ditawari pilihan itu; baris petunjuk hanya tampil selama belum memilih. */}
+            {unitIsChoice ? <option value="">{!unit ? "Pilih unit dahulu" : "Seluruh unit / tanpa departemen"}</option> : <option value="" disabled hidden>Pilih departemen/divisi…</option>}
             {subChoices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
