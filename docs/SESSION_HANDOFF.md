@@ -2073,3 +2073,11 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
   pegawai biasa masih hanya di daftar pilihan (belum ditolak database).
 - Tes: database 520/520, unit 747/747. Penerapan: lihat catatan di bawah.
 - M104 (APPROVE V4R7K4) dan M105 (APPROVE VRE949) diterapkan ke database dev dan diverifikasi; tidak ada izin lama lintas unit untuk admin. Jembatan dihentikan. Belum: uji alur 2A/2B di situs live.
+
+## 2026-12-17 — Uji situs live aturan klasifikasi tahap 2: lulus
+
+- Rahasia: notulis belum hadir tidak bisa membaca/menulis; setelah hadir bisa dan mengajukan; undangan tidak hadir hanya detail rapat; pimpinan
+  "Tidak hadir" ditolak saat menyetujui, diganti lewat detail rapat, pimpinan baru menyetujui, pimpinan lama tetap membaca.
+- Umum: notulis lain (jabatan Notulis) baru bisa menulis setelah hadir; manager yang hadir tetap hanya baca.
+- Izin akses pada rapat Unit Pengujian tidak memuat Admin Unit A/B. Kasus positif admin seunit tidak diuji di live (tes database saja).
+- Data uji: rapat `[UJI] Rahasia tahap 2` (baru, notulen disetujui); pada `[UJI] Rapat Umum undangan otomatis` notulis diganti ke Rina.
