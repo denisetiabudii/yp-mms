@@ -26,7 +26,8 @@ const SECTION_BY_PATH: readonly [RegExp, string][] = [
 
 /** Tinggi header aplikasi dan bilah judul panel: batas geser supaya panel selalu dapat diambil lagi. */
 const HEADER_PX = 64;
-const BAR_PX = 44;
+/** Sedikit lebih besar dari tinggi bilah judul supaya bilahnya tidak terpotong saat digeser ke paling bawah. */
+const BAR_PX = 56;
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
 /**
@@ -96,7 +97,7 @@ export function HelpPanel({ sections, assistant }: { sections: GuideSection[]; a
   return (
     <aside
       ref={panel}
-      style={position ? { left: position.left, top: position.top, width: position.width, right: "auto", bottom: "auto", maxHeight: small ? undefined : `min(70dvh, calc(100dvh - ${position.top}px - 8px))` } : undefined}
+      style={position ? { left: position.left, top: position.top, width: position.width, right: "auto", bottom: "auto", maxHeight: small ? undefined : `min(${window.innerWidth < 1024 ? 45 : 70}dvh, calc(100dvh - ${position.top}px - 8px))` } : undefined}
       role="dialog"
       aria-modal="false"
       aria-label="Bantuan"
