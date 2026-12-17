@@ -54,7 +54,11 @@ describe("PRD business rules (owner decisions 2026-12-07)", () => {
       `select public.meeting_create(null, 'Rapat Aturan', 'Tujuan', 'koordinasi', $1, $2::public.meeting_classification, 'luring', 'Ruang A', null,
               '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $3, $4, null, $5::uuid[], '[{"topic":"Pembukaan"}]') as id`,
       [org.PRG, cls, u.leader, u.notetaker, `{${u.staff}}`],
-    ).then((r) => r[0].id);
+    ).then(async (r) => {
+      // Migrasi 20270221000000: notulis harus tercatat hadir sebelum menulis notulen.
+      await q("select public.meeting_set_attendance($1, $2, 'Hadir')", [r[0].id, u.notetaker]);
+      return r[0].id;
+    });
   const content = (decisions: unknown[]) =>
     JSON.stringify({ agendaNotes: [{ agendaOrder: 1, discussion: "Dibahas" }], conclusion: "Selesai", obstacles: "", recommendations: "", decisions });
   const submit = (q: Query, id: string, version: number, body: string) => q("select public.minute_submit($1, $2, $3::jsonb)", [id, version, body]);

@@ -75,8 +75,9 @@ describe("penulis notulen", () => {
       const umum = await create(q, "umum");
       const internal = await create(q, "internal");
 
-      expect(await can(q, umum)).toEqual({ notetaker: true, notulis2: false, staff: false, leader: false });
+      expect(await can(q, umum)).toEqual({ notetaker: false, notulis2: false, staff: false, leader: false });
       for (const id of [umum, internal]) {
+        await attend(q, id, "notetaker", "Hadir");
         await attend(q, id, "notulis2", "Hadir");
         await attend(q, id, "staff", "Hadir");
       }
@@ -104,6 +105,7 @@ describe("penulis notulen", () => {
     await t.as({ id: u.mgr }, async (q) => {
       const id = await create(q, "rahasia");
 
+      await attend(q, id, "notetaker", "Hadir");
       await become(q, "notetaker");
       await q("select public.minute_submit($1, 0, $2::jsonb)", [id, body]);
       await attend(q, id, "leader", "Tidak hadir");

@@ -66,7 +66,11 @@ describe("production workflow", () => {
       `select public.meeting_create(null, $1, 'Tujuan', 'koordinasi', $2, $3::public.meeting_classification, 'luring', 'Ruang A', null,
               '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $4, $5, null, $6::uuid[], '[{"topic":"Pembukaan"}]') as id`,
       [title, org.PRG, cls, u.leader, u.notetaker, `{${u.staff}}`],
-    ).then((r) => r[0].id);
+    ).then(async (r) => {
+      // Migrasi 20270221000000: notulis harus tercatat hadir sebelum menulis notulen.
+      await q("select public.meeting_set_attendance($1, $2, 'Hadir')", [r[0].id, u.notetaker]);
+      return r[0].id;
+    });
 
   const content = (over: Record<string, unknown> = {}) =>
     JSON.stringify({

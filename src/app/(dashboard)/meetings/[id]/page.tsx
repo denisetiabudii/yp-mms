@@ -57,7 +57,8 @@ export default async function MeetingDetailPage({ params }: Props) {
   const notesClient = isDb && session?.status === "ok" ? await createClient() : null;
   const [directory, admins, grants, listed, canNoteRes, noteRows] = await Promise.all([
     supabase ? loadMeetingDirectory(supabase as unknown as DirectoryClient) : null,
-    supabase && canManageAccess ? supabase.rpc("shareable_super_admins") : null,
+    // Hanya Super Admin yang cakupannya mencakup unit rapat (migrasi 20270222000000); sebelum migrasi, daftar lama.
+    supabase && canManageAccess ? supabase.rpc("meeting_shareable_admins", { p_meeting: meeting.id }).then((r) => (r.error ? supabase.rpc("shareable_super_admins") : r)) : null,
     supabase && canManageAccess ? loadAccessRows(supabase, meeting.id) : null,
     supabase && canManageAccess ? loadManagerRows(supabase, meeting.id) : null,
     notesClient ? notesClient.rpc("can_create_action", { p_meeting: meeting.id }) : null,

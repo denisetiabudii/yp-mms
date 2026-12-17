@@ -55,7 +55,11 @@ describe("minute drafts", () => {
       `select public.meeting_create(null, $1, 'Tujuan', 'koordinasi', $2, $3::public.meeting_classification, 'luring', 'Ruang A', null,
               '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $4, $5, null, $6::uuid[], '[{"topic":"Pembukaan"},{"topic":"Pembahasan"}]') as id`,
       [title, org.PRG, cls, u.leader, notetaker, `{${u.staff},${u.mgr}}`],
-    ).then((r) => r[0].id);
+    ).then(async (r) => {
+      // Migrasi 20270221000000: notulis harus tercatat hadir sebelum menulis notulen.
+      if (notetaker) await q("select public.meeting_set_attendance($1, $2, 'Hadir')", [r[0].id, notetaker]);
+      return r[0].id;
+    });
 
   const content = (over: Record<string, unknown> = {}) => ({
     agendaNotes: [{ agendaOrder: 1, discussion: "Dibahas" }, { agendaOrder: 2, discussion: "" }],
@@ -107,8 +111,8 @@ describe("minute drafts", () => {
     await inTx(async (q) => {
       const id = await create(q);
 
-      if (status !== "dijadwalkan") await q("select public.meeting_advance($1, 1, 'berlangsung')", [id]);
-      if (status === "selesai") await q("select public.meeting_advance($1, 2, 'selesai')", [id]);
+      if (status !== "dijadwalkan") await q("select public.meeting_advance($1, 2, 'berlangsung')", [id]);
+      if (status === "selesai") await q("select public.meeting_advance($1, 3, 'selesai')", [id]);
       await become(q, u.notetaker);
       expect(await save(q, id, 0)).toBe(1);
     });
@@ -137,14 +141,15 @@ describe("minute drafts", () => {
       await become(q, u.notetaker);
       await save(q, id, 0);
       await become(q, u.mgr);
-      const v = (await q<{ v: number }>("select public.meeting_set_notetaker($1, 1, $2) as v", [id, u.next]))[0].v;
+      const v = (await q<{ v: number }>("select public.meeting_set_notetaker($1, 2, $2) as v", [id, u.next]))[0].v;
+      await q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.next]);
 
       await become(q, u.notetaker);
       expect(await codeOf(q, () => save(q, id, 1))).toBe("42501");
       await become(q, u.next);
       expect(await save(q, id, 1, content({ conclusion: "Dilanjutkan" }))).toBe(2);
       await become(q, u.mgr);
-      await q("select public.meeting_set_notetaker($1, $2, null)", [id, v]);
+      await q("select public.meeting_set_notetaker($1, $2, null)", [id, v + 1]);
       await become(q, u.next);
       expect(await codeOf(q, () => save(q, id, 2))).toBe("42501");
     });
@@ -186,7 +191,7 @@ describe("minute drafts", () => {
         await become(q, u.mgr);
         const other = await create(q);
 
-        await q("select public.meeting_cancel($1, 1, 'Narasumber berhalangan')", [other]);
+        await q("select public.meeting_cancel($1, 2, 'Narasumber berhalangan')", [other]);
         return other;
       })();
 

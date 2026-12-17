@@ -2064,3 +2064,11 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - Halaman notulen menjelaskan bila notulen Rahasia disembunyikan. Tes: database 519/519, unit 747/747.
 - Penerapan M103 ke database dev: lihat catatan di bawah. Belum: uji alur 2A/2B di situs live.
 - M103 diterapkan ke database dev (APPROVE YJVFXC) dan diverifikasi; jembatan dihentikan dan koneksinya dihapus. Menunggu pemilik: apakah notulis yang ditunjuk harus sudah tercatat hadir sebelum boleh mengajukan.
+
+## 2026-12-17 — M104 dan M105
+
+- **M104:** pemilik memutuskan notulis yang ditunjuk "harus tercatat hadir" (Hadir/Online/Terlambat) untuk menulis notulen; pengecualian baca Rahasia
+  untuk notulis yang belum diabsen dihapus. Unggah bahan rapat tidak diperketat. Mengisi kehadiran menaikkan versi rapat (perlu diingat di tes).
+- **M105:** Super Admin unit lain tidak dapat diberi izin akses; seunit/di atas/di bawah dan Grup tetap dapat. Izin lama tidak dicabut. Batasan untuk
+  pegawai biasa masih hanya di daftar pilihan (belum ditolak database).
+- Tes: database 520/520, unit 747/747. Penerapan: lihat catatan di bawah.

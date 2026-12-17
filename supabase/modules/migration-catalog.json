@@ -704,6 +704,22 @@
       "versions": [
         "20270220000000"
       ]
+    },
+    {
+      "id": "S-minute-writers-attend",
+      "title": "Penulis notulen harus hadir",
+      "why": "Keputusan pemilik: notulis harus tercatat hadir.",
+      "versions": [
+        "20270221000000"
+      ]
+    },
+    {
+      "id": "S-admin-access-scope",
+      "title": "Akses admin mengikuti unit",
+      "why": "Keputusan pemilik: batas unit juga berlaku untuk akun admin.",
+      "versions": [
+        "20270222000000"
+      ]
     }
   ],
   "migrations": {
@@ -1330,6 +1346,18 @@
       "purpose": "Wewenang menulis notulen menurut klasifikasi dan kehadiran; penggantian pimpinan rapat Rahasia yang tidak hadir.",
       "needs": [
         "20270218000000"
+      ]
+    },
+    "20270221000000": {
+      "purpose": "Notulis yang ditunjuk harus tercatat hadir untuk menulis notulen.",
+      "needs": [
+        "20270220000000"
+      ]
+    },
+    "20270222000000": {
+      "purpose": "Super Admin unit lain tidak dapat diberi akses ke rapat di luar cakupannya.",
+      "needs": [
+        "20270221000000"
       ]
     }
   }

@@ -58,6 +58,9 @@ describe("akses notulen rapat rahasia", () => {
     await t.as({ id: u.mgr }, async (q) => {
       const id = await create(q, "rahasia");
 
+      // Notulis yang belum tercatat hadir belum dapat menulis maupun membaca.
+      await q("reset role");
+      await q("update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = $1 and user_id = $2", [id, u.notetaker]);
       await become(q, u.notetaker);
       await q("select public.minute_save_draft($1, $2, $3::jsonb)", [id, 0, body]);
       await q("reset role");
@@ -108,6 +111,8 @@ describe("akses notulen rapat rahasia", () => {
     await t.as({ id: u.mgr }, async (q) => {
       const id = await create(q, "internal");
 
+      await q("reset role");
+      await q("update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = $1 and user_id = $2", [id, u.notetaker]);
       await become(q, u.notetaker);
       await q("select public.minute_save_draft($1, $2, $3::jsonb)", [id, 0, body]);
       const out = await seen(q, id);

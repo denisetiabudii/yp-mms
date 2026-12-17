@@ -707,3 +707,19 @@ Menulis notulen mensyaratkan kehadiran; rapat Umum dapat dikerjakan semua notuli
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 103 | [20270220000000_minute_writers.sql](06-minutes-approval/migrations/20270220000000_minute_writers.sql) | 06-minutes-approval | Wewenang menulis notulen menurut klasifikasi dan kehadiran; penggantian pimpinan rapat Rahasia yang tidak hadir. | 20270218000000 |
+
+## Stage S-minute-writers-attend: Penulis notulen harus hadir
+
+Keputusan pemilik: notulis harus tercatat hadir.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 104 | [20270221000000_minute_writers_must_attend.sql](06-minutes-approval/migrations/20270221000000_minute_writers_must_attend.sql) | 06-minutes-approval | Notulis yang ditunjuk harus tercatat hadir untuk menulis notulen. | 20270220000000 |
+
+## Stage S-admin-access-scope: Akses admin mengikuti unit
+
+Keputusan pemilik: batas unit juga berlaku untuk akun admin.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 105 | [20270222000000_admin_access_unit_scope.sql](05-meetings/migrations/20270222000000_admin_access_unit_scope.sql) | 05-meetings | Super Admin unit lain tidak dapat diberi akses ke rapat di luar cakupannya. | 20270221000000 |

@@ -65,7 +65,11 @@ describe("remediation rules", () => {
       `select public.meeting_create(null, 'Rapat Aturan', 'Tujuan', 'koordinasi', $1, $2::public.meeting_classification, 'luring', 'Ruang A', null,
               '2026-12-10T09:00:00+07:00', $3::timestamptz, $4, $5, null, $6::uuid[], '[{"topic":"Pembukaan"}]') as id`,
       [org.PRG, over.cls ?? "internal", over.ends === undefined ? "2026-12-10T11:00:00+07:00" : over.ends, over.leader ?? u.leader, u.notetaker, `{${(over.participants ?? [u.staff]).join(",")}}`],
-    ).then((r) => r[0].id);
+    ).then(async (r) => {
+      // Migrasi 20270221000000: notulis harus tercatat hadir sebelum menulis notulen.
+      await q("select public.meeting_set_attendance($1, $2, 'Hadir')", [r[0].id, u.notetaker]);
+      return r[0].id;
+    });
   const direct = (q: Query, pic: string, verifier: string) =>
     q<{ id: string }>("select public.action_create(null, 'Instruksi', null, null, $1, '{}'::uuid[], '2027-01-10T09:00:00+07:00', 'normal', '', $2) as id", [pic, verifier]).then((r) => r[0].id);
   const content = (extra: Record<string, unknown> = {}) =>
@@ -192,7 +196,7 @@ describe("remediation rules", () => {
         const open = await meeting(q);
         const secret = await meeting(q, { cls: "rahasia" });
 
-        for (const id of [open, secret]) await q("select public.meeting_cancel($1, 1, 'Alasan pembatalan uji')", [id]);
+        for (const id of [open, secret]) await q("select public.meeting_cancel($1, 2, 'Alasan pembatalan uji')", [id]);
         const rows = await owner<{ entity_id: string; actor_role: string; reason: string | null }>(q, "select entity_id, actor_role, reason from public.audit_logs where action = 'Ubah' or summary like '%dibatalkan%' order by id");
         const of = (id: string) => rows.filter((r) => r.entity_id === id);
 

@@ -149,6 +149,8 @@ begin
       '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', %L, %L, null, %L::uuid[], '[{"topic":"Pembukaan"}]'::jsonb)$f$,
       v_node, pg_temp.bt_id('mgr'), pg_temp.bt_id('notetaker'), '{' || pg_temp.bt_id('staff') || '}');
   perform pg_temp.bt_become('mgr'); execute v_seed into v_id; reset role;
+  -- Notulis harus tercatat hadir sebelum menulis notulen.
+  update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = v_id and user_id = pg_temp.bt_id('notetaker');
 
   v_call := 'select public.minute_save_draft(' || quote_literal(v_id) || ', %s, ''{"agendaNotes":[{"agendaOrder":1,"discussion":"PENANDA-ISI"}],"conclusion":"PENANDA-ISI"}'')';
   r := pg_temp.bt_r(r, 'pengelola yang bukan notulis ditolak (42501)', pg_temp.bt_try('mgr', format(v_call, 0)) = '42501', '');
