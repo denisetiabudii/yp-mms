@@ -193,8 +193,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   });
   const values = useWatch({ control: form.control }) as MeetingFormValues;
   const { title, purpose, typeCode, unitId, subId, classification, mode, location, link, date, start, end, endMode, leaderId, notetakerId, moderatorId, participantIds, agenda, reason } = values;
-  const update = <K extends keyof MeetingFormValues>(name: K, next: MeetingFormValues[K] | ((current: MeetingFormValues[K]) => MeetingFormValues[K])) =>
-    form.setValue(name, (typeof next === "function" ? (next as (c: MeetingFormValues[K]) => MeetingFormValues[K])(form.getValues(name)) : next) as never, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  const update = <K extends keyof MeetingFormValues>(name: K, next: MeetingFormValues[K] | ((current: MeetingFormValues[K]) => MeetingFormValues[K])) => {
+    form.setValue(name, (typeof next === "function" ? (next as (c: MeetingFormValues[K]) => MeetingFormValues[K])(form.getValues(name)) : next) as never, { shouldDirty: true });
+    // Seluruh formulir divalidasi ulang: nama galat (leader, startTime, participants) tidak sama dengan nama isian (leaderId, start,
+    // participantIds), jadi validasi per isian tidak pernah menghapusnya.
+    if (form.formState.isSubmitted) void form.trigger();
+  };
   const setTitle = (v: string) => update("title", v);
   const setPurpose = (v: string) => update("purpose", v);
   const setTypeCode = (v: string) => update("typeCode", v);
