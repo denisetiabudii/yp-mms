@@ -230,9 +230,12 @@ export function AppHeader({
         </div>
 
         {/* RIGHT SECTION */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {/* Desktop: area ini mengisi sisa header supaya pencarian menempel di sebelah tombol menu samping; posisinya tidak bergeser oleh panjang nama akun. */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:min-w-0 lg:flex-1 lg:justify-end lg:pl-3">
           {/* PENCARIAN: satu komponen untuk Desktop (kolom) dan ponsel/tablet (lembar pencarian) */}
-          <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} label={searchLabel} />
+          <div className="flex items-center lg:mr-auto">
+            <GlobalSearch role={role} workflowHidden={workflowHidden} granted={granted} demo={demo} records={searchSuggest} loading={searchLoading} failed={searchFailed} onActivate={onSearchFocus} label={searchLabel} />
+          </div>
 
           {/* NOTIFICATION: popup ringkas bila sumbernya ada (Produksi); Mode Demo tetap langsung ke halaman. */}
           {loadPreview && onRead ? (
