@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { labelPeople, organizerChoices, type MeetingDirectory } from "@/lib/meeting-data/directory";
 import type { Meeting } from "@/lib/meeting-data/model";
 import { usePrototypeViewer } from "@/components/auth/viewer-provider";
+import { unstable_rethrow } from "next/navigation";
 import { emptyLevelNames, groupAllPeopleByOrg, levelQuorumsFor, type OrgNodeLite } from "@/domain/org-selection";
 import { directoryTree, participantScope } from "@/lib/participant-scope";
 import { MEETING_FIELD_ORDER, type MeetingFieldErrors } from "@/domain/validation";
@@ -401,7 +402,21 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   }
 
   /** Galat dari server atau basis data: tempel pada isian yang dimaksud bila dikenali, selain itu pesan umum. */
+  /** Alasan penyimpanan terakhir gagal: ditampilkan tepat di atas tombol Simpan (di ponsel, galat di isian bisa di luar layar). */
+  const [saveIssues, setSaveIssues] = React.useState<string[]>([]);
+
+  /** Setiap kegagalan menyimpan harus terlihat: toast dan daftar di atas tombol, selain galat pada isiannya. */
+  function announceFailure(messages: readonly string[]) {
+    const list = [...new Set(messages.filter(Boolean))];
+    const shown = list.length ? list : ["Penyebabnya tidak diketahui. Muat ulang halaman, lalu coba lagi."];
+
+    setSaveIssues(shown);
+    toast.error(`Rapat belum tersimpan. ${shown[0]}${shown.length > 1 ? ` (dan ${shown.length - 1} isian lain)` : ""}`);
+  }
+
   function showServerError(message: string) {
+    announceFailure([message]);
+
     const field = meetingErrorField(message);
 
     if (field) {
@@ -417,6 +432,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
 
   /** Isian tidak valid menurut skema: fokuskan yang pertama menurut urutan formulir. */
   function onInvalid(next: FieldErrors) {
+    announceFailure(FIELD_ORDER.map((key) => next[key as keyof FieldErrors] ?? "").concat(Object.values(next).map((v) => v ?? "")));
+
     const first = firstInvalid(FIELD_ORDER, next);
 
     if (first) requestAnimationFrame(() => focusField(FIELD_ID[first]));
@@ -460,6 +477,17 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
     auto.current.stopped = true;
 
     startTransition(async () => {
+      try {
+        await send(input);
+      } catch (error) {
+        unstable_rethrow(error);
+        auto.current.stopped = false;
+        showServerError("Server tidak dapat dihubungi. Periksa sambungan internet lalu tekan Simpan lagi. Bila halaman ini sudah lama terbuka, muat ulang dulu (isian tersimpan sebagai draf).");
+      }
+    });
+  }
+
+  async function send(input: MeetingWrite) {
       if (meeting) {
         const updated = await updateMeetingAction(meeting.id, loadedVersion, needsReason ? reason : null, input);
 
@@ -501,7 +529,6 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
         auto.current.stopped = false;
         showServerError(result.error);
       }
-    });
   }
 
   if (saved && meeting) {
@@ -521,7 +548,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   }
 
   return (
-    <form onSubmit={(event) => { setServerError(""); void form.handleSubmit(submit, (e) => onInvalid(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, (v as { message?: string } | undefined)?.message])) as FieldErrors))(event); }} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
+    <form onSubmit={(event) => { setServerError(""); setSaveIssues([]); void form.handleSubmit(submit, (e) => onInvalid(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, (v as { message?: string } | undefined)?.message])) as FieldErrors))(event); }} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
       <div className="space-y-3">
         <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-700">
           <ArrowLeft className="size-4" />
@@ -775,6 +802,12 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
         </section>
       )}
 
+      {saveIssues.length > 0 && (
+        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p className="font-semibold">Rapat belum tersimpan. Perbaiki dulu:</p>
+          <ul className="mt-1 list-disc pl-5">{saveIssues.map((m) => <li key={m}>{m}</li>)}</ul>
+        </div>
+      )}
       <div className="flex flex-col-reverse gap-3 sm:flex-row-reverse">
         <button type="submit" className={primary} disabled={pending}>{pending ? "Menyimpan…" : meeting ? "Simpan Perubahan" : "Simpan Rapat"}</button>
         <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className={`${secondary} btn-neutral`}>Batal</Link>
