@@ -155,8 +155,10 @@ begin
   r := pg_temp.bt_r(r, 'pihak luar: rapat tidak ditemukan (P0002)', pg_temp.bt_try('outsider', format(v_call, 0)) = 'P0002', '');
   r := pg_temp.bt_r(r, 'notulis menyimpan draf', pg_temp.bt_try('notetaker', format(v_call, 0)) = '', '');
   r := pg_temp.bt_r(r, 'versi lama ditolak (YP001)', pg_temp.bt_try('notetaker', format(v_call, 0)) = 'YP001', '');
+  v_n := pg_temp.bt_scalar('notetaker', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
+  r := pg_temp.bt_r(r, 'notulis membaca draf', v_n = 1, v_n::text);
   v_n := pg_temp.bt_scalar('staff', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
-  r := pg_temp.bt_r(r, 'peserta membaca draf', v_n = 1, v_n::text);
+  r := pg_temp.bt_r(r, 'undangan yang belum tercatat hadir tidak membaca draf Rahasia', v_n = 0, v_n::text);
   v_n := pg_temp.bt_scalar('outsider', format('select count(*) from public.meeting_minutes where meeting_id = %L', v_id));
   r := pg_temp.bt_r(r, 'pihak luar tidak membaca draf Rahasia', v_n = 0, v_n::text);
   select count(*) into v_n from public.audit_logs where object_type = 'Notulen' and object_label = 'Rapat Rahasia' and (summary || coalesce(changes::text, '')) not like '%PENANDA%';

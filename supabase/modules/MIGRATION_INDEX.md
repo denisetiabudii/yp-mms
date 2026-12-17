@@ -683,3 +683,19 @@ Satu halaman memicu sekitar 22 kueri; sepertiganya hanya untuk mengenali penggun
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 100 | [20270217000000_session_context.sql](01-auth-session/migrations/20270217000000_session_context.sql) | 01-auth-session | session_context() mengembalikan profil, kata sandi, keabsahan sesi, cakupan admin, Auditor, wakil pengusul, dan penugasan sekaligus. | 20270216000000 |
+
+## Stage S-confidential-minute-access: Notulen rahasia hanya untuk yang hadir
+
+Undangan yang tidak hadir di rapat Rahasia tidak boleh membaca notulennya.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 101 | [20270218000000_confidential_minute_access.sql](06-minutes-approval/migrations/20270218000000_confidential_minute_access.sql) | 06-minutes-approval | Notulen, versi, riwayat, pencarian, dan lampiran rapat Rahasia mengikuti kehadiran; pimpinan lama tetap dapat membaca. | 20270217000000 |
+
+## Stage S-audit-actor-restore: Pelaku pada Audit Log dipulihkan
+
+Migrasi 20270214000000 menghapus pengisian email pelaku, pemrakarsa, akun sasaran, dan rujukan sesi.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 102 | [20270219000000_audit_actor_restore.sql](03-user-management/migrations/20270219000000_audit_actor_restore.sql) | 03-user-management | Audit kembali memuat email pelaku, pemrakarsa, akun sasaran, dan rujukan sesi. | 20270214000000 |

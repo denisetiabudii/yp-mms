@@ -680,6 +680,22 @@
       "versions": [
         "20270217000000"
       ]
+    },
+    {
+      "id": "S-confidential-minute-access",
+      "title": "Notulen rahasia hanya untuk yang hadir",
+      "why": "Undangan yang tidak hadir di rapat Rahasia tidak boleh membaca notulennya.",
+      "versions": [
+        "20270218000000"
+      ]
+    },
+    {
+      "id": "S-audit-actor-restore",
+      "title": "Pelaku pada Audit Log dipulihkan",
+      "why": "Migrasi 20270214000000 menghapus pengisian email pelaku, pemrakarsa, akun sasaran, dan rujukan sesi.",
+      "versions": [
+        "20270219000000"
+      ]
     }
   ],
   "migrations": {
@@ -1288,6 +1304,18 @@
       "purpose": "session_context() mengembalikan profil, kata sandi, keabsahan sesi, cakupan admin, Auditor, wakil pengusul, dan penugasan sekaligus.",
       "needs": [
         "20270216000000"
+      ]
+    },
+    "20270218000000": {
+      "purpose": "Notulen, versi, riwayat, pencarian, dan lampiran rapat Rahasia mengikuti kehadiran; pimpinan lama tetap dapat membaca.",
+      "needs": [
+        "20270217000000"
+      ]
+    },
+    "20270219000000": {
+      "purpose": "Audit kembali memuat email pelaku, pemrakarsa, akun sasaran, dan rujukan sesi.",
+      "needs": [
+        "20270214000000"
       ]
     }
   }

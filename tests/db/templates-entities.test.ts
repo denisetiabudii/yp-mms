@@ -94,17 +94,19 @@ describe("templates, PRD entities and role dictionary", () => {
       await q("insert into public.meeting_minutes (meeting_id, status, content, created_by, updated_by) values ($1, 'disetujui', $2::jsonb, $3, $3)", [secret, JSON.stringify({ agendaNotes: [], decisions: [{ id: "d1", text: "KEPUTUSAN-RAHASIA", basis: "dasar", category: "Strategis", needsAction: true }, { id: "d2", text: "Tanpa aksi", basis: "", needsAction: false }] }), u.mgr]);
       await q("insert into public.minute_events (meeting_id, actor_id, action) values ($1, $2, 'Disetujui')", [secret, u.mgr]);
 
-      for (const [who, n] of [["mgr", 2], ["leader", 2], ["outsider", 0], ["admin", 0]] as const) {
+      for (const [who, n] of [["leader", 2], ["mgr", 0], ["outsider", 0], ["admin", 0]] as const) {
         await become(q, who);
         expect((await q("select * from public.meeting_decisions where meeting_id = $1", [secret])).length, `decisions ${who}`).toBe(n);
         expect((await q("select * from public.approvals where meeting_id = $1", [secret])).length, `approvals ${who}`).toBe(n ? 1 : 0);
       }
-      await become(q, "mgr");
+      await become(q, "leader");
 
       const [d] = await q<{ decision_id: string; needs_action: boolean; action_count: number; open_action_count: number; position: number }>("select decision_id, needs_action, action_count::int, open_action_count::int, position from public.meeting_decisions where meeting_id = $1 order by position limit 1", [secret]);
 
       expect(d).toEqual({ decision_id: "d1", needs_action: true, action_count: 0, open_action_count: 0, position: 1 });
+      await become(q, "mgr");
       await q("select public.action_create(null, 'Tindak lanjut d1', $1, 'd1', $2, '{}'::uuid[], now() + interval '3 days', 'normal', 'Hasil', $3)", [secret, u.leader, u.mgr]);
+      await become(q, "leader");
       expect((await q<{ action_count: number; open_action_count: number }>("select action_count::int, open_action_count::int from public.meeting_decisions where meeting_id = $1 and decision_id = 'd1'", [secret]))[0]).toEqual({ action_count: 1, open_action_count: 1 });
       expect((await q<{ user_id: string; assignee_role: string }>("select user_id, assignee_role from public.action_assignees")).map((r) => r.assignee_role)).toEqual(["pic"]);
     });

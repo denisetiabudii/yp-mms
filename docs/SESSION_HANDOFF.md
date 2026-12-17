@@ -2040,3 +2040,15 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 - **Tahap 1 terverifikasi di live (deploy `e53711a`, 17 Des):** rapat uji `[UJI] Rapat Umum undangan otomatis` (`db80b2f0…`) di Departemen Pengujian tersimpan dengan Andi dan Dimas diundang otomatis, ditambah pimpinan (Fajar), anggota wajib (Manager Grup), dan pembuat (Rina). Formulir Internal: pencarian peserta tampil, pilihan notulis hanya yang diundang.
 
 - **Jawaban pemilik untuk tahap 2 (17 Des 2026):** (1) Atasan yang TIDAK diundang ke rapat Internal BOLEH melihat (perilaku sekarang dipertahankan untuk pengelola dalam cakupan). (2) Pimpinan yang tidak hadir di rapat Rahasia DIGANTI dulu (pengganti yang menyetujui), tetapi pimpinan yang tidak hadir itu TETAP bisa melihat, berbeda dengan notulis (notulis yang tidak hadir tidak bisa melihat notulen Rahasia). Staf yang tidak diundang tetap tidak melihat Internal.
+
+## 2026-12-17 — Tahap 2A klasifikasi (M101) dan perbaikan Audit Log (M102): siap, BELUM diterapkan, belum di-commit
+
+- **M101** `20270218000000_confidential_minute_access`: notulen rapat Rahasia (isi, versi, riwayat, lampiran setelah ada notulen) hanya untuk peserta
+  berstatus Hadir/Online/Terlambat, pimpinan (juga yang sudah diganti), CEO, akses eksplisit/sementara, dan notulis yang ditunjuk selama belum
+  tercatat Izin/Sakit/Tidak hadir. Detail rapat tetap terlihat oleh undangan. Isi notulen Rahasia tidak lagi diindeks pencarian.
+  Umum dan Internal tidak berubah. Konsekuensi: pembuat rapat/atasan yang tidak tercatat hadir juga tidak membaca notulen Rahasia.
+- **M102** `20270219000000_audit_actor_restore`: M97 (sudah diterapkan) menimpa `audit_logs_enrich` dengan versi lama; email pelaku, pemrakarsa,
+  akun sasaran, dan rujukan sesi tidak tercatat sejak 2026-12-16 (255 baris saat diperiksa). M102 memulihkannya; baris lama tidak diisi ulang.
+- **Pelajaran:** sebelum `create or replace`, ambil definisi TERBARU; jalankan `npx vitest run tests/db` (bukan hanya tes unit) untuk setiap migrasi.
+- Hasil: tes database 516/516 lulus, `db:check` sinkron.
+- **Berikutnya:** izin pemilik untuk commit/push dan terapkan M101 + M102 lewat jembatan persetujuan; lalu tahap 2B (siapa yang boleh menulis notulen).
