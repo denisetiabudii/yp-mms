@@ -16,7 +16,7 @@ export function SetupForm({ pendingEmail }: { pendingEmail: string | null }) {
 
   return (
     <div className="space-y-4">
-      {error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p> : null}
+      {error ? <p role="alert" data-form-error className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p> : null}
 
       {pendingEmail ? (
         <div className="space-y-3">

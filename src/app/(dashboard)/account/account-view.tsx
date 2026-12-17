@@ -21,7 +21,7 @@ const initial: FormState = {};
 function Feedback({ state, id }: { state: FormState; id: string }) {
   if (state.error) {
     return (
-      <div id={id} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      <div id={id} role="alert" data-form-error className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
         {state.error}
       </div>
     );

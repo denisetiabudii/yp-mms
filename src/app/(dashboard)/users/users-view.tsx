@@ -705,7 +705,7 @@ export function UsersView({
                                 </div>
                               )}
 
-                              {draftError && <p role="alert" className="text-sm text-red-600">{draftError}</p>}
+                              {draftError && <p role="alert" data-form-error className="text-sm text-red-600">{draftError}</p>}
 
                               <div className="flex gap-2">
                                 <button type="submit" disabled={pending} className={`${primaryButton} btn-primary`}>

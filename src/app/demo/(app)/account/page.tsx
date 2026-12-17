@@ -60,7 +60,7 @@ export default function DemoAccountPage() {
       <form onSubmit={save} className="space-y-3 rounded-xl border border-card-edge bg-card-body p-5 shadow-sm">
         <label htmlFor="demo-name" className="text-sm font-medium text-slate-700">Nama tampilan</label>
         <input id="demo-name" value={value} onChange={(e) => { setName(e.target.value); setError(""); }} className={input} />
-        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+        {error && <p role="alert" data-form-error className="text-xs text-red-600">{error}</p>}
         <button type="submit" disabled={name === null || name === profile.fullName} className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium disabled:opacity-50 btn-primary">Simpan</button>
         <p className="text-xs text-slate-500">Kata sandi demo bersifat publik dan tetap; penggantian kata sandi hanya tersedia pada aplikasi sungguhan.</p>
       </form>

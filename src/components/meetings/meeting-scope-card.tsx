@@ -68,7 +68,7 @@ export function MeetingScopeCard({ ownerName, options, selected, onSave }: {
         </p>
       </div>
 
-      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+      {message && <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
 
       <ScopeCheckboxList options={options} chosen={chosen} onChange={setChosen} />
 

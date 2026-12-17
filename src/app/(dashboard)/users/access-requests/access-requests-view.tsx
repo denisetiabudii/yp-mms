@@ -36,7 +36,7 @@ function Row({ row }: { row: AccessRequestRow }) {
         </div>
       )}
       {active && <button type="button" className={`${btn} btn-danger`} disabled={pending} onClick={() => run(() => revokeTempAccessAction(row.id))}>Cabut akses sekarang</button>}
-      {message && <p role="alert" className="text-xs text-red-700">{message}</p>}
+      {message && <p role="alert" data-form-error className="text-xs text-red-700">{message}</p>}
     </li>
   );
 }

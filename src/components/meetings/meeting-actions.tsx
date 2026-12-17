@@ -140,7 +140,7 @@ export function MeetingActions({
               maxLength={300}
               className="min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-400/20 aria-[invalid=true]:border-red-400"
             />
-            {error && <p id="cancel-reason-error" role="alert" className="text-xs text-red-600">{error}</p>}
+            {error && <p id="cancel-reason-error" role="alert" data-form-error className="text-xs text-red-600">{error}</p>}
           </div>
 
           <div className="flex gap-2">

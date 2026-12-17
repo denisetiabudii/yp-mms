@@ -1457,6 +1457,9 @@ button[data-loading]::after,
   :is(.btn-primary, .btn-create, .btn-success, .btn-edit, .btn-danger, .btn-neutral, .btn-info, .btn-export) { min-height: 40px; }
 }
 
+/* Pesan hasil kirim yang sudah usang karena isiannya diubah (lihat ClearStaleErrors). */
+[data-stale] { display: none !important; }
+
 /* Atribusi React Flow (pustaka diagram) tetap tampil, tetapi cukup kontras di kedua tema. */
 .react-flow__attribution { background: transparent !important; }
 .react-flow__attribution a { color: #475569 !important; }

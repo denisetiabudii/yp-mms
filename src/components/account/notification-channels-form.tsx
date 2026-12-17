@@ -78,7 +78,7 @@ export function NotificationChannelsForm({ initial, configured, note, onSave }: 
         <button type="submit" disabled={isSubmitting} className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-primary disabled:opacity-60">
           {isSubmitting ? "Menyimpan…" : "Simpan saluran"}
         </button>
-        {message && <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>}
+        {message && <p role={message.ok ? "status" : "alert"} data-form-error={!message.ok || undefined} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>}
       </form>
     </section>
   );

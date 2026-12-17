@@ -61,7 +61,7 @@ export function AuditorPanel({ auditors, candidates, onSet }: { auditors: readon
             </button>
           </div>
           {message && (
-            isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>
+            isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.ok ? "status" : "alert"} data-form-error={!message.ok || undefined} className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>
           )}
       </CollapsibleSection>
     </div>

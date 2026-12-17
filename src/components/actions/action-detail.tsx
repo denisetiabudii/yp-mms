@@ -102,7 +102,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
   const [note, setNote] = React.useState("");
   const [obstacle, setObstacle] = React.useState("");
   const [evidence, setEvidence] = React.useState("");
-  const [updateErrors, setUpdateErrors] = React.useState<{ progress?: string; note?: string; evidence?: string }>({});
+  const [attemptedUpdate, setUpdateErrors] = React.useState<{ progress?: string; note?: string; evidence?: string }>({});
 
   // verifikasi
   const [verifyNote, setVerifyNote] = React.useState("");
@@ -148,7 +148,8 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
     }));
   }
 
-  async function submitUpdate() {
+  /** Syarat pembaruan progres; dipakai saat menyimpan dan untuk menghapus galat begitu isiannya sudah benar. */
+  function checkUpdate() {
     const errors: typeof updateErrors = {};
     const value = Number(progress);
 
@@ -168,6 +169,18 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
     if (evidence.trim() && !/^https?:\/\/\S+$/i.test(evidence.trim()) && evidence.trim().length < 5) {
       errors.evidence = "Isi tautan (https://…) atau uraian bukti yang jelas.";
     }
+
+    return errors;
+  }
+
+  // Galat yang ditampilkan hanya yang masih berlaku untuk isian saat ini.
+  const wrongNow = Object.keys(attemptedUpdate).length ? checkUpdate() : {};
+  const updateErrors: typeof attemptedUpdate = Object.fromEntries(Object.entries(wrongNow).filter(([key]) => key in attemptedUpdate));
+
+  async function submitUpdate() {
+    const errors = checkUpdate();
+
+    const value = Number(progress);
 
     setUpdateErrors(errors);
     setNotice("");

@@ -48,7 +48,7 @@ export function WorkflowSettings({ types, reviewSlaDays, units, onSaveType, onSa
   return (
     <CollapsibleSection id="workflow" title="Pengaturan Rapat dan Tindak Lanjut">
       {pending && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">Menyimpan… mohon tunggu sampai selesai sebelum mengubah yang lain.</p>}
-      {!pending && message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg border p-3 text-sm ${message.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{message.text}</p>)}
+      {!pending && message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg border p-3 text-sm ${message.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{message.text}</p>)}
 
       <Card className="border-card-edge shadow-sm">
         <CardHeader className="border-b bg-card-header"><CardTitle className="text-base">Jenis rapat</CardTitle></CardHeader>

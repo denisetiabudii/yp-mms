@@ -74,7 +74,7 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
     <section aria-label="Tindakan rapat (database)" className="space-y-3 rounded-lg border border-card-edge bg-card-body p-4 print:hidden">
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Kontrol rapat</p>
       {message && (
-        <p role={message.tone === "error" ? "alert" : "status"} className={`rounded-lg p-2 text-sm ${message.tone === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
+        <p role={message.tone === "error" ? "alert" : "status"} data-form-error={message.tone === "error" || undefined} className={`rounded-lg p-2 text-sm ${message.tone === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
           {message.text}
         </p>
       )}

@@ -103,7 +103,10 @@ function NewActionItemForm({
   const [expectedResult, setExpectedResult] = React.useState("");
   const [verifier, setVerifier] = React.useState(initialMeeting?.leader ?? "");
 
-  const [errors, setErrors] = React.useState<FormErrors>({});
+  /** Galat saat terakhir dikirim; yang ditampilkan hanya yang masih berlaku (lihat `errors` di bawah). */
+  const [attempted, setErrors] = React.useState<FormErrors>({});
+  /** Isian saat server menolak sebuah kolom: galatnya hilang begitu isian diubah. */
+  const [rejectedAt, setRejectedAt] = React.useState("");
   const [saved, setSaved] = React.useState(false);
   const [savedId, setSavedId] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState("");
@@ -146,6 +149,16 @@ function NewActionItemForm({
     return next;
   }
 
+  const fieldsNow = JSON.stringify([title, pic, deadline, deadlineTime, verifier]);
+  const stillWrong = validate();
+  const errors: FormErrors = Object.fromEntries(
+    Object.entries(attempted).flatMap(([key, message]) => {
+      const current = stillWrong[key as keyof FormErrors];
+
+      return current ? [[key, current]] : rejectedAt === fieldsNow ? [[key, message]] : [];
+    }),
+  );
+
   const sending = React.useRef(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -153,6 +166,7 @@ function NewActionItemForm({
 
     const result = validate();
     setErrors(result);
+    setRejectedAt("");
 
     if (Object.keys(result).length > 0) {
       document.getElementById(`field-${Object.keys(result)[0]}`)?.focus();
@@ -179,6 +193,7 @@ function NewActionItemForm({
       if (!outcome.ok) {
         if (outcome.field && ["title", "pic", "deadline", "verifier"].includes(outcome.field)) {
           setErrors({ [outcome.field]: outcome.message } as FormErrors);
+          setRejectedAt(fieldsNow);
         }
 
         setSubmitError(outcome.message);
@@ -242,7 +257,7 @@ function NewActionItemForm({
         )}
 
         {submitError && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div role="alert" data-form-error className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {submitError}
           </div>
         )}

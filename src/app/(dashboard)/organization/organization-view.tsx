@@ -274,7 +274,7 @@ function TreeNode({
               Kode dipakai pada nomor rapat. Mengubah kode hanya berlaku untuk rapat yang dibuat setelahnya.
             </p>
           )}
-          {ctx.error && (isAwaitingApproval(ctx.error) ? <div id="org-error"><AwaitingNotice text={ctx.error} /></div> : <p id="org-error" role="alert" className="text-xs text-red-600">{ctx.error}</p>)}
+          {ctx.error && (isAwaitingApproval(ctx.error) ? <div id="org-error"><AwaitingNotice text={ctx.error} /></div> : <p id="org-error" role="alert" data-form-error className="text-xs text-red-600">{ctx.error}</p>)}
         </form>
       )}
 
@@ -575,7 +575,7 @@ export function OrganizationView({
                   Tambah
                 </button>
               </div>
-              {positionError && (isAwaitingApproval(positionError) ? <div id="position-error"><AwaitingNotice text={positionError} /></div> : <p id="position-error" role="alert" className="text-xs text-red-600">{positionError}</p>)}
+              {positionError && (isAwaitingApproval(positionError) ? <div id="position-error"><AwaitingNotice text={positionError} /></div> : <p id="position-error" role="alert" data-form-error className="text-xs text-red-600">{positionError}</p>)}
             </form>
           </CardContent>
         </Card>)}

@@ -24,7 +24,7 @@ export function NoticeCard({ id, message, when }: { id: string; message: string;
       <div className="flex-1 space-y-2">
         <p>{message}</p>
         <p className="text-xs text-amber-800">{when}</p>
-        {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+        {error && <p role="alert" data-form-error className="text-xs text-red-700">{error}</p>}
       </div>
       <button
         type="button"
@@ -76,7 +76,7 @@ export function DraftActions({ id, meetingId, canHandoff, waitingHandoffId }: { 
           <button type="button" className={`${small} btn-primary`} disabled={pending} onClick={() => start(async () => { const r = await submitHandoffAction(id, reason); if (r.ok) { setMode("idle"); router.refresh(); } else setMessage(r.error); })}>Serahkan</button>
           <button type="button" className={`${small} btn-neutral`} onClick={() => setMode("idle")}>Batal</button>
         </span>
-        {message && <span role="alert" className="text-xs text-red-700">{message}</span>}
+        {message && <span role="alert" data-form-error className="text-xs text-red-700">{message}</span>}
       </span>
     );
   }
@@ -101,7 +101,7 @@ export function DraftActions({ id, meetingId, canHandoff, waitingHandoffId }: { 
       {canHandoff && !waitingHandoffId && <button type="button" className={`${small} btn-info`} onClick={() => setMode("handoff")}>Serahkan ke pengelola rapat</button>}
       {waitingHandoffId && <button type="button" className={`${small} btn-neutral`} disabled={pending} onClick={() => start(async () => { const r = await withdrawHandoffAction(waitingHandoffId); if (r.ok) router.refresh(); else setMessage(r.error); })}>Tarik penyerahan</button>}
       <button type="button" className={`${small} btn-danger`} onClick={() => setMode("discard")}>Buang</button>
-      {message && <span role="alert" className="text-xs text-red-700">{message}</span>}
+      {message && <span role="alert" data-form-error className="text-xs text-red-700">{message}</span>}
     </span>
   );
 }
@@ -123,7 +123,7 @@ export function HandoffRowActions({ id, meetingId }: { id: string; meetingId: st
           <button type="button" className={`${small} btn-danger`} disabled={pending} onClick={() => start(async () => { const r = await rejectHandoffAction(id, note); if (r.ok) router.refresh(); else setMessage(r.error); })}>Tolak</button>
           <button type="button" className={`${small} btn-neutral`} onClick={() => setRejecting(false)}>Batal</button>
         </span>
-        {message && <span role="alert" className="text-xs text-red-700">{message}</span>}
+        {message && <span role="alert" data-form-error className="text-xs text-red-700">{message}</span>}
       </span>
     );
   }
@@ -132,7 +132,7 @@ export function HandoffRowActions({ id, meetingId }: { id: string; meetingId: st
     <span className="flex items-center gap-2">
       <button type="button" className={`${small} btn-primary`} disabled={pending} onClick={() => start(async () => { const r = await acceptHandoffAction(id); if (r.ok) router.push(`/meetings/${meetingId}/edit?draft=${r.draftId}`); else setMessage(r.error); })}>Terima dan tinjau</button>
       <button type="button" className={`${small} btn-danger`} disabled={pending} onClick={() => setRejecting(true)}>Tolak</button>
-      {message && <span role="alert" className="text-xs text-red-700">{message}</span>}
+      {message && <span role="alert" data-form-error className="text-xs text-red-700">{message}</span>}
     </span>
   );
 }

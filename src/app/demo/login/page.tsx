@@ -71,7 +71,7 @@ function DemoLoginInner() {
           <input id="demo-password" type="text" autoComplete="off" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={field} />
         </div>
 
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" data-form-error className="text-sm text-red-600">{error}</p>}
 
         <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-lg text-sm font-medium btn-primary">Masuk</button>
       </form>

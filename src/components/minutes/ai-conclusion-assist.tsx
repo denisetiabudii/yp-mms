@@ -24,7 +24,7 @@ export function AiConclusionAssist({ meetingId }: { meetingId: string }) {
           {pending ? "Menyusun…" : "Buat draf"}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" data-form-error className="text-sm text-red-700">{error}</p>}
       {text && (
         <div className="space-y-2">
           <label htmlFor="ai-draft" className="sr-only">Draf kesimpulan dari asisten AI</label>

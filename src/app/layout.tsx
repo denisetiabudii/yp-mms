@@ -1,3 +1,4 @@
+import { ClearStaleErrors } from "@/components/feedback/clear-stale-errors";
 import type { Metadata, Viewport } from "next";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -54,6 +55,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <NavigationProgress />
         <ThemeSync />
         <TooltipProvider>{children}</TooltipProvider>
+        <ClearStaleErrors />
         {DemoController && <DemoController />}
       </body>
     </html>

@@ -46,7 +46,7 @@ export function UnitApproverSettings({ units, onSet, proposer = false }: { units
         : "Tunjuk pengelola di unit Anda yang dapat menyetujui perubahan administrasi yang seluruhnya berada di dalam unit itu, supaya persetujuan tidak menunggu CEO. Wakil tidak menyetujui perubahan tingkat grup, tindakan terhadap Super Admin, atau pengaturan global, dan tidak pernah menyetujui permintaannya sendiri. Berhenti otomatis bila akunnya nonaktif, rolenya berubah, atau tidak lagi bertugas di unit."}
     >
 
-      {message && <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+      {message && <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
 
       {units.map((unit) => (
         <div key={unit.id} className="space-y-1">

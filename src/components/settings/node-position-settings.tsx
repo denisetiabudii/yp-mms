@@ -64,7 +64,7 @@ export function NodePositionSettings({ nodes, positions, rows, mismatches, onSav
     <CollapsibleSection id="node-pos" title="Jabatan per Unit" hint={<>Setiap node (grup, unit, departemen, divisi) memiliki daftar jabatannya sendiri, dan tiap jabatan memberi satu hak akses (role).
           Saat menugaskan akun, hanya jabatan di node itu yang dapat dipilih, dan hak akses jabatan harus sesuai dengan role akun.</>}>
 
-      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       <div>
         <label htmlFor="node-pos-node" className="mb-1 block text-xs font-medium text-slate-600">Unit / departemen / divisi</label>

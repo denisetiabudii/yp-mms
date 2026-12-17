@@ -53,7 +53,7 @@ export function ScopedAdminSettings({ admins, candidates, nodes, units, approval
     <CollapsibleSection id="scoped-admin" title="Super Admin Unit" hint={<>Super Admin Unit mengurus akun, penugasan, dan struktur di unitnya saja; unit tanpa Super Admin sendiri diurus Super Admin Grup. Akun yang ditunjuk menjadi akun administrasi dan
           tidak lagi dapat terlibat dalam rapat. Mencabut Super Admin memerlukan persetujuan CEO: <Link href={approvalsHref} className="font-medium text-blue-700 hover:underline">ajukan di Persetujuan Admin</Link>, lalu cabut dalam 30 menit.</>}>
 
-      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       {admins.length === 0 ? (
         <p className="text-sm text-slate-500">Belum ada Super Admin Unit. Semua unit diurus Super Admin Grup.</p>

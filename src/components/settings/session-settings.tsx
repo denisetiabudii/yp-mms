@@ -25,7 +25,7 @@ export function SessionSettings({ hours, onSave }: { hours: number; onSave: (hou
     <CollapsibleSection id="session" title="Keamanan Sesi Masuk" hint={<>Setelah batas jam ini sejak masuk, pengguna wajib masuk lagi. Berlaku untuk semua akun dan langsung efektif. Kata sandi tersimpan sebagai hash bcrypt
           dengan salt acak di Supabase Auth; aplikasi tidak pernah menyimpan atau mencatat kata sandi.</>}>
 
-      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       <form
         className="flex flex-wrap items-end gap-2"

@@ -412,7 +412,7 @@ function TimeFilterControl({ value, onChange, undatedCount }: { value: TimeFilte
         )}
         <button type="button" className={btn} onClick={() => onChange({ kind: "all" })} disabled={value.kind === "all"}>Atur ulang ke semua waktu</button>
       </div>
-      {error && <p role="alert" className="text-xs text-rose-700">{error} Rentang tidak diterapkan sampai valid.</p>}
+      {error && <p role="alert" data-form-error className="text-xs text-rose-700">{error} Rentang tidak diterapkan sampai valid.</p>}
       <p className="text-xs text-slate-500">Batas tanggal inklusif (00:00 hingga 23:59 WIB). &quot;Hari ini&quot; dan rentang relatif memakai jam simulasi Mode Demo. Peristiwa tanpa waktu valid hanya muncul pada &quot;Semua waktu&quot; dan &quot;Tanpa waktu valid&quot;.</p>
     </fieldset>
   );

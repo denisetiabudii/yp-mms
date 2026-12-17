@@ -179,7 +179,7 @@ export function AttachmentPanel({ kind, targetId, title, items, canAdd, limits }
           {busy && <p role="status" className="text-xs text-slate-500">Memproses berkas… mohon tunggu</p>}
         </div>
       )}
-      {message && <p role={message.tone === "error" ? "alert" : "status"} className={`mt-2 text-xs ${message.tone === "error" ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
+      {message && <p role={message.tone === "error" ? "alert" : "status"} data-form-error={message.tone === "error" || undefined} className={`mt-2 text-xs ${message.tone === "error" ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
 
       {viewing && (
         <div role="dialog" aria-modal="true" aria-label={`Pratinjau ${viewing.name}`} className="fixed inset-0 z-[240] flex flex-col items-center justify-center gap-3 bg-slate-900/70 p-4 print:hidden" onClick={() => setViewing(null)}>

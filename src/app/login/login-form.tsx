@@ -411,7 +411,7 @@ export function LoginForm({ next, notice, google = false }: { next: string; noti
               {state.error && (
                 <div
                   id="login-error"
-                  role="alert"
+                  role="alert" data-form-error
                   className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                 >
                   {state.error}

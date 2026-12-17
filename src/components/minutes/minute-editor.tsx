@@ -143,7 +143,7 @@ export function MinuteEditor({
   const [approvedAt, setApprovedAt] = React.useState(initialMinute.approvedAt);
 
   const [viewVersion, setViewVersion] = React.useState<number | null>(null);
-  const [errors, setErrors] = React.useState<SubmitErrors>({});
+  const [attempted, setErrors] = React.useState<SubmitErrors>({});
   const [notice, setNotice] = React.useState("");
   const [reviewNote, setReviewNote] = React.useState("");
   const [reviewError, setReviewError] = React.useState("");
@@ -329,7 +329,8 @@ export function MinuteEditor({
     setErrors({});
   }
 
-  function submitForReview() {
+  /** Syarat pengajuan notulen; dipakai saat mengajukan dan untuk menghapus galat begitu isiannya sudah benar. */
+  function checkSubmit(): SubmitErrors {
     const next: SubmitErrors = {};
 
     if (content.agendaNotes.some((item) => !item.discussion.trim())) {
@@ -341,6 +342,16 @@ export function MinuteEditor({
     if (content.decisions.some((item) => !item.text.trim())) {
       next.decisions = "Rumusan keputusan tidak boleh kosong. Isi atau hapus barisnya.";
     }
+
+    return next;
+  }
+
+  // Galat yang ditampilkan hanya yang masih berlaku untuk isian saat ini.
+  const wrongNow: SubmitErrors = Object.keys(attempted).length ? checkSubmit() : {};
+  const errors: SubmitErrors = Object.fromEntries(Object.entries(wrongNow).filter(([key]) => key in attempted));
+
+  function submitForReview() {
+    const next = checkSubmit();
 
     setErrors(next);
     setNotice("");
@@ -635,7 +646,7 @@ export function MinuteEditor({
 
 
       {saveError && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 print:hidden">
+        <p role="alert" data-form-error className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 print:hidden">
           {saveError}
         </p>
       )}

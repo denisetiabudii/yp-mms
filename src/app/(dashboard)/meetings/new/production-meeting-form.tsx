@@ -3,6 +3,7 @@
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
+import { toast as sonner } from "sonner";
 import Link from "@/components/plain-link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Plus, Trash2 } from "lucide-react";
@@ -134,6 +135,9 @@ type RestoredDraft = { id: string; version: number; payload: MeetingDraftPayload
 
 /** Pengajuan rapat lintas unit yang sedang dijadwalkan oleh tingkat grup. */
 export type FromRequest = { id: string; title: string; purpose: string; groupId: string; requesterId: string; unitIds: string[]; date: string; start: string };
+
+/** Satu toast untuk kegagalan menyimpan rapat, supaya dapat ditutup otomatis setelah diperbaiki. */
+const SAVE_TOAST = "meeting-save";
 
 export function ProductionMeetingForm({ directory, initialDate, meeting, draft, request }: { directory: MeetingDirectory; initialDate: string; meeting?: Meeting; draft?: RestoredDraft; request?: FromRequest }) {
   const viewer = usePrototypeViewer();
@@ -410,20 +414,29 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   }
 
   /** Galat dari server atau basis data: tempel pada isian yang dimaksud bila dikenali, selain itu pesan umum. */
-  /** Alasan penyimpanan terakhir gagal: ditampilkan tepat di atas tombol Simpan (di ponsel, galat di isian bisa di luar layar). */
-  const [saveIssues, setSaveIssues] = React.useState<string[]>([]);
+  /**
+   * Kegagalan menyimpan terakhir. Daftar di atas tombol Simpan mengikuti isian SAAT INI: galat isian hilang satu per satu begitu
+   * diperbaiki, dan pesan umum (mis. dari server) hilang begitu ada isian yang diubah, supaya tidak tampak masih salah.
+   */
+  const [failure, setFailure] = React.useState<{ snapshot: string; general: string[] } | null>(null);
+  const unchanged = !!failure && failure.snapshot === JSON.stringify(form.getValues());
+  const saveIssues = failure ? [...new Set([...Object.values(errors), ...(unchanged ? failure.general : [])].filter((m): m is string => !!m))] : [];
+  const hasIssues = saveIssues.length > 0;
 
   /** Setiap kegagalan menyimpan harus terlihat: toast dan daftar di atas tombol, selain galat pada isiannya. */
-  function announceFailure(messages: readonly string[]) {
-    const list = [...new Set(messages.filter(Boolean))];
-    const shown = list.length ? list : ["Penyebabnya tidak diketahui. Muat ulang halaman, lalu coba lagi."];
-
-    setSaveIssues(shown);
-    toast.error(`Rapat belum tersimpan. ${shown[0]}${shown.length > 1 ? ` (dan ${shown.length - 1} isian lain)` : ""}`);
+  function announceFailure(general: readonly string[]) {
+    setFailure({ snapshot: JSON.stringify(form.getValues()), general: [...general] });
+    sonner.error("Tidak berhasil", { id: SAVE_TOAST, duration: Number.POSITIVE_INFINITY, description: "Rapat belum tersimpan. Lihat daftar masalah di atas tombol Simpan." });
   }
 
+  // Semua masalah sudah diperbaiki (atau formulir ditutup): toast ikut ditutup.
+  React.useEffect(() => {
+    if (!hasIssues) sonner.dismiss(SAVE_TOAST);
+  }, [hasIssues]);
+  React.useEffect(() => () => void sonner.dismiss(SAVE_TOAST), []);
+
   function showServerError(message: string) {
-    announceFailure([message]);
+    announceFailure([message || "Penyebabnya tidak diketahui. Muat ulang halaman, lalu coba lagi."]);
 
     const field = meetingErrorField(message);
 
@@ -440,7 +453,8 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
 
   /** Isian tidak valid menurut skema: fokuskan yang pertama menurut urutan formulir. */
   function onInvalid(next: FieldErrors) {
-    announceFailure(FIELD_ORDER.map((key) => next[key as keyof FieldErrors] ?? "").concat(Object.values(next).map((v) => v ?? "")));
+    // Galat isian sudah terbaca dari formulir; daftar di atas tombol mengikutinya.
+    announceFailure([]);
 
     const first = firstInvalid(FIELD_ORDER, next);
 
@@ -556,7 +570,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   }
 
   return (
-    <form onSubmit={(event) => { setServerError(""); setSaveIssues([]); void form.handleSubmit(submit, (e) => onInvalid(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, (v as { message?: string } | undefined)?.message])) as FieldErrors))(event); }} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
+    <form onSubmit={(event) => { setServerError(""); setFailure(null); void form.handleSubmit(submit, (e) => onInvalid(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, (v as { message?: string } | undefined)?.message])) as FieldErrors))(event); }} noValidate className="mx-auto max-w-4xl space-y-6" aria-busy={pending}>
       <div className="space-y-3">
         <Link href={meeting ? `/meetings/${meeting.id}` : "/meetings"} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-700">
           <ArrowLeft className="size-4" />
@@ -572,7 +586,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
 
       {draftNote && <p role="status" className={`text-xs ${draftNote.tone === "ok" ? "text-slate-500" : "rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900"}`}>{draftNote.text}</p>}
 
-      {serverError && <p id="form-error" tabIndex={-1} role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-900 outline-none focus:ring-2 focus:ring-red-400">{serverError}</p>}
+      {serverError && (!failure || unchanged) && <p id="form-error" tabIndex={-1} role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-900 outline-none focus:ring-2 focus:ring-red-400">{serverError}</p>}
 
       <Card className="border-card-edge shadow-sm">
         <CardHeader className="border-b bg-card-header">

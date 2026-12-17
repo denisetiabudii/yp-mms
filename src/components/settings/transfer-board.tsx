@@ -100,7 +100,7 @@ export function TransferBoard({ transfers, openableUnits, sourceUnits, approvals
         <Link href={approvalsHref} className="font-medium text-blue-700 hover:underline">Persetujuan Administrasi</Link>, lalu ulangi langkahnya dalam 30 menit.
       </p>
 
-      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
+      {message && (isAwaitingApproval(message.text) ? <AwaitingNotice text={message.text} /> : <p role={message.error ? "alert" : "status"} data-form-error={message.error || undefined} className={`rounded-lg px-3 py-2 text-sm ${message.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>)}
 
       {openableUnits.length > 0 && (
         <CollapsibleSection id="tr-open" title="Ajukan kebutuhan personel" hint={<>Unit yang kekurangan orang mengajukan kebutuhan ke Super Admin Grup, atas persetujuan pihak berwenang.</>}>

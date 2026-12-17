@@ -16,7 +16,7 @@ export type DeviceRow = { sessionId: string; label: string; device: string; sign
 const initial: FormState = {};
 
 function Message({ state }: { state: FormState }) {
-  if (state.error) return <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>;
+  if (state.error) return <p role="alert" data-form-error className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>;
   if (state.success) return <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{state.success}</p>;
 
   return null;

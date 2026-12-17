@@ -93,7 +93,7 @@ function ResetPasswordForm() {
           {state.error && (
             <div
               id="reset-error"
-              role="alert"
+              role="alert" data-form-error
               className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
             >
               {state.error}

@@ -46,7 +46,7 @@ export function HelpView({ sections, assistant, compact = false, openId }: { sec
             </form>
             <div aria-live="polite">
               {state.answer && <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm whitespace-pre-wrap text-slate-800">{state.answer}</p>}
-              {state.error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{state.error}</p>}
+              {state.error && <p role="alert" data-form-error className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{state.error}</p>}
             </div>
           </CardContent>
         </Card>

@@ -29,7 +29,7 @@ export function VerifyForm({ next }: { next: string }) {
           <input type="hidden" name="next" value={next} />
           <label htmlFor="code" className="text-sm font-medium text-slate-700">Kode verifikasi</label>
           <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} autoFocus required aria-invalid={!!state.error} aria-describedby={state.error ? "code-error" : undefined} className="h-12 text-center text-lg tracking-[0.5em]" />
-          {state.error && <p id="code-error" role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
+          {state.error && <p id="code-error" role="alert" data-form-error className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
           <button type="submit" disabled={pending} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold btn-primary disabled:opacity-60">
             {pending && <Loader2 className="size-4 animate-spin" />}
             Verifikasi
