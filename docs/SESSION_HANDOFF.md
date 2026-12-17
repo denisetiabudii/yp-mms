@@ -2052,3 +2052,7 @@ Push sebelumnya: `origin/main` = `f01df6c` (atas izin "push github dulu"). Peker
 - **Pelajaran:** sebelum `create or replace`, ambil definisi TERBARU; jalankan `npx vitest run tests/db` (bukan hanya tes unit) untuk setiap migrasi.
 - Hasil: tes database 516/516 lulus, `db:check` sinkron.
 - **Berikutnya:** izin pemilik untuk commit/push dan terapkan M101 + M102 lewat jembatan persetujuan; lalu tahap 2B (siapa yang boleh menulis notulen).
+
+**Pembaruan 2026-12-17:** M102 (APPROVE 9B2KPX) dan M101 (APPROVE 25TS6E) sudah diterapkan ke database dev dan diverifikasi (aturan baca memakai
+`can_view_minute`, isi notulen Rahasia tidak ada di indeks, pemicu pimpinan lama ada, fungsi audit memuat lagi email/pemrakarsa/sasaran/sesi).
+Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untuk undangan yang tidak hadir di situs live; tahap 2B.
