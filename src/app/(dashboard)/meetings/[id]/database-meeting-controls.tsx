@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { addManagerAction, advanceMeetingAction, grantAccessAction, removeManagerAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
+import { addManagerAction, advanceMeetingAction, confirmAttendanceAction, grantAccessAction, removeManagerAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
 import type { Meeting } from "@/lib/meeting-data/model";
@@ -46,6 +46,15 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   const attendanceOf = (userId: string) => meeting.participants[meeting.participantIds?.indexOf(userId) ?? -1]?.attendance ?? "";
   const leaderAbsent = canManage && meeting.classification === "Rahasia" && meeting.status !== "Dibatalkan" && ["Izin", "Sakit", "Tidak hadir"].includes(attendanceOf(meeting.leaderId ?? ""));
   const stand = leaderAbsent ? (meeting.participantIds ?? []).map((id, i) => ({ id, name: meeting.participants[i]?.name ?? "", status: meeting.participants[i]?.attendance ?? "" })).filter((p) => ["Hadir", "Online", "Terlambat"].includes(p.status) && !ceoIds.includes(p.id)) : [];
+
+  // Kehadiran yang diisi sendiri menunggu validasi penanggung jawab (tidak berlaku bagi penanggung jawab sendiri).
+  const attended = ["Hadir", "Online", "Terlambat"];
+  const pendingValidation = (meeting.participantIds ?? []).flatMap((id, i) => {
+    const p = meeting.participants[i];
+
+    return p && attended.includes(p.attendance) && p.confirmed === false ? [{ id, name: p.name, status: p.attendance }] : [];
+  });
+  const myPending = pendingValidation.some((p) => p.id === currentUserId);
 
   /** Konfirmasi sebelum mengalihkan peran utama: setelahnya hanya yang baru yang mengatur penanggung jawab. */
   const askPrimary = (userId: string, name: string) =>
@@ -143,6 +152,26 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
           )}
         </div>
       )}
+
+      {canManageAccess && pendingValidation.length > 0 && meeting.status !== "Dibatalkan" && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-slate-700">Kehadiran menunggu validasi ({pendingValidation.length})</p>
+          <p className="text-xs text-slate-500">Peserta mengisi kehadirannya sendiri. Kehadiran baru dihitung (membaca notulen Rahasia, menulis notulen) setelah Anda memvalidasi.</p>
+          <ul className="space-y-1">
+            {pendingValidation.map((p) => (
+              <li key={p.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
+                <span className="min-w-0 break-words">{p.name} · {p.status}</span>
+                <button type="button" disabled={pending} aria-label={`Validasi kehadiran ${p.name}`} className={`${smallButton} btn-create`} onClick={() => run(() => confirmAttendanceAction(meeting.id, p.id), "Kehadiran divalidasi.")}>Validasi</button>
+              </li>
+            ))}
+          </ul>
+          {pendingValidation.length > 1 && (
+            <button type="button" disabled={pending} className={`${small} btn-create`} onClick={() => run(() => confirmAttendanceAction(meeting.id, null), "Semua kehadiran divalidasi.")}>Validasi semua</button>
+          )}
+        </div>
+      )}
+
+      {myPending && !canManageAccess && <p className="text-xs text-amber-700">Kehadiran Anda menunggu validasi penanggung jawab rapat.</p>}
 
       {isParticipant && meeting.status !== "Dibatalkan" && (
         <OwnAttendance key={`${myStatus}:${myNote}`} meeting={meeting} status={myStatus ?? "Belum konfirmasi"} note={myNote} pending={pending} onSave={(status, note) => run(() => setAttendanceAction(meeting.id, currentUserId, status, note), "Kehadiran berhasil disimpan.")} />

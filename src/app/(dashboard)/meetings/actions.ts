@@ -175,6 +175,25 @@ export async function replaceAbsentLeaderAction(meetingId: string, expectedVersi
   return { ok: true, data: { version: Number(data) } };
 }
 
+/** Validasi kehadiran oleh penanggung jawab rapat (`meeting_confirm_attendance`, migrasi 20270224000000). `userId` kosong = semua yang menunggu. */
+export async function confirmAttendanceAction(meetingId: string, userId: string | null): Promise<MeetingActionResult<{ count: number }>> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || (userId !== null && !UUID_PATTERN.test(userId ?? ""))) return fail("Data tidak valid.");
+
+  const { data, error } = await ctx.supabase.rpc("meeting_confirm_attendance", { p_meeting: meetingId, ...(userId ? { p_user: userId } : {}) });
+
+  if (error) {
+    return fail(error.code === "PGRST202" || error.code === "42883" ? "Validasi kehadiran belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
+  }
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true, data: { count: Number(data) } };
+}
+
 const ACCESS_OFF = "Izin akses belum diaktifkan di lingkungan ini.";
 
 /** Beri izin akses eksplisit (`meeting_grant_access`, migrasi 20261126000000). Satu-satunya jalur selain keterlibatan untuk Rahasia. */

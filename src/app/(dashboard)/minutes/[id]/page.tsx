@@ -49,8 +49,8 @@ export default async function MinuteDetailPage({ params }: Props) {
       if (allowed === false) {
         return (
           <div role="status" className="mx-auto max-w-md space-y-2 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
-            <p>Notulen rapat Rahasia hanya dapat dibaca oleh peserta yang tercatat hadir, pimpinan rapat, CEO, atau yang diberi akses.</p>
-            {meeting.notetakerId === session.user.id && <p>Anda notulis rapat ini. Isi kehadiran Anda di detail rapat lebih dulu.</p>}
+            <p>Notulen rapat Rahasia hanya dapat dibaca oleh peserta yang tercatat hadir dan sudah divalidasi, pimpinan rapat, CEO, atau yang diberi akses.</p>
+            {meeting.notetakerId === session.user.id && <p>Anda notulis rapat ini. Isi kehadiran Anda di detail rapat, lalu minta penanggung jawab rapat memvalidasinya.</p>}
             <Link href={`/meetings/${meeting.id}`} className="font-medium underline">Kembali ke detail rapat</Link>
           </div>
         );

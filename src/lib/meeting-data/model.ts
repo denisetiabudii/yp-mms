@@ -57,6 +57,8 @@ export type MeetingParticipant = {
   position: string;
   attendance: AttendanceStatus;
   note?: string;
+  /** Hanya rapat database: kehadiran yang diisi sendiri baru dihitung setelah divalidasi penanggung jawab. */
+  confirmed?: boolean;
 };
 
 export type Meeting = {

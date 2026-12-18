@@ -49,11 +49,12 @@ describe("meetings: assign or change the notetaker", () => {
     }
   };
 
-  const create = (q: Query, cls = "internal", title = "Rapat Notulis", notetaker: string | null = u.notetaker) =>
+  // Migrasi 20270225000000: pada rapat Internal/Rahasia notulis dipilih dari yang diundang, jadi bawaan di sini rapat Umum.
+  const create = (q: Query, cls = "umum", title = "Rapat Notulis", notetaker: string | null = u.notetaker) =>
     q<{ id: string }>(
       `select public.meeting_create(null, $1, 'Tujuan', 'koordinasi', $2, $3::public.meeting_classification, 'luring', 'Ruang A', null,
               '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $4, $5, null, $6::uuid[], '[{"topic":"Pembukaan"}]') as id`,
-      [title, org.PRG, cls, u.leader, notetaker, `{${u.staff},${u.mgr}}`],
+      [title, org.PRG, cls, u.leader, notetaker, `{${[u.staff, u.mgr, ...(cls === "rahasia" ? [u.next] : [])].join(",")}}`],
     ).then((r) => r[0].id);
 
   const set = (q: Query, id: string, version: number, who: string | null) =>
@@ -199,5 +200,58 @@ describe("meetings: assign or change the notetaker", () => {
            from pg_proc where oid = 'public.meeting_set_notetaker(uuid, integer, uuid)'::regprocedure`,
       ),
     ).toEqual([{ prosecdef: true, proconfig: ['search_path=""'], auth: true, anon: false }]);
+  });
+});
+
+/** Migrasi 20270225000000: pembatasan notulis ditegakkan database, bukan hanya daftar pilihan. */
+describe("meetings: notetaker limits enforced by the database", () => {
+  let t: TestDb;
+  let u: Record<string, string>;
+  let org: Record<string, string>;
+
+  beforeAll(async () => {
+    t = await createTestDb();
+    org = await t.orgNodes();
+    u = await t.seedUsers([
+      { key: "mgr", role: "manager", assignments: [[org.PRG, "Manager"]] },
+      { key: "leader", role: "staff", assignments: [[org.PRG, "Staff"]] },
+      { key: "invited", role: "staff", assignments: [[org.PRG, "Staff"]] },
+      { key: "outside", role: "staff", assignments: [[org.WKF, "Staff"]] },
+      { key: "ceo", role: "ceo", assignments: [[org.GRUP, "CEO"]] },
+      { key: "admin", role: "super_admin" },
+    ]);
+  });
+
+  afterAll(async () => {
+    await t.db.close();
+  });
+
+  it("rejects the CEO, a Super Admin, an outsider, and (for internal meetings) someone who was not invited", async () => {
+    await t.as({ id: u.mgr }, async (q) => {
+      await q("select set_config('request.jwt.claims', $1, true)", [claims(u.mgr, Math.floor(Date.now() / 1000) + 10)]);
+      await q("set local role authenticated");
+
+      const id = (await q<{ id: string }>(
+        `select public.meeting_create(null, 'Rapat Batas Notulis', 'Tujuan', 'koordinasi', $1, 'internal', 'luring', 'Ruang A', null,
+                '2026-12-10T09:00:00+07:00', '2026-12-10T11:00:00+07:00', $2, null, null, $3::uuid[], '[{"topic":"Pembukaan"}]') as id`,
+        [org.PRG, u.leader, `{${u.invited}}`],
+      ))[0].id;
+      const attempt = async (who: string) => {
+        await q("savepoint s");
+        try {
+          await q("select public.meeting_set_notetaker($1, (select row_version from public.meetings where id = $1), $2)", [id, u[who]]);
+          await q("release savepoint s");
+          return "ok";
+        } catch (error) {
+          await q("rollback to savepoint s");
+          return (error as { code?: string }).code;
+        }
+      };
+
+      expect(await attempt("ceo")).toBe("22023");
+      expect(await attempt("admin")).toBe("22023");
+      expect(await attempt("outside")).toBe("22023");
+      expect(await attempt("invited")).toBe("ok");
+    });
   });
 });

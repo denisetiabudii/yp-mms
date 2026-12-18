@@ -138,10 +138,15 @@ describe("minute drafts", () => {
     await inTx(async (q) => {
       const id = await create(q);
 
+      // Migrasi 20270225000000: pada rapat Internal notulis baru harus sudah diundang.
+      await q("reset role");
+      await q("insert into public.meeting_participants (meeting_id, user_id) values ($1, $2)", [id, u.next]);
       await become(q, u.notetaker);
       await save(q, id, 0);
       await become(q, u.mgr);
-      const v = (await q<{ v: number }>("select public.meeting_set_notetaker($1, 2, $2) as v", [id, u.next]))[0].v;
+
+      const current = (await q<{ v: number }>("select row_version as v from public.meetings where id = $1", [id]))[0].v;
+      const v = (await q<{ v: number }>("select public.meeting_set_notetaker($1, $2, $3) as v", [id, current, u.next]))[0].v;
       await q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.next]);
 
       await become(q, u.notetaker);

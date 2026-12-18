@@ -198,6 +198,9 @@ export function MeetingDetailView({
                           <Badge variant="outline" className={attendanceStyles[person.attendance]}>
                             {person.attendance}
                           </Badge>
+                          {person.confirmed === false && ["Hadir", "Online", "Terlambat"].includes(person.attendance) && (
+                            <span className="ml-2 text-xs text-amber-700">menunggu validasi penanggung jawab</span>
+                          )}
                         </td>
                         <td className="px-5 py-3 text-xs text-slate-500">
                           {person.note ?? "—"}

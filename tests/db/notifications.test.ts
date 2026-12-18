@@ -135,7 +135,7 @@ describe("notifications", () => {
 
   it("assigning the notulis tells that person; cancelling tells all participants with the reason", async () => {
     await inTx(async (q) => {
-      const id = await create(q);
+      const id = await create(q, { cls: "umum" });
 
       await clear(q);
       await become(q, u.mgr);

@@ -61,10 +61,12 @@ describe("akses notulen rapat rahasia", () => {
       // Notulis yang belum tercatat hadir belum dapat menulis maupun membaca.
       await q("reset role");
       await q("update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = $1 and user_id = $2", [id, u.notetaker]);
+      await q("update public.meeting_participants set attendance_confirmed_at = now() where meeting_id = $1 and user_id = $2 and attendance_status in ('Hadir', 'Online', 'Terlambat')", [id, u.notetaker]);
       await become(q, u.notetaker);
       await q("select public.minute_save_draft($1, $2, $3::jsonb)", [id, 0, body]);
       await q("reset role");
       await q("update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = $1 and user_id = $2", [id, u.hadir]);
+      await q("update public.meeting_participants set attendance_confirmed_at = now() where meeting_id = $1 and user_id = $2 and attendance_status in ('Hadir', 'Online', 'Terlambat')", [id, u.hadir]);
       await q("insert into public.meeting_access (meeting_id, user_id, granted_by) values ($1, $2, $3)", [id, u.diberi, u.mgr]);
 
       expect(await seen(q, id)).toEqual({ leader: 1, newleader: 0, notetaker: 1, hadir: 1, absen: 0, diberi: 1, mgr: 0, ceo: 1 });
@@ -100,9 +102,11 @@ describe("akses notulen rapat rahasia", () => {
       // Notulis yang tercatat tidak hadir kehilangan akses; yang kemudian tercatat hadir bisa membaca.
       await q("reset role");
       await q("update public.meeting_participants set attendance_status = 'Tidak hadir' where meeting_id = $1 and user_id = $2", [id, u.notetaker]);
+      await q("update public.meeting_participants set attendance_confirmed_at = now() where meeting_id = $1 and user_id = $2 and attendance_status in ('Hadir', 'Online', 'Terlambat')", [id, u.notetaker]);
       expect((await seen(q, id)).notetaker).toBe(0);
       await q("reset role");
       await q("update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = $1 and user_id = $2", [id, u.absen]);
+      await q("update public.meeting_participants set attendance_confirmed_at = now() where meeting_id = $1 and user_id = $2 and attendance_status in ('Hadir', 'Online', 'Terlambat')", [id, u.absen]);
       expect((await seen(q, id)).absen).toBe(1);
     });
   });
@@ -113,6 +117,7 @@ describe("akses notulen rapat rahasia", () => {
 
       await q("reset role");
       await q("update public.meeting_participants set attendance_status = 'Hadir' where meeting_id = $1 and user_id = $2", [id, u.notetaker]);
+      await q("update public.meeting_participants set attendance_confirmed_at = now() where meeting_id = $1 and user_id = $2 and attendance_status in ('Hadir', 'Online', 'Terlambat')", [id, u.notetaker]);
       await become(q, u.notetaker);
       await q("select public.minute_save_draft($1, $2, $3::jsonb)", [id, 0, body]);
       const out = await seen(q, id);

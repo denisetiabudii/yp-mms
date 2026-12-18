@@ -4,6 +4,7 @@ import { createClient as createThrowawayClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 
 import { PASSWORD_MAX, validatePassword } from "@/lib/auth/password";
+import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned";
 import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { revokeOtherSessions } from "@/lib/auth/sessions";
 import { getSessionState } from "@/lib/auth/session";
@@ -50,6 +51,7 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   if (problem) return { error: problem };
   if (next !== confirm) return { error: "Konfirmasi kata sandi baru tidak sama." };
   if (next === current) return { error: "Kata sandi baru tidak boleh sama dengan yang lama." };
+  if (await isPwnedPassword(next)) return { error: PWNED_MESSAGE };
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

@@ -2088,3 +2088,31 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
   skenario bersama (`tests/parity/ownership-scenarios.ts`) disamakan. Izin lama tidak dicabut. Jalur pemulihan Super Admin
   (`admin_grant_meeting_access`) tidak diubah. Tes: database 521/521, unit 747/747.
 - M106 diterapkan ke database dev (APPROVE V8S4AQ) dan diverifikasi; tidak ada izin lama ke luar unit. Jembatan dihentikan dan koneksinya dihapus.
+
+## 2026-12-18 — Alat backup dan dokumen keamanan (belum di-commit)
+
+- Dibangun `scripts/backup/` (lib.mjs, cli.mjs) dan perintah `npm run backup | backup:latihan | backup:pulihkan | backup:status | backup:demo`.
+  Alur: snapshot satu waktu (hanya membaca) → enkripsi AES-256-GCM → karantina → uji pulih otomatis ke Postgres sementara di Docker → arsip sehat atau tahan.
+  Pemeriksaan: galat pemulihan, relasi sah, jumlah baris sama dengan sumber, data anjlok >20% dan Audit Log berkurang dibanding salinan sehat terakhir.
+  Pemulihan menolak database tujuan yang sudah berisi. Peragaan `backup:demo` lulus 7 langkah di database tiruan (106 migrasi).
+- Peragaan menangkap satu masalah alat sendiri (ekstensi pg_trgm di skema berbeda) dan diperbaiki: manifest mencatat ekstensi sumber.
+- BELUM terbukti: backup/pemulihan database Supabase sungguhan (skema auth), lampiran storage, penjadwalan, salinan luar lokasi terkunci,
+  akun database khusus baca, peringatan otomatis. Dokumen: `docs/PANDUAN_ALAT_BACKUP.md`, `PANDUAN_BACKUP_SEDERHANA.md`,
+  `RENCANA_TANGGAP_INSIDEN.md`, `PANDUAN_UJI_SERANGAN_SENDIRI.md`.
+- Celah yang ditemukan saat menyusun panduan uji: kehadiran diisi sendiri oleh peserta (bisa membuka notulen Rahasia); dugaan: meeting_set_notetaker
+  tidak memeriksa unit/undangan di database. Keduanya menunggu uji B1 dan B5 dan keputusan pemilik.
+- Docker Desktop dinyalakan oleh sesi ini untuk peragaan dan dibiarkan menyala.
+
+## 2026-12-18 — M107 sampai M109, kata sandi bocor, panduan uji serangan baru
+
+- **M107** (`20270224000000_attendance_validation`): kehadiran yang diisi sendiri baru dihitung setelah divalidasi penanggung jawab
+  (`meeting_confirm_attendance`, kolom `attendance_confirmed_by/at`; otomatis sah bila diisi penanggung jawab atau jalur sistem; yang sudah ada
+  sebelum migrasi dianggap sah). Dipakai oleh `can_view_minute`, `can_write_minute`, `meeting_replace_absent_leader`. UI: badge "menunggu validasi"
+  dan bagian Validasi di kontrol rapat. **Aplikasi membaca kolom baru di detail rapat, jadi M107 HARUS diterapkan sebelum kode dipush.**
+- **M108** (`20270225000000_notetaker_checks`): `meeting_set_notetaker` menolak CEO/Super Admin, orang di luar unit, dan (Internal/Rahasia) yang tidak diundang.
+- **M109** (`20270226000000_close_helper_functions`): izin panggil `meeting_node_users`, `parent_node_users`, `meeting_ancestor_nodes`, `meeting_parent_quorum`
+  dan `audit_logs_scope` dicabut dari pengguna (sebelumnya membocorkan daftar anggota unit lain dan jumlah peserta rapat).
+- App: pemeriksaan kata sandi bocor gratis (HIBP, 5 karakter hash) di ganti/reset kata sandi (`src/lib/auth/pwned.ts`).
+- Pemeriksaan ulang (advisor + pemindaian fungsi): celah tersisa ada di `docs/PANDUAN_UJI_SERANGAN_SENDIRI.md` bagian A2. Yang paling penting dan hanya bisa
+  ditutup pemilik: minimal kata sandi di dashboard Supabase masih 8 (set 10).
+- Alat backup (`scripts/backup`) dan dokumen backup/insiden ikut di-commit. Tes: unit 750/750; database 526/526 setelah perbaikan.

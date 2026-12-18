@@ -168,8 +168,7 @@ describe("quorum of every level above: at least three users of each, up to the g
 
       const id = await meeting(q, org.PRG, "umum", u.owner);
 
-      await q("set local role authenticated");
-      await q("select set_config('request.jwt.claim.sub', $1, true)", [u.owner]);
+      // Migrasi 20270226000000: fungsi bantu ini hanya untuk pemilik database dan fungsi berwenang penuh, bukan pengguna.
       expect((await q<{ n: number }>("select cardinality(public.parent_node_users($1)) n", [org.PRG]))[0].n).toBe(2);
       expect(await q<{ required: number; included: number }>("select required, included from public.meeting_parent_quorum($1)", [id])).toEqual([
         { required: 2, included: 0 },

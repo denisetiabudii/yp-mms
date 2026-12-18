@@ -728,6 +728,30 @@
       "versions": [
         "20270223000000"
       ]
+    },
+    {
+      "id": "S-attendance-validation",
+      "title": "Kehadiran divalidasi penanggung jawab",
+      "why": "Keputusan pemilik: kehadiran yang diisi sendiri harus divalidasi penanggung jawab.",
+      "versions": [
+        "20270224000000"
+      ]
+    },
+    {
+      "id": "S-notetaker-checks",
+      "title": "Penetapan notulis diperiksa database",
+      "why": "Pembatasan notulis hanya ada di daftar pilihan layar.",
+      "versions": [
+        "20270225000000"
+      ]
+    },
+    {
+      "id": "S-close-helpers",
+      "title": "Fungsi bantu internal ditutup",
+      "why": "Fungsi bantu membuka daftar anggota unit dan jumlah peserta rapat kepada pengguna biasa.",
+      "versions": [
+        "20270226000000"
+      ]
     }
   ],
   "migrations": {
@@ -1372,6 +1396,27 @@
       "purpose": "Izin akses hanya untuk yang berada dalam cakupan unit rapat.",
       "needs": [
         "20270222000000"
+      ]
+    },
+    "20270224000000": {
+      "purpose": "Kehadiran diisi sendiri baru dihitung setelah divalidasi penanggung jawab.",
+      "needs": [
+        "20270223000000"
+      ]
+    },
+    "20270225000000": {
+      "purpose": "Notulis harus dalam cakupan unit, bukan CEO atau Super Admin, dan peserta undangan untuk rapat Internal dan Rahasia.",
+      "needs": [
+        "20270224000000"
+      ]
+    },
+    "20270226000000": {
+      "purpose": "Izin panggil fungsi bantu internal dicabut dari pengguna.",
+      "needs": [
+        "20270114000000",
+        "20270115000000",
+        "20270208000000",
+        "20270225000000"
       ]
     }
   }

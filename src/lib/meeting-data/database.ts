@@ -30,7 +30,7 @@ export interface ReaderClient {
 
 export const MEETING_SELECT =
   "id, meeting_number, title, purpose, org_node_id, classification, status, mode, location, meeting_url, starts_at, ends_at, leader_id, notetaker_id, moderator_id, row_version, " +
-  "meeting_types(code, name), meeting_participants(user_id, attendance_status, absence_note), meeting_agendas(position, topic, owner_id, duration_minutes)";
+  "meeting_types(code, name), meeting_participants(user_id, attendance_status, absence_note, attendance_confirmed_at), meeting_agendas(position, topic, owner_id, duration_minutes)";
 
 export type MeetingRow = {
   id: string;
@@ -51,7 +51,7 @@ export type MeetingRow = {
   moderator_id: string | null;
   row_version: number;
   meeting_types: { code: string; name?: string } | null;
-  meeting_participants: { user_id: string; attendance_status: string; absence_note?: string | null }[];
+  meeting_participants: { user_id: string; attendance_status: string; absence_note?: string | null; attendance_confirmed_at?: string | null }[];
   meeting_agendas: { position: number; topic: string; owner_id: string | null; duration_minutes: number | null }[];
 };
 
@@ -137,6 +137,7 @@ export function mapMeetingRow(row: MeetingRow, names: ReadonlyMap<string, Person
       position: names.get(p.user_id)?.position_label ?? "",
       attendance: p.attendance_status as Meeting["participants"][number]["attendance"],
       note: p.absence_note ?? undefined,
+      confirmed: p.attendance_confirmed_at !== undefined ? p.attendance_confirmed_at !== null : undefined,
     })),
     leaderId: row.leader_id,
     notetakerId: row.notetaker_id ?? undefined,

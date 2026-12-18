@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { validatePassword } from "@/lib/auth/password";
+import { isPwnedPassword, PWNED_MESSAGE } from "@/lib/auth/pwned";
 import { revokeOtherSessions } from "@/lib/auth/sessions";
 import { recordSecurityEvent } from "@/lib/auth/security-events";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +20,7 @@ export async function updatePasswordAction(
   const problem = validatePassword(password);
   if (problem) return { error: problem };
   if (password !== confirm) return { error: "Konfirmasi kata sandi tidak sama." };
+  if (await isPwnedPassword(password)) return { error: PWNED_MESSAGE };
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

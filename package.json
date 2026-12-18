@@ -15,6 +15,11 @@
     "db:sync": "node scripts/db/modules.mjs sync",
     "db:plan": "node scripts/db/modules.mjs plan",
     "db:apply": "node scripts/db/modules.mjs apply",
+    "backup": "node scripts/backup/cli.mjs backup",
+    "backup:latihan": "node scripts/backup/cli.mjs latihan",
+    "backup:pulihkan": "node scripts/backup/cli.mjs pulihkan",
+    "backup:status": "node scripts/backup/cli.mjs status",
+    "backup:demo": "node scripts/backup/cli.mjs demo",
     "db:first-admin": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db/first-admin.mjs"
   },
   "dependencies": {

@@ -45,6 +45,8 @@ describe("penulis notulen", () => {
   const attend = async (q: Query, meeting: string, who: string, status: string) => {
     await q("reset role");
     await q("update public.meeting_participants set attendance_status = $3, absence_note = 'alasan' where meeting_id = $1 and user_id = $2", [meeting, u[who], status]);
+    // Migrasi 20270224000000: kehadiran yang diisi sendiri harus divalidasi penanggung jawab; di sini langsung disahkan.
+    await q("update public.meeting_participants set attendance_confirmed_at = now() where meeting_id = $1 and user_id = $2 and attendance_status in ('Hadir', 'Online', 'Terlambat')", [meeting, u[who]]);
   };
 
   const can = async (q: Query, meeting: string) => {

@@ -731,3 +731,27 @@ Keputusan pemilik: batas unit untuk pegawai juga ditolak database.
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 106 | [20270223000000_access_grant_unit_scope.sql](05-meetings/migrations/20270223000000_access_grant_unit_scope.sql) | 05-meetings | Izin akses hanya untuk yang berada dalam cakupan unit rapat. | 20270222000000 |
+
+## Stage S-attendance-validation: Kehadiran divalidasi penanggung jawab
+
+Keputusan pemilik: kehadiran yang diisi sendiri harus divalidasi penanggung jawab.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 107 | [20270224000000_attendance_validation.sql](06-minutes-approval/migrations/20270224000000_attendance_validation.sql) | 06-minutes-approval | Kehadiran diisi sendiri baru dihitung setelah divalidasi penanggung jawab. | 20270223000000 |
+
+## Stage S-notetaker-checks: Penetapan notulis diperiksa database
+
+Pembatasan notulis hanya ada di daftar pilihan layar.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 108 | [20270225000000_notetaker_checks.sql](05-meetings/migrations/20270225000000_notetaker_checks.sql) | 05-meetings | Notulis harus dalam cakupan unit, bukan CEO atau Super Admin, dan peserta undangan untuk rapat Internal dan Rahasia. | 20270224000000 |
+
+## Stage S-close-helpers: Fungsi bantu internal ditutup
+
+Fungsi bantu membuka daftar anggota unit dan jumlah peserta rapat kepada pengguna biasa.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 109 | [20270226000000_close_helper_functions.sql](05-meetings/migrations/20270226000000_close_helper_functions.sql) | 05-meetings | Izin panggil fungsi bantu internal dicabut dari pengguna. | 20270114000000, 20270115000000, 20270208000000, 20270225000000 |
