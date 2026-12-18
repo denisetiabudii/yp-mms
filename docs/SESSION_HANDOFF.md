@@ -2116,3 +2116,4 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - Pemeriksaan ulang (advisor + pemindaian fungsi): celah tersisa ada di `docs/PANDUAN_UJI_SERANGAN_SENDIRI.md` bagian A2. Yang paling penting dan hanya bisa
   ditutup pemilik: minimal kata sandi di dashboard Supabase masih 8 (set 10).
 - Alat backup (`scripts/backup`) dan dokumen backup/insiden ikut di-commit. Tes: unit 750/750; database 526/526 setelah perbaikan.
+- M107 (APPROVE F25H53), M108 (APPROVE 7PHDF3), M109 (APPROVE MBYWNC) diterapkan ke database dev dan diverifikasi; semua kehadiran lama sah, jembatan dihentikan. Kode dipush setelahnya (urutan penting).
