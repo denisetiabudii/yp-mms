@@ -2117,3 +2117,10 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
   ditutup pemilik: minimal kata sandi di dashboard Supabase masih 8 (set 10).
 - Alat backup (`scripts/backup`) dan dokumen backup/insiden ikut di-commit. Tes: unit 750/750; database 526/526 setelah perbaikan.
 - M107 (APPROVE F25H53), M108 (APPROVE 7PHDF3), M109 (APPROVE MBYWNC) diterapkan ke database dev dan diverifikasi; semua kehadiran lama sah, jembatan dihentikan. Kode dipush setelahnya (urutan penting).
+
+## 2026-12-18 — Penjadwalan backup gratis
+
+- `scripts/backup/jalankan-backup.ps1` dan `jadwal-windows.ps1` (Task Scheduler, tiap 6 jam, peringatan lewat balon Windows dan PERINGATAN-BACKUP.txt). Diuji: jalur gagal
+  meninggalkan peringatan, pasang/status/hapus bersih. BELUM dipasang sungguhan (butuh .env.backup pemilik).
+- Templat `docs/templates/backup-workflow-repo-privat.yml` untuk repo PRIVAT terpisah (repo aplikasi publik: log dan artifact terlihat umum, jadi tidak dipakai).
+- Panduan: bagian 6 di `docs/PANDUAN_ALAT_BACKUP.md`.

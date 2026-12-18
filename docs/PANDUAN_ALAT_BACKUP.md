@@ -91,7 +91,7 @@ Aturan simpan otomatis: satu salinan per hari untuk 7 hari, satu per minggu untu
 - **Backup database Supabase sungguhan.** Skema `auth` dan peran bawaan Supabase bisa menimbulkan galat yang tidak muncul di database tiruan. Jalankan `npm run backup` sekali, lalu `npm run backup:latihan`, dan kirim hasilnya ke gua kalau ada ✗.
 - **Pemulihan ke project Supabase baru** (bukan database tiruan). Perlu latihan sendiri.
 - **File lampiran** di storage belum ikut dicadangkan.
-- **Penjadwalan otomatis** (GitHub Actions atau Task Scheduler) belum dibuat.
+- **Penjadwalan otomatis** sudah ada skripnya (bagian 6), tapi **belum dipasang**: butuh `.env.backup` dari lu dan satu kali backup manual yang lolos.
 - **Salinan luar lokasi yang terkunci** belum ada.
 - **Akun database khusus baca** belum dibuat. Sementara ini alat memakai alamat yang lu berikan, jadi pakai akun yang paling terbatas yang ada.
 - **Peringatan otomatis** ke lu saat backup gagal belum ada.
@@ -101,3 +101,41 @@ Aturan simpan otomatis: satu salinan per hari untuk 7 hari, satu per minggu untu
 - Isi backup mencakup rapat Rahasia dan data akun. Jangan simpan di folder yang tersinkron ke cloud tanpa enkripsi. Berkasnya sudah terenkripsi, tetapi jangan simpan kata sandi enkripsinya di sebelahnya.
 - Alat ini hanya **membaca** dari database sumber (transaksi baca-saja). Tidak ada yang diubah di sumber.
 - Pemulihan sungguhan ke database produksi tetap lewat keputusan lu, dan penulisan ke database Supabase lewat jembatan persetujuan.
+
+## 6. Penjadwalan otomatis (gratis)
+
+> Repo aplikasi ini **publik**. Log dan hasil unggahan workflow di repo publik bisa dilihat siapa pun, dan jadwal otomatisnya dimatikan GitHub bila repo lama tidak aktif. Karena itu **jangan** menjadwalkan backup dari repo ini. Dua jalur di bawah aman dan gratis.
+
+### Jalur 1: di komputer lu (Task Scheduler Windows)
+
+Syarat: Docker Desktop terpasang, dan `.env.backup` sudah terisi, dan `npm run backup` sudah lolos sekali dengan tangan.
+
+```
+pwsh scripts/backup/jadwal-windows.ps1 -Aksi pasang        (tiap 6 jam; ganti dengan -JamSekali 12 bila mau)
+pwsh scripts/backup/jadwal-windows.ps1 -Aksi status
+pwsh scripts/backup/jadwal-windows.ps1 -Aksi hapus
+```
+
+Cara kerjanya:
+- Berjalan hanya saat lu masuk ke Windows (tidak menyimpan kata sandi Windows). Kalau komputer mati pada jamnya, dijalankan begitu menyala.
+- Docker Desktop dinyalakan otomatis bila belum menyala (menunggu sampai 4 menit).
+- Log tiap putaran ada di `yp-mms-backup\log\`.
+- **Bila gagal atau ditahan di karantina:** muncul pemberitahuan di Windows, dan berkas `PERINGATAN-BACKUP.txt` tertinggal di folder backup sampai putaran berikutnya berhasil.
+- Kelemahan: komputer harus menyala. Jalur 2 menutupnya.
+
+### Jalur 2: GitHub Actions di repo PRIVAT terpisah
+
+Gratis (repo privat mendapat 2000 menit per bulan; satu putaran sekitar 2 sampai 3 menit). Tidak bergantung pada komputer lu.
+
+1. Buat repo **privat** baru di GitHub, misalnya `yp-mms-backup-jadwal`.
+2. Salin [docs/templates/backup-workflow-repo-privat.yml](templates/backup-workflow-repo-privat.yml) ke repo itu sebagai `.github/workflows/backup.yml`.
+3. Di repo privat itu: Settings, Secrets and variables, Actions, tambah dua rahasia: `BACKUP_DATABASE_URL` (alamat **Session pooler**, bukan koneksi langsung) dan `BACKUP_PASSPHRASE`.
+4. Jalankan sekali dengan tangan lewat tab Actions, tombol Run workflow, dan pastikan hijau.
+5. Bila gagal atau ditahan di karantina, pekerjaannya gagal dan GitHub mengirim e-mail ke lu.
+
+Salinan terenkripsi disimpan 30 hari sebagai artifact di repo privat. Untuk arsip lebih panjang, unduh satu salinan sebulan ke komputer lu.
+
+### Yang hanya bisa dilakukan lu
+- Mengisi `.env.backup`, dan menjalankan `npm run backup` pertama kali.
+- Membuat repo privat dan mengisi rahasianya.
+- Menyimpan kata sandi enkripsi di pengelola kata sandi dan satu salinan offline.

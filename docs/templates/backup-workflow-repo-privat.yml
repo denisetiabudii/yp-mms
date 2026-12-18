@@ -1,0 +1,58 @@
+# TEMPLAT. Jangan taruh berkas ini di repo publik yang berisi aplikasi.
+# Simpan sebagai .github/workflows/backup.yml di sebuah repo PRIVAT yang baru (misalnya "yp-mms-backup-jadwal").
+# Repo privat itu hanya berisi berkas ini. Kodenya diambil dari repo aplikasi (publik, tanpa rahasia).
+# Rahasia dipasang di Settings > Secrets and variables > Actions pada repo PRIVAT itu:
+#   BACKUP_DATABASE_URL  alamat Session pooler database (bukan koneksi langsung, karena GitHub memakai IPv4)
+#   BACKUP_PASSPHRASE    kata sandi enkripsi (simpan juga di pengelola kata sandi dan media offline)
+# Bila backup gagal atau ditahan di karantina, pekerjaan ini GAGAL dan GitHub mengirim e-mail ke pemilik repo (gratis).
+name: Backup database YP-MMS
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # tiap 6 jam, menit ke-17
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_DIR: ${{ runner.temp }}/yp-mms-backup
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      BACKUP_PG_IMAGE: postgres:17-alpine
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: denisetiabudii/yp-mms # kode alat saja, tanpa rahasia
+          sparse-checkout: scripts/backup
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Riwayat salinan sehat dipakai pembanding "data anjlok". Cache hanya untuk riwayat, bukan penyimpanan utama.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/yp-mms-backup
+          key: backup-${{ github.run_id }}
+          restore-keys: backup-
+      - name: Backup, uji pulih, dan karantina
+        run: node scripts/backup/cli.mjs backup
+      - name: Pilih salinan terenkripsi terbaru
+        id: terbaru
+        run: |
+          f=$(ls -t "$BACKUP_DIR"/arsip-sehat/*.dump.enc | head -1)
+          echo "berkas=$f" >> "$GITHUB_OUTPUT"
+      # Penyimpanan utama: berkas terenkripsi, disimpan 30 hari di repo privat.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: ${{ steps.terbaru.outputs.berkas }}
+          retention-days: 30
+          if-no-files-found: error
