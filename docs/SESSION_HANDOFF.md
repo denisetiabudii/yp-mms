@@ -2124,3 +2124,5 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
   meninggalkan peringatan, pasang/status/hapus bersih. BELUM dipasang sungguhan (butuh .env.backup pemilik).
 - Templat `docs/templates/backup-workflow-repo-privat.yml` untuk repo PRIVAT terpisah (repo aplikasi publik: log dan artifact terlihat umum, jadi tidak dipakai).
 - Panduan: bagian 6 di `docs/PANDUAN_ALAT_BACKUP.md`.
+
+- Tes pengaman permukaan fungsi `tests/db/function-exposure.test.ts` (fungsi berwenang penuh tanpa pemeriksaan wewenang harus ada di daftar tinjauan; anon hanya fungsi label; fungsi anggota unit tertutup; ada uji mutasi). Belum di-commit.
