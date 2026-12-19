@@ -87,20 +87,24 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
       });
 
   /** Simpan kehadiran beberapa orang sekaligus: satu panggilan per orang yang berubah, hasilnya dirangkum dalam satu pesan. */
-  async function saveRoster(changes: RosterChange[]): Promise<{ ok: boolean }> {
+  async function saveRoster(changes: RosterChange[]): Promise<{ ok: boolean; queued: string[] }> {
     setMessage(null);
     setBusy(true);
 
     try {
       let saved = 0;
       let waiting = 0;
+      const queued: string[] = [];
       const failed: string[] = [];
 
       for (const c of changes) {
         const result = await setAttendanceAction(meeting.id, c.userId, c.status, c.note);
 
         if (result.ok) saved += 1;
-        else if (isAwaitingApproval(result.error)) waiting += 1;
+        else if (isAwaitingApproval(result.error)) {
+          waiting += 1;
+          queued.push(c.userId);
+        }
         else failed.push(`${c.name}: ${result.error}`);
       }
 
@@ -113,7 +117,7 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
       setMessage({ tone: failed.length > 0 ? "error" : "ok", text: parts.join(" ") });
       router.refresh();
 
-      return { ok: failed.length === 0 };
+      return { ok: failed.length === 0, queued };
     } finally {
       setBusy(false);
     }

@@ -43,13 +43,15 @@ export type ActionState = "Belum dimulai" | "Berjalan" | "Menunggu verifikasi" |
  * Apa yang bisa dilakukan pengguna SEKARANG pada tindak lanjut ini dan, bila tidak bisa, siapa yang melakukannya.
  * `canUpdate`, `canVerify`, `canManage` berasal dari hak sebenarnya (sudah memperhitungkan status).
  */
-export function nextStep(input: { status: ActionState; canUpdate: boolean; canVerify: boolean; canManage: boolean; pic: string; verifier: string }): string {
+export function nextStep(input: { status: ActionState; isPic?: boolean; canUpdate: boolean; canVerify: boolean; canManage: boolean; pic: string; verifier: string }): string {
   const { status } = input;
 
   if (status === "Selesai") return "Tindak lanjut sudah selesai diverifikasi. Hanya bisa dilihat.";
   if (status === "Dibatalkan") return "Tindak lanjut dibatalkan. Hanya bisa dilihat.";
   if (status === "Menunggu verifikasi") return input.canVerify ? "Giliran Anda: periksa lalu verifikasi di panel Verifikasi." : `Menunggu verifikasi dari ${input.verifier}. Belum ada yang perlu Anda lakukan.`;
-  if (input.canUpdate) return "Giliran Anda: perbarui progres di bagian Perbarui Progres.";
+  // Giliran PIC. Pengelola atau verifikator boleh memperbarui atas nama PIC, tetapi itu bukan giliran mereka.
+  if (input.canUpdate && input.isPic !== false) return "Giliran Anda: perbarui progres di bagian Perbarui Progres.";
+  if (input.canUpdate) return `Menunggu ${input.pic} memperbarui progres. Anda juga boleh memperbaruinya atas nama PIC di bagian Perbarui Progres.${input.canManage ? " Penugasan dapat diubah di panel Ubah Penugasan." : ""}`;
 
   return `Menunggu ${input.pic} memperbarui progres.${input.canManage ? " Anda dapat mengubah batas waktu atau PIC, atau membatalkan, di panel Ubah Penugasan." : ""}`;
 }

@@ -23,6 +23,13 @@ describe("langkah berikutnya", () => {
     expect(nextStep({ ...base, status: "Berjalan", canUpdate: true })).toMatch(/Giliran Anda: perbarui progres/);
   });
 
+  it("pengelola atau verifikator yang bukan PIC boleh memperbarui, tetapi giliran tetap PIC", () => {
+    const text = nextStep({ ...base, status: "Berjalan", canUpdate: true, isPic: false, canManage: true });
+
+    expect(text).toMatch(/^Menunggu Eko memperbarui progres\. Anda juga boleh memperbaruinya atas nama PIC/);
+    expect(text).not.toMatch(/Giliran Anda/);
+  });
+
   it("verifikator diminta memeriksa saat menunggu verifikasi", () => {
     expect(nextStep({ ...base, status: "Menunggu verifikasi", canVerify: true })).toMatch(/Giliran Anda: periksa/);
   });

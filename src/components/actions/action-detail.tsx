@@ -443,7 +443,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
               {database.roles.map((r) => <li key={r}><strong>{ACTION_ROLE_LABEL[r]}:</strong> {ACTION_ROLE_CAN[r]}.</li>)}
             </ul>
           )}
-          <p className="rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-800">{nextStep({ status: item.status, canUpdate, canVerify, canManage, pic: item.pic, verifier: item.verifier })}</p>
+          <p className="rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-800">{nextStep({ status: item.status, isPic: asPic, canUpdate, canVerify, canManage, pic: item.pic, verifier: item.verifier })}</p>
           <p className="text-xs text-slate-600">Pembagian tugas: PIC <strong>{item.pic}</strong> memperbarui progres · Verifikator <strong>{item.verifier}</strong> menyetujui selesai · Pengelola rapat mengubah penugasan atau membatalkan.</p>
         </section>
       )}
