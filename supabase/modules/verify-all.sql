@@ -630,7 +630,8 @@ begin
   r := pg_temp.bt_r(r, 'pimpinan memulai rapat', pg_temp.bt_try('mgr', format('select public.meeting_advance(%L, %s, ''berlangsung'')', v_id2, v_ver)) = '', '');
   select row_version into v_ver from public.meetings where id = v_id2;
   r := pg_temp.bt_r(r, 'peserta tidak dapat ditambah setelah rapat dimulai', pg_temp.bt_try('notetaker', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id2, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Hadir')) from unnest(array['mgr','notetaker','staff','outsider']) as k))) <> '', '');
-  r := pg_temp.bt_r(r, 'notulis mengisi kehadiran rapat berlangsung', pg_temp.bt_try('notetaker', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id2, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Hadir')) from unnest(array['mgr','notetaker','staff']) as k))) = '', '');
+  r := pg_temp.bt_r(r, 'notulis tidak dapat mengisi kehadiran orang lain (42501, migrasi M110)', pg_temp.bt_try('notetaker', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id2, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Hadir')) from unnest(array['mgr','notetaker','staff']) as k))) = '42501', '');
+  r := pg_temp.bt_r(r, 'penanggung jawab mengisi kehadiran rapat berlangsung', pg_temp.bt_try('mgr', format('select public.meeting_save_roster(%L, %s, %L::jsonb)', v_id2, v_ver, (select jsonb_agg(jsonb_build_object('user_id', pg_temp.bt_id(k), 'attendance_status', 'Hadir')) from unnest(array['mgr','notetaker','staff']) as k))) = '', '');
   select row_version into v_ver from public.meetings where id = v_id2;
   r := pg_temp.bt_r(r, 'pimpinan menyelesaikan rapat', pg_temp.bt_try('mgr', format('select public.meeting_advance(%L, %s, ''selesai'')', v_id2, v_ver)) = '', '');
   select count(*) into v_n from public.meetings where id = v_id2 and status = 'selesai';

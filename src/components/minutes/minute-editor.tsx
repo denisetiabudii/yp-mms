@@ -84,6 +84,8 @@ export type MinuteDemoBinding = {
  */
 export type MinuteDatabaseBinding = {
   canEdit: boolean;
+  /** Rapat terkunci (20270228000000): tidak ada yang dapat mengubah notulen, termasuk penanggung jawab utama. */
+  locked?: boolean;
   /** Versi tersimpan (0 = belum ada) yang sesuai dengan isi awal editor. */
   version: number;
   people: readonly { id: string; name: string }[];
@@ -161,7 +163,9 @@ export function MinuteEditor({
 
   const canEdit = (database ? database.canEdit : demo ? demo.canEdit : role === "notulis") && EDITABLE.includes(status) && !snapshot;
   // Alasan "hanya baca" yang ditampilkan, dari yang paling menentukan.
-  const readOnlyReason = snapshot
+  const readOnlyReason = database?.locked
+    ? "rapat ini terkunci. Tidak ada yang dapat mengubah notulen, termasuk penanggung jawab utama."
+    : snapshot
     ? "Anda sedang melihat versi lama. Tutup versi ini untuk kembali ke notulen terbaru."
     : meeting.status === "Dibatalkan"
       ? "rapat ini dibatalkan, jadi notulennya tidak dapat disusun. Pilih rapat lain."

@@ -31,6 +31,10 @@ Ditulis untuk pemilik produk dan siapa pun yang memegang kunci sistem saat terja
 | **7. Pindah dan umumkan** | Arahkan aplikasi ke database baru, umumkan ke pengguna apa yang hilang | Pemilik |
 | **8. Pelajaran** | Tulis penyebab, tutup celahnya, perbarui dokumen ini | Semua |
 
+## 3a. Membuka kunci rapat (darurat)
+
+Rapat yang terkunci (migrasi 20270228000000) tidak dapat diubah siapa pun di aplikasi, termasuk penanggung jawab utama, dan tidak ada tombol untuk membukanya. Bila kunci jatuh pada rapat yang salah, pemilik membukanya lewat perubahan database yang disetujui (kode APPROVE), dengan langkah yang tertulis di bagian ROLLBACK berkas migrasi: matikan pemicu `meetings_lock_guard`, kosongkan `locked_at` dan `locked_by`, nyalakan lagi pemicunya, lalu catat di Audit Log. Jangan menghapus pemicu kuncinya.
+
 ## 4. Daftar kunci yang diganti
 
 Nama variabel saja, tanpa nilainya. Rujukan cara mengisi ada di [PANDUAN_ENVIRONMENT.md](PANDUAN_ENVIRONMENT.md).

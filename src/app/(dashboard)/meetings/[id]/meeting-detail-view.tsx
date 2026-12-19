@@ -199,7 +199,7 @@ export function MeetingDetailView({
                             {person.attendance}
                           </Badge>
                           {person.confirmed === false && ["Hadir", "Online", "Terlambat"].includes(person.attendance) && (
-                            <span className="ml-2 text-xs text-amber-700">menunggu validasi penanggung jawab</span>
+                            <span className="ml-2 text-xs text-amber-700">belum divalidasi</span>
                           )}
                         </td>
                         <td className="px-5 py-3 text-xs text-slate-500">

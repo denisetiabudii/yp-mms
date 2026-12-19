@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { addManagerAction, advanceMeetingAction, confirmAttendanceAction, grantAccessAction, removeManagerAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
+import { addManagerAction, advanceMeetingAction, confirmAttendanceAction, grantAccessAction, removeManagerAction, lockMeetingAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
+import type { LockInfo } from "@/lib/meeting-data/lock";
 import type { Meeting } from "@/lib/meeting-data/model";
 
 const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-50";
@@ -15,7 +16,7 @@ const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bo
  * tetapkan notulis, penanggung jawab, dan izin akses. Pembatalan ada pada tombol di atas halaman.
  * Hanya petunjuk tampilan: setiap aksi diotorisasi ulang di server dan oleh fungsi database. Tidak dipakai Mode Demo.
  */
-export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, managers, isPrimary = false, eligibleGrantees = [], editGrants = false, managerCandidates }: { /** CEO sudah otomatis melihat semua rapat, jadi tidak ditawarkan pada pemberian izin akses. */ ceoIds?: readonly string[]; meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean; /** Hanya yang layak menjadi penanggung jawab. */ managerCandidates?: readonly { id: string; label: string }[] }) {
+export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, attendance = [], lock, managers, isPrimary = false, eligibleGrantees = [], editGrants = false, managerCandidates }: { /** CEO sudah otomatis melihat semua rapat, jadi tidak ditawarkan pada pemberian izin akses. */ ceoIds?: readonly string[]; meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; /** Peserta yang boleh diurus pengguna ini, dan apakah kehadirannya menunggu validasi (dari database). */ attendance?: readonly { userId: string; pending: boolean }[]; /** Keadaan kunci rapat (dari database). */ lock?: LockInfo; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean; /** Hanya yang layak menjadi penanggung jawab. */ managerCandidates?: readonly { id: string; label: string }[] }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -54,7 +55,22 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
 
     return p && attended.includes(p.attendance) && p.confirmed === false ? [{ id, name: p.name, status: p.attendance }] : [];
   });
+  // Yang boleh divalidasi pengguna ini (penanggung jawab utama: semua; penanggung jawab biasa dan moderator: peserta saja).
+  const mayValidate = new Set(attendance.filter((a) => a.pending).map((a) => a.userId));
+  const validatable = pendingValidation.filter((p) => mayValidate.has(p.id));
   const myPending = pendingValidation.some((p) => p.id === currentUserId);
+  const myConfirmed = isParticipant && attended.includes(myStatus ?? "") && meeting.participants[myIndex]?.confirmed === true;
+
+  // Peserta yang menunggu validasi memuat ulang halaman ini tiap 30 detik (hanya saat tab terlihat), supaya status berubah sendiri setelah divalidasi.
+  React.useEffect(() => {
+    if (!myPending) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 30_000);
+
+    return () => window.clearInterval(timer);
+  }, [myPending, router]);
 
   /** Konfirmasi sebelum mengalihkan peran utama: setelahnya hanya yang baru yang mengatur penanggung jawab. */
   const askPrimary = (userId: string, name: string) =>
@@ -89,6 +105,18 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   // Pesan tetap ditampilkan walaupun setelah aksi tidak ada kontrol lagi untuk pengguna ini.
   if (meeting.version === undefined || (!message && !isParticipant && !next && !assignable && !canManageAccess)) return null;
 
+  if (lock?.locked) {
+    return (
+      <section aria-label="Rapat terkunci" className="space-y-1 rounded-lg border border-slate-300 bg-slate-100 p-4 print:hidden">
+        <p className="text-sm font-semibold text-slate-800">Rapat ini terkunci</p>
+        <p className="text-sm text-slate-700">
+          {lock.auto ? "Dikunci otomatis setelah notulen disetujui." : `Dikunci${lock.lockedBy ? ` oleh ${lock.lockedBy}` : ""}${lock.lockedAt ? ` pada ${new Date(lock.lockedAt).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" })}` : ""}.`}{" "}
+          Tidak ada yang dapat mengubahnya, termasuk penanggung jawab utama. Tindak lanjut tetap berjalan.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Tindakan rapat (database)" className="space-y-3 rounded-lg border border-card-edge bg-card-body p-4 print:hidden">
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Kontrol rapat</p>
@@ -96,6 +124,28 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
         <p role={message.tone === "error" ? "alert" : "status"} data-form-error={message.tone === "error" || undefined} className={`rounded-lg p-2 text-sm ${message.tone === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
           {message.text}
         </p>
+      )}
+
+      {lock?.lockable && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            disabled={pending}
+            className={`${small} btn-danger`}
+            onClick={() =>
+              confirm.ask({
+                title: "Kunci rapat ini?",
+                itemLabel: `Rapat "${meeting.title}"`,
+                warning: "Setelah dikunci, tidak ada yang dapat mengubah rapat ini, notulen, daftar hadir, penanggung jawab, izin akses, maupun lampirannya, termasuk Anda. Di aplikasi tidak ada tombol untuk membukanya lagi. Tindak lanjut tetap berjalan.",
+                confirmLabel: "Ya, kunci rapat",
+                execute: () => run(() => lockMeetingAction(meeting.id, meeting.version!), "Rapat berhasil dikunci."),
+              })
+            }
+          >
+            Kunci rapat
+          </button>
+          <p className="text-xs text-slate-500">Rapat sudah final. Mengunci membuatnya tidak dapat diubah siapa pun.</p>
+        </div>
       )}
 
       {next && (
@@ -153,28 +203,58 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
         </div>
       )}
 
-      {canManageAccess && pendingValidation.length > 0 && meeting.status !== "Dibatalkan" && (
+      {validatable.length > 0 && meeting.status !== "Dibatalkan" && (
         <div className="space-y-1.5">
-          <p className="text-sm font-medium text-slate-700">Kehadiran menunggu validasi ({pendingValidation.length})</p>
-          <p className="text-xs text-slate-500">Peserta mengisi kehadirannya sendiri. Kehadiran baru dihitung (membaca notulen Rahasia, menulis notulen) setelah Anda memvalidasi.</p>
+          <p className="text-sm font-medium text-slate-700">Kehadiran yang perlu Anda validasi ({validatable.length})</p>
+          <p className="text-xs text-slate-500">Orang-orang ini mengisi kehadirannya sendiri. Tekan Validasi bila memang hadir; sebelum itu kehadirannya belum dihitung.</p>
           <ul className="space-y-1">
-            {pendingValidation.map((p) => (
+            {validatable.map((p) => (
               <li key={p.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
                 <span className="min-w-0 break-words">{p.name} · {p.status}</span>
                 <button type="button" disabled={pending} aria-label={`Validasi kehadiran ${p.name}`} className={`${smallButton} btn-create`} onClick={() => run(() => confirmAttendanceAction(meeting.id, p.id), "Kehadiran divalidasi.")}>Validasi</button>
               </li>
             ))}
           </ul>
-          {pendingValidation.length > 1 && (
+          {validatable.length > 1 && (
             <button type="button" disabled={pending} className={`${small} btn-create`} onClick={() => run(() => confirmAttendanceAction(meeting.id, null), "Semua kehadiran divalidasi.")}>Validasi semua</button>
           )}
         </div>
       )}
 
-      {myPending && !canManageAccess && <p className="text-xs text-amber-700">Kehadiran Anda menunggu validasi penanggung jawab rapat.</p>}
+      {myPending && (
+        <p role="status" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+          Kehadiran Anda ({myStatus}) belum divalidasi penanggung jawab rapat, jadi belum dihitung. Halaman ini diperbarui otomatis setelah divalidasi.
+        </p>
+      )}
+      {myConfirmed && <p role="status" className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Kehadiran Anda ({myStatus}) sudah divalidasi.</p>}
 
-      {isParticipant && meeting.status !== "Dibatalkan" && (
-        <OwnAttendance key={`${myStatus}:${myNote}`} meeting={meeting} status={myStatus ?? "Belum konfirmasi"} note={myNote} pending={pending} onSave={(status, note) => run(() => setAttendanceAction(meeting.id, currentUserId, status, note), "Kehadiran berhasil disimpan.")} />
+      {isParticipant && meeting.status !== "Dibatalkan" && (isPrimary || myStatus === "Belum konfirmasi") && (
+        <div className="space-y-1">
+          <OwnAttendance
+            key={`${myStatus}:${myNote}`}
+            meeting={meeting}
+            status={myStatus ?? "Belum konfirmasi"}
+            note={myNote}
+            pending={pending}
+            onSave={(status, note) => {
+              const save = () => run(() => setAttendanceAction(meeting.id, currentUserId, status, note), "Kehadiran berhasil disimpan.");
+
+              if (isPrimary) return save();
+
+              confirm.ask({
+                title: "Simpan kehadiran Anda?",
+                itemLabel: `${status} pada rapat "${meeting.title}"`,
+                warning: "Setelah disimpan, kehadiran Anda terkunci dan tidak bisa Anda ubah lagi. Penanggung jawab rapat yang memvalidasinya atau mengubahnya bila perlu.",
+                confirmLabel: "Ya, simpan",
+                execute: save,
+              });
+            }}
+          />
+          {!isPrimary && <p className="text-xs text-slate-500">Hanya bisa diisi satu kali. Setelah disimpan terkunci dan menunggu validasi.</p>}
+        </div>
+      )}
+      {isParticipant && meeting.status !== "Dibatalkan" && !isPrimary && myStatus !== "Belum konfirmasi" && (
+        <p className="text-sm text-slate-700">Kehadiran Anda: <strong>{myStatus}</strong>. Sudah disimpan dan terkunci; perubahan dilakukan penanggung jawab rapat atau moderator.</p>
       )}
 
       {canManageAccess && (

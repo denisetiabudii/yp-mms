@@ -194,6 +194,25 @@ export async function confirmAttendanceAction(meetingId: string, userId: string 
   return { ok: true, data: { count: Number(data) } };
 }
 
+/** Kunci rapat oleh penanggung jawab utama (`meeting_lock`, migrasi 20270228000000). Tidak ada aksi untuk membukanya. */
+export async function lockMeetingAction(meetingId: string, expectedVersion: number): Promise<MeetingActionResult<{ version: number }>> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || !Number.isInteger(expectedVersion) || expectedVersion < 1) return fail("Data tidak valid.");
+
+  const { data, error } = await ctx.supabase.rpc("meeting_lock", { p_meeting: meetingId, p_expected_version: expectedVersion });
+
+  if (error) {
+    return fail(error.code === "PGRST202" || error.code === "42883" ? "Penguncian rapat belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
+  }
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true, data: { version: Number(data) } };
+}
+
 const ACCESS_OFF = "Izin akses belum diaktifkan di lingkungan ini.";
 
 /** Beri izin akses eksplisit (`meeting_grant_access`, migrasi 20261126000000). Satu-satunya jalur selain keterlibatan untuk Rahasia. */

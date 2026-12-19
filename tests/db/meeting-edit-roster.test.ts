@@ -302,20 +302,26 @@ describe("meetings: atomic save and roster", () => {
       });
     });
 
-    it("the notetaker records attendance only; a participant changes only their own row", async () => {
+    it("only the responsible manager records attendance; the notetaker cannot; a participant fills only their own row, once", async () => {
       await inTx(async (q) => {
         const id = await create(q);
 
+        // Migrasi 20270227000000: notulis tidak lagi mencatat kehadiran orang lain.
         await become(q, u.notetaker);
         expect(await codeOf(q, () => roster(q, id, 1, [...base(), [u.other, "Hadir"]]))).toBe("42501");
         expect(await codeOf(q, () => roster(q, id, 1, base().slice(0, 2)))).toBe("42501");
-        const v1 = await roster(q, id, 1, base().map(([x]) => [x, "Hadir"]));
-
-        expect(v1).toBeGreaterThan(1);
+        expect(await codeOf(q, () => roster(q, id, 1, base().map(([x]) => [x, "Hadir"])))).toBe("42501");
 
         await become(q, u.staff);
-        expect(await codeOf(q, () => roster(q, id, v1, [[u.mgr, "Izin"], [u.notetaker, "Hadir"], [u.staff, "Hadir"]]))).toBe("42501");
-        const v2 = await roster(q, id, v1, [[u.mgr, "Hadir"], [u.notetaker, "Hadir"], [u.staff, "Online"]]);
+        expect(await codeOf(q, () => roster(q, id, 1, [[u.mgr, "Izin"], [u.notetaker, "Hadir"], [u.staff, "Hadir"]]))).toBe("42501");
+        const v1 = await roster(q, id, 1, [[u.mgr, "Belum konfirmasi"], [u.notetaker, "Belum konfirmasi"], [u.staff, "Online"]]);
+
+        expect(v1).toBeGreaterThan(1);
+        expect(await codeOf(q, () => roster(q, id, v1, [[u.mgr, "Belum konfirmasi"], [u.notetaker, "Belum konfirmasi"], [u.staff, "Hadir"]]))).toBe("42501"); // terkunci
+
+        await become(q, u.mgr);
+
+        const v2 = await roster(q, id, v1, base().map(([x]) => [x, "Hadir"]));
 
         expect(v2).toBeGreaterThan(v1);
 

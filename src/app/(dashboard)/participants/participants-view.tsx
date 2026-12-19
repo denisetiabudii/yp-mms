@@ -66,7 +66,7 @@ type SaveOutcome = { ok: true } | { ok: false; message: string };
 export type SaveRoster = (meetingId: string, rows: MeetingParticipant[]) => SaveOutcome | Promise<SaveOutcome>;
 
 /** Sumber database: moderator juga tidak dapat dikeluarkan; catatan hanya bila database dapat menyimpannya. */
-export type RosterDatabase = { notesSupported: boolean; initialMeetingId?: string; /** Nama yang boleh ditambahkan per rapat (lingkup unit penyelenggara). */ allowed?: Record<string, string[]> };
+export type RosterDatabase = { notesSupported: boolean; initialMeetingId?: string; /** Peran pengguna pada tiap rapat: mengelompokkan daftar rapat. */ roles?: Record<string, string>; /** Nama yang boleh ditambahkan per rapat (lingkup unit penyelenggara). */ allowed?: Record<string, string[]> };
 
 /**
  * Mode Demo: siapa yang boleh mengelola daftar peserta (turunan policy: pengelola rapat dalam cakupan). Tanpa ini (produksi/prototipe)
@@ -76,7 +76,18 @@ export type RosterDatabase = { notesSupported: boolean; initialMeetingId?: strin
  * canManage: tambah/hapus peserta dan sunting siapa pun. canFillAttendance: mengisi kehadiran semua peserta TANPA menambah
  * atau menghapus (PRD 7: notulis "melengkapi daftar hadir"). Peserta biasa hanya mengisi barisnya sendiri (PRD 5).
  */
-export type RosterAccess = { canManage: (meetingId: string) => boolean; canFillAttendance?: (meetingId: string) => boolean; selfName: string };
+export type RosterAccess = { canManage: (meetingId: string) => boolean; canFillAttendance?: (meetingId: string) => boolean; /** Per orang: boleh diurus pengguna ini (database). */ canEditAttendanceOf?: (meetingId: string, name: string) => boolean; selfName: string };
+
+/** Kelompok rapat menurut peran pengguna, urut dari hak terbesar. */
+const ROLE_GROUPS: readonly { key: string; label: string; help: string }[] = [
+  { key: "utama", label: "Anda penanggung jawab utama", help: "Anda mengatur kehadiran semua orang, termasuk penanggung jawab lain dan moderator, dan memvalidasinya." },
+  { key: "pj", label: "Anda penanggung jawab", help: "Anda mengatur kehadiran peserta yang bukan penanggung jawab atau moderator. Kehadiran penanggung jawab lain dan moderator diatur penanggung jawab utama." },
+  { key: "moderator", label: "Anda moderator", help: "Anda mengatur kehadiran peserta yang bukan penanggung jawab atau moderator. Kehadiran penanggung jawab diatur penanggung jawab utama." },
+  { key: "pengelola", label: "Anda pengelola rapat", help: "Anda dapat mengelola rapat ini, tetapi kehadiran diatur penanggung jawab atau moderator." },
+  { key: "notulis", label: "Anda notulis", help: "Anda hanya mengisi kehadiran Anda sendiri, satu kali. Kehadiran peserta lain diatur penanggung jawab atau moderator." },
+  { key: "pimpinan", label: "Anda pimpinan rapat", help: "Anda hanya mengisi kehadiran Anda sendiri, satu kali. Kehadiran peserta lain diatur penanggung jawab atau moderator." },
+  { key: "peserta", label: "Anda peserta", help: "Anda hanya mengisi kehadiran Anda sendiri, satu kali. Setelah disimpan terkunci dan menunggu validasi." },
+];
 
 type ViewProps = { meetings: Meeting[]; onSave?: SaveRoster; access?: RosterAccess; database?: RosterDatabase };
 
@@ -108,7 +119,11 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
   const rows = draft[meetingId] ?? [];
   const locked = attendanceLockReason(meeting);
   const manage = access ? access.canManage(meetingId) : true; // demo: hanya pengelola yang menambah/menghapus peserta
-  const fillAll = manage || !!access?.canFillAttendance?.(meetingId); // notulis juga boleh mengisi kehadiran semua peserta
+  // Database: hanya penanggung jawab rapat yang mengubah kehadiran orang lain (bukan notulis atau pemegang izin edit). Demo: pengelola.
+  const fillAll = access ? !!access.canFillAttendance?.(meetingId) : manage;
+  // Database: peserta lain boleh mengisi barisnya sendiri satu kali (dari "Belum konfirmasi"); setelah tersimpan terkunci.
+  const selfOpen = (row: MeetingParticipant) => row.name === access?.selfName && (!database || saved[meetingId]?.find((r) => r.name === row.name)?.attendance === "Belum konfirmasi");
+  const canEditRow = (row: MeetingParticipant) => (access ? !!access.canEditAttendanceOf?.(meetingId, row.name) || selfOpen(row) : manage);
   const statuses = allowedStatuses(meeting);
 
   const isDirty = (id: string) => JSON.stringify(draft[id]) !== JSON.stringify(saved[id]);
@@ -185,7 +200,7 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
 
     rows.forEach((row) => {
       // Hanya baris yang boleh diisi pengguna ini yang dituntut beralasan.
-      if (notesOn && NEEDS_REASON.includes(row.attendance) && !row.note?.trim() && (!database || fillAll || row.name === access?.selfName)) {
+      if (notesOn && NEEDS_REASON.includes(row.attendance) && !row.note?.trim() && (!database || canEditRow(row))) {
         found[row.name] = `Alasan wajib diisi untuk status ${row.attendance}.`;
       }
     });
@@ -311,15 +326,31 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
                 onChange={(e) => selectMeeting(e.target.value)}
                 className={`${controlClass} w-full`}
               >
-                {[...meetings]
-                  .sort((a, b) => `${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`))
-                  .map((m) => (
+                {(() => {
+                  const sorted = [...meetings].sort((a, b) => `${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`));
+                  const option = (m: Meeting) => (
                     <option key={m.id} value={m.id}>
                       {isDirty(m.id) ? "● " : ""}
                       {m.title} — {formatDate(m.date)} ({m.status})
                     </option>
-                  ))}
+                  );
+                  const roles = database?.roles;
+
+                  // Database: dikelompokkan menurut peran pengguna pada rapat itu, supaya jelas mana yang perlu dikerjakan.
+                  if (!roles) return sorted.map(option);
+
+                  return ROLE_GROUPS.map((g) => {
+                    const list = sorted.filter((m) => (roles[m.id] ?? "peserta") === g.key);
+
+                    return list.length ? <optgroup key={g.key} label={`${g.label} (${list.length})`}>{list.map(option)}</optgroup> : null;
+                  });
+                })()}
               </select>
+              {database?.roles && (() => {
+                const g = ROLE_GROUPS.find((x) => x.key === (database.roles?.[meetingId] ?? "peserta"));
+
+                return g ? <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"><strong>{g.label}.</strong> {g.help}</p> : null;
+              })()}
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
                 <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />{formatDate(meeting.date)}, {formatTimeRange(meeting.startTime, meeting.endTime)}</span>
@@ -345,6 +376,11 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
             ))}
           </div>
 
+          {!!database && !fillAll && !locked && (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              Kehadiran peserta lain diubah oleh penanggung jawab rapat atau moderator. Kehadiran Anda sendiri hanya bisa diisi satu kali; setelah disimpan terkunci dan menunggu validasi.
+            </p>
+          )}
           {locked && (
             <div role="status" className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
               <Lock className="mt-0.5 size-4 shrink-0" />
@@ -402,7 +438,7 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
                           </td>
 
                           <td className="px-5 py-4">
-                            {(fillAll || row.name === access?.selfName) && (
+                            {canEditRow(row) && (
                             <select
                               aria-label={`Kehadiran ${row.name}`}
                               value={row.attendance}
@@ -422,7 +458,7 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
                             {notesOn && SHOWS_NOTE.includes(row.attendance) ? (
                               <>
                                 <label htmlFor={noteId} className="sr-only">Alasan {row.name}</label>
-                                {fillAll || row.name === access?.selfName ? (
+                                {canEditRow(row) ? (
                                 <Input
                                   id={noteId}
                                   value={row.note ?? ""}

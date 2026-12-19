@@ -18,17 +18,17 @@ import { ParticipantsPageView, type SaveRoster } from "./participants-view";
  */
 export function DatabaseRoster({
   meetings,
-  currentUserId,
   selfName,
   people,
   userIds,
   managed,
+  editable,
+  roles,
   notesSupported,
   initialMeetingId,
   allowed,
 }: {
   meetings: Meeting[];
-  currentUserId: string;
   selfName: string;
   /** Calon peserta (hanya diisi untuk pengelola). */
   people: DataSourceValue["people"];
@@ -36,6 +36,10 @@ export function DatabaseRoster({
   userIds: Record<string, string>;
   /** ID rapat yang boleh dikelola pengguna ini. */
   managed: string[];
+  /** Per rapat: ID pengguna yang kehadirannya boleh diurus pengguna ini. */
+  editable: Record<string, string[]>;
+  /** Peran pengguna ini pada tiap rapat (untuk mengelompokkan daftar). */
+  roles: Record<string, string>;
   notesSupported: boolean;
   initialMeetingId?: string;
   /** Nama yang boleh ditambahkan per rapat. */
@@ -69,12 +73,13 @@ export function DatabaseRoster({
   const access = {
     selfName,
     canManage: (id: string) => managed.includes(id) && meetingOf(id)?.status === "Dijadwalkan",
-    canFillAttendance: (id: string) => managed.includes(id) || meetingOf(id)?.notetakerId === currentUserId,
+    canFillAttendance: (id: string) => (editable[id]?.length ?? 0) > 0,
+    canEditAttendanceOf: (id: string, name: string) => editable[id]?.includes(userIds[name]) ?? false,
   };
 
   return (
     <DataSourceProvider value={source}>
-      <ParticipantsPageView meetings={meetings} onSave={onSave} access={access} database={{ notesSupported, initialMeetingId, allowed }} />
+      <ParticipantsPageView meetings={meetings} onSave={onSave} access={access} database={{ notesSupported, initialMeetingId, allowed, roles }} />
     </DataSourceProvider>
   );
 }

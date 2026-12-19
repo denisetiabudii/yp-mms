@@ -11,6 +11,7 @@ import { loadSelectablePeople } from "@/lib/action-data/server";
 import { getSessionState } from "@/lib/auth/session";
 import { getMeetingQueries } from "@/lib/meeting-data/server";
 import { loadMinute } from "@/lib/minute-data/server";
+import { loadLockInfo } from "@/lib/meeting-data/lock";
 import { createBlankMinute, getMinute } from "@/lib/minutes";
 import { applyOutline, parseTemplate } from "@/lib/minute-template";
 import { createClient } from "@/lib/supabase/server";
@@ -74,7 +75,9 @@ export default async function MinuteDetailPage({ params }: Props) {
     // ada di database, berlaku aturan lama: hanya notulis yang ditunjuk.
     const { data: mayWrite } = await (await createClient()).rpc("can_write_minute", { p_meeting: meeting.id });
     const writer = typeof mayWrite === "boolean" ? mayWrite : meeting.notetakerId === session.user.id;
-    const canEdit = writer && meeting.status !== "Dibatalkan";
+    // Rapat terkunci (20270228000000): notulen tidak dapat diubah, ditinjau, atau diamandemen oleh siapa pun.
+    const frozen = (await loadLockInfo(await createClient() as never, meeting.id))?.locked === true;
+    const canEdit = writer && meeting.status !== "Dibatalkan" && !frozen;
     const isLeader = meeting.leaderId === session.user.id;
     // Penanggung jawab keputusan: pengguna aktif (sama dengan Demo) bila database menyediakan daftarnya; bila tidak, peserta rapat.
     const people = selectable
@@ -93,8 +96,9 @@ export default async function MinuteDetailPage({ params }: Props) {
           minute={canEdit ? applyOutline(loaded.minute, template) : loaded.minute}
           version={loaded.version}
           canEdit={canEdit}
-          canReview={isLeader && loaded.minute.status === "Menunggu Tinjauan"}
-          canAmend={(isLeader || writer) && loaded.minute.status === "Disetujui"}
+          locked={frozen}
+          canReview={isLeader && loaded.minute.status === "Menunggu Tinjauan" && !frozen}
+          canAmend={(isLeader || writer) && loaded.minute.status === "Disetujui" && !frozen}
           workflow={loaded.workflow}
           people={people}
           below={

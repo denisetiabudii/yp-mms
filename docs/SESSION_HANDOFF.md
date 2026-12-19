@@ -2126,3 +2126,19 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - Panduan: bagian 6 di `docs/PANDUAN_ALAT_BACKUP.md`.
 
 - Tes pengaman permukaan fungsi `tests/db/function-exposure.test.ts` (fungsi berwenang penuh tanpa pemeriksaan wewenang harus ada di daftar tinjauan; anon hanya fungsi label; fungsi anggota unit tertutup; ada uji mutasi). Belum di-commit.
+
+## 2026-12-19 — M110 (kewenangan kehadiran tiga tingkat) dan M111 (rapat terkunci)
+
+- **M110** (`20270227000000_attendance_by_responsible_only`): penanggung jawab utama mengubah dan memvalidasi semua kehadiran; penanggung jawab biasa dan moderator hanya
+  peserta yang bukan penanggung jawab atau moderator; selain itu hanya kehadiran sendiri, satu kali, lalu terkunci dan menunggu validasi. Fungsi baru `can_set_attendance`,
+  `can_manage_attendance_of`, `attendance_editable`. Membersihkan kehadiran penanggung jawab utama yang sempat dicatat orang lain.
+- **M111** (`20270228000000_meeting_lock`): rapat terkunci tidak dapat diubah apa pun oleh siapa pun (pemicu pada meetings dan tabel anak). Kunci manual hanya oleh penanggung
+  jawab utama setelah rapat selesai dan notulen disetujui (atau dibatalkan); kunci otomatis opsional lewat `app_settings.meeting_auto_lock_days` (bawaan mati). Tindak lanjut tidak
+  ikut terkunci. Tidak ada buka kunci di aplikasi; darurat lewat perubahan database yang disetujui (lihat ROLLBACK di berkas migrasi dan RENCANA_TANGGAP_INSIDEN). Fungsi
+  `meeting_lock`, `meeting_lock_info`, `meeting_locked`, `my_meeting_roles` (pengelompokan peran di halaman Manajemen Peserta).
+- Aplikasi memanggil `attendance_editable` (M110) dan `meeting_lock_info`/`my_meeting_roles` (M111): sebelum migrasi tersedia, layar jatuh ke perilaku aman (tidak terkunci, peran dasar).
+  Urutan pasang: M110, M111, baru push.
+- Tes: unit 750/750; database 538/538 (setelah perbaikan daftar fungsi pada tes upgrade).
+- **Berikutnya (M112, belum dibuat):** perubahan penanggung jawab biasa dan moderator memerlukan persetujuan penanggung jawab utama (mirip CEO dan admin): database menolak
+  (kode YP003), aplikasi mengajukan permintaan, penyetuju utama menyetujui lalu perubahan dijalankan dengan jejak "Pengaju · Penyetuju". Aturan: satu permintaan aktif per hal yang
+  sama (yang baru menggantikan yang lama) supaya tidak ada tumpukan perubahan berulang.

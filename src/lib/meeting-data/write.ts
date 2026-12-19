@@ -165,7 +165,8 @@ export function mapMeetingDbError(error: DbError): string {
 
   switch (error?.code) {
     case "42501":
-      return "Anda tidak berwenang melakukan ini.";
+      // Pesan kehadiran dari database jelas dan aman ditampilkan (20270227000000); selebihnya tetap umum.
+      return /^(Hanya penanggung jawab|Kehadiran Anda sudah|Rapat ini terkunci)/.test(message) ? message : "Anda tidak berwenang melakukan ini.";
     case "P0002":
       return "Rapat tidak ditemukan.";
     // YP001: konflik versi dari fungsi rapat (20261121000000). 40001: fungsi sebelum migrasi itu, atau konflik serialisasi asli.

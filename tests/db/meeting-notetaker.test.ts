@@ -92,7 +92,7 @@ describe("meetings: assign or change the notetaker", () => {
     });
   });
 
-  it("the new notetaker can record attendance after the start and the old one no longer can", async () => {
+  it("attendance after the start is recorded by the responsible manager only, whoever the notetaker is", async () => {
     await inTx(async (q) => {
       const id = await create(q);
       let version = (await q<{ v: number }>("select public.meeting_advance($1, 1, 'berlangsung') as v", [id]))[0].v;
@@ -102,9 +102,12 @@ describe("meetings: assign or change the notetaker", () => {
       const rows = JSON.stringify([u.leader, u.notetaker, u.staff, u.mgr, u.next].map((user_id) => ({ user_id, attendance_status: "Hadir" })));
       const roster = () => q("select public.meeting_save_roster($1, $2, $3::jsonb)", [id, version, rows]);
 
+      // Migrasi 20270227000000: notulis (lama maupun baru) tidak mencatat kehadiran orang lain.
       await become(q, u.notetaker);
       expect(await codeOf(q, roster)).toBe("42501");
       await become(q, u.next);
+      expect(await codeOf(q, roster)).toBe("42501");
+      await become(q, u.mgr);
       expect(await codeOf(q, roster)).toBe("ok");
     });
   });

@@ -259,13 +259,16 @@ describe("parity: demo meeting edit and roster == database", () => {
     expectSame(await rosterBoth(who.manager, currentRows().filter((r) => r.userId !== meeting.leaderId)), "invalid");
   });
 
-  it("roster: notetaker records others' attendance but cannot add people", async () => {
-    expectSame(await rosterBoth(who.notetaker, set(currentRows(), who.member, other(currentRows()))), "ok");
+  it("roster: the notetaker cannot record others' attendance (database; Mode Demo is not updated) nor add people", async () => {
+    // Migrasi 20270227000000: hanya penanggung jawab atau moderator. Mode Demo sengaja tidak diperbarui (keputusan pemilik), jadi hanya database yang diperiksa.
+    expect((await rosterBoth(who.notetaker, set(currentRows(), who.member, other(currentRows())))).database.kind).toBe("forbidden");
     expectSame(await rosterBoth(who.notetaker, [...currentRows(), { userId: who.addable, attendanceStatus: "Belum konfirmasi", absenceNote: "" }]), "forbidden");
   });
 
-  it("roster: a participant changes only their own row", async () => {
-    expectSame(await rosterBoth(who.member, set(currentRows(), who.member, other(currentRows()))), "ok");
+  it("roster: a participant changes only their own row, and only once (database)", async () => {
+    const mine = (await t.admin<{ s: string }>("select attendance_status as s from public.meeting_participants where meeting_id = $1 and user_id = $2", [meetingUuid, userIds[who.member]]))[0].s;
+
+    expect((await rosterBoth(who.member, set(currentRows(), who.member, other(currentRows())))).database.kind).toBe(mine === "Belum konfirmasi" ? "ok" : "forbidden");
 
     const leaderStatus = currentRows().find((r) => r.userId === meeting.leaderId)!.attendanceStatus === "Hadir" ? "Online" : "Hadir";
 

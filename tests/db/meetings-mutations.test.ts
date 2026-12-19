@@ -399,7 +399,7 @@ describe("meetings: mutation functions", () => {
       expect(e1.message).toMatch(/pengguna aktif/);
     });
 
-    it("attendance: self, notetaker, and manager may set it; another participant may not; invalid status and non-participants are rejected", async () => {
+    it("attendance: the responsible manager sets anyone's; a participant only their own, once; the notetaker and others may not; invalid status and non-participants are rejected", async () => {
       let id = "";
 
       await t.as(mgr(), async (q) => {
@@ -419,7 +419,8 @@ describe("meetings: mutation functions", () => {
         };
 
         await as(u.staffPrg, () => q("select public.meeting_set_attendance($1, $2, 'Izin', 'Alasan uji')", [id, u.staffPrg])); // self ok
-        await as(u.notetaker, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.staffOther])); // notetaker ok
+        await expect(as(u.notetaker, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.staffOther]))).rejects.toMatchObject({ code: "42501" }); // notulis tidak lagi (20270227000000)
+        await as(u.mgr, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.staffOther])); // penanggung jawab ok
         await expect(as(u.staffPrg, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.staffOther]))).rejects.toMatchObject({ code: "42501" });
         await expect(as(u.mgr, () => q("select public.meeting_set_attendance($1, $2, 'Terbang')", [id, u.staffPrg]))).rejects.toThrow(/Status kehadiran tidak dikenal/);
         await expect(as(u.mgr, () => q("select public.meeting_set_attendance($1, $2, 'Hadir')", [id, u.anyone]))).rejects.toMatchObject({ code: "P0002" });

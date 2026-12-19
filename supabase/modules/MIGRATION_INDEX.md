@@ -755,3 +755,19 @@ Fungsi bantu membuka daftar anggota unit dan jumlah peserta rapat kepada penggun
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 109 | [20270226000000_close_helper_functions.sql](05-meetings/migrations/20270226000000_close_helper_functions.sql) | 05-meetings | Izin panggil fungsi bantu internal dicabut dari pengguna. | 20270114000000, 20270115000000, 20270208000000, 20270225000000 |
+
+## Stage S-attendance-responsible-only: Kehadiran orang lain hanya oleh penanggung jawab
+
+Keputusan pemilik: notulis dan pihak lain tidak boleh mengubah kehadiran orang lain.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 110 | [20270227000000_attendance_by_responsible_only.sql](05-meetings/migrations/20270227000000_attendance_by_responsible_only.sql) | 05-meetings | Hanya penanggung jawab rapat yang mengubah kehadiran peserta lain; mengisi sendiri tetap boleh dan menunggu validasi. | 20270224000000, 20270226000000 |
+
+## Stage S-meeting-lock: Rapat terkunci
+
+Keputusan pemilik: rapat final tidak dapat diubah siapa pun, termasuk penanggung jawab utama.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 111 | [20270228000000_meeting_lock.sql](05-meetings/migrations/20270228000000_meeting_lock.sql) | 05-meetings | Rapat final dapat dikunci penanggung jawab utama dan tidak dapat diubah apa pun; pengelompokan peran untuk layar. | 20270227000000, 20270221000000, 20261217000000 |

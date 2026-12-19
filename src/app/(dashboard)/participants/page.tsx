@@ -39,6 +39,16 @@ export default async function ParticipantsPage({ searchParams }: Props) {
     supabase.rpc("attendance_note_supported"),
   ]);
   const managed = rights.filter((id): id is string => !!id);
+  // Siapa yang boleh diurus pengguna ini per rapat (migrasi 20270227000000): penanggung jawab utama semua; penanggung jawab biasa dan moderator
+  // peserta yang bukan penanggung jawab atau moderator. Database memeriksa ulang setiap perubahan.
+  const moderated = meetings.filter((m) => m.moderatorId === session.user.id).map((m) => m.id);
+  const editableChecks = await Promise.all([...new Set([...managed, ...moderated])].map(async (id) => ({ id, res: await supabase.rpc("attendance_editable", { p_meeting: id }) })));
+  // Peran pengguna pada tiap rapat, untuk mengelompokkan daftar (migrasi 20270228000000); sebelum itu: pengelola atau peserta.
+  const rolesRes = await supabase.rpc("my_meeting_roles", { p_ids: meetings.map((m) => m.id) });
+  const roles: Record<string, string> = rolesRes.error
+    ? Object.fromEntries(meetings.map((m) => [m.id, managed.includes(m.id) ? "pengelola" : "peserta"]))
+    : Object.fromEntries(((rolesRes.data ?? []) as { meeting_id: string; role: string }[]).map((r) => [r.meeting_id, r.role]));
+  const editable = Object.fromEntries(editableChecks.map((c) => [c.id, ((c.res.data ?? []) as { user_id: string }[]).map((r) => r.user_id)]));
 
   // Satu label unik per orang untuk seluruh layar (daftar hadir, rekap, dan pilihan tambah).
   const known = new Map<string, { id: string; full_name: string; position_label: string }>();
@@ -66,11 +76,12 @@ export default async function ParticipantsPage({ searchParams }: Props) {
     <DatabaseRoster
       allowed={allowed}
       meetings={named}
-      currentUserId={session.user.id}
       selfName={labels.get(session.user.id) ?? session.user.fullName}
       people={candidates.map((p) => ({ id: p.id, name: labels.get(p.id) ?? p.name, position: p.position, unitId: "", orgNodeIds: [] }))}
       userIds={Object.fromEntries([...labels].map(([id, label]) => [label, id]))}
       managed={managed}
+      editable={editable}
+      roles={roles}
       notesSupported={notes.data === true}
       initialMeetingId={typeof meeting === "string" ? meeting : undefined}
     />

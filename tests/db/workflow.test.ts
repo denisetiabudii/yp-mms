@@ -449,7 +449,8 @@ describe("production workflow", () => {
         expect(await roster(u.staff, { [u.staff]: { status: "Izin", note: "Urusan keluarga" } })).toBe("ok");
         expect(await noteOf(u.staff)).toBe("Urusan keluarga");
         expect(await roster(u.staff, { [u.leader]: { note: "isi orang lain" } })).toBe("42501");
-        expect(await roster(u.notetaker, { [u.leader]: { note: "Dicatat notulis" } })).toBe("ok");
+        expect(await roster(u.notetaker, { [u.leader]: { note: "Dicatat notulis" } })).toBe("42501"); // migrasi 20270227000000: notulis tidak lagi
+        expect(await roster(u.mgr, { [u.leader]: { note: "Dicatat notulis" } })).toBe("ok");
         expect(await noteOf(u.staff)).toBe("Urusan keluarga");
         expect(await roster(u.notetaker, { [u.staff]: { note: "x".repeat(501) } })).toBe("22023");
         expect(JSON.stringify(await owner(q, "select changes::text from public.audit_logs"))).not.toMatch(/Urusan keluarga|Dicatat notulis/);

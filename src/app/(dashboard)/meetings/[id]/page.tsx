@@ -20,6 +20,7 @@ import { MeetingScopeCard } from "@/components/meetings/meeting-scope-card";
 import { scopeOptionsBelow, type ScopeNodeOption } from "@/lib/scope-options";
 
 import { saveMeetingScopeAction } from "../scope-actions";
+import { loadLockInfo } from "@/lib/meeting-data/lock";
 
 export const metadata = { title: "Detail Rapat | YP-MMS" };
 
@@ -52,10 +53,15 @@ export default async function MeetingDetailPage({ params }: Props) {
   const cancelCheck = counter ? await counter.rpc("can_cancel_meeting", { p_meeting: meeting.id }) : null;
   const canCancel = cancelCheck && !cancelCheck.error ? cancelCheck.data === true : canManage;
 
+  // Rapat terkunci (migrasi 20270228000000): tidak ada yang dapat mengubahnya, termasuk penanggung jawab utama.
+  const lock = counter ? await loadLockInfo(counter as never, meeting.id) : undefined;
+  const frozen = lock?.locked === true;
+
   // Rapat dari database: tambahkan kontrol tulis. Identitas dari sesi, bukan dari klien.
-  const supabase = session && (canManage || canManageAccess) ? await createClient() : null;
+  const isModerator = session?.status === "ok" && meeting.moderatorId === session.user.id;
+  const supabase = session && (canManage || canManageAccess || isModerator) ? await createClient() : null;
   const notesClient = isDb && session?.status === "ok" ? await createClient() : null;
-  const [directory, admins, grants, listed, canNoteRes, noteRows] = await Promise.all([
+  const [directory, admins, grants, listed, canNoteRes, noteRows, attendanceRes] = await Promise.all([
     supabase ? loadMeetingDirectory(supabase as unknown as DirectoryClient) : null,
     // Hanya Super Admin yang cakupannya mencakup unit rapat (migrasi 20270222000000); sebelum migrasi, daftar lama.
     supabase && canManageAccess ? supabase.rpc("meeting_shareable_admins", { p_meeting: meeting.id }).then((r) => (r.error ? supabase.rpc("shareable_super_admins") : r)) : null,
@@ -63,7 +69,10 @@ export default async function MeetingDetailPage({ params }: Props) {
     supabase && canManageAccess ? loadManagerRows(supabase, meeting.id) : null,
     notesClient ? notesClient.rpc("can_create_action", { p_meeting: meeting.id }) : null,
     notesClient ? notesClient.from("action_notes").select("id, text, decision_id, created_by, created_at").eq("meeting_id", meeting.id).order("created_at", { ascending: true }) : null,
+    supabase && (canManageAccess || isModerator) ? supabase.rpc("attendance_editable", { p_meeting: meeting.id }) : null,
   ]);
+  // Peserta yang boleh diurus pengguna ini (penanggung jawab utama: semua; penanggung jawab biasa dan moderator: yang bukan penanggung jawab atau moderator).
+  const attendanceRows = ((attendanceRes?.data ?? []) as { user_id: string; pending: boolean }[]).map((r) => ({ userId: r.user_id, pending: r.pending }));
   const staffPeople = directory?.ok ? labelPeople(directory.directory.people) : [];
   const adminPeople = ((admins?.data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, label: `${p.full_name} (Super Admin, hanya baca)` }));
   const people = staffPeople;
@@ -117,12 +126,12 @@ export default async function MeetingDetailPage({ params }: Props) {
     <WorkflowSource>
       {session?.status !== "ok" && <MeetingDetailView meeting={shown} canManage={canManage} openActionItems={openActionItems} />}
       {session?.status === "ok" && (
-        <DatabaseMeetingDetail meeting={shown} canManage={canManage} canCancel={canCancel} openActionItems={openActionItems}>
+        <DatabaseMeetingDetail meeting={shown} canManage={canManage && !frozen} canCancel={canCancel && !frozen} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
-      {session?.status === "ok" && <DatabaseMeetingControls ceoIds={directory?.ok ? directory.directory.people.filter((p) => p.isCeo).map((p) => p.id) : []} meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={scopedPeople} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
-      {scopeCard && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}
+      {session?.status === "ok" && <DatabaseMeetingControls ceoIds={directory?.ok ? directory.directory.people.filter((p) => p.isCeo).map((p) => p.id) : []} meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={scopedPeople} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} attendance={attendanceRows} lock={lock} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
+      {scopeCard && !frozen && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}
       {notesClient && (canNote || noteList.length > 0) && (
-        <DatabaseActionNotes meetingId={meeting.id} canNote={canNote} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />
+        <DatabaseActionNotes meetingId={meeting.id} canNote={canNote && !frozen} notes={noteList.map((n) => ({ id: n.id, text: n.text, decisionId: n.decision_id, author: authors.get(n.created_by) ?? "" }))} />
       )}
         </DatabaseMeetingDetail>
       )}

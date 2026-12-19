@@ -16,6 +16,7 @@ export function DatabaseMinute({
   minute,
   version,
   canEdit,
+  locked = false,
   canReview,
   canAmend,
   workflow,
@@ -27,6 +28,8 @@ export function DatabaseMinute({
   minute: Minute;
   version: number;
   canEdit: boolean;
+  /** Rapat terkunci: tidak ada yang dapat mengubah notulen. */
+  locked?: boolean;
   canReview: boolean;
   canAmend: boolean;
   /** Database mendukung pengajuan, tinjauan, dan amandemen. */
@@ -53,6 +56,7 @@ export function DatabaseMinute({
       initialMinute={minute}
       database={{
         canEdit,
+        locked,
         version,
         people,
         onSave: async (content, expectedVersion) => {

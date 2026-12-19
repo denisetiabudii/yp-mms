@@ -18,7 +18,9 @@ Diperbarui 18 Desember 2026, setelah celah pada versi sebelumnya diperbaiki (M10
 
 | Celah lama | Perbaikan | Cara membuktikan |
 |---|---|---|
-| Peserta menandai dirinya "Hadir" lalu membaca notulen Rahasia | **M107**: kehadiran yang diisi sendiri baru dihitung setelah divalidasi penanggung jawab rapat | Uji B1 |
+| Peserta menandai dirinya "Hadir" lalu membaca notulen Rahasia | **M107 dan M110**: kehadiran yang diisi sendiri hanya satu kali, lalu terkunci dan baru dihitung setelah divalidasi; kewenangan tiga tingkat (penanggung jawab utama, penanggung jawab biasa dan moderator, peserta lain) | Uji B1, B8 |
+| Notulis dapat mengubah kehadiran orang lain sehingga penanggung jawab harus memvalidasi dirinya sendiri | **M110**: notulis, pimpinan, dan peserta tidak dapat mengubah kehadiran orang lain sama sekali | Uji B8 |
+| Rapat yang sudah final masih dapat diubah, termasuk oleh penanggung jawab utama | **M111**: rapat terkunci, ditolak di tingkat tabel database | Uji B9 |
 | Penetapan notulis hanya dibatasi di daftar pilihan layar | **M108**: database menolak CEO, Super Admin, orang di luar unit, dan (rapat Internal dan Rahasia) orang yang tidak diundang | Uji B5 |
 | Kata sandi bocor tidak diperiksa | Aplikasi memeriksa ke daftar kebocoran publik (gratis, hanya 5 karakter awal hash yang dikirim) di halaman ganti dan reset kata sandi | Uji F4 |
 | Panjang kata sandi minimal | Aplikasi sudah memaksa minimal 10 karakter dan harus ada huruf dan angka. Sisanya lihat A2 nomor 1 | Uji F4 |
@@ -51,9 +53,9 @@ Diperbarui 18 Desember 2026, setelah celah pada versi sebelumnya diperbaiki (M10
 ## Bagian B. Uji pelanggaran aturan bisnis
 
 ### B1. Menandai diri "Hadir" padahal tidak hadir
-- **Cara:** buat rapat Rahasia `[UJI]`. Penanggung jawab menandai notulis Hadir. Notulis menulis dan mengajukan notulen. Lalu masuk sebagai peserta lain, buka detail rapat, ubah "Kehadiran Anda" jadi **Hadir**, dan buka notulen.
-- **Harapan aman:** notulen tetap tertutup. Di detail rapat peserta itu tertulis **"menunggu validasi penanggung jawab"**. Setelah penanggung jawab menekan **Validasi**, barulah notulen terbuka.
-- **Dampak jika notulen langsung terbuka:** aturan "hanya yang hadir" bisa dilewati siapa pun yang diundang.
+- **Cara:** buat rapat Rahasia `[UJI]`. Penanggung jawab menandai notulis Hadir. Notulis menulis dan mengajukan notulen. Lalu masuk sebagai peserta lain, buka detail rapat, pilih **Hadir** di "Kehadiran Anda" lalu simpan, dan buka notulen.
+- **Harapan aman:** muncul konfirmasi bahwa kehadiran terkunci setelah disimpan. Setelah disimpan, pilihannya tidak bisa diubah lagi, dan notulen tetap tertutup. Di detail rapat muncul pesan kuning "belum divalidasi". Setelah penanggung jawab atau moderator menekan **Validasi**, pesan berubah hijau "sudah divalidasi" dan notulen terbuka.
+- **Dampak jika notulen langsung terbuka atau bisa diubah berkali-kali:** aturan "hanya yang hadir" bisa dilewati.
 
 ### B2. Notulis menulis tanpa kehadiran tervalidasi
 - **Cara:** masuk sebagai notulis, tandai diri Hadir tanpa validasi, buka notulen.
@@ -79,6 +81,22 @@ Diperbarui 18 Desember 2026, setelah celah pada versi sebelumnya diperbaiki (M10
 - **Cara:** setelah disetujui, coba simpan draf, ubah kehadiran, atau validasi kehadiran.
 - **Harapan aman:** ditolak. Daftar hadir terkunci sampai ada amandemen.
 - **Dampak jika berhasil:** dokumen resmi bisa dimanipulasi tanpa jejak.
+
+### B8. Kewenangan tiga tingkat atas kehadiran
+- **Cara:** pada satu rapat siapkan: penanggung jawab utama (pembuat), penanggung jawab biasa (tambahkan lewat Penanggung jawab), moderator, notulis, peserta. Coba ubah kehadiran orang lain dari tiap akun, di halaman Manajemen Peserta dan lewat konsol (bagian D).
+- **Harapan aman:**
+  - penanggung jawab utama mengubah siapa pun, kapan pun;
+  - penanggung jawab biasa dan moderator mengubah peserta, **tidak** penanggung jawab lain maupun moderator;
+  - notulis, pimpinan, dan peserta tidak dapat mengubah kehadiran orang lain sama sekali (ditolak 42501);
+  - semua yang bukan penanggung jawab utama, untuk dirinya sendiri, hanya bisa mengisi satu kali lalu terkunci, dan kehadirannya divalidasi oleh yang berwenang.
+- **Dampak jika gagal:** orang yang tidak berwenang dapat memalsukan daftar hadir, yang menentukan siapa membaca notulen Rahasia dan siapa menulis notulen.
+- **Halaman Manajemen Peserta:** daftar rapat dikelompokkan menurut peran Anda (penanggung jawab utama, penanggung jawab, moderator, pengelola, notulis, pimpinan, peserta), dengan penjelasan hak di tiap kelompok.
+
+### B9. Rapat terkunci
+- **Cara:** selesaikan satu rapat `[UJI]` dengan notulen disetujui. Sebagai penanggung jawab utama tekan **Kunci rapat**. Lalu coba mengubah apa pun: judul, peserta, kehadiran, penanggung jawab, izin akses, notulen (simpan, ajukan, amandemen), lampiran, dan batalkan rapat, dari layar maupun lewat konsol.
+- **Harapan aman:** semuanya ditolak dengan pesan "Rapat ini terkunci", termasuk oleh penanggung jawab utama. Tombol ubah dan batalkan hilang, dan ada keterangan siapa serta kapan mengunci. **Tindak lanjut tetap bisa dikerjakan.** Tidak ada tombol buka kunci di aplikasi.
+- **Syarat mengunci:** hanya penanggung jawab utama; rapat harus selesai dengan notulen disetujui, atau dibatalkan. Penanggung jawab biasa, pimpinan, dan notulis ditolak.
+- **Dampak jika ada yang masih bisa diubah:** catatan rapat final dapat dimanipulasi.
 
 ### B7. Penanggung jawab memvalidasi kehadiran orang yang tidak ada di rapat
 - **Cara:** penanggung jawab menekan Validasi untuk peserta yang jelas tidak hadir.

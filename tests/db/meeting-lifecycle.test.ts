@@ -188,14 +188,17 @@ describe("meetings: start and finish", () => {
   });
 
   describe("attendance after the meeting has started", () => {
-    it.each(["berlangsung", "selesai"])("%s: the notulis records everyone, a participant only themselves, and membership is frozen", async (status) => {
+    it.each(["berlangsung", "selesai"])("%s: the responsible manager records everyone, a participant only themselves (once), and membership is frozen", async (status) => {
       await inTx(async (q) => {
         const id = await create(q);
         let v = await advance(q, id, 1, "berlangsung");
 
         if (status === "selesai") v = await advance(q, id, v, "selesai");
 
+        // Migrasi 20270227000000: hanya penanggung jawab (pembuat rapat) yang mencatat kehadiran orang lain; notulis tidak.
         await become(q, u.notetaker);
+        expect(await codeOf(q, () => roster(q, id, v, rows("Hadir")))).toBe("42501");
+        await become(q, u.mgr);
         v = await roster(q, id, v, rows("Hadir"));
 
         await become(q, u.staff);

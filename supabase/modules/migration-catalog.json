@@ -752,6 +752,22 @@
       "versions": [
         "20270226000000"
       ]
+    },
+    {
+      "id": "S-attendance-responsible-only",
+      "title": "Kehadiran orang lain hanya oleh penanggung jawab",
+      "why": "Keputusan pemilik: notulis dan pihak lain tidak boleh mengubah kehadiran orang lain.",
+      "versions": [
+        "20270227000000"
+      ]
+    },
+    {
+      "id": "S-meeting-lock",
+      "title": "Rapat terkunci",
+      "why": "Keputusan pemilik: rapat final tidak dapat diubah siapa pun, termasuk penanggung jawab utama.",
+      "versions": [
+        "20270228000000"
+      ]
     }
   ],
   "migrations": {
@@ -1417,6 +1433,21 @@
         "20270115000000",
         "20270208000000",
         "20270225000000"
+      ]
+    },
+    "20270227000000": {
+      "purpose": "Hanya penanggung jawab rapat yang mengubah kehadiran peserta lain; mengisi sendiri tetap boleh dan menunggu validasi.",
+      "needs": [
+        "20270224000000",
+        "20270226000000"
+      ]
+    },
+    "20270228000000": {
+      "purpose": "Rapat final dapat dikunci penanggung jawab utama dan tidak dapat diubah apa pun; pengelompokan peran untuk layar.",
+      "needs": [
+        "20270227000000",
+        "20270221000000",
+        "20261217000000"
       ]
     }
   }

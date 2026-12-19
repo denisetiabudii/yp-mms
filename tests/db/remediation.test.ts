@@ -154,6 +154,8 @@ describe("remediation rules", () => {
         expect(await codeOf(q, () => attend(q, id, u.staff, "Izin"))).toBe("22023");
         expect(await codeOf(q, () => attend(q, id, u.staff, "Sakit", "  "))).toBe("22023");
         expect(await codeOf(q, () => attend(q, id, u.staff, "Izin", "Keperluan keluarga"))).toBe("ok");
+        // Migrasi 20270227000000: kehadiran sendiri terkunci setelah disimpan; langkah berikutnya dilakukan penanggung jawab (pembuat rapat).
+        await become(q, u.mgr);
         const version = async () => (await owner<{ v: number }>(q, "select row_version as v from public.meetings where id = $1", [id]))[0].v;
         const rows = async (status: string, note?: string) =>
           JSON.stringify((await owner<{ user_id: string; attendance_status: string }>(q, "select user_id, attendance_status from public.meeting_participants where meeting_id = $1", [id]))
@@ -165,7 +167,7 @@ describe("remediation rules", () => {
         expect((await owner<{ n: string | null }>(q, "select absence_note as n from public.meeting_participants where meeting_id = $1 and user_id = $2", [id, u.staff]))[0].n).toBeNull();
         await become(q, u.leader);
         await q("select public.meeting_advance($1, $2, 'berlangsung')", [id, await version()]);
-        await become(q, u.staff);
+        await become(q, u.mgr);
         expect(await codeOf(q, () => attend(q, id, u.staff, "Terlambat"))).toBe("ok");
       });
     });
