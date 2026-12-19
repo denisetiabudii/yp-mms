@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { googleCalendarUrl, meetingIcs, type CalendarMeeting } from "@/lib/integrations/calendar";
-import { whatsappShareUrl } from "@/lib/integrations/whatsapp-link";
+import { meetingShareText, whatsappShareUrl } from "@/lib/integrations/whatsapp-link";
 
 const base: CalendarMeeting = { id: "00000000-0000-4000-8000-000000000001", title: "Rapat Evaluasi, Program; Q4", classification: "Internal", startsAt: "2026-12-10T09:00:00+07:00", endsAt: "2026-12-10T11:00:00+07:00", location: "Ruang A", appUrl: "https://contoh.test/meetings/1" };
 
@@ -36,6 +36,20 @@ describe("calendar without credentials (.ics and Google Calendar template)", () 
 
   it("WhatsApp click-to-chat link encodes the text", () => {
     expect(whatsappShareUrl("Rapat & agenda")).toBe("https://wa.me/?text=Rapat%20%26%20agenda");
+  });
+
+  it("the shared message carries the title and place only for Umum meetings; the link itself never carries access", () => {
+    const m = { title: "Evaluasi Anggaran", date: "2026-12-21", startTime: "09:00", location: "Ruang Rapat 2" };
+    const url = "https://yp-mms.vercel.app/meetings/abc";
+
+    expect(meetingShareText({ ...m, classification: "Umum" }, url)).toMatch(/Evaluasi Anggaran.*Ruang Rapat 2/);
+    for (const classification of ["Internal", "Rahasia"]) {
+      const text = meetingShareText({ ...m, classification }, url);
+
+      expect(text).not.toMatch(/Evaluasi|Anggaran|Ruang/);
+      expect(text).toContain(url);
+      expect(text).toMatch(/perlu masuk dan memiliki akses/);
+    }
   });
 });
 

@@ -779,6 +779,14 @@
         "20270301000002",
         "20270301000003"
       ]
+    },
+    {
+      "id": "S-ui-rules-in-database",
+      "title": "Aturan tampilan juga dijaga database",
+      "why": "Keputusan pemilik: aturan yang hanya dijaga tampilan harus selaras dengan database.",
+      "versions": [
+        "20270302000000"
+      ]
     }
   ],
   "migrations": {
@@ -1510,6 +1518,12 @@
         "20261122000000",
         "20270220000000",
         "20270223000000"
+      ]
+    },
+    "20270302000000": {
+      "purpose": "Pemilik keputusan harus peserta rapat dan bukan penyimpan notulen; CEO tidak dapat menjadi notulis lewat buat/ubah rapat",
+      "needs": [
+        "20270301000003"
       ]
     }
   }

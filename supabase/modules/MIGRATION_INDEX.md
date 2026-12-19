@@ -782,3 +782,11 @@ Keputusan pemilik: perubahan penanggung jawab biasa dan moderator harus disetuju
 | 113 | [20270301000001_meeting_change_gates_a.sql](05-meetings/migrations/20270301000001_meeting_change_gates_a.sql) | 05-meetings | Pagar persetujuan (YP003) pada fungsi rapat yang sudah ada, bagian 1 dari 3. | 20270301000000, 20270228000000, 20261209000000, 20261129000000, 20270113000000, 20261122000000, 20270220000000, 20270223000000 |
 | 114 | [20270301000002_meeting_change_gates_b.sql](05-meetings/migrations/20270301000002_meeting_change_gates_b.sql) | 05-meetings | Pagar persetujuan (YP003) pada fungsi rapat yang sudah ada, bagian 2 dari 3. | 20270301000000, 20270228000000, 20261209000000, 20261129000000, 20270113000000, 20261122000000, 20270220000000, 20270223000000 |
 | 115 | [20270301000003_meeting_change_gates_c.sql](05-meetings/migrations/20270301000003_meeting_change_gates_c.sql) | 05-meetings | Pagar persetujuan (YP003) pada fungsi rapat yang sudah ada, bagian 3 dari 3. | 20270301000000, 20270228000000, 20261209000000, 20261129000000, 20270113000000, 20261122000000, 20270220000000, 20270223000000 |
+
+## Stage S-ui-rules-in-database: Aturan tampilan juga dijaga database
+
+Keputusan pemilik: aturan yang hanya dijaga tampilan harus selaras dengan database.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 116 | [20270302000000_ui_rules_enforced_in_database.sql](05-meetings/migrations/20270302000000_ui_rules_enforced_in_database.sql) | 05-meetings | Pemilik keputusan harus peserta rapat dan bukan penyimpan notulen; CEO tidak dapat menjadi notulis lewat buat/ubah rapat | 20270301000003 |
