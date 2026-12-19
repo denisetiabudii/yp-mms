@@ -2,7 +2,7 @@
 
 Untuk developer yang menguji aplikasi dengan akunnya sendiri sebelum presentasi ke klien. Setiap skenario berisi akun yang dipakai, langkah, dan hasil yang harus terlihat. Centang ☐ bila sesuai; catat nomor skenario bila tidak sesuai.
 
-Lingkungan: database dan Vercel yang sekarang adalah **lingkungan pengembangan**. Data uji boleh dibuat bebas; beri awalan `[UJI]` pada judul agar mudah dikenali.
+Lingkungan: database dan Vercel yang sekarang adalah **lingkungan pengembangan**. Data uji boleh dibuat bebas; beri awalan `[UJI]` pada judul agar mudah dikenali. Struktur dan akun uji sudah mengikuti PRD (lihat 0.1b: peta unit × peran dan daftar nama akun); tiap skenario menyebut akun yang dipakai.
 
 ---
 
@@ -31,35 +31,57 @@ Lingkungan: database dan Vercel yang sekarang adalah **lingkungan pengembangan**
 3. Buka e-mail undangan, klik tautannya, buat kata sandi.
 4. Masuk dengan akun baru. ☐ Halaman awal adalah **Organisasi** (Super Admin tidak punya dasbor rapat).
 
-### 0.1b Opsi cepat: akun dummy yang sudah ada + satu akun e-mail asli
+### 0.1b Akun uji berbasis struktur PRD (pakai ini)
 
-Database pengembangan sudah memiliki akun untuk kedelapan peran (Super Admin, CEO, Direktur Unit, Manager, Kepala Divisi, Notulis, Pimpinan Rapat, Staff) dengan penugasan di unit "[UJI] Unit Pengujian" dan "[UJI] Departemen Pengujian". Kata sandi sementara ada di berkas akun uji lokal Anda (jangan disalin ke dokumen ini). Dengan opsi ini Anda dapat **melewati 0.2** dan membuat hanya satu akun asli:
+Per 19 Des 2026 database pengembangan hanya berisi struktur PRD: **Yuk Peduli Grup**; unit **LAZ Yuk Peduli**, **Badan Wakaf Yuk Peduli**, **TKQ Madinatul Quran**, **RTQ Madinatul Quran**, **Kemasjidan**; departemen LAZ **Fundraising** (divisi ADS, CMS, CRM), **Program**, **Keuangan**, **CRM**, **Marketing**; dan lima jenis rapat PRD (Rutin, Koordinasi, Evaluasi, Pengambilan Keputusan, Khusus). Semua unit "[UJI…]", "Ngawi", dan sejenisnya sudah dihapus.
 
-- **Akun asli Anda:** undang lewat Super Admin dengan e-mail asli, peran **Staff** di "[UJI] Departemen Pengujian" (menerima undangan rapat, tugas, perbaikan, verifikasi). Peran dapat diganti kapan saja lewat Pengguna & Hak Akses untuk mencoba sudut pandang lain.
-- **"Orang luar" (tidak boleh melihat rapat unit lain):** Kepala Divisi di departemen lain (mis. Siti Rahmawati di "[UJI-ISO] Departemen B").
-- **Hanya akun asli yang dapat menguji:** e-mail undangan sungguhan, lupa kata sandi, serta salinan e-mail/WhatsApp (5.2). Akun dummy tidak punya kotak masuk; notifikasi dalam aplikasi tetap sama untuk semua akun.
-- Gunakan profil peramban terpisah untuk setiap akun yang masuk bersamaan.
+E-mail dan kata sandi sementara tiap akun ada di `.local/TEST_ACCOUNTS.local.md` (cari nama lengkapnya; jangan disalin ke dokumen ini). Pakai satu profil peramban per akun bila beberapa peran masuk bersamaan.
 
-### 0.2 Satu akun untuk setiap peran (memakai satu kotak masuk)
+#### Peta: unit mana yang punya akun untuk peran apa
 
-Gmail menerima alamat dengan tanda `+`: semua e-mail ke `namaanda+manager@gmail.com` masuk ke `namaanda@gmail.com`, tetapi bagi aplikasi itu akun yang berbeda. Undang delapan akun dari akun Super Admin Anda:
+| Unit atau departemen | Direktur / Mudir | Manager | Kepala Divisi / Koordinator | Notulis | Staff | Lengkap untuk uji alur? |
+|---|---|---|---|---|---|---|
+| **Yuk Peduli Grup** | CEO: **Budi Hartono**, **deni** (akun pemilik, jangan dipakai uji) | **Manager Grup (uji)** | | | | Hanya CEO dan peserta wajib tingkat grup |
+| **LAZ Yuk Peduli** (tingkat unit) | **Rina Kusumawati**, **Direktur Unit A (uji)** | | | **Nurul Hidayah** | | Ya, bersama departemennya |
+| LAZ › **Program** | (induk: Rina) | **Dimas Pratama** | **Fajar Nugroho** (Koordinator, dipakai sebagai Pimpinan Rapat) | **Andi Saputra** (peran Notulis) | **Eko Prasetyo**, **Maya Permata** | **Ya, ini unit uji utama: semua peran ada** |
+| LAZ › **Fundraising** | (induk: Rina) | **Ahmad Fauzi**, **Manager A1 (uji)** | **Rahmat Hidayat** (divisi ADS) | | **Rizky Pratama** | Untuk rapat dua Manager dan divisi |
+| LAZ › **Keuangan** | (induk: Rina) | **Budi Santoso**, **Manager A2 (uji)** | **alex1** | | **Tri Wahyuni** | Untuk uji lintas departemen |
+| LAZ › **CRM** | (induk: Rina) | | **Dewi Lestari** (Kepala Divisi), **Siti Rahmawati** (Koordinator) | | | **Orang luar** bagi Program |
+| LAZ › **Marketing** | (induk: Rina) | **Lina Marlina**, **Manager A3 (uji)** | | | | Manager tambahan |
+| **Badan Wakaf Yuk Peduli** | **Hasan Basri** (Mudir), **Direktur Unit B (uji)** | **tidak ada (sengaja)** | | **Anisa Putri** | **Sari Wulandari** | Untuk uji **mutasi personel** (unit kekurangan Manager) dan **orang luar unit** |
+| **TKQ Madinatul Quran** | **Fatimah Azzahra** (Mudir) | | | | **Ilham Ramadhan** | Unit kecil: uji akses lintas unit |
+| **RTQ Madinatul Quran** | **Yusuf Maulana** (Mudir) | | | | **Maryam Zahra** | Unit kecil: uji akses lintas unit |
+| **Kemasjidan** | | | **Umar Faruq** (Koordinator) | | **Fikri Hakim** | Unit kecil: uji akses lintas unit |
 
-| Akun | Peran | Penugasan yang disarankan |
+Akun administrasi: **Arif Setiawan** (Super Admin Grup), **Admin Unit A (uji)** (Super Admin Unit LAZ), **Admin Unit B (uji)** (Super Admin Unit Badan Wakaf), **Staf Unit B (uji)** (Super Admin Unit RTQ; sisa uji "Super Admin eksklusif", jangan dipakai sebagai staf biasa).
+
+**Kesimpulan:** satu-satunya tempat yang memiliki **semua** peran adalah **LAZ Yuk Peduli › Program** (dengan Rina di induknya, Manager Grup (uji) sebagai peserta wajib tingkat grup, dan Budi Hartono sebagai CEO). Hampir semua skenario rapat di bagian 2 sampai 7 dijalankan di sana. Unit lain dipakai sebagai "orang luar" atau untuk skenario khusus yang disebut di tiap bagian.
+
+#### Peran uji yang dipakai di panduan ini
+
+| Peran dalam skenario | Akun | Catatan |
 |---|---|---|
-| `…+ceo@` | CEO | Grup (jabatan CEO) |
-| `…+direktur@` | Direktur Unit | Unit A (Direktur) |
-| `…+manager@` | Manager | Departemen A1 di Unit A |
-| `…+kadiv@` | Kepala Divisi | Divisi A1-x di Departemen A1 |
-| `…+notulis@` | Notulis | Unit A |
-| `…+pimpinan@` | Pimpinan Rapat | Unit A |
-| `…+staff@` | Staff | Departemen A1 |
-| `…+luar@` | Staff | Unit B (untuk menguji bahwa orang unit lain TIDAK melihat rapat) |
+| Super Admin Grup | Arif Setiawan | Tidak punya dasbor rapat |
+| CEO | Budi Hartono | Melihat semua rapat; tidak masuk daftar peserta wajib |
+| Direktur LAZ | Rina Kusumawati | Penyelenggara rapat tingkat unit LAZ |
+| Manager Program (penanggung jawab utama) | Dimas Pratama | Pembuat rapat uji utama |
+| Penanggung jawab biasa | Manager Grup (uji) (berwenang di semua node) atau Ahmad Fauzi / Manager A1 (uji) bila rapatnya di Fundraising | Syarat: pengelola aktif yang cakupannya meliputi rapat |
+| Pimpinan Rapat | Fajar Nugroho | |
+| Notulis | Andi Saputra (Program) atau Nurul Hidayah (LAZ) | Notulis harus hadir dan divalidasi untuk menulis notulen |
+| Moderator | Maya Permata | |
+| Peserta biasa | Eko Prasetyo, Maya Permata | |
+| Orang luar departemen | Siti Rahmawati atau Dewi Lestari (CRM) | |
+| Orang luar unit | Sari Wulandari (Badan Wakaf), Ilham Ramadhan (TKQ) | |
+| Admin unit | Admin Unit A (uji) untuk LAZ; Admin Unit B (uji) untuk Badan Wakaf | |
 
-Gunakan beberapa profil peramban (Chrome: Profil, atau jendela Samaran + peramban lain) agar beberapa peran dapat masuk bersamaan.
+### 0.2 Akun dengan e-mail asli (opsional)
 
-### 0.3 Struktur organisasi minimal
+Untuk menguji e-mail undangan sungguhan, lupa kata sandi, serta salinan e-mail dan WhatsApp (5.2), undang satu akun lewat Super Admin dengan e-mail asli Anda: peran **Staff** di **LAZ › Program**. Gmail menerima `namaanda+eko@gmail.com` ke kotak masuk yang sama. Akun dummy tidak punya kotak masuk; notifikasi dalam aplikasi tetap sama untuk semua akun.
 
-Lihat skenario 1.1. Diperlukan: Grup → Unit A (+ Departemen A1 → Divisi) dan Unit B, serta jabatan CEO, Direktur, Manager, Kepala Divisi, Staff, Notulis, Koordinator.
+### 0.3 Struktur organisasi
+
+Sudah tersedia (lihat 0.1b). Skenario 1.1 menambah node baru; hapus lagi atau nonaktifkan setelah uji agar struktur tetap sama dengan PRD.
+
 
 ### 0.4 Integrasi opsional (bila ingin menguji bagian 5 dan 8 sepenuhnya)
 
@@ -95,7 +117,7 @@ Diisi sebagai **Environment Variables** di Vercel (Settings → Environment Vari
 3. **Template notulen**: isi petunjuk dan kerangka pembahasan untuk satu jenis rapat. ☐ Notulen baru jenis itu terisi kerangka tersebut (skenario 3.1).
 
 ### 1.3 Tim dan komite
-1. **Organisasi → Tim dan Komite → Tambah tim** "[UJI] Komite Audit". **Atur anggota**: centang Staff, Notulis, dan akun Unit B. **Simpan anggota**.
+1. **Organisasi → Tim dan Komite → Tambah tim** "[UJI] Komite Audit". **Atur anggota**: centang Staff, Notulis, dan akun Badan Wakaf Yuk Peduli. **Simpan anggota**.
 2. ☐ Nama tim ganda ditolak. ☐ Super Admin tidak bisa dijadikan anggota.
 3. Nonaktifkan tim. ☐ Tim tidak muncul lagi di form rapat (skenario 2.1).
 
@@ -128,47 +150,47 @@ Butuh: akun Super Admin Grup, CEO, satu Direktur/Mudir unit, dan akun biasa.
 6. **Organisasi → Pohon Hak Akses**: ☐ pohon grup sampai divisi tampil; klik sebuah node. ☐ Tampil jabatan dan pemegangnya, wewenang yang turun dari induk, siapa dapat melihat/mengelola rapat, pengurus administrasi, dan penyetuju. ☐ Peringatan muncul untuk unit tanpa Direktur atau tanpa pengelola rapat. ☐ Sebagai Super Admin Unit, hanya subpohon unitnya yang tampil.
 7. ☐ Jabatan **Notulis** tersedia di pilihan jabatan setiap unit/departemen/divisi (hak akses Staff).
 
-### 1.4d Mutasi personel antar unit (skenario Unit B kekurangan Manager)
-Akun uji (lihat `.local/TEST_ACCOUNTS.local.md`): Super Admin Grup, CEO, Super Admin Unit A, Super Admin Unit B, Direktur Unit A, Direktur Unit B, dan tiga Manager di Unit A. Unit B punya staf tetapi tidak punya Manager. Setiap langkah di bawah minta persetujuan; permintaan diajukan otomatis dan dilihat penyetujunya di **Persetujuan Admin**.
-1. **Kebutuhan.** Masuk sebagai Super Admin Unit B → **Mutasi Personel** → ajukan kebutuhan "Manager" untuk Unit B. ☐ Ditolak dengan pesan perlu persetujuan; permintaan terajukan. Masuk sebagai **CEO** → Persetujuan Admin → setujui dengan kata sandi CEO (persetujuan perubahan oleh Super Admin selalu di CEO, bukan Direktur Unit; sesuai pengujian 16 Des 2026). ☐ Direktur Unit A tidak melihat permintaan itu. Kembali sebagai Super Admin Unit B, ajukan lagi. ☐ Kebutuhan tercatat (status "Mencari calon").
-2. **Calon.** Masuk sebagai Super Admin Grup → Mutasi Personel. ☐ Super Admin Unit tidak punya tombol ini. Pilih unit sumber **Unit A**, pilih satu Manager, tulis catatan, ajukan. ☐ Status "Menunggu keputusan unit sumber".
-3. **Keputusan unit sumber.** ☐ Super Admin Grup dan Super Admin Unit B tidak dapat memutuskan. Masuk sebagai Super Admin Unit A: **Tolak** dengan catatan (uji satu kali; status "Ditolak unit sumber" dan selesai). Ulangi dengan kebutuhan baru, lalu **Setujui pelepasan**. Isi **Catatan keputusan** (5–300 karakter) lebih dulu; kolom ini wajib juga untuk menyetujui. ☐ Ditolak sampai **CEO** menyetujui permintaannya di Persetujuan Admin; ☐ Direktur Unit A dan Direktur Unit B tidak melihat permintaan itu (sesuai pengujian 16 Des 2026: perubahan Super Admin selalu di CEO). Setelah disetujui, ulangi "Setujui pelepasan". ☐ Status "Disetujui unit sumber, siap dilaksanakan".
-4. **Pelaksanaan.** Sebagai Super Admin Grup klik **Laksanakan perpindahan**. ☐ Ditolak sampai dua persetujuan ada: "(induk)" lalu "(tujuan)". Keduanya muncul di **CEO atau wakilnya** (Direktur Unit tidak melihatnya); setujui satu, ulangi "Laksanakan perpindahan", lalu setujui yang kedua dan ulangi lagi. ☐ Manager itu berpindah: penugasannya di Unit A berakhir dan ia menjadi Manager di Unit B; sesinya berakhir dan ia diberi tahu. ☐ Mengulang pelaksanaan ditolak.
-5. ☐ Audit Log mencatat kebutuhan, calon, keputusan unit sumber, setiap persetujuan, dan mutasi. ☐ Pohon Hak Akses menampilkan Manager itu di Unit B dan tidak lagi di Unit A. ☐ Bila Manager itu penanggung jawab tunggal rapat Rahasia, pelaksanaan ditolak sampai tanggung jawab dialihkan.
+### 1.4d Mutasi personel antar unit (skenario Badan Wakaf Yuk Peduli kekurangan Manager)
+Akun uji (lihat `.local/TEST_ACCOUNTS.local.md`): Super Admin Grup, CEO, Admin Unit A (uji) (Super Admin LAZ), Admin Unit B (uji) (Super Admin Badan Wakaf), Direktur Unit A (uji), Direktur Unit B (uji), dan tiga Manager di LAZ Yuk Peduli. Badan Wakaf Yuk Peduli punya staf tetapi tidak punya Manager. Setiap langkah di bawah minta persetujuan; permintaan diajukan otomatis dan dilihat penyetujunya di **Persetujuan Admin**.
+1. **Kebutuhan.** Masuk sebagai Admin Unit B (uji) (Super Admin Badan Wakaf) → **Mutasi Personel** → ajukan kebutuhan "Manager" untuk Badan Wakaf Yuk Peduli. ☐ Ditolak dengan pesan perlu persetujuan; permintaan terajukan. Masuk sebagai **CEO** → Persetujuan Admin → setujui dengan kata sandi CEO (persetujuan perubahan oleh Super Admin selalu di CEO, bukan Direktur Unit; sesuai pengujian 16 Des 2026). ☐ Direktur Unit A (uji) tidak melihat permintaan itu. Kembali sebagai Admin Unit B (uji) (Super Admin Badan Wakaf), ajukan lagi. ☐ Kebutuhan tercatat (status "Mencari calon").
+2. **Calon.** Masuk sebagai Super Admin Grup → Mutasi Personel. ☐ Super Admin Unit tidak punya tombol ini. Pilih unit sumber **LAZ Yuk Peduli**, pilih satu Manager, tulis catatan, ajukan. ☐ Status "Menunggu keputusan unit sumber".
+3. **Keputusan unit sumber.** ☐ Super Admin Grup dan Admin Unit B (uji) (Super Admin Badan Wakaf) tidak dapat memutuskan. Masuk sebagai Admin Unit A (uji) (Super Admin LAZ): **Tolak** dengan catatan (uji satu kali; status "Ditolak unit sumber" dan selesai). Ulangi dengan kebutuhan baru, lalu **Setujui pelepasan**. Isi **Catatan keputusan** (5–300 karakter) lebih dulu; kolom ini wajib juga untuk menyetujui. ☐ Ditolak sampai **CEO** menyetujui permintaannya di Persetujuan Admin; ☐ Direktur Unit A (uji) dan Direktur Unit B (uji) tidak melihat permintaan itu (sesuai pengujian 16 Des 2026: perubahan Super Admin selalu di CEO). Setelah disetujui, ulangi "Setujui pelepasan". ☐ Status "Disetujui unit sumber, siap dilaksanakan".
+4. **Pelaksanaan.** Sebagai Super Admin Grup klik **Laksanakan perpindahan**. ☐ Ditolak sampai dua persetujuan ada: "(induk)" lalu "(tujuan)". Keduanya muncul di **CEO atau wakilnya** (Direktur Unit tidak melihatnya); setujui satu, ulangi "Laksanakan perpindahan", lalu setujui yang kedua dan ulangi lagi. ☐ Manager itu berpindah: penugasannya di LAZ Yuk Peduli berakhir dan ia menjadi Manager di Badan Wakaf Yuk Peduli; sesinya berakhir dan ia diberi tahu. ☐ Mengulang pelaksanaan ditolak.
+5. ☐ Audit Log mencatat kebutuhan, calon, keputusan unit sumber, setiap persetujuan, dan mutasi. ☐ Pohon Hak Akses menampilkan Manager itu di Badan Wakaf Yuk Peduli dan tidak lagi di LAZ Yuk Peduli. ☐ Bila Manager itu penanggung jawab tunggal rapat Rahasia, pelaksanaan ditolak sampai tanggung jawab dialihkan.
 6. **Membatalkan.** ☐ Pemohon atau Super Admin Grup dapat membatalkan permintaan yang belum selesai; Super Admin Unit lain tidak.
 
 ### 1.4e Hak turun ke anak dan cakupan rapat per node
-Butuh: unit "[UJI-H] Unit A" dengan Departemen A1 (akun uji skenario mutasi), serta akun staf di unit dan di departemen. Pakai akun Manager A1 (Departemen A1) dan Direktur Unit A.
-1. Sebagai **Direktur Unit A**, buat rapat **Umum** milik Unit A ([UJI] judulnya). ☐ Staf yang bertugas langsung di Unit A melihatnya di kalender. ☐ **Manager A1** (di departemen di bawahnya) **tidak** melihatnya, walau satu unit: anak tidak melihat rapat milik induknya.
-2. Di halaman detail rapat itu, kartu **Cakupan rapat** → centang **Departemen A1** → **Simpan cakupan**. ☐ Manager A1 sekarang melihat rapat itu. ☐ Departemen lain di Unit A yang tidak dicentang tetap tidak melihat. ☐ Audit Log mencatat "Ubah cakupan".
-3. Buat rapat Umum milik **Departemen A1** (sebagai Manager A1). ☐ Direktur Unit A (induknya) melihatnya; ☐ staf departemen saudara tidak.
+Unit **LAZ Yuk Peduli** dengan departemen **Fundraising** dan **Keuangan**. Akun: **Direktur Unit A (uji)** (Direktur LAZ), **Manager A1 (uji)** (Manager Fundraising, ditulis "Manager A1" di bawah), **Nurul Hidayah** (staf tingkat unit LAZ), **Rizky Pratama** (staf Fundraising), dan **Tri Wahyuni** (staf Keuangan, departemen saudara).
+1. Sebagai **Direktur Unit A (uji)**, buat rapat **Umum** milik LAZ Yuk Peduli ([UJI] judulnya). ☐ Staf yang bertugas langsung di LAZ Yuk Peduli melihatnya di kalender. ☐ **Manager A1** (di departemen di bawahnya) **tidak** melihatnya, walau satu unit: anak tidak melihat rapat milik induknya.
+2. Di halaman detail rapat itu, kartu **Cakupan rapat** → centang **Fundraising (LAZ)** → **Simpan cakupan**. ☐ Manager A1 sekarang melihat rapat itu. ☐ Departemen lain di LAZ Yuk Peduli yang tidak dicentang tetap tidak melihat. ☐ Audit Log mencatat "Ubah cakupan".
+3. Buat rapat Umum milik **Fundraising (LAZ)** (sebagai Manager A1). ☐ Direktur Unit A (uji) (induknya) melihatnya; ☐ staf departemen saudara tidak.
 4. Rapat **Rahasia**: ☐ kartu Cakupan tidak muncul / menolak (Rahasia tidak memakai cakupan node); ☐ tetap hanya terlihat oleh yang terlibat atau diberi izin.
 5. Hapus centang lalu simpan. ☐ Rapat kembali hanya terlihat node pemiliknya dan induknya.
 6. ☐ **Pohon Hak Akses** menjelaskan hal yang sama untuk node mana pun.
-7. **Cakupan di formulir pembuatan rapat:** buka **Rapat → Buat rapat**, pilih Unit A (tanpa departemen). ☐ Muncul kotak "Cakupan rapat (opsional)" berisi departemen/divisi di bawah Unit A, berjenjang. Pilih Departemen A1 lalu simpan. ☐ Rapat langsung terlihat oleh Manager A1 tanpa perlu membuka kartu cakupan. ☐ Pilih klasifikasi **Rahasia**: kotak hilang. ☐ Pilih departemen sebagai penyelenggara: kotak hanya memuat divisi di bawahnya. ☐ Mengubah rapat yang sudah ada tidak menampilkan kotak ini (ubah lewat kartu di halaman rapat).
+7. **Cakupan di formulir pembuatan rapat:** buka **Rapat → Buat rapat**, pilih LAZ Yuk Peduli (tanpa departemen). ☐ Muncul kotak "Cakupan rapat (opsional)" berisi departemen/divisi di bawah LAZ Yuk Peduli, berjenjang. Pilih Fundraising (LAZ) lalu simpan. ☐ Rapat langsung terlihat oleh Manager A1 tanpa perlu membuka kartu cakupan. ☐ Pilih klasifikasi **Rahasia**: kotak hilang. ☐ Pilih departemen sebagai penyelenggara: kotak hanya memuat divisi di bawahnya. ☐ Mengubah rapat yang sudah ada tidak menampilkan kotak ini (ubah lewat kartu di halaman rapat).
 
 ### 1.4f Minimal tiga pengguna dari induk di setiap rapat
-Pakai unit "[UJI-H] Unit A" dengan Departemen A1 (Direktur Unit A adalah satu-satunya pengguna di node Unit A, jadi untuk rapat departemen yang wajib hanya dia) dan akun CEO (grup punya dua CEO, jadi rapat unit wajib menyertakan keduanya).
-1. Sebagai **Manager A1**, buka **Rapat → Buat rapat** untuk Departemen A1. ☐ Di bagian Peserta muncul pemberitahuan "Wajib menyertakan minimal N pengguna dari [Unit A] (induk): sudah 0". Simpan tanpa menambahkan. ☐ Ditolak dengan pesan yang sama.
-2. Klik **Tambahkan yang kurang**. ☐ Direktur Unit A masuk ke peserta; pemberitahuan menjadi hijau. ☐ Rapat tersimpan. ☐ Direktur Unit A melihat rapat itu (juga bila klasifikasinya Rahasia, karena ia terlibat).
-3. Sebagai **Direktur Unit A**, buat rapat milik Unit A. ☐ Wajib menyertakan CEO (dua orang, karena grup hanya punya dua). ☐ Tombol "Tambahkan yang kurang" memilihnya.
-4. Ubah rapat Departemen A1 dan hapus Direktur Unit A dari peserta. ☐ Ditolak. ☐ Mengubah hanya status kehadiran tidak ditolak.
+Pakai unit **LAZ Yuk Peduli** dengan departemen **Fundraising**. Pengguna di tingkat unit LAZ: **Rina Kusumawati**, **Direktur Unit A (uji)**, dan **Nurul Hidayah**. Pengguna di tingkat grup yang wajib diundang: **Manager Grup (uji)** (CEO tidak masuk daftar karena sudah melihat semua rapat). Angka "minimal N" yang tampil di pemberitahuan mengikuti jumlah itu; ikuti angka yang tampil.
+1. Sebagai **Manager A1**, buka **Rapat → Buat rapat** untuk Fundraising (LAZ). ☐ Di bagian Peserta muncul pemberitahuan "Wajib menyertakan minimal N pengguna dari [LAZ Yuk Peduli] (induk): sudah 0". Simpan tanpa menambahkan. ☐ Ditolak dengan pesan yang sama.
+2. Klik **Tambahkan yang kurang**. ☐ Direktur Unit A (uji) masuk ke peserta; pemberitahuan menjadi hijau. ☐ Rapat tersimpan. ☐ Direktur Unit A (uji) melihat rapat itu (juga bila klasifikasinya Rahasia, karena ia terlibat).
+3. Sebagai **Direktur Unit A (uji)**, buat rapat milik LAZ Yuk Peduli. ☐ Wajib menyertakan wakil tingkat grup (**Manager Grup (uji)**). ☐ Tombol "Tambahkan yang kurang" memilihnya.
+4. Ubah rapat Fundraising (LAZ) dan hapus Direktur Unit A (uji) dari peserta. ☐ Ditolak. ☐ Mengubah hanya status kehadiran tidak ditolak.
 5. Batalkan rapat. ☐ Peserta induk boleh dihapus dari rapat yang sudah dibatalkan atau selesai (tidak diperiksa).
 6. ☐ Rapat lama yang dibuat sebelum aturan ini tidak berubah; kewajiban baru berlaku saat peserta, pimpinan, notulis, moderator, atau node-nya diubah.
 
 ### 1.4g Dropdown orang per node
-1. Buka **Rapat → Buat rapat**, pilih Unit A. ☐ Dropdown Pimpinan, Notulis, Moderator, dan Pemilik agenda berisi kelompok per node (Unit A dan departemennya lebih dulu, lalu unit lain, lalu "Tanpa penempatan"). ☐ Tiap orang muncul sekali. ☐ Pilih orang dari unit lain tetap bisa.
-2. Ganti ke Unit B. ☐ Urutan kelompok berubah: Unit B di atas.
+1. Buka **Rapat → Buat rapat**, pilih LAZ Yuk Peduli. ☐ Dropdown Pimpinan, Notulis, Moderator, dan Pemilik agenda berisi kelompok per node (LAZ Yuk Peduli dan departemennya lebih dulu, lalu unit lain, lalu "Tanpa penempatan"). ☐ Tiap orang muncul sekali. ☐ Pilih orang dari unit lain tetap bisa.
+2. Ganti ke Badan Wakaf Yuk Peduli. ☐ Urutan kelompok berubah: Badan Wakaf Yuk Peduli di atas.
 
 ### 1.4h Audit log per unit
-Pakai akun Admin Unit A dan Admin Unit B (akun uji skenario mutasi), serta Super Admin Grup.
-1. Sebagai **Manager A1**, ubah satu rapat atau profil sederhana, lalu sebagai **Staf Unit B** lakukan satu perubahan. Sebagai **Super Admin Grup**, ubah nama akun salah satu staf Unit A.
-2. Masuk sebagai **Admin Unit A**, buka **Audit Log**. ☐ Muncul keterangan "Menampilkan kejadian yang menyentuh [Unit A] dan unit di bawahnya". ☐ Terlihat kejadian Manager A1 dan perubahan akun staf Unit A oleh Super Admin Grup. ☐ Kejadian Staf Unit B tidak terlihat. ☐ Pengaturan global (mis. batas sesi) tidak terlihat.
-3. Masuk sebagai **Admin Unit B**. ☐ Hanya kejadian Unit B. ☐ Tombol Unduh CSV hanya memuat baris yang tampil.
+Pakai akun Admin Unit A (uji) dan Admin Unit B (uji) (akun uji skenario mutasi), serta Super Admin Grup.
+1. Sebagai **Manager A1**, ubah satu rapat atau profil sederhana, lalu sebagai **Sari Wulandari** (staf Badan Wakaf) lakukan satu perubahan (mis. ubah profil sendiri). Sebagai **Super Admin Grup**, ubah nama akun **Rizky Pratama** (staf LAZ).
+2. Masuk sebagai **Admin Unit A (uji)**, buka **Audit Log**. ☐ Muncul keterangan "Menampilkan kejadian yang menyentuh [LAZ Yuk Peduli] dan unit di bawahnya". ☐ Terlihat kejadian Manager A1 dan perubahan akun staf LAZ Yuk Peduli oleh Super Admin Grup. ☐ Kejadian Sari Wulandari tidak terlihat. ☐ Pengaturan global (mis. batas sesi) tidak terlihat.
+3. Masuk sebagai **Admin Unit B (uji)**. ☐ Hanya kejadian Badan Wakaf Yuk Peduli. ☐ Tombol Unduh CSV hanya memuat baris yang tampil.
 4. Masuk sebagai **Super Admin Grup**. ☐ Semua kejadian terlihat. ☐ Kejadian lama (sebelum fitur ini) hanya terlihat di sini, bukan oleh Admin Unit.
 
 ### 1.4i Peringatan global hanya ke Super Admin Grup
-1. Sebagai staf yang punya pekerjaan tertunda di rapat yang tidak bisa dibuka, ajukan akses sementara (lihat 1.x akses sementara). ☐ **Super Admin Grup** menerima pemberitahuan "permintaan akses sementara". ☐ **Admin Unit A** dan **Admin Unit B** tidak menerima.
+1. Sebagai staf yang punya pekerjaan tertunda di rapat yang tidak bisa dibuka, ajukan akses sementara (lihat 1.x akses sementara). ☐ **Super Admin Grup** menerima pemberitahuan "permintaan akses sementara". ☐ **Admin Unit A (uji)** dan **Admin Unit B (uji)** tidak menerima.
 2. Nonaktifkan akun yang menjadi penanggung jawab utama sebuah rapat. ☐ Pemberitahuan koordinasi hanya diterima Super Admin Grup.
 
 ### 1.4j Rapat tingkat grup
@@ -178,19 +200,19 @@ Butuh satu akun role pengelola (Manager/Direktur/Koordinator) yang ditugaskan di
 3. ☐ Staf di unit yang dipilih melihat rapat (klasifikasi Umum); staf unit lain tidak. ☐ Departemen di bawah unit terpilih tidak otomatis melihat sebelum dicentang.
 
 ### 1.4k Persetujuan untuk semua tindakan Super Admin (Tahap I)
-Gambar jalurnya ada di `docs/diagram/POHON_STRUKTUR_DAN_PERSETUJUAN.svg`. Pakai Super Admin Grup dan akun CEO (serta Direktur Unit A).
-1. **Organisasi → Struktur**: tambah satu departemen di bawah Unit A. ☐ Muncul pesan "perlu persetujuan; permintaan sudah diajukan". ☐ Di **Persetujuan Administrasi** muncul permintaan "Menambah node organisasi" yang dapat disetujui **Direktur Unit A** (juga CEO). Setujui dengan kata sandi penyetuju. ☐ Ulangi penambahan dalam 30 menit: berhasil; ulangi lagi: minta persetujuan baru (sekali pakai).
+Gambar jalurnya ada di `docs/diagram/POHON_STRUKTUR_DAN_PERSETUJUAN.svg`. Pakai Super Admin Grup dan akun CEO (serta Direktur Unit A (uji)).
+1. **Organisasi → Struktur**: tambah satu departemen di bawah LAZ Yuk Peduli. ☐ Muncul pesan "perlu persetujuan; permintaan sudah diajukan". ☐ Di **Persetujuan Administrasi** muncul permintaan "Menambah node organisasi" yang dapat disetujui **Direktur Unit A (uji)** (juga CEO). Setujui dengan kata sandi penyetuju. ☐ Ulangi penambahan dalam 30 menit: berhasil; ulangi lagi: minta persetujuan baru (sekali pakai).
 2. Tambah **unit** baru atau nonaktifkan sebuah unit. ☐ Hanya CEO/wakil yang dapat menyetujui (Direktur unit tidak).
 3. Ubah nama node, nonaktifkan departemen, tambah dan hapus jabatan di master jabatan. ☐ Tiap tindakan meminta persetujuan terpisah, terikat isi perubahan (nama lain = persetujuan baru).
 4. **Organisasi → Pengaturan**: ubah batas tinjauan notulen, batas sesi, jenis rapat; **Tim**: simpan tim dan anggotanya. ☐ Semua meminta persetujuan CEO/wakil.
 5. **Pengguna**: ubah nama atau NOID akun yang sudah berjalan. ☐ Meminta persetujuan. ☐ Undang pengguna baru: nama/NOID terisi tanpa persetujuan (penugasannya tetap meminta).
 
 ### 1.4l Wakil penyetuju per unit
-Pakai akun Direktur Unit A, Manager A1 (di Unit A), akun CEO, dan Super Admin Grup.
-1. Masuk sebagai **Direktur Unit A** → **Persetujuan Admin**. ☐ Muncul kartu "Wakil penyetuju unit" untuk Unit A saja, berisi Direktur/Manager/Koordinator di Unit A (bukan dirinya, bukan staf, bukan orang unit lain). Klik **Tunjuk sebagai wakil** pada Manager A1. ☐ Manager A1 menerima pemberitahuan.
-2. Sebagai **Super Admin Grup**, ubah nama sebuah departemen di Unit A. ☐ Permintaan muncul di Persetujuan Admin **Manager A1** (menu itu kini tampil baginya). Setujui dengan kata sandi Manager A1. ☐ Perubahan dapat diulang dalam 30 menit.
-3. Sebagai Super Admin Grup, ajukan penonaktifan **unit** atau tambah unit baru, atau ubah pengaturan sistem. ☐ Permintaan TIDAK muncul bagi Manager A1 (hanya CEO/wakil). ☐ Perubahan di Unit B tidak muncul bagi Manager A1.
-4. Sebagai Direktur Unit A, **Cabut** penunjukan Manager A1. ☐ Menu Persetujuan Admin Manager A1 hilang. ☐ Nonaktifkan Manager A1 atau ubah rolenya: wewenangnya berhenti.
+Pakai akun Direktur Unit A (uji), Manager A1 (di LAZ Yuk Peduli), akun CEO, dan Super Admin Grup.
+1. Masuk sebagai **Direktur Unit A (uji)** → **Persetujuan Admin**. ☐ Muncul kartu "Wakil penyetuju unit" untuk LAZ Yuk Peduli saja, berisi Direktur/Manager/Koordinator di LAZ Yuk Peduli (bukan dirinya, bukan staf, bukan orang unit lain). Klik **Tunjuk sebagai wakil** pada Manager A1. ☐ Manager A1 menerima pemberitahuan.
+2. Sebagai **Super Admin Grup**, ubah nama sebuah departemen di LAZ Yuk Peduli. ☐ Permintaan muncul di Persetujuan Admin **Manager A1** (menu itu kini tampil baginya). Setujui dengan kata sandi Manager A1. ☐ Perubahan dapat diulang dalam 30 menit.
+3. Sebagai Super Admin Grup, ajukan penonaktifan **unit** atau tambah unit baru, atau ubah pengaturan sistem. ☐ Permintaan TIDAK muncul bagi Manager A1 (hanya CEO/wakil). ☐ Perubahan di Badan Wakaf Yuk Peduli tidak muncul bagi Manager A1.
+4. Sebagai Direktur Unit A (uji), **Cabut** penunjukan Manager A1. ☐ Menu Persetujuan Admin Manager A1 hilang. ☐ Nonaktifkan Manager A1 atau ubah rolenya: wewenangnya berhenti.
 5. ☐ Akun Super Admin tidak dapat menunjuk wakil penyetuju; CEO dapat untuk unit mana pun.
 
 ### 1.4m Pohon struktur sebagai tampilan awal Pengguna & Hak Akses
@@ -199,7 +221,7 @@ Pakai akun Direktur Unit A, Manager A1 (di Unit A), akun CEO, dan Super Admin Gr
 3. Klik **departemen** atau **divisi**: ☐ hanya orang di node itu dan turunannya. Klik **grup**: ☐ hanya yang bertugas di tingkat grup (mis. CEO).
 4. **Buat unit baru** (butuh persetujuan, lihat 1.4k) lalu buka lagi halaman ini. ☐ Kotak unit baru muncul otomatis di pohon (tanpa perubahan apa pun).
 5. Tombol **+/−** pada kotak meluas atau meringkas turunannya; **Muat/+/−** di pojok mengatur ukuran. ☐ Cari nama (mis. dari pencarian global): ☐ daftar semua unit tampil dengan keterangan "Hasil pencarian di semua unit".
-6. Masuk sebagai **Super Admin Unit A**. ☐ Langsung masuk ke daftar Unit A (tanpa tampilan awal bila hanya ada satu unit), tanpa tombol "← Semua unit".
+6. Masuk sebagai **Admin Unit A (uji) (Super Admin LAZ)**. ☐ Langsung masuk ke daftar LAZ Yuk Peduli (tanpa tampilan awal bila hanya ada satu unit), tanpa tombol "← Semua unit".
 7. **Organisasi → Pohon Hak Akses**: ☐ tab **Diagram** (baru, bawaan) dan **Daftar**; diagram sama-sama otomatis mengikuti data, klik node menampilkan rincian wewenang di bawahnya.
 
 ### 1.4n Akun undangan, akun CEO, salah undang, izin CEO, dan hapus akun (M75–M77)
@@ -233,9 +255,9 @@ Berlaku setelah M78 dan M79 diterapkan. Menggantikan aturan "Direktur/wakil unit
 
 ## 2. Rapat
 
-### 2.1 Membuat rapat (akun: Manager)
+### 2.1 Membuat rapat (akun: Dimas Pratama, Manager Program)
 1. **Rapat → Buat Rapat.** Klik **Simpan Rapat** tanpa isian. ☐ Pesan galat di tiap isian wajib, fokus pindah ke isian pertama.
-2. Isi: judul "[UJI] Rapat Koordinasi", jenis, klasifikasi **Internal**, unit A + departemen A1, tanggal besok, jam, luring + lokasi, pimpinan = Pimpinan Rapat, notulis = Notulis, peserta (Staff), agenda 2 topik.
+2. Isi: judul "[UJI] Rapat Koordinasi", jenis, klasifikasi **Internal**, unit **LAZ Yuk Peduli** + departemen **Program**, tanggal besok, jam, luring + lokasi, pimpinan = **Fajar Nugroho**, notulis = **Andi Saputra**, moderator = **Maya Permata**, peserta = **Eko Prasetyo**, **Maya Permata**, **Rina Kusumawati**, **Nurul Hidayah**, dan **Manager Grup (uji)** (wajib dari tingkat induk), agenda 2 topik. Jenis rapat hanya lima jenis PRD.
 3. **Tambah dari tim/komite**: pilih "[UJI] Komite Audit" → **Tambahkan anggota**. ☐ Anggota yang dapat dipilih ikut tercentang.
 4. **Simpan Rapat.** ☐ "Rapat berhasil dibuat". ☐ Nomor rapat berformat `YP/<unit>/<departemen>/<urut>/<bulan Romawi>/<tahun>`.
 5. Ulangi dengan klasifikasi **Umum** dan **Rahasia** (dipakai di bagian 7).
@@ -252,12 +274,12 @@ Berlaku setelah M78 dan M79 diterapkan. Menggantikan aturan "Direktur/wakil unit
 2. Ubah tanggal/jam/lokasi/klasifikasi → simpan. ☐ Wajib alasan (min. 5 karakter). ☐ Peserta mendapat notifikasi perubahan jadwal. ☐ Riwayat perubahan tercatat di rincian rapat.
 
 ### 2.4 Pelaksanaan
-1. (Staff) buka rapat → isi kehadiran (7 status: Belum konfirmasi, Hadir, Online, Terlambat, Izin, Sakit, Tidak hadir; Izin/Sakit/Tidak hadir dengan alasan). ☐ Tersimpan.
+1. (**Eko Prasetyo**, Staff) buka rapat → isi kehadiran (hanya satu kali, lalu terkunci menunggu validasi; lihat 2.8) (7 status: Belum konfirmasi, Hadir, Online, Terlambat, Izin, Sakit, Tidak hadir; Izin/Sakit/Tidak hadir dengan alasan). ☐ Tersimpan.
 2. (Manager/pengelola) **Mulai rapat** → **Selesaikan rapat**. Isi daftar hadir peserta lain. ☐ Status berubah.
 3. (Manager/pengelola) tetapkan ulang notulis. ☐ Notulis baru mendapat notifikasi. ☐ Akun yang hanya notulis TIDAK melihat pilihan ini (hanya pengelola rapat yang menetapkan notulis).
 4. Buat rapat lain lalu **Batalkan rapat** dengan alasan. ☐ Peserta mendapat notifikasi pembatalan; rapat tidak bisa diubah lagi.
 
-### 2.5 Pengelola dan izin akses (akun: Manager sebagai pengelola rapat Rahasia)
+### 2.5 Pengelola dan izin akses (akun: Dimas Pratama sebagai pengelola rapat Rahasia; Rina Kusumawati sebagai Direktur LAZ)
 1. Di rapat Rahasia: **Beri akses** kepada Direktur dengan catatan. ☐ Direktur kini melihat rapat itu; sebelumnya tidak. (CEO selalu melihat semua rapat, termasuk Rahasia.)
 2. Biarkan Direktur membuka rapat itu di peramban lain, lalu **Cabut** akses. ☐ Paling lama sekitar 5 detik halaman Direktur dibekukan (isi disembunyikan, pesan "Akses Anda ke rapat ini sudah dicabut") lalu pindah ke Dasbor. ☐ Direktur tidak melihatnya lagi.
 2b. Buka rapat Rahasia, lalu putuskan internet (atau DevTools → Network → Offline). ☐ Isi disembunyikan dengan pesan "Koneksi terputus"; sambungkan lagi → ☐ tampil kembali tanpa kehilangan isian.
@@ -275,8 +297,8 @@ Berlaku setelah M78 dan M79 diterapkan. Menggantikan aturan "Direktur/wakil unit
 ### 2.6 Akses sementara
 Akses sementara **bukan** untuk meminta melihat sembarang rapat. Gunanya: orang yang **kehilangan hak** atas sebuah rapat padahal masih punya pekerjaan yang belum disimpan di rapat itu dapat meminta Super Admin membuka akses **baca** sebentar.
 
-Siapkan kondisinya (akun: Direktur = Rina, Manager = Dimas, Super Admin):
-1. (Rina) buat rapat **Rahasia** di [UJI] Departemen Pengujian. Pimpinan dan notulis orang lain; **Dimas tidak dijadikan peserta**.
+Siapkan kondisinya (akun: Direktur = **Rina Kusumawati**, Manager = **Dimas Pratama**, Super Admin = **Arif Setiawan**):
+1. (Rina) buat rapat **Rahasia** di LAZ › Program. Pimpinan dan notulis orang lain; **Dimas tidak dijadikan peserta**.
 2. (Rina) di detail rapat → **Tambah penanggung jawab**: Dimas.
 3. (Dimas) buka rapat itu → **Ubah rapat** → ganti judul, tunggu sekitar 10 detik (draf tersimpan otomatis), **jangan** klik Simpan.
 4. (Rina) hapus Dimas dari penanggung jawab. ☐ Halaman Dimas dibekukan dan pindah ke Dasbor.
@@ -295,9 +317,40 @@ Meminta akses:
 
 ---
 
+### 2.8 Kehadiran bertingkat, kunci rapat, dan persetujuan penanggung jawab utama (M107–M112)
+
+**Siapkan dulu** (satu kali): masuk sebagai **Dimas Pratama** (Manager Program) → **Rapat → Buat rapat**. Judul "[UJI] Rapat persetujuan", jenis **Rapat Koordinasi**, klasifikasi **Internal**, unit **LAZ**, departemen **Program**. Pimpinan **Fajar Nugroho**, notulis **Andi Saputra**, moderator **Maya Permata**. Peserta: **Eko Prasetyo**, **Maya Permata**, **Fajar Nugroho**, **Rina Kusumawati**, **Nurul Hidayah**, dan **Manager Grup (uji)** (wakil tingkat grup yang diwajibkan; **Budi Hartono**, CEO, tidak masuk daftar). Simpan. Dimas otomatis menjadi **penanggung jawab utama**. Lalu di detail rapat → **Tambah penanggung jawab** → **Manager Grup (uji)** (ia menjadi **penanggung jawab biasa**; Manager Grup (uji) berwenang di semua node, sedangkan Ahmad Fauzi atau Manager A1 (uji) hanya bisa untuk rapat di Fundraising).
+
+**A. Tiga tingkat wewenang kehadiran (halaman Peserta dan detail rapat)**
+1. Masuk sebagai **Eko Prasetyo** (peserta biasa). ☐ Hanya baris dirinya yang bisa diisi, dan **hanya satu kali** (dari "Belum konfirmasi"). Pilih **Hadir** → **Simpan kehadiran**: tombol berubah bulat berputar lalu hijau "Tersimpan". ☐ Setelah itu pilihannya terkunci dan statusnya "menunggu validasi". Baris orang lain tidak bisa diubah.
+2. Masuk sebagai **Maya Permata** (moderator). ☐ Bisa mengatur kehadiran peserta biasa (Eko), **tetapi** perubahan itu berupa **permintaan** (lihat C), bukan langsung. ☐ Tidak bisa mengubah kehadiran penanggung jawab atau moderator lain.
+3. Masuk sebagai **Andi Saputra** (notulis). ☐ Tidak bisa mengubah kehadiran orang lain (hanya dirinya sendiri, satu kali).
+4. Masuk sebagai **Dimas Pratama** (penanggung jawab utama). ☐ Bisa mengubah **semua** kehadiran langsung dan otomatis tervalidasi. ☐ **Validasi** dan **Validasi semua** menandai kehadiran yang diisi sendiri oleh peserta.
+
+**B. Notulen Rahasia butuh hadir dan tervalidasi (opsional, 3.x)**
+5. Buat satu rapat **Rahasia** serupa. ☐ **Andi Saputra** baru bisa menulis notulen setelah kehadirannya tercatat Hadir/Online/Terlambat **dan** divalidasi Dimas. ☐ Peserta yang berhalangan hadir hanya melihat detail rapat, bukan isi notulen.
+
+**C. Persetujuan penanggung jawab utama (M112)**
+6. Masuk sebagai **Manager Grup (uji)** (penanggung jawab biasa). Ubah kehadiran **Eko Prasetyo** menjadi **Izin** dengan alasan. ☐ Muncul "Permintaan sudah diajukan; menunggu persetujuan penanggung jawab utama" (toast "Menunggu persetujuan"). ☐ Kehadiran Eko **belum** berubah.
+7. Ubah lagi kehadiran Eko yang sama menjadi **Online**. ☐ Permintaan lama berstatus **Digantikan**; hanya satu permintaan aktif untuk hal yang sama.
+8. Masuk sebagai **Manager Grup (uji)**: ☐ tombol Setujui/Tolak **tidak** muncul untuk permintaannya sendiri (hanya **Batalkan**).
+9. Masuk sebagai **Dimas Pratama**, buka rapat → bagian **Permintaan perubahan**. ☐ Permintaan tampil dengan nama pengaju. Klik **Setujui**. ☐ Kehadiran Eko berubah. ☐ Audit Log mencatat "Pengaju: Manager Grup (uji) · Penyetuju: Dimas Pratama".
+10. Ajukan lagi (mis. ubah **Maya Permata** menjadi Hadir), lalu sebagai **Dimas Pratama** klik **Tolak** dengan catatan. ☐ Kehadiran Maya tidak berubah; ☐ pengaju melihat status "Ditolak" dan catatannya. Ajukan sekali lagi lalu **Batalkan** sebagai pengaju. ☐ Status "Dibatalkan".
+11. Perubahan lain yang ikut memakai alur ini (uji satu per satu oleh **Manager Grup (uji)**): **Ubah rapat**, **Simpan daftar peserta**, **Tetapkan notulis**, **Ganti pimpinan**, **Beri/Cabut izin akses**, **Mulai/Selesaikan rapat**, **Cakupan rapat**. ☐ Semuanya menghasilkan permintaan, bukan perubahan langsung.
+12. ☐ Permintaan "Ubah rapat" atau "Simpan daftar peserta" berstatus **Kedaluwarsa** bila rapatnya sudah berubah sejak diajukan (mis. Dimas mengubah judul lebih dulu). ☐ Semua permintaan kedaluwarsa setelah 7 hari.
+13. ☐ Moderator (**Maya Permata**) hanya dapat mengajukan kehadiran, daftar peserta, dan validasi kehadiran; hal lain tidak ditawarkan.
+
+**D. Rapat terkunci (M111)**
+14. Selesaikan rapat (**Dimas Pratama** → **Mulai rapat** → **Selesaikan rapat**), buat dan setujui notulen (alur 3.1 dan 3.4: **Andi Saputra** menulis, **Fajar Nugroho** menyetujui). Sebagai **Dimas Pratama** klik **Kunci rapat** dan konfirmasi. ☐ Muncul spanduk "Rapat ini terkunci". ☐ Tidak ada yang bisa mengubah rapat, peserta, kehadiran, agenda, akses, atau notulen, **termasuk Dimas**. ☐ Tindak lanjut (tugas) tetap bisa dikerjakan.
+15. ☐ **Manager Grup (uji)** tidak punya tombol Kunci rapat (hanya penanggung jawab utama). ☐ Tidak ada tombol Buka kunci di aplikasi (buka kunci darurat hanya lewat perubahan database yang disetujui pemilik).
+
+**E. Pengelompokan daftar rapat di halaman Peserta**
+16. Masuk sebagai **Dimas Pratama**, buka **Peserta**. ☐ Daftar rapat dikelompokkan menurut peran Anda di rapat itu (mis. Penanggung jawab utama, Penanggung jawab, Moderator, Peserta) dengan keterangan wewenang di bawahnya.
+
+
 ## 3. Notulen dan persetujuan
 
-### 3.1 Menyusun (akun: Notulis)
+### 3.1 Menyusun (akun: Andi Saputra, Notulis Program; alternatif Nurul Hidayah di LAZ)
 1. **Notulen Rapat** → buka rapat → isi pembahasan per agenda, kesimpulan, kendala, rekomendasi. ☐ Kerangka template muncul bila diatur di 1.2.
 2. **Tambah keputusan** dua kali. Kotak **Memerlukan tindak lanjut** sudah **tercentang sendiri** untuk keputusan baru: biarkan di keputusan pertama, dan **hilangkan centangnya** di keputusan kedua. Tetapkan penanggung jawab keputusan.
 3. **Simpan draf.** Muat ulang halaman. ☐ Isi tetap.
@@ -333,15 +386,15 @@ Di kartu **Lampiran**, tekan **Pilih berkas** (tidak ada kotak "Telusuri" bawaan
 
 ## 4. Keputusan dan tindak lanjut
 
-### 4.1 Membuat (akun: Pimpinan/Manager)
+### 4.1 Membuat (akun: Fajar Nugroho sebagai Pimpinan, atau Dimas Pratama)
 1. Dari keputusan (4.0) atau **Tindak Lanjut → Buat Tindak Lanjut**: judul, PIC = Staff, pendukung, tenggat (tanggal + jam), prioritas, hasil yang diharapkan, verifikator ≠ PIC.
 2. ☐ PIC sama dengan verifikator ditolak. ☐ Tenggat lampau ditolak. **Simpan Tindak Lanjut**. ☐ PIC mendapat notifikasi "Tugas baru".
 
-### 4.2 Mengerjakan (akun: Staff/PIC)
+### 4.2 Mengerjakan (akun: Eko Prasetyo atau Maya Permata sebagai PIC)
 1. **Tindak Lanjut → Tugas saya** → buka → **Perbarui Progres**: status Berjalan, 50%, catatan, kendala → **Simpan progres**.
 2. Pilih status **Selesai — ajukan verifikasi** di daftar status. **Tombol di bawahnya otomatis berganti dari "Simpan progres" menjadi "Ajukan verifikasi"**; tekan tombol itu. Bukti bisa berupa tautan di kolom **Bukti** atau berkas lewat **Pilih berkas**. ☐ Tanpa bukti tetap bisa diajukan, **kecuali** unit mengatur "bukti wajib" (maka ditolak). ☐ Verifikator mendapat notifikasi "Diajukan ke … untuk verifikasi".
 
-### 4.3 Verifikasi (akun: verifikator)
+### 4.3 Verifikasi (akun: verifikator, mis. Fajar Nugroho atau Dimas Pratama)
 Di halaman tugas yang berstatus Menunggu verifikasi ada dua tombol: **Verifikasi selesai** dan **Minta perbaikan**. Isi kolom komentar verifikator (**bukan** kolom "Alasan" untuk ubah penugasan di bawahnya), lalu **Minta perbaikan**. ☐ Tanpa komentar ditolak ("Komentar wajib diisi"). ☐ Kembali Berjalan dan komentar terlihat oleh PIC; PIC mendapat notifikasi. PIC ajukan lagi → **Verifikasi selesai**. ☐ Status Selesai; PIC mendapat notifikasi.
 
 ### 4.4 Perubahan
@@ -390,10 +443,10 @@ Di halaman tugas yang berstatus Menunggu verifikasi ada dua tombol: **Verifikasi
 ### 7.1 Matriks hak lihat (lihat lampiran 10.1)
 Masuk sebagai tiap peran dan buka rapat Umum/Internal/Rahasia dari 2.1. ☐ Sesuai matriks. ☐ Membuka URL rapat yang tidak boleh dilihat menampilkan "tidak ditemukan" (tidak membocorkan keberadaannya).
 
-### 7.2 Akun Unit B
-> Catatan: akun uji **Staf Unit B** (`staf.unit.b`) sekarang berperan **Super Admin Unit** (sisa uji "Super Admin eksklusif"), jadi tidak bisa dipakai untuk uji ini. Gunakan akun Staff lain di Unit B, atau ubah kembali perannya.
+### 7.2 Akun unit lain (orang luar)
+> Catatan: akun uji **Staf Unit B (uji)** (`staf.unit.b`) sekarang berperan **Super Admin Unit** (sisa uji "Super Admin eksklusif"), jadi tidak bisa dipakai untuk uji ini. Pakai **Sari Wulandari** (Staff Badan Wakaf), **Ilham Ramadhan** (Staff TKQ), atau **Maryam Zahra** (Staff RTQ) sebagai orang luar.
 
-☐ Tidak melihat rapat Unit A apa pun kecuali diundang atau diberi izin.
+☐ Sari Wulandari tidak melihat rapat LAZ apa pun kecuali diundang atau diberi izin.
 
 ### 7.3 Super Admin
 ☐ Tidak punya menu alur kerja; URL `/meetings`, `/minutes`, dst. → 403. ☐ Tidak dapat dipilih sebagai peserta, pimpinan, notulis, PIC, atau verifikator.
