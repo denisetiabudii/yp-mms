@@ -58,6 +58,7 @@ export function ChangeRequests({ meetingId, rows }: { meetingId: string; rows: r
     const outcome = result.data.outcome;
 
     if (outcome === "kedaluwarsa") setMessage({ tone: "error", text: "Permintaan kedaluwarsa karena rapat sudah berubah sejak diajukan. Minta pengaju mengajukan ulang." });
+    else setMessage({ tone: "ok", text: outcome === "ditolak" ? "Permintaan ditolak." : "Permintaan disetujui dan perubahannya dijalankan." });
     router.refresh();
 
     return { ok: outcome !== "kedaluwarsa" };
@@ -100,7 +101,7 @@ export function ChangeRequests({ meetingId, rows }: { meetingId: string; rows: r
                   <ActionButton variant="neutral" className={small} successLabel="Dibatalkan" onAction={async () => {
                     const result = await cancelChangeAction(meetingId, r.id);
 
-                    if (!result.ok) setMessage({ tone: "error", text: result.error });
+                    setMessage(result.ok ? { tone: "ok", text: "Permintaan dibatalkan." } : { tone: "error", text: result.error });
                     router.refresh();
 
                     return { ok: result.ok };

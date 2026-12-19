@@ -18,13 +18,19 @@ const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bo
  * tetapkan notulis, penanggung jawab, dan izin akses. Pembatalan ada pada tombol di atas halaman.
  * Hanya petunjuk tampilan: setiap aksi diotorisasi ulang di server dan oleh fungsi database. Tidak dipakai Mode Demo.
  */
-export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, attendance = [], lock, managers, isPrimary = false, eligibleGrantees = [], editGrants = false, managerCandidates }: { /** CEO sudah otomatis melihat semua rapat, jadi tidak ditawarkan pada pemberian izin akses. */ ceoIds?: readonly string[]; meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; /** Peserta yang boleh diurus pengguna ini, dan apakah kehadirannya menunggu validasi (dari database). */ attendance?: readonly { userId: string; pending: boolean }[]; /** Keadaan kunci rapat (dari database). */ lock?: LockInfo; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean; /** Hanya yang layak menjadi penanggung jawab. */ managerCandidates?: readonly { id: string; label: string }[] }) {
+export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, attendance = [], lock, managers, isPrimary = false, eligibleGrantees = [], editGrants = false, managerCandidates, waitingCount = 0 }: { /** Jumlah permintaan perubahan yang menunggu; pesan "menunggu persetujuan" dihapus saat jumlahnya berubah. */ waitingCount?: number; /** CEO sudah otomatis melihat semua rapat, jadi tidak ditawarkan pada pemberian izin akses. */ ceoIds?: readonly string[]; meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; /** Peserta yang boleh diurus pengguna ini, dan apakah kehadirannya menunggu validasi (dari database). */ attendance?: readonly { userId: string; pending: boolean }[]; /** Keadaan kunci rapat (dari database). */ lock?: LockInfo; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean; /** Hanya yang layak menjadi penanggung jawab. */ managerCandidates?: readonly { id: string; label: string }[] }) {
   const router = useRouter();
   const [transitionPending, startTransition] = React.useTransition();
   // Aksi yang umpan baliknya ada di tombol (ActionButton) berjalan tanpa transisi; `busy` menonaktifkan kontrol lain selama itu.
   const [busy, setBusy] = React.useState(false);
   const pending = transitionPending || busy;
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const lastWaiting = React.useRef(waitingCount);
+
+  React.useEffect(() => {
+    if (lastWaiting.current !== waitingCount) setMessage((m) => (m && m.tone === "ok" && isAwaitingApproval(m.text) ? null : m));
+    lastWaiting.current = waitingCount;
+  }, [waitingCount]);
   const [notetakerChoice, setNotetakerChoice] = React.useState("");
   const [grantee, setGrantee] = React.useState("");
   const [leaderChoice, setLeaderChoice] = React.useState("");
