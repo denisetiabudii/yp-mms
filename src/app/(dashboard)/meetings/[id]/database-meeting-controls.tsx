@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { addManagerAction, advanceMeetingAction, confirmAttendanceAction, grantAccessAction, removeManagerAction, lockMeetingAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
+import { ActionButton } from "@/components/ui/action-button";
 import type { LockInfo } from "@/lib/meeting-data/lock";
 import type { Meeting } from "@/lib/meeting-data/model";
 
@@ -18,7 +19,10 @@ const small = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bo
  */
 export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, currentUserId, people, sharePeople = [], access, canManageAccess, attendance = [], lock, managers, isPrimary = false, eligibleGrantees = [], editGrants = false, managerCandidates }: { /** CEO sudah otomatis melihat semua rapat, jadi tidak ditawarkan pada pemberian izin akses. */ ceoIds?: readonly string[]; meeting: Meeting; canManage: boolean; currentUserId: string; people: readonly { id: string; label: string }[]; sharePeople?: readonly { id: string; label: string }[]; access: readonly { userId: string; name: string; note: string | null; canEdit?: boolean }[]; canManageAccess: boolean; /** Peserta yang boleh diurus pengguna ini, dan apakah kehadirannya menunggu validasi (dari database). */ attendance?: readonly { userId: string; pending: boolean }[]; /** Keadaan kunci rapat (dari database). */ lock?: LockInfo; managers: readonly { userId: string; name: string; isPrimary?: boolean }[]; /** Penanggung jawab utama: mengatur penanggung jawab dan mengalihkan peran utama. */ isPrimary?: boolean; eligibleGrantees?: readonly string[]; /** Aturan utama dan izin edit tersedia di database. */ editGrants?: boolean; /** Hanya yang layak menjadi penanggung jawab. */ managerCandidates?: readonly { id: string; label: string }[] }) {
   const router = useRouter();
-  const [pending, startTransition] = React.useTransition();
+  const [transitionPending, startTransition] = React.useTransition();
+  // Aksi yang umpan baliknya ada di tombol (ActionButton) berjalan tanpa transisi; `busy` menonaktifkan kontrol lain selama itu.
+  const [busy, setBusy] = React.useState(false);
+  const pending = transitionPending || busy;
   const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [notetakerChoice, setNotetakerChoice] = React.useState("");
   const [grantee, setGrantee] = React.useState("");
@@ -82,6 +86,31 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
       execute: () => run(() => setPrimaryAction(meeting.id, userId), "Penanggung jawab utama berhasil dialihkan."),
     });
   const smallButton = "inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium disabled:opacity-60";
+
+  /** Seperti `run`, tetapi tanpa pesan sukses: tombolnya sendiri yang berubah hijau. Galat tetap tampil sebagai pesan di panel. */
+  async function runQuiet(task: () => Promise<{ ok: true } | { ok: false; error: string }>): Promise<{ ok: boolean }> {
+    setMessage(null);
+    setBusy(true);
+
+    try {
+      const result = await task();
+
+      if (result.ok) {
+        setNotetakerChoice("");
+        setGrantee("");
+        setLeaderChoice("");
+        setGrantNote("");
+        setSuccessor("");
+      } else {
+        setMessage({ tone: "error", text: result.error });
+        router.refresh();
+      }
+
+      return { ok: result.ok };
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>, success: string) {
     setMessage(null);
@@ -169,14 +198,9 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
                 <option key={p.id} value={p.id}>{p.label}</option>
               ))}
             </select>
-            <button
-              type="button"
-              disabled={pending || !notetakerChoice}
-              className={`${small} btn-create`}
-              onClick={() => run(() => setNotetakerAction(meeting.id, meeting.version!, notetakerChoice), "Notulis berhasil ditetapkan.")}
-            >
+            <ActionButton variant="create" className={small} successLabel="Ditetapkan" disabled={pending || !notetakerChoice} onAction={() => runQuiet(() => setNotetakerAction(meeting.id, meeting.version!, notetakerChoice))}>
               Tetapkan notulis
-            </button>
+            </ActionButton>
           </div>
         </div>
       )}
@@ -211,12 +235,12 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
             {validatable.map((p) => (
               <li key={p.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-sm">
                 <span className="min-w-0 break-words">{p.name} · {p.status}</span>
-                <button type="button" disabled={pending} aria-label={`Validasi kehadiran ${p.name}`} className={`${smallButton} btn-create`} onClick={() => run(() => confirmAttendanceAction(meeting.id, p.id), "Kehadiran divalidasi.")}>Validasi</button>
+                <ActionButton variant="create" className={smallButton} successLabel="Divalidasi" disabled={pending} aria-label={`Validasi kehadiran ${p.name}`} onAction={() => runQuiet(() => confirmAttendanceAction(meeting.id, p.id))}>Validasi</ActionButton>
               </li>
             ))}
           </ul>
           {validatable.length > 1 && (
-            <button type="button" disabled={pending} className={`${small} btn-create`} onClick={() => run(() => confirmAttendanceAction(meeting.id, null), "Semua kehadiran divalidasi.")}>Validasi semua</button>
+            <ActionButton variant="create" className={small} successLabel="Divalidasi" disabled={pending} onAction={() => runQuiet(() => confirmAttendanceAction(meeting.id, null))}>Validasi semua</ActionButton>
           )}
         </div>
       )}
@@ -231,7 +255,6 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
       {isParticipant && meeting.status !== "Dibatalkan" && (isPrimary || myStatus === "Belum konfirmasi") && (
         <div className="space-y-1">
           <OwnAttendance
-            key={`${myStatus}:${myNote}`}
             meeting={meeting}
             status={myStatus ?? "Belum konfirmasi"}
             note={myNote}
@@ -239,7 +262,8 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
             onSave={(status, note) => {
               const save = () => run(() => setAttendanceAction(meeting.id, currentUserId, status, note), "Kehadiran berhasil disimpan.");
 
-              if (isPrimary) return save();
+              // Penanggung jawab utama langsung (tombol berubah hijau); yang lain lewat dialog konfirmasi, jadi tombolnya tetap.
+              if (isPrimary) return runQuiet(() => setAttendanceAction(meeting.id, currentUserId, status, note));
 
               confirm.ask({
                 title: "Simpan kehadiran Anda?",
