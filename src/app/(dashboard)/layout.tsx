@@ -70,7 +70,7 @@ async function AccessRequestWatcher({ userId }: { userId: string }) {
 }
 
 /** Pengingat memasang verifikasi 2 langkah bagi CEO dan Super Admin yang belum memasangnya. Gagal membaca = tanpa spanduk (halaman tetap berjalan). */
-async function TwoStepWatcher({ role }: { role: AppRole }) {
+async function TwoStepWatcher({ role, userId }: { role: AppRole; userId: string }) {
   let remind = false;
 
   try {
@@ -86,7 +86,7 @@ async function TwoStepWatcher({ role }: { role: AppRole }) {
     remind = false;
   }
 
-  return remind ? <TwoStepReminder /> : null;
+  return remind ? <TwoStepReminder userId={userId} /> : null;
 }
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
@@ -141,7 +141,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           <main className="min-w-0 flex-1 overflow-auto p-6 pt-[5.5rem] pb-28 lg:pb-6">
             {/* Lebar isi dibatasi supaya baris tidak memanjang di layar sangat lebar. */}
             <div className="mx-auto w-full max-w-[96rem]">
-              <Suspense fallback={null}><TwoStepWatcher role={user.role} /></Suspense>
+              <Suspense fallback={null}><TwoStepWatcher role={user.role} userId={user.id} /></Suspense>
               <ProductionPermissionsProvider createMeeting={access.createMeeting}>
                 <ModuleScope>{children}</ModuleScope>
               </ProductionPermissionsProvider>

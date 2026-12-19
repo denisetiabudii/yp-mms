@@ -8,10 +8,10 @@ import { ShieldAlert, X } from "lucide-react";
 const DISMISS_KEY = "yp-mms:pengingat-2-langkah";
 const DISMISS_EVENT = "yp-mms:pengingat-2-langkah-ditutup";
 
-/** Ditutup untuk sesi peramban ini? Penyimpanan dimatikan = belum ditutup. */
-function readDismissed(): boolean {
+/** Ditutup untuk sesi peramban ini oleh pengguna ini? Per pengguna, supaya akun lain di tab yang sama tetap diingatkan. Penyimpanan dimatikan = belum ditutup. */
+function readDismissed(userId: string): boolean {
   try {
-    return window.sessionStorage.getItem(DISMISS_KEY) === "1";
+    return window.sessionStorage.getItem(`${DISMISS_KEY}:${userId}`) === "1";
   } catch {
     return false;
   }
@@ -28,10 +28,10 @@ function subscribe(onChange: () => void) {
  * hanya mengajak memasangnya di Akun Saya. Dapat ditutup untuk sesi peramban ini; muncul lagi pada sesi berikutnya selama belum dipasang.
  * Tidak tampil di halaman Akun Saya (kartunya sudah ada di sana) dan tidak ikut tercetak.
  */
-export function TwoStepReminder() {
+export function TwoStepReminder({ userId }: { userId: string }) {
   const pathname = usePathname();
   // Di server dianggap sudah ditutup (tidak ada kedipan); setelah dipasang di peramban mengikuti penyimpanan sesi.
-  const dismissed = React.useSyncExternalStore(subscribe, readDismissed, () => true);
+  const dismissed = React.useSyncExternalStore(subscribe, () => readDismissed(userId), () => true);
 
   if (dismissed || pathname.startsWith("/account")) return null;
 
@@ -48,7 +48,7 @@ export function TwoStepReminder() {
         className="inline-flex size-8 items-center justify-center rounded-lg text-amber-800 hover:bg-amber-100"
         onClick={() => {
           try {
-            window.sessionStorage.setItem(DISMISS_KEY, "1");
+            window.sessionStorage.setItem(`${DISMISS_KEY}:${userId}`, "1");
           } catch {
             // Penyimpanan peramban dimatikan: pengingat muncul lagi pada pemuatan berikutnya.
           }
