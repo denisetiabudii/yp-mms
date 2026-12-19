@@ -82,13 +82,18 @@ export default async function MinuteDetailPage({ params }: Props) {
     // Penanggung jawab keputusan: peserta rapat saja (sama dengan siapa yang ikut memutuskan). Orang lain diundang sebagai peserta dulu.
     // Pemilik yang sudah tercatat tetapi bukan peserta tetap tampil (diberi tanda) supaya tidak hilang diam-diam; boleh diganti.
     const everyone = new Map((selectable ?? []).map((p) => [p.id, accountLabel(p.full_name, p.position_label)]));
-    const attendees = (meeting.participantIds ?? []).map((userId, i) => {
-      const p = meeting.participants[i];
+    const owned: string[] = loaded.minute.content.decisions.map((d) => d.ownerId ?? "");
+    // Pengguna yang sedang mengisi tidak boleh menunjuk dirinya sendiri. Bila ia sudah tercatat sebagai pemilik (data lama), ia tetap tampil
+    // dengan tanda "Anda" supaya terlihat dan bisa diganti.
+    const attendees = (meeting.participantIds ?? []).flatMap((userId, i) => {
+      if (userId === session.user.id && !owned.includes(userId)) return [];
 
-      return { id: userId, name: p?.name ?? "", label: everyone.get(userId) ?? accountLabel(p?.name ?? "", p?.position ?? "") };
+      const p = meeting.participants[i];
+      const label = everyone.get(userId) ?? accountLabel(p?.name ?? "", p?.position ?? "");
+
+      return [{ id: userId, name: p?.name ?? "", label: userId === session.user.id ? `${label} (Anda, sebaiknya diganti)` : label }];
     }).sort((a, b) => a.name.localeCompare(b.name, "id"));
     const attending = new Set(attendees.map((p) => p.id));
-    const owned: string[] = loaded.minute.content.decisions.map((d) => d.ownerId ?? "");
     const outsiders = [...new Set(owned.filter((id) => id !== "" && !attending.has(id)))]
       .map((id) => ({ id, name: everyone.get(id) ?? "Akun tidak tersedia", label: `${everyone.get(id) ?? "Akun tidak tersedia"} (bukan peserta rapat ini)` }));
     const people = [...attendees, ...outsiders];
