@@ -771,3 +771,11 @@ Keputusan pemilik: rapat final tidak dapat diubah siapa pun, termasuk penanggung
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 111 | [20270228000000_meeting_lock.sql](05-meetings/migrations/20270228000000_meeting_lock.sql) | 05-meetings | Rapat final dapat dikunci penanggung jawab utama dan tidak dapat diubah apa pun; pengelompokan peran untuk layar. | 20270227000000, 20270221000000, 20261217000000 |
+
+## Stage S-meeting-change-approval: Persetujuan penanggung jawab utama
+
+Keputusan pemilik: perubahan penanggung jawab biasa dan moderator harus disetujui penanggung jawab utama.
+
+| Order | Migration file | Group (folder) | Purpose | Needs |
+|---|---|---|---|---|
+| 112 | [20270301000000_meeting_change_approval.sql](05-meetings/migrations/20270301000000_meeting_change_approval.sql) | 05-meetings | Permintaan perubahan rapat dengan satu permintaan aktif per hal yang sama; penanggung jawab utama memutuskan dan perubahan dijalankan atas namanya. | 20270228000000, 20261209000000, 20261129000000, 20270113000000, 20261122000000, 20270220000000, 20270223000000 |

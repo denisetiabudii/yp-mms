@@ -83,8 +83,10 @@ describe("database meetings never use a prototype save", () => {
   });
 
   it("the actions call the atomic functions, not the revoked ones", () => {
-    expect(actions).toContain('rpc("meeting_save", toSaveArgs(');
-    expect(actions).toContain('rpc("meeting_save_roster", toRosterArgs(');
+    expect(actions).toContain('toSaveArgs(meetingId, expectedVersion, reason, input)');
+    expect(actions).toContain('rpc("meeting_save", saveArgs)');
+    expect(actions).toContain('toRosterArgs(meetingId, expectedVersion, rows)');
+    expect(actions).toContain('rpc("meeting_save_roster", rosterArgs)');
     expect(actions).not.toMatch(/rpc\("meeting_update"|rpc\("meeting_set_roster"/);
   });
 

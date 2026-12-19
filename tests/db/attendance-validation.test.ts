@@ -87,26 +87,28 @@ describe("kehadiran: tiga tingkat kewenangan", () => {
     return { meeting, rows: JSON.stringify(rows) };
   };
 
-  it("penanggung jawab biasa dan moderator mengurus peserta lain (sah), tetapi tidak penanggung jawab atau moderator", async () => {
+  it("penanggung jawab biasa dan moderator berwenang atas peserta tetapi perubahannya menunggu persetujuan (YP003); tidak atas penanggung jawab atau moderator", async () => {
     await t.as({ id: u.mgr }, async (q) => {
       const id = await create(q);
 
       for (const who of ["mgr2", "mod"]) {
-        await become(q, who);
-        await set(q, id, "peserta", "Hadir");
-        expect(await state(q, id, "peserta"), who).toEqual({ s: "Hadir", c: true });
-        await become(q, who);
-        await set(q, id, "notetaker", "Online");
-        expect(await state(q, id, "notetaker"), who).toEqual({ s: "Online", c: true });
+        // Berwenang atas peserta, tetapi tidak langsung: perlu persetujuan penanggung jawab utama (diuji di meeting-change-approval.test.ts).
+        for (const target of ["peserta", "notetaker"]) {
+          await become(q, who);
+          expect(await codeOf(q, () => set(q, id, target, "Hadir")), `${who} -> ${target}`).toBe("YP003");
+        }
 
-        // Tidak boleh atas penanggung jawab utama, penanggung jawab lain, atau moderator.
+        // Tidak berwenang atas penanggung jawab utama, penanggung jawab lain, atau moderator.
         for (const target of ["mgr", "mgr2", "mod"].filter((x) => x !== who)) {
           await become(q, who);
           expect(await codeOf(q, () => set(q, id, target, "Hadir")), `${who} -> ${target}`).toBe("42501");
         }
       }
 
-      // Notulis yang disahkan dapat menulis.
+      // Penanggung jawab utama mencatatnya langsung dan sah; notulis yang disahkan dapat menulis.
+      await become(q, "mgr");
+      await set(q, id, "notetaker", "Online");
+      expect(await state(q, id, "notetaker")).toEqual({ s: "Online", c: true });
       await become(q, "notetaker");
       await q("select public.minute_save_draft($1, 0, $2::jsonb)", [id, body]);
     });
@@ -156,21 +158,16 @@ describe("kehadiran: tiga tingkat kewenangan", () => {
         expect(await state(q, id, who), who).toEqual({ s: "Hadir", c: false });
       }
 
-      // Tidak ada yang memvalidasi dirinya sendiri, dan moderator tidak memvalidasi penanggung jawab.
-      for (const [who, target] of [["mgr2", "mgr2"], ["mod", "mgr2"], ["mgr2", "mod"], ["lain", "lain"]] as const) {
+      // Penanggung jawab biasa dan moderator tidak memvalidasi langsung (YP003: menunggu persetujuan); peserta biasa tidak berwenang (42501).
+      for (const [who, target, code] of [["mgr2", "mgr2", "YP003"], ["mod", "mgr2", "YP003"], ["mgr2", "mod", "YP003"], ["mod", "lain", "YP003"], ["lain", "lain", "42501"]] as const) {
         await become(q, who);
-        expect(await codeOf(q, () => q("select public.meeting_confirm_attendance($1, $2)", [id, u[target]])), `${who} -> ${target}`).toBe("42501");
+        expect(await codeOf(q, () => q("select public.meeting_confirm_attendance($1, $2)", [id, u[target]])), `${who} -> ${target}`).toBe(code);
       }
 
-      // Moderator memvalidasi peserta; validasi massal hanya menyentuh yang berhak.
-      await become(q, "mod");
-      expect((await q<{ n: number }>("select public.meeting_confirm_attendance($1) as n", [id]))[0].n).toBe(1);
-      expect(await state(q, id, "lain")).toEqual({ s: "Hadir", c: true });
-      expect(await state(q, id, "mgr2")).toEqual({ s: "Hadir", c: false });
-
-      // Penanggung jawab utama memvalidasi yang tersisa.
+      // Penanggung jawab utama memvalidasi semuanya.
       await become(q, "mgr");
-      expect((await q<{ n: number }>("select public.meeting_confirm_attendance($1) as n", [id]))[0].n).toBe(2);
+      expect((await q<{ n: number }>("select public.meeting_confirm_attendance($1) as n", [id]))[0].n).toBe(3);
+      expect(await state(q, id, "mgr2")).toEqual({ s: "Hadir", c: true });
     });
   });
 
@@ -178,12 +175,12 @@ describe("kehadiran: tiga tingkat kewenangan", () => {
     await t.as({ id: u.mgr }, async (q) => {
       const id = await create(q);
 
-      // Penanggung jawab biasa: peserta boleh, moderator tidak.
+      // Penanggung jawab biasa: peserta berwenang tetapi menunggu persetujuan (YP003); moderator tidak berwenang (42501).
       const ok = await roster(q, id, { [u.peserta]: "Hadir" });
 
       await become(q, "mgr2");
-      await q("select public.meeting_save_roster($1, $2, $3::jsonb)", [id, ok.meeting, ok.rows]);
-      expect(await state(q, id, "peserta")).toEqual({ s: "Hadir", c: true });
+      expect(await codeOf(q, () => q("select public.meeting_save_roster($1, $2, $3::jsonb)", [id, ok.meeting, ok.rows]))).toBe("YP003");
+      expect(await state(q, id, "peserta")).toEqual({ s: "Belum konfirmasi", c: false });
 
       const no = await roster(q, id, { [u.mod]: "Hadir" });
 

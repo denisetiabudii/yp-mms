@@ -44,6 +44,7 @@ describe("access authority and responsible managers in the database", () => {
   };
 
   const CODES: Record<string, Outcome> = { "42501": "forbidden", P0002: "not_found", "22023": "invalid", YP002: "last_manager" };
+    // YP003 (20270301000000): penanggung jawab biasa berwenang tetapi perubahannya menunggu persetujuan penanggung jawab utama.
 
   const world = async (q: Query, classification: "rahasia" | "internal") => {
     await become(q, "creator");
@@ -51,7 +52,7 @@ describe("access authority and responsible managers in the database", () => {
     const version = async () => (await q<{ v: number }>("select row_version as v from public.meetings where id = $1", [meetingId]))[0].v;
 
     /** Satu langkah dalam savepoint: berhasil hanya bila perintah DAN pemeriksaan saat commit lolos. */
-    const attempt = async (who: Who, sql: string, params: () => Promise<unknown[]> | unknown[]): Promise<Outcome> => {
+    const attempt = async (who: Who, sql: string, params: () => Promise<unknown[]> | unknown[], approve?: () => Promise<void>): Promise<Outcome> => {
       await q("reset role");
       const args = await params();
 
@@ -69,6 +70,13 @@ describe("access authority and responsible managers in the database", () => {
         await q("rollback to savepoint step");
         const code = (error as { code?: string }).code ?? "";
 
+        // Berwenang tetapi perlu persetujuan: diajukan lalu disetujui penanggung jawab utama, sehingga keadaan akhirnya sama seperti sebelum aturan ini.
+        if (code === "YP003" && approve) {
+          await approve();
+
+          return "ok";
+        }
+
         if (!CODES[code]) throw error;
 
         return CODES[code];
@@ -85,7 +93,15 @@ describe("access authority and responsible managers in the database", () => {
         case "grant": return attempt(step.by, "select public.meeting_grant_access($1, $2, null)", () => [meetingId, u[step.target]]);
         case "grantEdit": return attempt(step.by, "select public.meeting_grant_access($1, $2, null, true)", () => [meetingId, u[step.target]]);
         case "primary": return attempt(step.by, "select public.meeting_set_primary($1, $2)", () => [meetingId, u[step.target]]);
-        case "revoke": return attempt(step.by, "select public.meeting_revoke_access($1, $2)", () => [meetingId, u[step.target]]);
+        case "revoke":
+          return attempt(step.by, "select public.meeting_revoke_access($1, $2)", () => [meetingId, u[step.target]], async () => {
+            await become(q, step.by);
+
+            const request = (await q<{ r: string }>("select public.meeting_change_request($1, 'cabut_akses', $2::jsonb) as r", [meetingId, JSON.stringify({ user: u[step.target] })]))[0].r;
+
+            await become(q, "creator");
+            await q("select public.meeting_change_decide($1, true, null)", [request]);
+          });
         case "add": return attempt(step.by, "select public.meeting_add_manager($1, $2)", () => [meetingId, u[step.target]]);
         case "remove": return attempt(step.by, "select public.meeting_remove_manager($1, $2)", () => [meetingId, u[step.target]]);
         case "transfer": return attempt(step.by, "select public.meeting_transfer_manager($1, $2, $3)", () => [meetingId, u[step.from], u[step.target]]);

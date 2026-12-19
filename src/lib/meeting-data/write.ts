@@ -164,6 +164,8 @@ export function mapMeetingDbError(error: DbError): string {
   const message = error?.message ?? "";
 
   switch (error?.code) {
+    case "YP003":
+      return "Perubahan ini perlu persetujuan penanggung jawab utama.";
     case "42501":
       // Pesan kehadiran dari database jelas dan aman ditampilkan (20270227000000); selebihnya tetap umum.
       return /^(Hanya penanggung jawab|Kehadiran Anda sudah|Rapat ini terkunci)/.test(message) ? message : "Anda tidak berwenang melakukan ini.";

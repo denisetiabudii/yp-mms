@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getSessionState } from "@/lib/auth/session";
 import { mapMeetingDbError, toCreateArgs, toRosterArgs, toSaveArgs, validateMeetingWrite, validateRosterWrite, type MeetingWrite, type RosterWriteRow } from "@/lib/meeting-data/write";
+import { APPROVAL_CODE, CHANGE_ASKED } from "@/lib/meeting-data/approval";
 import { UUID_PATTERN } from "@/lib/org-validation";
 import { createClient } from "@/lib/supabase/server";
 import { scheduleDispatch } from "@/lib/integrations/dispatch";
@@ -47,6 +48,27 @@ async function isStale(supabase: Awaited<ReturnType<typeof createClient>>, meeti
 
 const STALE = mapMeetingDbError({ code: "YP001" });
 
+type Ctx = NonNullable<Awaited<ReturnType<typeof context>>>;
+
+/**
+ * Penanggung jawab biasa dan moderator tidak mengubah langsung: database menolak dengan YP003, dan perubahannya diajukan sebagai permintaan
+ * untuk penanggung jawab utama (migrasi 20270301000000). Hasilnya bukan kegagalan; teksnya dikenali tampilan sebagai "menunggu persetujuan".
+ */
+async function askApproval(ctx: Ctx, meetingId: string, action: string, args: Record<string, unknown>) {
+  const { error } = await ctx.supabase.rpc("meeting_change_request", { p_meeting: meetingId, p_action: action, p_args: args });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? "Persetujuan perubahan belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return fail(CHANGE_ASKED);
+}
+
+/** Argumen `p_*` fungsi database menjadi kunci permintaan tanpa awalan dan tanpa rapat/versi. */
+const asArgs = (rpcArgs: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(rpcArgs).filter(([k]) => !["p_meeting", "p_expected_version"].includes(k)).map(([k, v]) => [k.replace(/^p_/, ""), v]));
+
 function refresh() {
   // Salinan notifikasi ke e-mail/WhatsApp dikirim setelah respons (PRD §16), hanya bila dikonfigurasi.
   void scheduleDispatch();
@@ -88,8 +110,10 @@ export async function updateMeetingAction(meetingId: string, expectedVersion: nu
   if (await isStale(ctx.supabase, meetingId, expectedVersion)) return fail(STALE);
 
   // Data rapat, peserta, dan agenda disimpan dalam satu transaksi database.
-  const { data, error } = await ctx.supabase.rpc("meeting_save", toSaveArgs(meetingId, expectedVersion, reason, input));
+  const saveArgs = toSaveArgs(meetingId, expectedVersion, reason, input);
+  const { data, error } = await ctx.supabase.rpc("meeting_save", saveArgs);
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "ubah_rapat", { ...asArgs(saveArgs), base_version: expectedVersion });
   if (error) return fail(mapMeetingDbError(error));
 
   refresh();
@@ -126,6 +150,7 @@ export async function advanceMeetingAction(meetingId: string, expectedVersion: n
 
   const { data, error } = await ctx.supabase.rpc("meeting_advance", { p_meeting: meetingId, p_expected_version: expectedVersion, p_to: to });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "ubah_status", { to });
   if (error) {
     // Fungsi belum ada = migrasi belum diterapkan; modul rapat lainnya tetap berjalan.
     return fail(error.code === "PGRST202" || error.code === "42883" ? "Mulai dan selesaikan rapat belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
@@ -146,6 +171,7 @@ export async function setNotetakerAction(meetingId: string, expectedVersion: num
 
   const { data, error } = await ctx.supabase.rpc("meeting_set_notetaker", { p_meeting: meetingId, p_expected_version: expectedVersion, p_notetaker: notetakerId });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "tetapkan_notulis", { user: notetakerId });
   if (error) {
     return fail(error.code === "PGRST202" || error.code === "42883" ? "Penetapan notulis belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
   }
@@ -165,6 +191,7 @@ export async function replaceAbsentLeaderAction(meetingId: string, expectedVersi
 
   const { data, error } = await ctx.supabase.rpc("meeting_replace_absent_leader", { p_meeting: meetingId, p_expected_version: expectedVersion, p_leader: leaderId });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "ganti_pimpinan", { user: leaderId });
   if (error) {
     return fail(error.code === "PGRST202" || error.code === "42883" ? "Penggantian pimpinan belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
   }
@@ -184,6 +211,7 @@ export async function confirmAttendanceAction(meetingId: string, userId: string 
 
   const { data, error } = await ctx.supabase.rpc("meeting_confirm_attendance", { p_meeting: meetingId, ...(userId ? { p_user: userId } : {}) });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "validasi_kehadiran", { user: userId });
   if (error) {
     return fail(error.code === "PGRST202" || error.code === "42883" ? "Validasi kehadiran belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
   }
@@ -225,6 +253,7 @@ export async function grantAccessAction(meetingId: string, userId: string, note:
   // p_can_edit hanya dikirim bila diminta, sehingga memberi akses baca tetap berjalan sebelum migrasi 20261228000000.
   const { error } = await ctx.supabase.rpc("meeting_grant_access", { p_meeting: meetingId, p_user: userId, p_note: note.trim() || null, ...(canEdit ? { p_can_edit: true } : {}) });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "beri_akses", { user: userId, note: note.trim() || null, can_edit: canEdit });
   if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? ACCESS_OFF : mapMeetingDbError(error));
 
   refresh();
@@ -241,6 +270,7 @@ export async function revokeAccessAction(meetingId: string, userId: string): Pro
 
   const { error } = await ctx.supabase.rpc("meeting_revoke_access", { p_meeting: meetingId, p_user: userId });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "cabut_akses", { user: userId });
   if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? ACCESS_OFF : mapMeetingDbError(error));
 
   refresh();
@@ -261,8 +291,10 @@ export async function setRosterAction(meetingId: string, expectedVersion: number
 
   if (await isStale(ctx.supabase, meetingId, expectedVersion)) return fail(STALE);
 
-  const { data, error } = await ctx.supabase.rpc("meeting_save_roster", toRosterArgs(meetingId, expectedVersion, rows));
+  const rosterArgs = toRosterArgs(meetingId, expectedVersion, rows);
+  const { data, error } = await ctx.supabase.rpc("meeting_save_roster", rosterArgs);
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "daftar_peserta", { rows: rosterArgs.p_rows, base_version: expectedVersion });
   if (error) return fail(mapMeetingDbError(error));
 
   refresh();
@@ -280,9 +312,43 @@ export async function setAttendanceAction(meetingId: string, userId: string, sta
 
   const { error } = await ctx.supabase.rpc("meeting_set_attendance", { p_meeting: meetingId, p_user: userId, p_status: status, ...(note === undefined ? {} : { p_note: note }) });
 
+  if (error?.code === APPROVAL_CODE) return askApproval(ctx, meetingId, "atur_kehadiran", { user: userId, status, note: note ?? null });
   if (error) return fail(mapMeetingDbError(error));
 
   refresh();
+
+  return { ok: true };
+}
+
+/** Keputusan penanggung jawab utama atas permintaan (`meeting_change_decide`). Hasil: dilaksanakan, ditolak, atau kedaluwarsa. */
+export async function decideChangeAction(meetingId: string, requestId: string, approve: boolean, note: string): Promise<MeetingActionResult<{ outcome: string }>> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || !UUID_PATTERN.test(requestId ?? "") || typeof approve !== "boolean" || typeof note !== "string" || note.length > 500) return fail("Data tidak valid.");
+
+  const { data, error } = await ctx.supabase.rpc("meeting_change_decide", { p_id: requestId, p_approve: approve, p_note: note.trim() || null });
+
+  if (error) return fail(error.code === "PGRST202" || error.code === "42883" ? "Persetujuan perubahan belum diaktifkan di lingkungan ini." : mapMeetingDbError(error));
+
+  refresh();
+  revalidatePath(`/meetings/${meetingId}`);
+
+  return { ok: true, data: { outcome: String(data) } };
+}
+
+/** Pengaju membatalkan permintaannya yang masih menunggu (`meeting_change_cancel`). */
+export async function cancelChangeAction(meetingId: string, requestId: string): Promise<MeetingActionResult> {
+  const ctx = await context();
+
+  if (!ctx) return fail(NOT_ALLOWED);
+  if (!UUID_PATTERN.test(meetingId ?? "") || !UUID_PATTERN.test(requestId ?? "")) return fail("Data tidak valid.");
+
+  const { error } = await ctx.supabase.rpc("meeting_change_cancel", { p_id: requestId });
+
+  if (error) return fail(mapMeetingDbError(error));
+
+  revalidatePath(`/meetings/${meetingId}`);
 
   return { ok: true };
 }

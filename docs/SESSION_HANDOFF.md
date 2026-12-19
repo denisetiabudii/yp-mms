@@ -2143,3 +2143,15 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
   (kode YP003), aplikasi mengajukan permintaan, penyetuju utama menyetujui lalu perubahan dijalankan dengan jejak "Pengaju · Penyetuju". Aturan: satu permintaan aktif per hal yang
   sama (yang baru menggantikan yang lama) supaya tidak ada tumpukan perubahan berulang.
 - M110 (APPROVE 7SUS4S + konfirmasi Supabase TEU8VZ) dan M111 (APPROVE 464A2R) diterapkan ke database dev dan diverifikasi; jembatan dihentikan. Kode dipush setelahnya.
+
+## 2026-12-19 — Tombol berubah bentuk dan M112 (persetujuan penanggung jawab utama)
+
+- Komponen `ActionButton` (`src/components/ui/action-button.tsx`) dengan mesin keadaan murni: awal, lingkaran memuat, hijau selesai, kembali; gagal kembali ke awal dan pesan galat tetap
+  tampil; klik saat memuat diabaikan; `role="status"`; animasi mati bila "kurangi gerakan". Terpasang di Simpan kehadiran (penanggung jawab utama), Validasi, Validasi semua, Tetapkan notulis,
+  dan Mulai/Selesaikan rapat. Diuji di situs live (urutan keadaan terbukti). Belum dipasang di Kunci rapat (lewat dialog), formulir, dan draf notulen.
+- **M112** (`20270301000000_meeting_change_approval`, BELUM diterapkan): perubahan penanggung jawab biasa dan moderator (kehadiran orang lain, daftar peserta, ubah rapat,
+  notulis, pimpinan pengganti, izin akses, mulai/selesaikan rapat, cakupan, validasi kehadiran) ditolak database dengan kode `YP003`, aplikasi mengajukannya sebagai permintaan
+  (`meeting_change_request`), penanggung jawab utama memutuskan (`meeting_change_decide`) dan perubahannya dijalankan sekali dengan jejak "Pengaju · Penyetuju". Satu permintaan aktif
+  per hal yang sama (indeks unik, yang baru menggantikan yang lama), kedaluwarsa 7 hari atau bila rapat berubah (ubah rapat, daftar peserta). UI: bagian "Permintaan perubahan" di detail rapat.
+  Pesan "Permintaan sudah diajukan;" dikenali toast yang ada sebagai "Menunggu persetujuan".
+- Tes lama yang menguji aturan sebelumnya disesuaikan (ownership memakai alur permintaan, conflict-code dan roster stale memakai penanggung jawab utama). Mode Demo tidak diperbarui (keputusan pemilik).

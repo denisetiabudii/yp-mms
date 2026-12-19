@@ -21,6 +21,7 @@ import { scopeOptionsBelow, type ScopeNodeOption } from "@/lib/scope-options";
 
 import { saveMeetingScopeAction } from "../scope-actions";
 import { loadLockInfo } from "@/lib/meeting-data/lock";
+import { ChangeRequests, type ChangeRow } from "./change-requests";
 
 export const metadata = { title: "Detail Rapat | YP-MMS" };
 
@@ -61,7 +62,7 @@ export default async function MeetingDetailPage({ params }: Props) {
   const isModerator = session?.status === "ok" && meeting.moderatorId === session.user.id;
   const supabase = session && (canManage || canManageAccess || isModerator) ? await createClient() : null;
   const notesClient = isDb && session?.status === "ok" ? await createClient() : null;
-  const [directory, admins, grants, listed, canNoteRes, noteRows, attendanceRes] = await Promise.all([
+  const [directory, admins, grants, listed, canNoteRes, noteRows, attendanceRes, changesRes] = await Promise.all([
     supabase ? loadMeetingDirectory(supabase as unknown as DirectoryClient) : null,
     // Hanya Super Admin yang cakupannya mencakup unit rapat (migrasi 20270222000000); sebelum migrasi, daftar lama.
     supabase && canManageAccess ? supabase.rpc("meeting_shareable_admins", { p_meeting: meeting.id }).then((r) => (r.error ? supabase.rpc("shareable_super_admins") : r)) : null,
@@ -70,7 +71,14 @@ export default async function MeetingDetailPage({ params }: Props) {
     notesClient ? notesClient.rpc("can_create_action", { p_meeting: meeting.id }) : null,
     notesClient ? notesClient.from("action_notes").select("id, text, decision_id, created_by, created_at").eq("meeting_id", meeting.id).order("created_at", { ascending: true }) : null,
     supabase && (canManageAccess || isModerator) ? supabase.rpc("attendance_editable", { p_meeting: meeting.id }) : null,
+    supabase && (canManageAccess || isModerator) ? supabase.rpc("meeting_change_list", { p_meeting: meeting.id }) : null,
   ]);
+  // Permintaan perubahan yang menunggu persetujuan penanggung jawab utama (migrasi 20270301000000); sebelum itu daftarnya kosong.
+  const changeRows: ChangeRow[] = changesRes && !changesRes.error
+    ? ((changesRes.data ?? []) as { id: string; summary: string; status: string; requested_by_name: string | null; created_at: string; decided_by_name: string | null; decision_note: string | null; mine: boolean; can_decide: boolean }[]).map((r) => ({
+        id: r.id, summary: r.summary, status: r.status, requestedBy: r.requested_by_name ?? "", createdAt: r.created_at, decidedBy: r.decided_by_name, note: r.decision_note, mine: r.mine, canDecide: r.can_decide && !frozen,
+      }))
+    : [];
   // Peserta yang boleh diurus pengguna ini (penanggung jawab utama: semua; penanggung jawab biasa dan moderator: yang bukan penanggung jawab atau moderator).
   const attendanceRows = ((attendanceRes?.data ?? []) as { user_id: string; pending: boolean }[]).map((r) => ({ userId: r.user_id, pending: r.pending }));
   const staffPeople = directory?.ok ? labelPeople(directory.directory.people) : [];
@@ -128,6 +136,7 @@ export default async function MeetingDetailPage({ params }: Props) {
       {session?.status === "ok" && (
         <DatabaseMeetingDetail meeting={shown} canManage={canManage && !frozen} canCancel={canCancel && !frozen} openActionItems={openActionItems}>
       <MeetingShare meeting={meeting} />
+      {changeRows.length > 0 && <ChangeRequests meetingId={meeting.id} rows={changeRows} />}
       {session?.status === "ok" && <DatabaseMeetingControls ceoIds={directory?.ok ? directory.directory.people.filter((p) => p.isCeo).map((p) => p.id) : []} meeting={meeting} canManage={canManage} currentUserId={session.user.id} people={scopedPeople} sharePeople={adminPeople} access={access} canManageAccess={canManageAccess} attendance={attendanceRows} lock={lock} managers={managers} isPrimary={isPrimary} eligibleGrantees={eligibleGrantees} editGrants={hasPrimaryRules} managerCandidates={managerCandidates} />}
       {scopeCard && !frozen && <MeetingScopeCard ownerName={scopeCard.ownerName} options={scopeCard.options} selected={scopeCard.selected} onSave={saveMeetingScopeAction.bind(null, meeting.id)} />}
       {notesClient && (canNote || noteList.length > 0) && (

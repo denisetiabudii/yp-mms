@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 
 import { addManagerAction, advanceMeetingAction, confirmAttendanceAction, grantAccessAction, removeManagerAction, lockMeetingAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
+import { isAwaitingApproval } from "@/lib/approval-pending";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
 import { ActionButton } from "@/components/ui/action-button";
@@ -102,7 +103,8 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
         setGrantNote("");
         setSuccessor("");
       } else {
-        setMessage({ tone: "error", text: result.error });
+        // "Permintaan sudah diajukan" bukan kegagalan: ditampilkan sebagai informasi, dan daftar permintaan diperbarui.
+        setMessage({ tone: isAwaitingApproval(result.error) ? "ok" : "error", text: result.error });
         router.refresh();
       }
 
@@ -125,7 +127,7 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
         setGrantNote("");
         setSuccessor("");
       } else {
-        setMessage({ tone: "error", text: result.error });
+        setMessage({ tone: isAwaitingApproval(result.error) ? "ok" : "error", text: result.error });
         router.refresh(); // tampilkan keadaan terbaru, sehingga percobaan berikutnya tidak memakai versi usang
       }
     });

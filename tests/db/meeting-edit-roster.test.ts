@@ -207,7 +207,7 @@ describe("meetings: atomic save and roster", () => {
 
         await become(q, u.mgr);
         await q("select public.meeting_add_manager($1, $2)", [id, u.mgr2]);
-        await become(q, u.mgr2);
+        // Perubahan penanggung jawab biasa menunggu persetujuan (20270301000000); yang menyimpan lebih dulu di sini penanggung jawab utama.
         expect(await save(q, id, { version: 1, title: "Perubahan pengelola kedua" })).toBe(2);
         const afterFirst = await snapshot(q, id);
 

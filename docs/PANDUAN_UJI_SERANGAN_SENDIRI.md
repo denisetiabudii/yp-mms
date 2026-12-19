@@ -92,6 +92,18 @@ Diperbarui 18 Desember 2026, setelah celah pada versi sebelumnya diperbaiki (M10
 - **Dampak jika gagal:** orang yang tidak berwenang dapat memalsukan daftar hadir, yang menentukan siapa membaca notulen Rahasia dan siapa menulis notulen.
 - **Halaman Manajemen Peserta:** daftar rapat dikelompokkan menurut peran Anda (penanggung jawab utama, penanggung jawab, moderator, pengelola, notulis, pimpinan, peserta), dengan penjelasan hak di tiap kelompok.
 
+### B10. Persetujuan penanggung jawab utama
+- **Cara:** pada satu rapat siapkan penanggung jawab utama, penanggung jawab biasa, dan moderator. Dari penanggung jawab biasa lalu moderator, coba: ubah kehadiran peserta, simpan daftar peserta, ubah data rapat, tetapkan notulis, beri akses, mulai rapat, dan validasi kehadiran. Ulangi perubahan yang sama dua kali sebelum diputuskan.
+- **Harapan aman:**
+  - tidak ada yang langsung berjalan: muncul "Menunggu persetujuan" dan permintaan tampil di bagian **Permintaan perubahan**;
+  - perubahan yang sama diajukan lagi **menggantikan** yang lama, jadi hanya satu baris aktif per hal;
+  - penanggung jawab utama menekan **Setujui**: perubahan berjalan sekali, dan Audit Log memuat "Pengaju: … · Penyetuju: …";
+  - **Tolak** wajib memakai catatan, dan pengaju melihat alasannya;
+  - penanggung jawab biasa atau moderator tidak dapat memutuskan permintaan, termasuk miliknya sendiri (ditolak 42501);
+  - moderator tidak dapat mengajukan perubahan di luar kehadiran;
+  - permintaan ubah rapat atau daftar peserta yang rapatnya sudah berubah menjadi **kedaluwarsa**.
+- **Dampak jika gagal:** penanggung jawab biasa dapat mengubah rapat tanpa sepengetahuan penanggung jawab utama, atau permintaan menumpuk dan membingungkan.
+
 ### B9. Rapat terkunci
 - **Cara:** selesaikan satu rapat `[UJI]` dengan notulen disetujui. Sebagai penanggung jawab utama tekan **Kunci rapat**. Lalu coba mengubah apa pun: judul, peserta, kehadiran, penanggung jawab, izin akses, notulen (simpan, ajukan, amandemen), lampiran, dan batalkan rapat, dari layar maupun lewat konsol.
 - **Harapan aman:** semuanya ditolak dengan pesan "Rapat ini terkunci", termasuk oleh penanggung jawab utama. Tombol ubah dan batalkan hilang, dan ada keterangan siapa serta kapan mengunci. **Tindak lanjut tetap bisa dikerjakan.** Tidak ada tombol buka kunci di aplikasi.
