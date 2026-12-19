@@ -354,11 +354,10 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const notetakerGroups = React.useMemo(() => {
     const ceos = new Set(directory.people.filter((p) => p.isCeo).map((p) => p.id));
 
-    // Internal dan Rahasia: notulis hanya dari orang yang diundang ke rapat ini.
-    const invited = classification === "umum" ? null : new Set([...participantIds, leaderId, moderatorId, creatorId, notetakerId].filter(Boolean));
-
-    return comboGroups.map((g) => ({ ...g, items: g.items.filter((p) => !ceos.has(p.id) && (!invited || invited.has(p.id))) })).filter((g) => g.items.length > 0);
-  }, [comboGroups, directory.people, classification, participantIds, leaderId, moderatorId, creatorId, notetakerId]);
+    // Dikenali sejak unit dipilih: semua orang dalam lingkup unit. Notulis otomatis ikut sebagai peserta (database yang menjamin),
+    // jadi tidak perlu memilih peserta lebih dulu.
+    return comboGroups.map((g) => ({ ...g, items: g.items.filter((p) => !ceos.has(p.id)) })).filter((g) => g.items.length > 0);
+  }, [comboGroups, directory.people]);
 
   // Rapat wajib menyertakan minimal tiga pengguna dari SETIAP tingkat di atas penyelenggara, sampai grup (semua yang ada bila kurang dari tiga). Database menegakkan; ini hanya pemberitahuan.
   const levelNodes = React.useMemo<OrgNodeLite[]>(() => directory.units.flatMap((u) => [
@@ -732,7 +731,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           <PersonCombobox id="field-leader" groups={comboGroups} value={leaderId} onChange={setLeaderId} placeholder={ownerNodeId ? "Cari atau pilih pimpinan…" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(leaderId)} invalid={!!errors.leader} />
         </Field>
         <Field id="field-notetaker" label="Notulis" error={errors.notetaker}>
-          <PersonCombobox id="field-notetaker" groups={notetakerGroups} value={notetakerId} onChange={setNotetakerId} placeholder={!ownerNodeId ? "Pilih unit penyelenggara dahulu" : classification !== "umum" && notetakerGroups.length === 0 ? "Undang orangnya dulu di bagian peserta" : "Belum ditetapkan"} fallbackName={nameOf(notetakerId)} />
+          <PersonCombobox id="field-notetaker" groups={notetakerGroups} value={notetakerId} onChange={setNotetakerId} placeholder={!ownerNodeId ? "Pilih unit penyelenggara dahulu" : "Belum ditetapkan"} fallbackName={nameOf(notetakerId)} />
         </Field>
         <Field id="field-moderator" label="Moderator (opsional)" error={errors.moderator}>
           <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder={ownerNodeId ? "Tanpa moderator" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(moderatorId)} />
