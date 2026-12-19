@@ -22,7 +22,7 @@
 
 ## Aturan penjaga
 
-- **Klasifikasi menentukan siapa yang melihat.** *Umum*: orang di unitnya. *Internal*: pengelola yang cakupannya meliputi rapat itu. *Rahasia*: hanya yang terlibat atau diberi izin.
+- **Klasifikasi menentukan siapa yang melihat.** *Umum*: orang di unitnya. *Internal*: pengelola yang cakupannya meliputi rapat itu. *Rahasia*: hanya yang terlibat atau diberi izin. **CEO melihat semua rapat**, termasuk Rahasia.
 - **Tautan yang dibagikan tidak membuka apa pun.** Yang membukanya tetap harus masuk dan memiliki hak lihat. Tanpa hak, tampilannya sama dengan rapat yang tidak ada.
 - **Setiap perubahan tercatat** di Log Aktivitas: siapa, kapan, apa.
 - **Peran mengikuti jabatan di unit.** Seseorang tidak bisa mengerjakan hal di luar jabatannya, dan layar menampilkan bagian yang bukan haknya sebagai hanya-lihat.

@@ -191,7 +191,7 @@ export function AccessTree({ input, initialSelected, viewerScope, ceoDecides = f
               </div>
             </div>
 
-            <p className="text-xs text-slate-500">Pohon ini hanya menjelaskan; rapat Rahasia tetap hanya untuk yang terlibat atau diberi izin, siapa pun jabatannya.</p>
+            <p className="text-xs text-slate-500">Pohon ini hanya menjelaskan; rapat Rahasia tetap hanya untuk yang terlibat atau diberi izin, siapa pun jabatannya, kecuali CEO yang melihat semua rapat.</p>
           </>
         )}
       </section>

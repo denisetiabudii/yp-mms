@@ -742,7 +742,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
           <PersonCombobox id="field-moderator" groups={comboGroups} value={moderatorId} onChange={setModeratorId} placeholder={ownerNodeId ? "Tanpa moderator" : "Pilih unit penyelenggara dahulu"} fallbackName={nameOf(moderatorId)} />
         </Field>
       </div>
-      {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab. Anda menjadi penanggung jawab pertamanya.</p>}
+      {classification === "rahasia" && <p className="text-xs text-amber-800">Rapat Rahasia hanya dapat dibuka oleh yang terlibat, diberi izin, atau menjadi penanggung jawab, dan oleh CEO yang melihat semua rapat. Anda menjadi penanggung jawab pertamanya.</p>}
 
       {organizer && emptyLevels.length > 0 && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">

@@ -19,7 +19,7 @@ Keputusan bisnis dari Pak Nurwan yang tercatat di repositori: **tidak ada** (bel
 
 | No. PRD | Keputusan | Opsi dalam PRD | Status | Menghambat | Perilaku demo saat ini (asumsi, bukan keputusan) |
 |---|---|---|---|---|---|
-| 1 | Kebijakan akses CEO | Dashboard lintas unit saja, atau juga isi rapat; pengecualian rapat rahasia | Menunggu Pak Nurwan | Kebijakan akses rapat, dasbor CEO, laporan | CEO dan Super Admin tidak otomatis melihat rapat Rahasia |
+| 1 | Kebijakan akses CEO | Dashboard lintas unit saja, atau juga isi rapat; pengecualian rapat rahasia | Menunggu Pak Nurwan | Kebijakan akses rapat, dasbor CEO, laporan | *Terjawab 2026-12-15:* CEO melihat semua rapat termasuk Rahasia (migrasi 20270209000000); Super Admin tidak otomatis melihat Rahasia. |
 | 2 | Alur persetujuan | Notulis → pimpinan rapat; atau Notulis → Kepala Departemen → Manager → Direktur/CEO | Menunggu Pak Nurwan | Persetujuan notulen, notifikasi, delegasi | Satu langkah oleh pimpinan rapat |
 | 3 | Klasifikasi rapat | Apakah tiga tingkat memadai | Menunggu Pak Nurwan | Enum klasifikasi, aturan akses | Tiga tingkat |
 | 4 | Format nomor rapat | Contoh `YP/LAZ/PRG/001/XI/2026` | Menunggu Pak Nurwan | Pembuatan nomor | Mengikuti contoh PRD, urut per unit per tahun |

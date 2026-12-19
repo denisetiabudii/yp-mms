@@ -18,7 +18,7 @@ Ditulis untuk pemilik proyek dan pengembang berikutnya. Mencatat apa yang diputu
 
 | §20.2 | Keputusan (sesuai PRD) | Cara kerja di aplikasi |
 |---|---|---|
-| 1 Akses CEO | CEO melihat rapat Umum dan Internal di seluruh unit dalam cakupan grupnya; **Rahasia hanya bila terlibat atau diberi izin**. | `can_view_meeting_ctx` (RLS). |
+| 1 Akses CEO | CEO melihat rapat Umum dan Internal di seluruh unit dalam cakupan grupnya; **Rahasia hanya bila terlibat atau diberi izin**. *Diganti keputusan pemilik 2026-12-15 (lihat PRD_ADDENDUM_v1.1, migrasi 20270209000000): CEO melihat semua rapat, termasuk Rahasia.* | `can_view_meeting_ctx` (RLS). |
 | 2 Alur persetujuan | Satu tahap: notulis mengajukan → pimpinan rapat menyetujui / minta revisi / menolak (revisi & tolak wajib komentar). | `minute_submit`, `minute_review`. |
 | 3 Klasifikasi | Tiga tingkat: Umum, Internal, Rahasia. | Enum `meeting_classification`. |
 | 4 Nomor rapat | Otomatis saat dibuat: `YP/<kode unit>/<kode departemen atau UMUM>/<urut 3 digit>/<bulan Romawi>/<tahun>`, urutan per unit per tahun, aman dari tabrakan. | `meeting_numbering`. |
