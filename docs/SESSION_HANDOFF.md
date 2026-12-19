@@ -2142,3 +2142,4 @@ Jembatan persetujuan dihentikan dan koneksinya dihapus. Belum: cek tampilan untu
 - **Berikutnya (M112, belum dibuat):** perubahan penanggung jawab biasa dan moderator memerlukan persetujuan penanggung jawab utama (mirip CEO dan admin): database menolak
   (kode YP003), aplikasi mengajukan permintaan, penyetuju utama menyetujui lalu perubahan dijalankan dengan jejak "Pengaju · Penyetuju". Aturan: satu permintaan aktif per hal yang
   sama (yang baru menggantikan yang lama) supaya tidak ada tumpukan perubahan berulang.
+- M110 (APPROVE 7SUS4S + konfirmasi Supabase TEU8VZ) dan M111 (APPROVE 464A2R) diterapkan ke database dev dan diverifikasi; jembatan dihentikan. Kode dipush setelahnya.
