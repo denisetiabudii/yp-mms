@@ -161,6 +161,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const nextKey = React.useRef((init?.agenda.length ?? 1) + 1);
 
   const [teamId, setTeamId] = React.useState("");
+  const [teamNote, setTeamNote] = React.useState("");
   // Isian formulir dikelola React Hook Form; aturan dari skema Zod yang memakai aturan bisnis yang sama dengan Demo (PRD §11).
   // Alasan perubahan hanya untuk MENGUBAH rapat (bukan draf rapat baru yang dipulihkan).
   // Pembanding "apa yang berubah" adalah rapat yang TERSIMPAN, bukan draf yang dipulihkan: setelah draf dipulihkan, isian sama
@@ -807,10 +808,32 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
                   {directory.teams!.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.memberIds.length})</option>)}
                 </select>
                 <button type="button" disabled={!teamId} className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium btn-create"
-                  onClick={() => { const team = directory.teams!.find((t) => t.id === teamId); if (team) setParticipantIds((cur) => [...new Set([...cur, ...team.memberIds.filter((id) => allowedIds.has(id))])]); setTeamId(""); }}>
+                  onClick={() => {
+                    const team = directory.teams!.find((t) => t.id === teamId);
+
+                    if (team) {
+                      const inScope = team.memberIds.filter((id) => allowedIds.has(id));
+                      const already = new Set([...participantIds, ...autoIds]);
+                      const added = inScope.filter((id) => !already.has(id));
+                      const skipped = team.memberIds.length - inScope.length;
+
+                      setParticipantIds((cur) => [...new Set([...cur, ...inScope])]);
+                      setTeamNote(
+                        [
+                          added.length > 0 ? `${added.length} anggota "${team.name}" ditambahkan sebagai peserta (${added.map((id) => nameOf(id)).join(", ")}).` : `Tidak ada anggota baru dari "${team.name}": semua yang boleh ikut sudah terpilih.`,
+                          skipped > 0 ? `${skipped} anggota di luar lingkup ${organizer?.name ?? "unit penyelenggara"} tidak ditambahkan.` : "",
+                        ].filter(Boolean).join(" "),
+                      );
+                    }
+
+                    setTeamId("");
+                  }}>
                   Tambahkan anggota
                 </button>
               </div>
+            )}
+            {teamNote && (
+              <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{teamNote}</p>
             )}
             <OrgPeoplePicker
               groups={otherGroups}
