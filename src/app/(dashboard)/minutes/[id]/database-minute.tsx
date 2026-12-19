@@ -34,7 +34,7 @@ export function DatabaseMinute({
   canAmend: boolean;
   /** Database mendukung pengajuan, tinjauan, dan amandemen. */
   workflow: boolean;
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; label?: string; group?: string }[];
   template?: MinuteTemplate;
   below?: React.ReactNode;
 }) {

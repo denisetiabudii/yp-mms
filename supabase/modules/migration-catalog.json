@@ -785,7 +785,8 @@
       "title": "Aturan tampilan juga dijaga database",
       "why": "Keputusan pemilik: aturan yang hanya dijaga tampilan harus selaras dengan database.",
       "versions": [
-        "20270302000000"
+        "20270302000000",
+        "20270303000000"
       ]
     }
   ],
@@ -1524,6 +1525,12 @@
       "purpose": "Pemilik keputusan harus peserta rapat dan bukan penyimpan notulen; CEO tidak dapat menjadi notulis lewat buat/ubah rapat",
       "needs": [
         "20270301000003"
+      ]
+    },
+    "20270303000000": {
+      "purpose": "Pemilik keputusan boleh peserta atau orang di lingkup unit rapat (Rahasia: hanya peserta); daftar kandidat untuk penulis notulen",
+      "needs": [
+        "20270302000000"
       ]
     }
   }

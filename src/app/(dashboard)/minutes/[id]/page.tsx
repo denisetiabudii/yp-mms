@@ -58,10 +58,10 @@ export default async function MinuteDetailPage({ params }: Props) {
       }
     }
 
-    // Tiga pembacaan ini tidak saling bergantung: satu putaran jaringan, bukan tiga berurutan.
-    const [loaded, selectable, typeRow] = session.status === "ok"
-      ? await Promise.all([loadMinute(meeting), loadSelectablePeople(), createClient().then((c) => c.from("meeting_types").select("minute_template").eq("code", meeting.typeId).maybeSingle())])
-      : [null, null, null];
+    // Pembacaan ini tidak saling bergantung: satu putaran jaringan, bukan berurutan.
+    const [loaded, selectable, typeRow, candidateRes] = session.status === "ok"
+      ? await Promise.all([loadMinute(meeting), loadSelectablePeople(), createClient().then((c) => c.from("meeting_types").select("minute_template").eq("code", meeting.typeId).maybeSingle()), createClient().then((c) => c.rpc("minute_owner_candidates", { p_meeting: meeting.id }))])
+      : [null, null, null, null];
 
     if (session.status !== "ok" || !loaded) {
       return (
@@ -79,24 +79,30 @@ export default async function MinuteDetailPage({ params }: Props) {
     const frozen = (await loadLockInfo(await createClient() as never, meeting.id))?.locked === true;
     const canEdit = writer && meeting.status !== "Dibatalkan" && !frozen;
     const isLeader = meeting.leaderId === session.user.id;
-    // Penanggung jawab keputusan: peserta rapat saja (sama dengan siapa yang ikut memutuskan). Orang lain diundang sebagai peserta dulu.
-    // Pemilik yang sudah tercatat tetapi bukan peserta tetap tampil (diberi tanda) supaya tidak hilang diam-diam; boleh diganti.
+    // Penanggung jawab keputusan: peserta rapat, ditambah orang di lingkup unit rapat (rapat Rahasia: hanya peserta); database yang memutuskan
+    // daftarnya (minute_owner_candidates) dan menjaga ulang saat menyimpan. Sebelum migrasi itu diterapkan: peserta rapat saja.
+    // Pemilik yang sudah tercatat tetapi di luar daftar tetap tampil (diberi tanda) supaya tidak hilang diam-diam; boleh diganti.
     const everyone = new Map((selectable ?? []).map((p) => [p.id, accountLabel(p.full_name, p.position_label)]));
     const owned: string[] = loaded.minute.content.decisions.map((d) => d.ownerId ?? "");
+    const self = session.user.id;
+    const GROUP_ATTENDEES = "Peserta rapat";
+    const fromDatabase = candidateRes && !candidateRes.error ? ((candidateRes.data ?? []) as { id: string; full_name: string; position_label: string; is_participant: boolean }[]) : null;
+    const base = fromDatabase
+      ? fromDatabase.map((c) => ({ id: c.id, name: c.full_name, label: accountLabel(c.full_name, c.position_label), group: c.is_participant ? GROUP_ATTENDEES : "Di lingkup unit (belum peserta)" }))
+      : (meeting.participantIds ?? []).map((userId, i) => {
+          const p = meeting.participants[i];
+
+          return { id: userId, name: p?.name ?? "", label: everyone.get(userId) ?? accountLabel(p?.name ?? "", p?.position ?? ""), group: GROUP_ATTENDEES };
+        });
     // Pengguna yang sedang mengisi tidak boleh menunjuk dirinya sendiri. Bila ia sudah tercatat sebagai pemilik (data lama), ia tetap tampil
     // dengan tanda "Anda" supaya terlihat dan bisa diganti.
-    const attendees = (meeting.participantIds ?? []).flatMap((userId, i) => {
-      if (userId === session.user.id && !owned.includes(userId)) return [];
-
-      const p = meeting.participants[i];
-      const label = everyone.get(userId) ?? accountLabel(p?.name ?? "", p?.position ?? "");
-
-      return [{ id: userId, name: p?.name ?? "", label: userId === session.user.id ? `${label} (Anda, sebaiknya diganti)` : label }];
-    }).sort((a, b) => a.name.localeCompare(b.name, "id"));
-    const attending = new Set(attendees.map((p) => p.id));
-    const outsiders = [...new Set(owned.filter((id) => id !== "" && !attending.has(id)))]
-      .map((id) => ({ id, name: everyone.get(id) ?? "Akun tidak tersedia", label: `${everyone.get(id) ?? "Akun tidak tersedia"} (bukan peserta rapat ini)` }));
-    const people = [...attendees, ...outsiders];
+    const listed = base
+      .flatMap((p) => (p.id === self && !owned.includes(self) ? [] : [p.id === self ? { ...p, label: `${p.label} (Anda, sebaiknya diganti)` } : p]))
+      .sort((a, b) => Number(a.group !== GROUP_ATTENDEES) - Number(b.group !== GROUP_ATTENDEES) || a.name.localeCompare(b.name, "id"));
+    const inList = new Set(listed.map((p) => p.id));
+    const outsiders = [...new Set(owned.filter((id) => id !== "" && !inList.has(id)))]
+      .map((id) => ({ id, name: everyone.get(id) ?? "Akun tidak tersedia", label: `${everyone.get(id) ?? "Akun tidak tersedia"} (di luar lingkup rapat ini)`, group: "Sudah tercatat, di luar lingkup" }));
+    const people = [...listed, ...outsiders];
 
     // Template per jenis rapat (FR-019): kerangka awal hanya untuk notulen yang belum pernah disimpan.
     const template = parseTemplate(typeRow?.data?.minute_template);

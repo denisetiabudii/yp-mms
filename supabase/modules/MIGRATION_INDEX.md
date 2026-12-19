@@ -790,3 +790,4 @@ Keputusan pemilik: aturan yang hanya dijaga tampilan harus selaras dengan databa
 | Order | Migration file | Group (folder) | Purpose | Needs |
 |---|---|---|---|---|
 | 116 | [20270302000000_ui_rules_enforced_in_database.sql](05-meetings/migrations/20270302000000_ui_rules_enforced_in_database.sql) | 05-meetings | Pemilik keputusan harus peserta rapat dan bukan penyimpan notulen; CEO tidak dapat menjadi notulis lewat buat/ubah rapat | 20270301000003 |
+| 117 | [20270303000000_decision_owner_unit_scope.sql](05-meetings/migrations/20270303000000_decision_owner_unit_scope.sql) | 05-meetings | Pemilik keputusan boleh peserta atau orang di lingkup unit rapat (Rahasia: hanya peserta); daftar kandidat untuk penulis notulen | 20270302000000 |

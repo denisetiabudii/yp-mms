@@ -88,7 +88,7 @@ export type MinuteDatabaseBinding = {
   locked?: boolean;
   /** Versi tersimpan (0 = belum ada) yang sesuai dengan isi awal editor. */
   version: number;
-  people: readonly { id: string; name: string }[];
+  people: readonly { id: string; name: string; label?: string; group?: string }[];
   onSave: (content: MinuteContent, expectedVersion: number) => Promise<{ ok: true; version: number } | { ok: false; message: string }>;
   workflow?: {
     canReview: boolean;
@@ -124,7 +124,7 @@ export function MinuteEditor({
 }) {
   const toast = useToast();
   const listedPeople = usePeople();
-  const people: readonly { id: string; name: string }[] = database?.people ?? listedPeople;
+  const people: readonly { id: string; name: string; label?: string; group?: string }[] = database?.people ?? listedPeople;
   const [savedVersion, setSavedVersion] = React.useState(database?.version ?? 0);
   const [saving, setSaving] = React.useState(false);
   const meetingActions = useVisibleActions().filter((a) => a.meetingId === meeting.id);
@@ -798,7 +798,7 @@ export function MinuteEditor({
               <p className="text-xs text-muted-foreground">
                 Keputusan yang membutuhkan tindak lanjut perlu dibuatkan tindak lanjut (PIC dan batas waktu) di modul
                 Tindak Lanjut. Notulen baru dapat disetujui setelah setiap keputusan yang membutuhkan tindak lanjut memilikinya.
-                {database && " Penanggung jawab keputusan dipilih dari peserta rapat; undang dulu orang lain sebagai peserta bila perlu."}
+                {database && " Penanggung jawab keputusan dipilih dari peserta rapat dan orang di lingkup unit rapat (rapat Rahasia: hanya peserta)."}
               </p>
               {errors.decisions && (
                 <p role="alert" className="text-xs text-red-600">{errors.decisions}</p>
@@ -850,11 +850,18 @@ export function MinuteEditor({
                           className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 disabled:bg-slate-50"
                         >
                           <option value="">Penanggung jawab keputusan (opsional)</option>
-                          {people.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {(p as { label?: string }).label ?? p.name}
-                            </option>
-                          ))}
+                          {/* Produksi: dikelompokkan (peserta, lingkup unit); Demo: daftar datar seperti sebelumnya. */}
+                          {people.some((p) => p.group)
+                            ? [...new Set(people.map((p) => p.group ?? ""))].map((group) => (
+                                <optgroup key={group} label={group}>
+                                  {people.filter((p) => (p.group ?? "") === group).map((p) => <option key={p.id} value={p.id}>{p.label ?? p.name}</option>)}
+                                </optgroup>
+                              ))
+                            : people.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.label ?? p.name}
+                                </option>
+                              ))}
                         </select>
                       </div>
                       <label className="flex items-center gap-2 text-sm text-slate-700">
