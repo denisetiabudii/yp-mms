@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { addManagerAction, advanceMeetingAction, confirmAttendanceAction, grantAccessAction, removeManagerAction, lockMeetingAction, replaceAbsentLeaderAction, revokeAccessAction, setAttendanceAction, setNotetakerAction, setPrimaryAction, transferManagerAction } from "@/app/(dashboard)/meetings/actions";
 import { isAwaitingApproval } from "@/lib/approval-pending";
 import { useConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { AttendanceRoster, type RosterChange, type RosterRow } from "@/components/meetings/attendance-roster";
+import { attendanceLockReason } from "@/lib/attendance";
 import { OwnAttendance } from "@/components/meetings/own-attendance";
 import { ActionButton } from "@/components/ui/action-button";
 import type { LockInfo } from "@/lib/meeting-data/lock";
@@ -71,6 +73,51 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   const validatable = pendingValidation.filter((p) => mayValidate.has(p.id));
   const myPending = pendingValidation.some((p) => p.id === currentUserId);
   const myConfirmed = isParticipant && attended.includes(myStatus ?? "") && meeting.participants[myIndex]?.confirmed === true;
+
+  // Kehadiran peserta lain yang boleh diurus pengguna ini (penanggung jawab utama: semua; penanggung jawab biasa dan moderator: yang bukan
+  // penanggung jawab atau moderator). Kehadiran sendiri tetap lewat "Kehadiran Anda" di bawah.
+  const attendanceLocked = !!attendanceLockReason(meeting) || meeting.status === "Dibatalkan";
+  const rosterRows: RosterRow[] = attendanceLocked
+    ? []
+    : attendance.flatMap((a) => {
+        const i = meeting.participantIds?.indexOf(a.userId) ?? -1;
+        const p = i >= 0 ? meeting.participants[i] : undefined;
+
+        return p && a.userId !== currentUserId ? [{ id: a.userId, name: p.name, position: p.position, status: p.attendance, note: p.note ?? "" }] : [];
+      });
+
+  /** Simpan kehadiran beberapa orang sekaligus: satu panggilan per orang yang berubah, hasilnya dirangkum dalam satu pesan. */
+  async function saveRoster(changes: RosterChange[]): Promise<{ ok: boolean }> {
+    setMessage(null);
+    setBusy(true);
+
+    try {
+      let saved = 0;
+      let waiting = 0;
+      const failed: string[] = [];
+
+      for (const c of changes) {
+        const result = await setAttendanceAction(meeting.id, c.userId, c.status, c.note);
+
+        if (result.ok) saved += 1;
+        else if (isAwaitingApproval(result.error)) waiting += 1;
+        else failed.push(`${c.name}: ${result.error}`);
+      }
+
+      const parts = [
+        saved > 0 ? `${saved} kehadiran tersimpan.` : "",
+        waiting > 0 ? `${waiting} perubahan menunggu persetujuan penanggung jawab utama (lihat daftar permintaan di atas).` : "",
+        failed.length > 0 ? `Tidak tersimpan: ${failed.join("; ")}` : "",
+      ].filter(Boolean);
+
+      setMessage({ tone: failed.length > 0 ? "error" : "ok", text: parts.join(" ") });
+      router.refresh();
+
+      return { ok: failed.length === 0 };
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // Peserta yang menunggu validasi memuat ulang halaman ini tiap 30 detik (hanya saat tab terlihat), supaya status berubah sendiri setelah divalidasi.
   React.useEffect(() => {
@@ -140,7 +187,7 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
   }
 
   // Pesan tetap ditampilkan walaupun setelah aksi tidak ada kontrol lagi untuk pengguna ini.
-  if (meeting.version === undefined || (!message && !isParticipant && !next && !assignable && !canManageAccess)) return null;
+  if (meeting.version === undefined || (!message && !isParticipant && !next && !assignable && !canManageAccess && rosterRows.length === 0)) return null;
 
   if (lock?.locked) {
     return (
@@ -254,6 +301,8 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
           )}
         </div>
       )}
+
+      {rosterRows.length > 0 && <AttendanceRoster meeting={meeting} rows={rosterRows} pending={pending} onSave={saveRoster} />}
 
       {myPending && (
         <p role="status" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">

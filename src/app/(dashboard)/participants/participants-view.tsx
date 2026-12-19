@@ -84,9 +84,9 @@ const ROLE_GROUPS: readonly { key: string; label: string; help: string }[] = [
   { key: "pj", label: "Anda penanggung jawab", help: "Anda mengatur kehadiran peserta yang bukan penanggung jawab atau moderator. Kehadiran penanggung jawab lain dan moderator diatur penanggung jawab utama." },
   { key: "moderator", label: "Anda moderator", help: "Anda mengatur kehadiran peserta yang bukan penanggung jawab atau moderator. Kehadiran penanggung jawab diatur penanggung jawab utama." },
   { key: "pengelola", label: "Anda pengelola rapat", help: "Anda dapat mengelola rapat ini, tetapi kehadiran diatur penanggung jawab atau moderator." },
-  { key: "notulis", label: "Anda notulis", help: "Anda hanya mengisi kehadiran Anda sendiri, satu kali. Kehadiran peserta lain diatur penanggung jawab atau moderator." },
-  { key: "pimpinan", label: "Anda pimpinan rapat", help: "Anda hanya mengisi kehadiran Anda sendiri, satu kali. Kehadiran peserta lain diatur penanggung jawab atau moderator." },
-  { key: "peserta", label: "Anda peserta", help: "Anda hanya mengisi kehadiran Anda sendiri, satu kali. Setelah disimpan terkunci dan menunggu validasi." },
+  { key: "notulis", label: "Anda notulis", help: "Halaman ini hanya informasi bagi Anda. Isi kehadiran Anda sendiri di halaman detail rapat; kehadiran peserta lain diatur penanggung jawab atau moderator." },
+  { key: "pimpinan", label: "Anda pimpinan rapat", help: "Halaman ini hanya informasi bagi Anda. Isi kehadiran Anda sendiri di halaman detail rapat; kehadiran peserta lain diatur penanggung jawab atau moderator." },
+  { key: "peserta", label: "Anda peserta", help: "Halaman ini hanya informasi bagi Anda. Isi kehadiran Anda sendiri (satu kali) di halaman detail rapat." },
 ];
 
 type ViewProps = { meetings: Meeting[]; onSave?: SaveRoster; access?: RosterAccess; database?: RosterDatabase };
@@ -122,7 +122,8 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
   // Database: hanya penanggung jawab rapat yang mengubah kehadiran orang lain (bukan notulis atau pemegang izin edit). Demo: pengelola.
   const fillAll = access ? !!access.canFillAttendance?.(meetingId) : manage;
   // Database: peserta lain boleh mengisi barisnya sendiri satu kali (dari "Belum konfirmasi"); setelah tersimpan terkunci.
-  const selfOpen = (row: MeetingParticipant) => row.name === access?.selfName && (!database || saved[meetingId]?.find((r) => r.name === row.name)?.attendance === "Belum konfirmasi");
+  // Di database, kehadiran sendiri diisi di halaman detail rapat; di sini peserta biasa hanya melihat informasinya.
+  const selfOpen = (row: MeetingParticipant) => !database && row.name === access?.selfName;
   const canEditRow = (row: MeetingParticipant) => (access ? !!access.canEditAttendanceOf?.(meetingId, row.name) || selfOpen(row) : manage);
   const statuses = allowedStatuses(meeting);
 
@@ -288,7 +289,9 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Manajemen Peserta Rapat</h1>
         <p className="text-sm text-muted-foreground">
-          Kelola undangan peserta dan catat kehadiran per rapat, serta lihat rekap kehadiran per orang.
+          {database
+            ? "Revisi kehadiran dan kelola daftar peserta per rapat (penanggung jawab), atau lihat informasinya (peserta). Mengisi kehadiran dilakukan di halaman detail rapat."
+            : "Kelola undangan peserta dan catat kehadiran per rapat, serta lihat rekap kehadiran per orang."}
         </p>
       </div>
 
@@ -378,7 +381,12 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
 
           {!!database && !fillAll && !locked && (
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              Kehadiran peserta lain diubah oleh penanggung jawab rapat atau moderator. Kehadiran Anda sendiri hanya bisa diisi satu kali; setelah disimpan terkunci dan menunggu validasi.
+              Halaman ini hanya untuk melihat daftar peserta dan kehadirannya. Kehadiran Anda sendiri diisi di <Link href={`/meetings/${meeting.id}`} className="font-medium text-blue-600 hover:underline">halaman detail rapat</Link>; kehadiran peserta lain diatur penanggung jawab atau moderator.
+            </p>
+          )}
+          {!!database && fillAll && !locked && (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              Mengisi kehadiran sehari-hari dilakukan di <Link href={`/meetings/${meeting.id}`} className="font-medium text-blue-600 hover:underline">halaman detail rapat</Link>. Halaman ini dipakai untuk merevisi kehadiran dan mengelola daftar peserta.
             </p>
           )}
           {locked && (
@@ -534,9 +542,11 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
                   </button>
                 </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">{database && meeting.status !== "Dijadwalkan" ? "Peserta tidak dapat ditambah atau dihapus setelah rapat dimulai; kehadiran masih dapat diisi." : "Anda dapat memperbarui kehadiran Anda sendiri. Daftar peserta dikelola oleh pengelola rapat."}</p>
+                  <p className="text-xs text-muted-foreground">{database && meeting.status !== "Dijadwalkan" ? "Peserta tidak dapat ditambah atau dihapus setelah rapat dimulai; kehadiran masih dapat diisi." : database ? "Daftar peserta dikelola oleh penanggung jawab rapat." : "Anda dapat memperbarui kehadiran Anda sendiri. Daftar peserta dikelola oleh pengelola rapat."}</p>
                 )}
 
+                {/* Database: peserta biasa hanya melihat; tombol simpan hanya untuk yang berhak merevisi. */}
+                {(!database || fillAll || manage) && (
                 <div className="flex gap-2">
                   <button type="button" onClick={discard} disabled={!dirty} className={`${secondaryButton} btn-neutral`}>Batalkan perubahan</button>
                   <button type="button" onClick={save} disabled={!dirty || !!locked || saving} className={`${primaryButton} btn-primary`}>
@@ -544,6 +554,7 @@ function ParticipantsView({ meetings, onSave, access, database }: ViewProps) {
                     Simpan
                   </button>
                 </div>
+                )}
               </div>
             </CardContent>
           </Card>
