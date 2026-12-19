@@ -49,10 +49,11 @@ type Row = {
 };
 
 /** `slaDays`: batas hari tinjauan dari pengaturan; lebih lama dari ini dianggap perlu segera ditinjau. */
-export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA_DAYS }: { meetings: Meeting[]; slaDays?: number }) {
+export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA_DAYS, smartDefault = false }: { meetings: Meeting[]; slaDays?: number; /** Produksi: tab awal "Perlu saya tinjau" bila ada, selain itu "Semua" (bukan daftar kosong). Demo: tetap "Perlu saya tinjau". */ smartDefault?: boolean }) {
   const MINUTES = useMinutesList();
   const viewerName = usePrototypeViewer()?.name ?? "";
-  const [tab, setTab] = React.useState<Tab>("Perlu saya tinjau");
+  // null = belum dipilih pengguna: tab awal mengikuti isi (lihat `tab` di bawah).
+  const [picked, setTab] = React.useState<Tab | null>(null);
   const [search, setSearch] = React.useState("");
   const [lateOnly, setLateOnly] = React.useState(false);
   const [unit, setUnit] = React.useState("all");
@@ -81,6 +82,8 @@ export function ApprovalsView({ meetings: MEETINGS, slaDays = DEFAULT_REVIEW_SLA
     row.status === "Menunggu Tinjauan" && row.submittedAt ? diffDays(dateOf(row.submittedAt), today) : 0;
 
   const isMine = (row: Row) => row.status === "Menunggu Tinjauan" && row.meeting.leader === viewerName;
+  // Awal tampilan langsung berisi: yang perlu ditinjau bila ada, bila tidak semuanya, sehingga layar tidak mulai dari daftar kosong.
+  const tab: Tab = picked ?? (smartDefault && !rows.some(isMine) ? "Semua" : "Perlu saya tinjau");
 
   const filtered = rows
     .filter((row) => {

@@ -21,7 +21,7 @@ export default async function ApprovalsPage() {
 
   return (
     <WorkflowSource need={NEED}>
-      <ApprovalsView meetings={meetings} slaDays={reviewSlaDays(sla.data?.value)} />
+      <ApprovalsView meetings={meetings} slaDays={reviewSlaDays(sla.data?.value)} smartDefault />
     </WorkflowSource>
   );
 }
