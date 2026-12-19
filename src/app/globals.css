@@ -1250,7 +1250,10 @@ main legend { color: var(--heading); font-weight: 700; }
   main { zoom: 0.92; }
   /* Logo (BrandLogo, role="img") dikecualikan: gambarnya sengaja lebih lebar dari kotaknya lalu dipotong CSS; batas lebar merusaknya. */
   main *:not([role="img"], [role="img"] *) { min-width: 0; max-width: 100%; box-sizing: border-box; }
-  main .grid, main [class*="grid-cols"] { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Kisi menjadi blok biasa saat dicetak (satu lajur, jarak antarkotak lewat margin). Firefox tidak memecah kisi di batas halaman: seluruh isi
+     halaman (satu kisi) dipindah utuh ke halaman berikutnya, sehingga halaman 1 hanya berisi kop surat. Terukur: 3 halaman menjadi 2; Chromium tidak berubah. */
+  main .grid, main [class*="grid-cols"] { display: block !important; }
+  main .grid > * + *, main [class*="grid-cols"] > * + * { margin-top: 0.75rem; }
   main .flex:not(.flex-col) { flex-wrap: wrap; } /* hanya baris; kolom fleks (kartu) tidak boleh dibungkus: tinggi header membengkak */
   img:not([role="img"] img), svg, canvas { max-width: 100% !important; height: auto; }
   pre, code { white-space: pre-wrap !important; overflow-wrap: anywhere; }

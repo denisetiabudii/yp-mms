@@ -79,10 +79,19 @@ export default async function MinuteDetailPage({ params }: Props) {
     const frozen = (await loadLockInfo(await createClient() as never, meeting.id))?.locked === true;
     const canEdit = writer && meeting.status !== "Dibatalkan" && !frozen;
     const isLeader = meeting.leaderId === session.user.id;
-    // Penanggung jawab keputusan: pengguna aktif (sama dengan Demo) bila database menyediakan daftarnya; bila tidak, peserta rapat.
-    const people = selectable
-      ? selectable.map((p) => ({ id: p.id, name: p.full_name, label: accountLabel(p.full_name, p.position_label) }))
-      : (meeting.participantIds ?? []).map((userId, i) => ({ id: userId, name: meeting.participants[i]?.name ?? "" }));
+    // Penanggung jawab keputusan: peserta rapat saja (sama dengan siapa yang ikut memutuskan). Orang lain diundang sebagai peserta dulu.
+    // Pemilik yang sudah tercatat tetapi bukan peserta tetap tampil (diberi tanda) supaya tidak hilang diam-diam; boleh diganti.
+    const everyone = new Map((selectable ?? []).map((p) => [p.id, accountLabel(p.full_name, p.position_label)]));
+    const attendees = (meeting.participantIds ?? []).map((userId, i) => {
+      const p = meeting.participants[i];
+
+      return { id: userId, name: p?.name ?? "", label: everyone.get(userId) ?? accountLabel(p?.name ?? "", p?.position ?? "") };
+    }).sort((a, b) => a.name.localeCompare(b.name, "id"));
+    const attending = new Set(attendees.map((p) => p.id));
+    const owned: string[] = loaded.minute.content.decisions.map((d) => d.ownerId ?? "");
+    const outsiders = [...new Set(owned.filter((id) => id !== "" && !attending.has(id)))]
+      .map((id) => ({ id, name: everyone.get(id) ?? "Akun tidak tersedia", label: `${everyone.get(id) ?? "Akun tidak tersedia"} (bukan peserta rapat ini)` }));
+    const people = [...attendees, ...outsiders];
 
     // Template per jenis rapat (FR-019): kerangka awal hanya untuk notulen yang belum pernah disimpan.
     const template = parseTemplate(typeRow?.data?.minute_template);

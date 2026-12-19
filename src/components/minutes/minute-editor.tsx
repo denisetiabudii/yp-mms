@@ -798,6 +798,7 @@ export function MinuteEditor({
               <p className="text-xs text-muted-foreground">
                 Keputusan yang membutuhkan tindak lanjut perlu dibuatkan tindak lanjut (PIC dan batas waktu) di modul
                 Tindak Lanjut. Notulen baru dapat disetujui setelah setiap keputusan yang membutuhkan tindak lanjut memilikinya.
+                {database && " Penanggung jawab keputusan dipilih dari peserta rapat; undang dulu orang lain sebagai peserta bila perlu."}
               </p>
               {errors.decisions && (
                 <p role="alert" className="text-xs text-red-600">{errors.decisions}</p>
