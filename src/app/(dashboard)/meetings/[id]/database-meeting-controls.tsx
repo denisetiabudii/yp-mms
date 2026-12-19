@@ -178,14 +178,16 @@ export function DatabaseMeetingControls({ ceoIds = [], meeting, canManage, curre
       )}
 
       {next && (
-        <button
-          type="button"
+        // Tombol ini sendiri yang memuat; sebelumnya ia ikut berubah jadi "Memproses…" setiap kali aksi lain berjalan.
+        <ActionButton
+          variant={next.to === "selesai" ? "success" : "primary"}
+          className={small}
+          successLabel={next.to === "selesai" ? "Diselesaikan" : "Dimulai"}
           disabled={pending}
-          className={`${small} ${next.to === "selesai" ? "btn-success" : "btn-primary"}`}
-          onClick={() => run(() => advanceMeetingAction(meeting.id, meeting.version!, next.to), next.done)}
+          onAction={() => runQuiet(() => advanceMeetingAction(meeting.id, meeting.version!, next.to))}
         >
-          {pending ? "Memproses…" : next.label}
-        </button>
+          {next.label}
+        </ActionButton>
       )}
 
       {assignable && candidates.length > 0 && (
