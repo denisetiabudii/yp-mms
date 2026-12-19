@@ -218,7 +218,11 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
   const setModeratorId = (v: string) => update("moderatorId", v);
   const setParticipantIds = (v: string[] | ((c: string[]) => string[])) => update("participantIds", v);
   // Pembuat rapat baru otomatis ikut sebagai peserta dan dihitung memenuhi kuorum; tidak perlu memilih dirinya sendiri.
-  const creatorId = !meeting && viewer && directory.people.some((p) => p.id === viewer.id) ? viewer.id : "";
+  // Saat mengubah rapat: pembuat yang masih tercatat sebagai peserta tetap terkunci ikut (seperti saat membuat), supaya tidak
+  // tercabut tanpa sengaja. Yang sudah keluar dari daftar sebelumnya tidak dipaksa masuk lagi.
+  const storedCreatorId = meeting?.createdById && (meeting.participantIds ?? []).includes(meeting.createdById) && directory.people.some((p) => p.id === meeting.createdById) ? meeting.createdById : "";
+  const creatorId = meeting ? storedCreatorId : viewer && directory.people.some((p) => p.id === viewer.id) ? viewer.id : "";
+  const creatorIsViewer = !!viewer && creatorId === viewer.id;
   const setAgenda = (v: Agenda[] | ((c: Agenda[]) => Agenda[])) => update("agenda", v);
   const setReason = (v: string) => update("reason", v);
   const [saved, setSaved] = React.useState(false);
@@ -767,7 +771,7 @@ export function ProductionMeetingForm({ directory, initialDate, meeting, draft, 
       ) : (
       <fieldset className="min-w-0 space-y-2">
         <legend className="text-sm font-semibold text-slate-800">{quorums.length > 0 ? `${quorums.length + 1}. Peserta lain` : "Peserta"} ({otherSelected.length} dipilih)</legend>
-        <p className="text-xs text-slate-600">Pimpinan, notulis, moderator{creatorId ? ", dan Anda sebagai pembuat rapat" : ""} sudah otomatis ikut (tercentang dan tidak bisa dilepas), jadi tidak ditawarkan lagi di sini. Ketik nama, jabatan, atau unit untuk mencari.</p>
+        <p className="text-xs text-slate-600">Pimpinan, notulis, moderator{creatorId ? (creatorIsViewer ? ", dan Anda sebagai pembuat rapat" : ", dan pembuat rapat") : ""} sudah otomatis ikut (tercentang dan tidak bisa dilepas), jadi tidak ditawarkan lagi di sini. Ketik nama, jabatan, atau unit untuk mencari.</p>
         {roleHolders.length > 0 && (
           <ul aria-label="Sudah ikut karena jabatan rapat" className="grid gap-1.5 sm:grid-cols-2">
             {roleHolders.map((holder) => (

@@ -179,6 +179,11 @@ describe("meeting reader mapping (database row -> UI model)", () => {
     expect(wibDateTime("2026-12-10T16:59:00Z")).toEqual({ date: "2026-12-10", time: "23:59" });
   });
 
+  it("carries the creator id so the edit form can keep the creator as a locked participant", () => {
+    expect(mapMeetingRow({ ...row, created_by: U(10) }, names, org).createdById).toBe(U(10));
+    expect(mapMeetingRow({ ...row, created_by: null }, names, org).createdById).toBeUndefined();
+  });
+
   it("maps labels, ids, version, source, agenda order, and honest placeholders", () => {
     const m = mapMeetingRow(row, names, org);
 

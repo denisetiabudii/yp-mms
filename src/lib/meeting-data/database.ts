@@ -29,7 +29,7 @@ export interface ReaderClient {
 }
 
 export const MEETING_SELECT =
-  "id, meeting_number, title, purpose, org_node_id, classification, status, mode, location, meeting_url, starts_at, ends_at, leader_id, notetaker_id, moderator_id, row_version, " +
+  "id, meeting_number, title, purpose, org_node_id, classification, status, mode, location, meeting_url, starts_at, ends_at, leader_id, notetaker_id, moderator_id, created_by, row_version, " +
   "meeting_types(code, name), meeting_participants(user_id, attendance_status, absence_note, attendance_confirmed_at), meeting_agendas(position, topic, owner_id, duration_minutes)";
 
 export type MeetingRow = {
@@ -49,6 +49,7 @@ export type MeetingRow = {
   leader_id: string;
   notetaker_id: string | null;
   moderator_id: string | null;
+  created_by?: string | null;
   row_version: number;
   meeting_types: { code: string; name?: string } | null;
   meeting_participants: { user_id: string; attendance_status: string; absence_note?: string | null; attendance_confirmed_at?: string | null }[];
@@ -142,6 +143,7 @@ export function mapMeetingRow(row: MeetingRow, names: ReadonlyMap<string, Person
     leaderId: row.leader_id,
     notetakerId: row.notetaker_id ?? undefined,
     moderatorId: row.moderator_id ?? undefined,
+    createdById: row.created_by ?? undefined,
     participantIds: (row.meeting_participants ?? []).map((p) => p.user_id),
     agendaOwnerIds: agenda.map((a) => a.owner_id ?? ""),
     orgNodeId: row.org_node_id,

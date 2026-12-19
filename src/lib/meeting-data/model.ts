@@ -110,6 +110,8 @@ export type Meeting = {
   leaderId?: string;
   notetakerId?: string;
   moderatorId?: string;
+  /** Pembuat rapat (hanya dari database); di formulir ubah ia tetap ikut sebagai peserta seperti di formulir buat. */
+  createdById?: string;
   participantIds?: string[];
   /** Pemilik tiap agenda berurutan sesuai `agenda` ("" bila tanpa pemilik). */
   agendaOwnerIds?: string[];
