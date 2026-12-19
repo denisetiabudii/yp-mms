@@ -15,3 +15,14 @@ export async function mfaPending(supabase: SupabaseClient): Promise<boolean | nu
 }
 
 export const MFA_CODE_PATTERN = /^\d{6}$/;
+
+/** Peran dengan hak luas yang diingatkan memasang verifikasi 2 langkah (belum diwajibkan). */
+export const TWO_STEP_REMINDER_ROLES: readonly string[] = ["ceo", "super_admin"];
+
+/**
+ * Perlukah spanduk pengingat verifikasi 2 langkah? Hanya untuk peran berhak luas, hanya bila fitur aktif di database
+ * (`featureActive`), dan hanya bila belum ada faktor yang terverifikasi.
+ */
+export function needsTwoStepReminder(input: { role: string; featureActive: boolean; hasVerifiedFactor: boolean }): boolean {
+  return TWO_STEP_REMINDER_ROLES.includes(input.role) && input.featureActive && !input.hasVerifiedFactor;
+}

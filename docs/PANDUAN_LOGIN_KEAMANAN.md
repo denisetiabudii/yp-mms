@@ -31,7 +31,8 @@ Yang perlu diketahui:
 ## 4. Verifikasi 2 langkah
 
 - Dipasang sendiri oleh tiap orang di **Akun Saya → Verifikasi 2 Langkah**, memakai Google Authenticator atau sejenisnya. Belum diwajibkan.
-- Saran: Super Admin dan CEO memasangnya lebih dulu.
+- **CEO dan Super Admin yang belum memasangnya melihat spanduk pengingat** di bagian atas semua halaman, dengan tombol "Pasang sekarang" ke Akun Saya. Spanduk tidak mengunci apa pun, dapat ditutup untuk sesi peramban itu, muncul lagi pada sesi berikutnya, dan hilang setelah 2 langkah terpasang. Peran lain tidak melihatnya.
+- Saran: Super Admin dan CEO memasangnya lebih dulu. Mewajibkannya (akses data ditahan sampai terpasang) direncanakan untuk produksi, bukan untuk akun uji.
 - **Ponsel pengguna hilang:** Super Admin Grup → Pengguna → Ubah → **Atur ulang verifikasi 2 langkah**.
 - **Ponsel Super Admin Grup hilang:** diatur ulang oleh Super Admin Grup lain. Karena itu siapkan **dua** Super Admin Grup. Kalau hanya satu, faktornya harus dihapus lewat database Supabase (`auth.mfa_factors`).
 

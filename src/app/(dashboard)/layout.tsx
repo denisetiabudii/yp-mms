@@ -19,6 +19,8 @@ import { ViewerProvider } from "@/components/auth/viewer-provider";
 import type { AppRole } from "@/lib/auth/roles";
 import { getSessionState } from "@/lib/auth/session";
 import { getFeatureAccess } from "@/lib/auth/workflow-access";
+import { mfaPending, needsTwoStepReminder } from "@/lib/auth/mfa";
+import { TwoStepReminder } from "@/components/auth/two-step-reminder";
 import { loadInitialSetup } from "@/lib/initial-setup";
 import { dispatchEnabled, scheduleDispatch } from "@/lib/integrations/dispatch";
 import { appOrigin } from "@/lib/integrations/meeting-links";
@@ -65,6 +67,26 @@ async function AccessRequestWatcher({ userId }: { userId: string }) {
   }
 
   return <AccessRequestAlert pending={pending} userId={userId} />;
+}
+
+/** Pengingat memasang verifikasi 2 langkah bagi CEO dan Super Admin yang belum memasangnya. Gagal membaca = tanpa spanduk (halaman tetap berjalan). */
+async function TwoStepWatcher({ role }: { role: AppRole }) {
+  let remind = false;
+
+  try {
+    const supabase = await createClient();
+    const featureActive = (await mfaPending(supabase)) !== null;
+
+    if (needsTwoStepReminder({ role, featureActive, hasVerifiedFactor: false })) {
+      const factors = await supabase.auth.mfa.listFactors();
+
+      remind = needsTwoStepReminder({ role, featureActive, hasVerifiedFactor: !!factors.data?.totp.some((f) => f.status === "verified") });
+    }
+  } catch {
+    remind = false;
+  }
+
+  return remind ? <TwoStepReminder /> : null;
 }
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
@@ -119,6 +141,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           <main className="min-w-0 flex-1 overflow-auto p-6 pt-[5.5rem] pb-28 lg:pb-6">
             {/* Lebar isi dibatasi supaya baris tidak memanjang di layar sangat lebar. */}
             <div className="mx-auto w-full max-w-[96rem]">
+              <Suspense fallback={null}><TwoStepWatcher role={user.role} /></Suspense>
               <ProductionPermissionsProvider createMeeting={access.createMeeting}>
                 <ModuleScope>{children}</ModuleScope>
               </ProductionPermissionsProvider>
