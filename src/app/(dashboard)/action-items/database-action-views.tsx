@@ -6,13 +6,14 @@ import { cancelActionItemAction, createActionItemAction, reassignActionItemActio
 import { NewActionItemView, type ActionFormPayload, type ActionFormResult } from "@/app/(dashboard)/action-items/new/new-action-item-view";
 import { ActionDetail, type ActionDemoBinding } from "@/components/actions/action-detail";
 import { useDataSource, usePeople } from "@/components/auth/data-source";
+import type { ActionRole } from "@/lib/action-roles";
 import type { ActionItem } from "@/lib/actions";
 
 /** Layar tindak lanjut bersama, terikat ke database. Hak di sini hanya petunjuk tampilan; database memeriksa ulang. */
 
 const idByLabel = (people: ReturnType<typeof usePeople>, label: string) => people.find((p) => p.name === label)?.id;
 
-export function DatabaseActionDetail({ item, rights }: { item: ActionItem; rights: { isPic: boolean; canUpdate: boolean; canVerify: boolean; canManage: boolean } }) {
+export function DatabaseActionDetail({ item, rights }: { item: ActionItem; rights: { isPic: boolean; canUpdate: boolean; canVerify: boolean; canManage: boolean; roles: ActionRole[] } }) {
   const people = usePeople();
   const version = item.version!;
 

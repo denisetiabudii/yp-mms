@@ -33,6 +33,7 @@ import {
   todayJakarta,
   type ActionItem,
 } from "@/lib/actions";
+import { actionRoles, ACTION_ROLE_LABEL, type ActionRole } from "@/lib/action-roles";
 import { formatDate } from "@/lib/meetings";
 import { departmentOptions, unitOptions } from "@/lib/meeting-units";
 import { listFilterClass as selectClass } from "@/components/ui/form-styles";
@@ -70,11 +71,34 @@ function DeadlineCell({ item, today }: { item: ActionItem; today: string }) {
   );
 }
 
-export default function ActionItemsView() {
+/** Lencana peran pengguna pada satu tindak lanjut (produksi). Tanpa peran: "Hanya lihat". */
+function RoleBadge({ roles }: { roles: ActionRole[] }) {
+  const viewOnly = roles.length === 0;
+
+  return (
+    <Badge variant="outline" aria-label={`Peran Anda: ${viewOnly ? "hanya lihat" : roles.map((r) => ACTION_ROLE_LABEL[r]).join(", ")}`} className={viewOnly ? "border-slate-200 bg-slate-50 text-slate-600" : roles[0] === "pic" ? "border-blue-200 bg-blue-50 text-blue-800" : roles[0] === "verifikator" ? "border-amber-200 bg-amber-50 text-amber-900" : roles[0] === "pengelola" ? "border-purple-200 bg-purple-50 text-purple-800" : "border-slate-300 bg-white text-slate-700"}>
+      {viewOnly ? "Hanya lihat" : roles.map((r) => ACTION_ROLE_LABEL[r]).join(" · ")}
+    </Badge>
+  );
+}
+
+export default function ActionItemsView({ managedMeetingIds = [], manageDirect = false }: { /** Rapat yang dikelola pengguna (produksi), untuk lencana peran. */ managedMeetingIds?: string[]; manageDirect?: boolean }) {
   const ACTION_ITEMS = useVisibleActions();
   const lookupMeeting = useMeetingLookup();
   const getMeetingTitle = (id?: string) => (id ? lookupMeeting(id)?.title : undefined);
-  const CURRENT_USER = usePrototypeViewer()?.name ?? "";
+  const viewer = usePrototypeViewer();
+  const CURRENT_USER = viewer?.name ?? "";
+  const managedSet = React.useMemo(() => new Set(managedMeetingIds), [managedMeetingIds]);
+  // Hanya tugas dari database (punya ID) yang diberi lencana; data prototipe dan Demo tidak berubah.
+  const rolesOf = (item: ActionItem): ActionRole[] | null => {
+    if (!viewer || !item.picId) return null;
+
+    const isVerifier = item.verifierId === viewer.id;
+    const manages = item.meetingId ? managedSet.has(item.meetingId) : manageDirect;
+
+    return actionRoles({ isPic: item.picId === viewer.id, isVerifier, isManager: manages && !isVerifier, isSupporter: (item.supporterIds ?? []).includes(viewer.id), isCreator: item.createdById === viewer.id });
+  };
+  const hasRoles = ACTION_ITEMS.some((a) => !!a.picId);
   // Demo: tombol hanya bagi yang berwenang membuat tindak lanjut (turunan policy). Produksi: perilaku lama.
   const permissions = useDemoPermissions();
   const canCreate = permissions ? permissions.createAction : true;
@@ -267,6 +291,11 @@ export default function ActionItemsView() {
         </div>
 
         <CardContent className="p-0">
+          {hasRoles && (
+            <p className="border-b bg-slate-50/70 px-5 py-2 text-xs text-slate-600">
+              Lencana di bawah judul menunjukkan peran Anda: <strong>PIC</strong> mengerjakan, <strong>Verifikator</strong> menyetujui selesai, <strong>Pengelola</strong> mengatur penugasan, <strong>Pendukung</strong> membantu, <strong>Hanya lihat</strong> tidak bisa mengubah. Buka tindak lanjut untuk melihat apa yang bisa Anda lakukan sekarang.
+            </p>
+          )}
           {view === "daftar" ? (
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel yang dapat digulir">
               <table className="w-full min-w-[1000px] text-sm">
@@ -290,6 +319,7 @@ export default function ActionItemsView() {
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.number} · {item.meetingId ? (getMeetingTitle(item.meetingId) ?? "Rapat (akses terbatas)") : "Instruksi langsung"}
                         </p>
+                        {rolesOf(item) && <div className="mt-1.5"><RoleBadge roles={rolesOf(item)!} /></div>}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
                         <p>{item.pic}</p>
@@ -339,6 +369,7 @@ export default function ActionItemsView() {
                         >
                           <p className="text-sm font-medium leading-5 text-slate-800">{item.title}</p>
                           <p className="mt-1 text-xs text-muted-foreground">{item.number} · {item.pic}</p>
+                          {rolesOf(item) && <div className="mt-1.5"><RoleBadge roles={rolesOf(item)!} /></div>}
                           <div className="mt-2 flex items-center justify-between gap-2">
                             <Badge variant="outline" className={priorityStyles[item.priority]}>{item.priority}</Badge>
                             <span className={`text-xs ${isOverdue(item, today) ? "font-medium text-red-600" : "text-slate-500"}`}>

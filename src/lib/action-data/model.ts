@@ -68,6 +68,10 @@ export function toActionItem(row: ActionRow, nameOf: (id: string) => string): Ac
     verifier: nameOf(row.verifier_id),
     completedAt: completed ? `${completed.date}T${completed.time}:00+07:00` : undefined,
     version: row.row_version,
+    picId: row.pic_id,
+    verifierId: row.verifier_id,
+    supporterIds: (row.action_supporters ?? []).map((s) => s.user_id),
+    createdById: row.created_by,
     updates: [...(row.action_updates ?? [])]
       .sort((a, b) => Number(b.id) - Number(a.id))
       .map((u) => ({

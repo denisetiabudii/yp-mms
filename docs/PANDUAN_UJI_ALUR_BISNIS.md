@@ -404,6 +404,13 @@ Di halaman tugas yang berstatus Menunggu verifikasi ada dua tombol: **Verifikasi
 1. (Direktur/CEO) buat tindak lanjut **tanpa rapat** untuk orang di cakupannya. ☐ Untuk orang di luar cakupan ditolak.
 2. (Notulis) di rincian rapat: **Catatan tanpa penugasan**. ☐ Tidak dihitung sebagai tindak lanjut.
 
+### 4.5b Peran Anda dan form hanya-lihat (uji dengan 3 akun pada satu tindak lanjut)
+1. Buat satu tindak lanjut: PIC **Eko Prasetyo**, verifikator **Fajar Nugroho**, dari rapat Program (pengelola: **Dimas Pratama**).
+2. Masuk sebagai **Eko Prasetyo**. ☐ Di daftar, lencana **PIC** di bawah judul; ada keterangan arti lencana di atas daftar. ☐ Di halaman tugas, kotak **Peran Anda: PIC** menjelaskan apa yang boleh, dan satu baris **Giliran Anda: perbarui progres**. ☐ Form **Verifikasi** dan **Ubah Penugasan** tampil **abu-abu bertanda "hanya lihat"** dengan alasan (tombol dan isiannya mati).
+3. Ajukan verifikasi, lalu masuk sebagai **Fajar Nugroho**. ☐ Lencana **Verifikator**; kotak peran "Giliran Anda: periksa lalu verifikasi"; form Verifikasi aktif, form **Perbarui Progres** hanya lihat.
+4. Masuk sebagai **Dimas Pratama**. ☐ Lencana **Pengelola**; kotak peran menyebut ia tidak menyetujui kecuali juga verifikator; form Verifikasi hanya lihat, **Ubah Penugasan** aktif.
+5. Masuk sebagai peserta lain yang tidak terlibat (mis. **Maya Permata**). ☐ Lencana **Hanya lihat**; semua form hanya lihat. ☐ Setelah status **Selesai**, tidak ada form yang aktif dan kotak peran menyebut tugas hanya bisa dilihat.
+
 ### 4.6 Tampilan
 ☐ Tab **Tugas saya / Tugas unit / Terlambat**, tampilan daftar dan kanban, ringkasan jumlah. ☐ Tugas lewat tenggat bertanda terlambat.
 

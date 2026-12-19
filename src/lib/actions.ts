@@ -70,6 +70,11 @@ export type ActionItem = {
   updates: ActionUpdate[];
   /** Versi tersimpan (hanya sumber database): mencegah menimpa perubahan yang lebih baru. */
   version?: number;
+  /** ID pengguna (hanya sumber database): untuk menentukan peran pengguna pada tugas ini. */
+  picId?: string;
+  verifierId?: string;
+  supporterIds?: string[];
+  createdById?: string;
 };
 
 /* ------------------------------ Data dummy ------------------------------ */

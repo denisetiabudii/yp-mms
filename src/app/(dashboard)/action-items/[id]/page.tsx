@@ -6,6 +6,7 @@ import { DatabaseActionDetail } from "@/app/(dashboard)/action-items/database-ac
 import { ActionDetail } from "@/components/actions/action-detail";
 import { WorkflowSource } from "@/components/auth/workflow-source";
 import { loadActionRows } from "@/lib/action-data/server";
+import { actionRoles } from "@/lib/action-roles";
 import { getAction } from "@/lib/actions";
 import { getSessionState } from "@/lib/auth/session";
 import { UUID_PATTERN } from "@/lib/org-validation";
@@ -48,6 +49,8 @@ export default async function ActionItemDetailPage({ params }: Props) {
             canUpdate: row.pic_id === uid || manage,
             canVerify: row.verifier_id === uid && row.pic_id !== uid,
             canManage: manage,
+            // Peran untuk kotak "Peran Anda": pengelola = berhak mengelola tetapi bukan verifikator (verifikator sudah disebut sendiri).
+            roles: actionRoles({ isPic: row.pic_id === uid, isVerifier: row.verifier_id === uid, isManager: manage && row.verifier_id !== uid, isSupporter: (row.action_supporters ?? []).some((s) => s.user_id === uid), isCreator: row.created_by === uid }),
           }}
         />
         {/* Sejajar dengan kolom isi; ruang kanan untuk panel samping tetap (lihat SideRail). */}

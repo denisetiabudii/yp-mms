@@ -38,11 +38,13 @@ import { unsavedNotice } from "@/lib/prototype";
 import { actionButton as btn, actionPrimaryButton as btnPrimary, actionSuccessButton as btnSuccess } from "@/components/ui/form-styles";
 
 const textareaClass =
-  "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400";
+  "min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 aria-[invalid=true]:border-red-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
 const selectClass =
-  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
 const btnWarning = `${btn} bg-amber-500 text-white hover:bg-amber-600`;
 const btnDanger = `${btn} bg-red-600 text-white hover:bg-red-700`;
+
+import { ACTION_ROLE_CAN, ACTION_ROLE_LABEL, nextStep, type ActionRole } from "@/lib/action-roles";
 
 type Role = "pic" | "verifikator";
 
@@ -62,6 +64,8 @@ export type ActionDemoBinding = {
   onVerify: (decision: "ok" | "rework", note: string) => Outcome;
   onReassign: (change: { deadline?: string; deadlineTime?: string; picName?: string }, reason: string) => Outcome;
   onCancel: (reason: string) => Outcome;
+  /** Hanya produksi: peran pengguna pada tugas ini (kotak "Peran Anda"); form yang tidak boleh dipakai dimatikan sebagai hanya-lihat. */
+  roles?: ActionRole[];
 };
 
 /** `demo` = Mode Demo; `database` = produksi. Bentuk ikatannya sama: hak dan penyimpanan dari sumber, bukan simulasi peran. */
@@ -126,6 +130,13 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
   const canUpdate = (demo ? demo.canUpdate : role === "pic") && (item.status === "Belum dimulai" || item.status === "Berjalan");
   const canVerify = (demo ? demo.canVerify : role === "verifikator") && item.status === "Menunggu verifikasi";
   const canManage = (demo ? demo.canManage : role === "verifikator") && isOpen(item.status);
+  // Produksi: form yang tidak boleh dipakai tetap tampil tetapi dimatikan (hanya lihat), lengkap dengan alasannya.
+  const isDb = !!database;
+  const inProgress = item.status === "Belum dimulai" || item.status === "Berjalan";
+  const showProgress = canUpdate || (isDb && inProgress);
+  const showVerify = canVerify || (isDb && item.status === "Menunggu verifikasi");
+  const showManage = canManage || (isDb && isOpen(item.status));
+  const viewOnlyNote = "mb-3 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-700";
 
   function apply(
     patch: Partial<ActionItem>,
@@ -422,6 +433,21 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
         )}
       </div>
 
+      {database?.roles && (
+        <section aria-label="Peran Anda" className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+          <p className="font-semibold text-slate-800">Peran Anda: {database.roles.length > 0 ? database.roles.map((r) => ACTION_ROLE_LABEL[r]).join(", ") : "Hanya melihat"}</p>
+          {database.roles.length === 0 ? (
+            <p className="text-slate-700">Anda dapat melihat tindak lanjut ini, tetapi tidak dapat mengubahnya. Form di bawah dimatikan.</p>
+          ) : (
+            <ul className="list-disc space-y-0.5 pl-5 text-slate-700">
+              {database.roles.map((r) => <li key={r}><strong>{ACTION_ROLE_LABEL[r]}:</strong> {ACTION_ROLE_CAN[r]}.</li>)}
+            </ul>
+          )}
+          <p className="rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-800">{nextStep({ status: item.status, canUpdate, canVerify, canManage, pic: item.pic, verifier: item.verifier })}</p>
+          <p className="text-xs text-slate-600">Pembagian tugas: PIC <strong>{item.pic}</strong> memperbarui progres · Verifikator <strong>{item.verifier}</strong> menyetujui selesai · Pengelola rapat mengubah penugasan atau membatalkan.</p>
+        </section>
+      )}
+
       {notice && (
         <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {notice}
@@ -484,12 +510,14 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
           </Card>
 
           {/* FORM PROGRES (PIC) */}
-          {canUpdate && (
-            <Card className="border-blue-200 shadow-sm">
+          {showProgress && (
+            <Card className={`shadow-sm ${canUpdate ? "border-blue-200" : "border-card-edge"}`}>
               <CardHeader className="border-b bg-card-header">
-                <CardTitle className="text-base">Perbarui Progres</CardTitle>
+                <CardTitle className="text-base">Perbarui Progres{!canUpdate && <span className="ml-2 text-xs font-normal text-slate-600">(hanya lihat)</span>}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4 p-5">
+              <CardContent className="p-5">
+                {!canUpdate && <p className={viewOnlyNote}>Hanya lihat. Yang dapat memperbarui progres: PIC ({item.pic}) dan pengelola rapat.</p>}
+                <fieldset disabled={!canUpdate} className="m-0 min-w-0 space-y-4 border-0 p-0">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label htmlFor="next-status" className="text-sm font-medium text-slate-700">Status</label>
@@ -567,6 +595,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                     {nextStatus === "Menunggu verifikasi" ? "Ajukan verifikasi" : "Simpan progres"}
                   </button>
                 </div>
+                </fieldset>
               </CardContent>
             </Card>
           )}
@@ -619,12 +648,14 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
 
         {/* PANEL SAMPING */}
         <SideRail>
-          {canVerify && (
-            <Card className="border-amber-200 shadow-sm">
+          {showVerify && (
+            <Card className={`shadow-sm ${canVerify ? "border-amber-200" : "border-card-edge"}`}>
               <CardHeader className="border-b bg-card-header">
-                <CardTitle className="text-base">Verifikasi</CardTitle>
+                <CardTitle className="text-base">Verifikasi{!canVerify && <span className="ml-2 text-xs font-normal text-slate-600">(hanya lihat)</span>}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 p-5">
+              <CardContent className="p-5">
+                {!canVerify && <p className={viewOnlyNote}>Hanya lihat. Yang dapat memverifikasi: {item.verifier} (dan bukan PIC-nya sendiri).</p>}
+                <fieldset disabled={!canVerify} className="m-0 min-w-0 space-y-3 border-0 p-0">
                 <label htmlFor="verify-note" className="text-sm font-medium text-slate-700">Komentar verifikator <span className="font-normal text-slate-600">(wajib bila meminta perbaikan)</span></label>
                 <textarea
                   id="verify-note"
@@ -648,16 +679,19 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                     Minta perbaikan
                   </button>
                 </div>
+                </fieldset>
               </CardContent>
             </Card>
           )}
 
-          {canManage && (
+          {showManage && (
             <Card className="border-card-edge shadow-sm">
               <CardHeader className="border-b bg-card-header">
-                <CardTitle className="text-base">Ubah Penugasan</CardTitle>
+                <CardTitle className="text-base">Ubah Penugasan{!canManage && <span className="ml-2 text-xs font-normal text-slate-600">(hanya lihat)</span>}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 p-5">
+              <CardContent className="p-5">
+                {!canManage && <p className={viewOnlyNote}>Hanya lihat. Yang dapat mengubah penugasan atau membatalkan: pengelola rapat dan verifikator.</p>}
+                <fieldset disabled={!canManage} className="m-0 min-w-0 space-y-3 border-0 p-0">
                 <div className="space-y-1.5">
                   <label htmlFor="new-deadline" className="text-sm font-medium text-slate-700">Batas waktu baru</label>
                   <div className="flex gap-2">
@@ -711,6 +745,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
                 <p className="text-xs text-muted-foreground">
                   Perubahan PIC/batas waktu dan pembatalan wajib beralasan dan tercatat di riwayat.
                 </p>
+                </fieldset>
               </CardContent>
             </Card>
           )}
