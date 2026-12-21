@@ -38,7 +38,7 @@ export function TwoStepReminder({ userId }: { userId: string }) {
   return (
     <section aria-label="Pengingat keamanan akun" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 print:hidden">
       <ShieldAlert className="size-5 shrink-0 text-amber-700" aria-hidden />
-      <p className="min-w-0 flex-1">
+      <p className="min-w-0 flex-1 basis-56">
         <strong>Amankan akun Anda.</strong> Akun dengan hak seluas ini sebaiknya memakai verifikasi dua langkah, karena kata sandi saja belum cukup bila bocor.
       </p>
       <Link href="/account" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium btn-primary">Pasang sekarang</Link>
