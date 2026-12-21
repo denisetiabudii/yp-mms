@@ -46,3 +46,8 @@ next-env.d.ts
 
 # local-only private files (test account credentials)
 .local/
+
+# Dokumen internal: menyebut titik lemah yang belum ditutup, disimpan lokal saja (repo publik).
+docs/PANDUAN_UJI_SERANGAN_SENDIRI.md
+docs/RENCANA_TANGGAP_INSIDEN.md
+docs/SESSION_HANDOFF.md

@@ -670,7 +670,7 @@ export function MinuteEditor({
           : `Tidak dapat diubah karena ${readOnlyReason}`}
       </p>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* ============================ ISI ============================ */}
         <div className="space-y-6">
           <MinutePrintSections part="header" meeting={meeting} actions={meetingActions} />

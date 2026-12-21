@@ -454,7 +454,7 @@ export function ActionDetail({ initialItem, demo: demoBinding, database }: { ini
         </div>
       )}
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <div className="space-y-6">
           {/* RINGKASAN */}
           <Card className="border-card-edge shadow-sm">
