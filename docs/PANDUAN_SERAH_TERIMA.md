@@ -74,6 +74,7 @@ Saat melapor, sertakan: akun apa, halaman apa, jam berapa, yang diharapkan, yang
 ## 7. Memasang dan memperbarui (teknis)
 
 - **Susunan:** Next.js (aplikasi web) di Vercel; Supabase (Postgres, login, aturan hak akses per baris, penyimpanan berkas, pembaruan langsung, penjadwal).
+- **Wilayah:** database Supabase dan fungsi Vercel harus berada di kota yang sama. Yang disarankan Singapura, dengan fungsi Vercel `sin1` (**Settings → Functions → Function Regions**). Wilayah Supabase tidak bisa diubah setelah proyek dibuat. Catat wilayah keduanya, karena itulah jawaban bila ditanya di mana data disimpan dan diproses.
 - **Memasang dari nol:** [PANDUAN_DATABASE_BARU.md](PANDUAN_DATABASE_BARU.md). Nama variabel pengaturan ada di `.env.local.example`.
 - **Perubahan database** hanya lewat berkas migrasi baru di `supabase/`, tidak diubah langsung di dashboard. Cadangkan dulu.
 - **Sebelum memperbarui versi aktif:** jalankan `npm test`, `npm run lint`, dan `npm run db:check`; coba di lingkungan terpisah; baru pasang ke yang dipakai.
@@ -104,6 +105,7 @@ Pemasangan di server sendiri belum pernah diuji untuk aplikasi ini; uji dulu seb
 
 - [ ] Tabel bagian 1 terisi, verifikasi 2 langkah menyala di semua akun layanan
 - [ ] Paket berbayar dan cadangan aktif
+- [ ] Wilayah fungsi Vercel sama dengan wilayah database (disarankan Singapura, `sin1`)
 - [ ] Akun CEO dan Super Admin asli dibuat; akun uji dan data uji tidak ikut
 - [ ] Pendaftaran umum dimatikan di Supabase, panjang kata sandi minimal 10
 - [ ] Satu kali latihan memulihkan cadangan berhasil

@@ -62,7 +62,17 @@ Vercel → proyek `yp-mms` → **Settings → Environment Variables**, ganti yan
 | `NEXT_PUBLIC_DEMO_MODE_ENABLED` | `false` |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `false` (Google perlu diatur ulang buat proyek baru) |
 
+Terus **Settings → Functions → Function Regions**: ganti **Mumbai (bom1)** jadi **Singapore (sin1)**, simpan. Database uji yang lama ada di Mumbai, makanya fungsinya juga di Mumbai. Kalau database udah di Singapura tapi fungsinya masih di Mumbai, tiap ambil data bolak-balik antarnegara (lebih lambat), dan data ikut diproses di India.
+
 Terus **Deployments** → titik tiga → **Redeploy**, dan **matiin Use existing Build Cache**.
+
+- [ ] Cek wilayahnya udah pindah. Di PowerShell:
+
+```powershell
+curl.exe -sI https://yp-mms.vercel.app/login | findstr /i x-vercel-id
+```
+
+Bagian kedua harus `sin1`, contohnya `sin1::sin1::…`. Kalau masih `bom1`, berarti yang jalan belum deploy baru.
 
 ## F. Bikin admin pertama
 
@@ -137,9 +147,10 @@ Bikin di Supabase (cara yang sama), terus kasih jabatan di **Pengguna & Hak Akse
 ## H. Balik ke database lama
 
 1. Vercel: balikin tiga nilai lama, plus `NEXT_PUBLIC_DEMO_MODE_ENABLED` dan `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` kayak semula (`true`).
-2. **Redeploy** tanpa build cache.
-3. Login pakai akun uji lama buat mastiin.
-4. Hapus `.env.baru.local`. Proyek geladi boleh dijeda atau dihapus kalau udah nggak dipakai.
+2. **Settings → Functions → Function Regions**: balikin ke **Mumbai (bom1)**, karena database lama di Mumbai.
+3. **Redeploy** tanpa build cache.
+4. Login pakai akun uji lama buat mastiin.
+5. Hapus `.env.baru.local`. Proyek geladi boleh dijeda atau dihapus kalau udah nggak dipakai.
 
 ## Catatan hasil
 

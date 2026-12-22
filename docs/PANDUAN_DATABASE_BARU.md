@@ -20,7 +20,7 @@ Data lama **tidak ikut**. Bila harus dibawa, itu pekerjaan tersendiri (ekspor da
 
 ### 1. Buat proyek Supabase baru
 
-Di supabase.com buat proyek, pilih wilayah Singapura, simpan kata sandi database di tempat aman.
+Di supabase.com buat proyek, pilih wilayah Singapura, simpan kata sandi database di tempat aman. Wilayah tidak bisa diubah setelah proyek dibuat, dan wilayah ini pula yang dijawab bila ada yang bertanya di mana data disimpan.
 
 ### 2. Pasang semua migrasi
 
@@ -63,7 +63,11 @@ Skrip menampilkan alamat proyek tujuan, lalu menanyakan email, nama, dan kata sa
 
 ### 6. Arahkan aplikasi ke proyek baru
 
-Di Vercel ganti tiga nilai pada langkah 3, matikan Mode Demo (`NEXT_PUBLIC_DEMO_MODE_ENABLED=false`), lalu **Redeploy**.
+Di Vercel ganti tiga nilai pada langkah 3, lalu matikan Mode Demo (`NEXT_PUBLIC_DEMO_MODE_ENABLED=false`).
+
+Samakan wilayah fungsi Vercel dengan wilayah database di **Settings → Functions → Function Regions**: pilih **Singapore (sin1)** untuk database di Singapura. Bila berbeda, setiap pengambilan data menyeberang negara, sehingga aplikasi lebih lambat dan data ikut diproses di negara lain. Sebagai contoh, proyek uji saat ini memakai database dan fungsi di Mumbai (bom1).
+
+Lalu **Redeploy**. Untuk memastikan wilayahnya, jalankan `curl -sI <alamat aplikasi>/login` dan lihat header `x-vercel-id`: bagian keduanya harus `sin1`.
 
 Masuk sebagai Super Admin, buka **Organisasi → Kesehatan Sistem**, pastikan tidak ada tanda merah.
 
