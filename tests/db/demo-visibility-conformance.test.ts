@@ -164,7 +164,8 @@ describe("demo visibility rules == database can_view_meeting()", () => {
 
       expect(mismatches, c.name).toEqual([]);
     }
-  });
+    // Seluruh matriks dibandingkan empat kali, jadi batas bawaan 60 detik terlampaui di komputer lambat (64,7 detik pada 2 inti).
+  }, 240_000);
 
   it("the policy is meaningful: it is not simply allow-all or deny-all", () => {
     const rec = (id: string) => demo.meetings.find((m) => m.id === id) as MeetingRec;
